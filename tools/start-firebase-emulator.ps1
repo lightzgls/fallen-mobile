@@ -227,7 +227,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Launching the Android debug app failed.' }
 
   Write-Host ''
-  Write-Host 'Firebase emulator session is ready. In the app, choose “Kết nối Firebase Emulator” and sign in as learner@fallen.local.' -ForegroundColor Green
+  Write-Host 'Firebase emulator session is ready. In the app, choose the Firebase Emulator option and sign in as learner@fallen.local.' -ForegroundColor Green
   Write-Host 'Local-only seed password: Local-demo-2026!' -ForegroundColor Yellow
   Write-Host 'Keep this PowerShell window open while using the app. Press Ctrl+C to stop the emulators.'
   Write-Host 'Emulator UI (when enabled): http://127.0.0.1:4000'

@@ -18,28 +18,26 @@ Backend dùng Firebase project `demo-fallen`, Functions region
 | Firestore emulator | 8080 |
 | Storage emulator | 9199 |
 
-Chạy backend và seed theo README ở repo `fallEN`. Khung mobile hiện chưa
-khởi tạo Firebase SDK hay gọi các endpoint. Khi thêm adapter, cấu hình
-emulator trước lần sử dụng Firebase đầu tiên, chỉ bật HTTP cho debug; bản
-phát hành dùng cấu hình Firebase/App Check của project đã đăng ký.
+Chạy backend và seed theo README ở repo `fallEN`. Mobile hiện dùng
+`FirebaseLearningStore` qua Firebase Callable; debug khởi tạo một Firebase app
+có tên riêng và trỏ Auth/Functions tới emulator trước khi gọi dịch vụ. Guest
+có thể tra từ điển và xem bộ từ công khai; các thao tác tài khoản và học cần
+đăng nhập. Bản phát hành dùng Firebase resources và App Check của project đã
+đăng ký.
 
 Không đưa Gemini API key, service-account JSON hoặc credential IAM vào app.
 Firebase SDK xử lý Auth; Callable nhận UID từ token và backend kiểm tra
 App Check/ACTIVE/ownership. Không tự truyền UID, role hoặc score trong request.
 
-## Các API bắt đầu
+## Callable learner đang dùng
 
-| Callable | Payload |
-| --- | --- |
-| `getAccess` | `{}` |
-| `ensureProfile` | `{displayName?}` sau đăng nhập |
-| `findWords` | `{query,partOfSpeech?,cursor?,releaseId?,pageSize?}` |
-| `getWord` | `{wordId,releaseId?}` |
-| `getWordVersion` | `{wordId,wordVersion,releaseId?}` |
-| `findConnections` | `{wordId,wordVersion,releaseId,type}` |
-| `getPublishedDecks` | `{}` |
-| `getSpeech` | `{wordId}` |
-| `getCommandStatus` | `{commandId}` |
+| Guest/public lookup | `findWords`, `getWord`, `getWordVersion`, `findConnections`, `getPublishedDecks` |
+| Authenticated content | `getImageAsset` |
+| Authenticated learning | `getStudySource`, `getSavedWords`, `getSavedWordCount`, `getDueWords`, `getRatingContext` |
+| Authenticated mutations | `saveWord`, `removeWord`, `startStudy`, `startReview`, `saveRating`, `endStudy`, `getCommandStatus` |
+
+`getSpeech` is an admin-only content configuration endpoint and is not part of
+the learner adapter. Device TTS uses the word's configured `speechText`.
 
 `findWords` nhận query tối đa 100 ký tự, pageSize 1–50 (mặc định 20), trả
 `{items,releaseId,cursor?}`. Giữ releaseId cho các lượt phân trang; DTO kết

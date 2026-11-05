@@ -102,26 +102,59 @@ class FirebaseLearningStore internal constructor(
     }
     override suspend fun source(source: StudySource): SourceContent {
         val response = call("getStudySource", mapOf("source" to LearningResponseMapper.sourcePayload(source)))
-        val pinned = LearningResponseMapper.source(response.obj("source")); val release = response.string("releaseId").ifEmpty { null }
-        val sourceRows = response.list("words").associateBy { it.asMap().string("wordId") }
+        val pinned = LearningResponseMapper.source(response.obj("source"))
+        val release = response.string("releaseId").ifEmpty { null }
+        val sourceRows = response.list("words").associateBy { sourceWordValue ->
+            sourceWordValue.asMap().string("wordId")
+        }
         val refs = response.list("wordRefs").map { it.asMap() }
-        val words = if (refs.isNotEmpty()) refs.map { ref ->
-            val row = sourceRows[ref.string("wordId")]?.asMap() ?: emptyMap()
-            val embedded = row.obj("word")
-            if (embedded.isNotEmpty()) resolveWordAssets(LearningResponseMapper.applyEntry(LearningResponseMapper.word(embedded), row.obj("entry")), pinned) else hydrate(ref, release)
-        } else response.list("words").map { row ->
-            val m = row.asMap()
-            val embedded = m.obj("word")
-            if (embedded.isNotEmpty()) resolveWordAssets(LearningResponseMapper.applyEntry(LearningResponseMapper.word(embedded), m.obj("entry")), pinned) else LearningResponseMapper.word(m)
+        val words = if (refs.isNotEmpty()) {
+            refs.map { wordReference ->
+                val sourceRow = sourceRows[wordReference.string("wordId")]?.asMap() ?: emptyMap()
+                val embeddedWord = sourceRow.obj("word")
+                if (embeddedWord.isNotEmpty()) {
+                    val word = LearningResponseMapper.word(embeddedWord)
+                    val wordWithEntry = LearningResponseMapper.applyEntry(word, sourceRow.obj("entry"))
+                    resolveWordAssets(wordWithEntry, pinned)
+                } else {
+                    hydrate(wordReference, release)
+                }
+            }
+        } else {
+            response.list("words").map { sourceWordData ->
+                val sourceWord = sourceWordData.asMap()
+                val embeddedWord = sourceWord.obj("word")
+                if (embeddedWord.isNotEmpty()) {
+                    val word = LearningResponseMapper.word(embeddedWord)
+                    val wordWithEntry = LearningResponseMapper.applyEntry(word, sourceWord.obj("entry"))
+                    resolveWordAssets(wordWithEntry, pinned)
+                } else {
+                    LearningResponseMapper.word(sourceWord)
+                }
+            }
         }
         val bookmark = response.obj("bookmark")
         return SourceContent(pinned, words, bookmark.string("nextWordId").ifEmpty { null })
     }
     override suspend fun saved(cursor: String?): SavedPage {
-        val response = call("getSavedWords", buildMap { put("pageSize", 30); cursor?.let { put("cursor", it) } })
-        val items = response.list("items").map { row ->
-            val m = row.asMap(); val w = m["word"]?.let { resolveWordAssets(LearningResponseMapper.word(it.asMap())) }
-            SavedWord(m.string("wordId"), m.integer("membershipVersion"), w, m.boolean("available", w != null))
+        val response = call(
+            "getSavedWords",
+            buildMap {
+                put("pageSize", 30)
+                cursor?.let { put("cursor", it) }
+            },
+        )
+        val items = response.list("items").map { savedWordValue ->
+            val savedWordData = savedWordValue.asMap()
+            val word = savedWordData["word"]?.let { wordValue ->
+                resolveWordAssets(LearningResponseMapper.word(wordValue.asMap()))
+            }
+            SavedWord(
+                wordId = savedWordData.string("wordId"),
+                membershipVersion = savedWordData.integer("membershipVersion"),
+                word = word,
+                available = savedWordData.boolean("available", word != null),
+            )
         }
         return SavedPage(items, response.string("cursor").ifEmpty { null })
     }
@@ -130,8 +163,13 @@ class FirebaseLearningStore internal constructor(
     private suspend fun <T> command(commandId: String, operation: String, payload: Map<String, Any?>, commandField: String = "commandId", parse: suspend (Map<String, Any?>) -> T): T =
         parse(commands.submit(operation, commandId, payload, commandField))
     private fun mapSaved(response: Map<String, Any?>, fallback: Word? = null): SavedWord {
-        val m = response.obj("savedWord").ifEmpty { response }
-        return SavedWord(m.string("wordId", fallback?.id.orEmpty()), m.integer("membershipVersion"), fallback, m.boolean("active", true))
+        val savedWordData = response.obj("savedWord").ifEmpty { response }
+        return SavedWord(
+            wordId = savedWordData.string("wordId", fallback?.id.orEmpty()),
+            membershipVersion = savedWordData.integer("membershipVersion"),
+            word = fallback,
+            available = savedWordData.boolean("active", true),
+        )
     }
     override suspend fun save(word: Word, commandId: String, origin: String, studyId: String?): SavedWord {
         val payload = buildMap { put("wordId", word.id); put("source", origin); word.releaseId?.let { put("releaseId", it) }; studyId?.let { put("studyId", it) } }
@@ -141,8 +179,21 @@ class FirebaseLearningStore internal constructor(
         command(commandId, "removeWord", mapOf("wordId" to saved.wordId, "expectedMembershipVersion" to saved.membershipVersion)) { Unit }
     }
     override suspend fun due(): DuePage {
-        val response = call("getDueWords"); val items = response.list("items").map { row -> val m = row.asMap(); val p = m.obj("plan"); DueWord(resolveWordAssets(LearningResponseMapper.word(m.obj("word"))), p.string("dueDate"), p.integer("level"), p.integer("version"), p.string("cycleId"), m.integer("membershipVersion")) }
-        return DuePage(items, response.string("asOfDay"))
+        val response = call("getDueWords")
+        val dueWords = response.list("items").map { dueWordValue ->
+            val dueWordData = dueWordValue.asMap()
+            val planData = dueWordData.obj("plan")
+            val word = resolveWordAssets(LearningResponseMapper.word(dueWordData.obj("word")))
+            DueWord(
+                word = word,
+                dueDate = planData.string("dueDate"),
+                level = planData.integer("level"),
+                planVersion = planData.integer("version"),
+                cycleId = planData.string("cycleId"),
+                membershipVersion = dueWordData.integer("membershipVersion"),
+            )
+        }
+        return DuePage(dueWords, response.string("asOfDay"))
     }
     private suspend fun studyFrom(response: Map<String, Any?>, srs: Boolean, fallback: StudySource? = null): StudySession {
         val pinnedSource = LearningResponseMapper.source(response.obj("source")).let { if (it == StudySource() && fallback != null) fallback else it }

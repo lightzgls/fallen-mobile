@@ -1,0 +1,120 @@
+package com.fallen.data.store
+
+import com.fallen.core.errors.LearningException
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.domain.model.RatingChoice
+import com.fallen.domain.model.RatingContext
+import com.fallen.domain.model.RatingRequest
+import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.Word
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FirebaseLearningStoreTest {
+    @Test fun uncertainRatingUsesEventIdAndReconcilesSameRequestReceipt() = runBlocking {
+        val seen = mutableListOf<Pair<String, Map<String, Any?>>>()
+        val callable = LearningCallable { name, payload ->
+            seen += name to payload
+            when (name) {
+                "saveRating" -> throw LearningException("UNAVAILABLE")
+                "getCommandStatus" -> mapOf(
+                    "status" to "SUCCEEDED",
+                    "receipt" to mapOf("completed" to true, "nextWordId" to "next-card"),
+                )
+                else -> error("Unexpected callable: $name")
+            }
+        }
+        val store = FirebaseLearningStore(callable, null)
+        val receipt = store.rate(
+            RatingRequest(
+                sessionId = "study-1",
+                wordId = "bank",
+                choice = RatingChoice.REMEMBERED,
+                eventId = "rating-event-1",
+                context = RatingContext(memoryVersion = 4, placeVersion = 2),
+            ),
+        )
+
+        assertEquals(true, receipt.completed)
+        assertEquals("next-card", receipt.nextWordId)
+        assertEquals(listOf("saveRating", "getCommandStatus"), seen.map { it.first })
+        val request = seen.first().second
+        assertEquals("rating-event-1", request["eventId"])
+        assertFalse("saveRating uses eventId as its command key" , request.containsKey("commandId"))
+        assertEquals("study-1", request["sessionId"])
+        assertEquals(4, request["expectedMemoryVersion"])
+        assertEquals(2, request["expectedPlaceVersion"])
+        assertEquals(mapOf("commandId" to "rating-event-1"), seen.last().second)
+    }
+
+    @Test fun absentCommandReceiptReplaysTheIdenticalSavePayload() = runBlocking {
+        val saveRequests = mutableListOf<Map<String, Any?>>()
+        var saveAttempts = 0
+        val callable = LearningCallable { name, payload ->
+            when (name) {
+                "saveWord" -> {
+                    saveRequests += payload
+                    if (++saveAttempts == 1) throw LearningException("UNAVAILABLE")
+                    mapOf("savedWord" to mapOf("wordId" to "bank", "active" to true, "membershipVersion" to 1))
+                }
+                "getCommandStatus" -> mapOf("status" to "ABSENT")
+                else -> error("Unexpected callable: $name")
+            }
+        }
+        val store = FirebaseLearningStore(callable, null)
+        val saved = store.save(Word("bank", 2, "bank", releaseId = "release-9"), "save-command-1")
+
+        assertEquals(1, saved.membershipVersion)
+        assertEquals(2, saveRequests.size)
+        assertEquals(saveRequests.first(), saveRequests.last())
+        assertEquals("save-command-1", saveRequests.first()["commandId"])
+        assertEquals("release-9", saveRequests.first()["releaseId"])
+    }
+
+    @Test fun studySourceKeepsRevisionOverridesAndResolvesRevisionAsset() = runBlocking {
+        val seen = mutableListOf<Pair<String, Map<String, Any?>>>()
+        val callable = LearningCallable { name, payload ->
+            seen += name to payload
+            when (name) {
+                "getStudySource" -> mapOf(
+                    "source" to mapOf("sourceType" to "SYSTEM_DECK", "wordSetId" to "travel", "revisionId" to "travel-r4"),
+                    "wordRefs" to listOf(mapOf("wordId" to "bank", "wordVersion" to 2)),
+                    "words" to listOf(mapOf(
+                        "wordId" to "bank",
+                        "wordVersion" to 2,
+                        "word" to mapOf(
+                            "wordId" to "bank", "version" to 2, "spelling" to "bank", "releaseId" to "release-9",
+                            "meanings" to listOf(
+                                mapOf("id" to "finance", "partOfSpeech" to "noun", "definition" to "Tổ chức nhận gửi tiền.", "example" to "Base example.", "exampleTranslation" to "Ví dụ gốc."),
+                                mapOf("id" to "river", "partOfSpeech" to "noun", "definition" to "Vùng đất cạnh sông.", "example" to "We sat on the bank.", "exampleTranslation" to "Chúng tôi ngồi bên bờ sông."),
+                            ),
+                        ),
+                        "entry" to mapOf("focusMeaningId" to "river", "example" to "The children played on the bank.", "exampleTranslation" to "Bọn trẻ chơi bên bờ sông.", "imageAssetId" to "topic-bank-image"),
+                    )),
+                    "bookmark" to mapOf("nextWordId" to "bank"),
+                )
+                "getImageAsset" -> mapOf("url" to "https://storage.example/topic-bank.png")
+                else -> error("Unexpected callable: $name")
+            }
+        }
+        val store = FirebaseLearningStore(callable, null)
+        val source = store.source(StudySource("travel", "travel-r4"))
+        val word = source.words.single()
+
+        assertEquals(StudySource("travel", "travel-r4"), source.source)
+        assertEquals("bank", source.nextWordId)
+        assertEquals(listOf("river"), word.meanings.map { it.id })
+        assertEquals("The children played on the bank.", word.meanings.single().example)
+        assertEquals("Bọn trẻ chơi bên bờ sông.", word.meanings.single().translation)
+        assertEquals("https://storage.example/topic-bank.png", word.meanings.single().image)
+        assertEquals(mapOf("source" to mapOf("sourceType" to "SYSTEM_DECK", "wordSetId" to "travel", "revisionId" to "travel-r4")), seen.first().second)
+        assertEquals("travel-r4", seen.last().second["revisionId"])
+        assertEquals("travel", seen.last().second["wordSetId"])
+        assertNull(seen.last().second["releaseId"])
+        assertEquals("bank", seen.last().second["wordId"])
+    }
+}

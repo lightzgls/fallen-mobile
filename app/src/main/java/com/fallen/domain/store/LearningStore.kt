@@ -1,0 +1,35 @@
+package com.fallen.domain.store
+
+import com.fallen.domain.model.*
+
+interface DictionaryReader {
+    suspend fun search(query: String, cursor: String? = null, releaseId: String? = null): WordPage
+    suspend fun word(id: String, releaseId: String? = null): Word
+    suspend fun connections(word: Word, type: ConnectionType): List<Connection>
+}
+
+interface DeckReader {
+    suspend fun decks(): List<Deck>
+    suspend fun source(source: StudySource): SourceContent
+}
+
+interface VocabularyStore {
+    suspend fun saved(cursor: String? = null): SavedPage
+    suspend fun savedCount(): Int
+    suspend fun save(word: Word, commandId: String, origin: String = "DICTIONARY", studyId: String? = null): SavedWord
+    suspend fun remove(saved: SavedWord, commandId: String)
+}
+
+interface StudyStore {
+    suspend fun due(): DuePage
+    suspend fun start(source: StudySource, mode: String, wordId: String?, commandId: String): StudySession
+    suspend fun startReview(commandId: String): StudySession
+    suspend fun ratingContext(sessionId: String, wordId: String): RatingContext
+    suspend fun rate(request: RatingRequest): RatingReceipt
+    suspend fun end(sessionId: String, commandId: String): StudyResult
+}
+
+/** Composition of the ports used by the learning feature entry point. */
+interface LearningStore : DictionaryReader, DeckReader, VocabularyStore, StudyStore {
+    val isDemo: Boolean
+}

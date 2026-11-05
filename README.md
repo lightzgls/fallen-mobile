@@ -42,9 +42,42 @@ Trên macOS/Linux dùng `./gradlew`. Debug APK nằm ở
 tra cứu/lưu, ôn SRS và Room.
 Chạy `:app:connectedDebugAndroidTest` với emulator Android đang bật. Test Room
 không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và seed.
-Nếu dùng `adb reverse`, chạy `adb reverse tcp:9099 tcp:9099` và
-`adb reverse tcp:5001 tcp:5001`, rồi thêm
-`-PfirebaseEmulatorHost=127.0.0.1` vào lệnh Gradle.
+
+## Chạy app với Firebase Emulator
+
+Trên Windows, khởi động Android emulator hoặc kết nối đúng một thiết bị đã bật
+USB debugging. Đảm bảo repo backend `fallEN` nằm cạnh `fallen-mobile`, đã chạy
+`npm ci` trong `fallEN`, và `node`, `npm`, `adb`, Java cùng Android SDK có trên
+PATH/cấu hình máy. Tại thư mục `fallen-mobile`, chạy:
+
+```powershell
+.\tools\start-firebase-emulator.ps1
+```
+
+Script dùng bản local của firebase-tools để build Functions và khởi động Auth,
+Firestore, Storage cùng Functions emulator cho project `demo-fallen`; nếu đủ
+bốn emulator đã chạy, script sẽ kết nối lại phiên đó. Sau khi các cổng sẵn sàng,
+script seed dữ liệu demo và tự cấu hình `adb reverse` cho Auth
+9099, Functions 5001 và Storage 9199; sau đó build, cài và mở app debug với
+`-PfirebaseEmulatorHost=127.0.0.1`. Nếu có nhiều thiết bị, chỉ rõ serial từ
+`adb devices`, ví dụ `-Serial emulator-5554`. Giữ cửa sổ PowerShell mở trong
+khi dùng app. `Ctrl+C` dừng phiên do script khởi động; emulator có sẵn vẫn chạy.
+
+Trong app chọn **Kết nối Firebase Emulator** rồi đăng nhập bằng
+`learner@fallen.local` / `Local-demo-2026!` (chỉ dành cho emulator). Seed lặp
+an toàn và không ghi vào Firebase thật.
+
+Để build thủ công cho thiết bị đã cấu hình `adb reverse`, dùng:
+
+```powershell
+adb reverse tcp:9099 tcp:9099
+adb reverse tcp:5001 tcp:5001
+adb reverse tcp:9199 tcp:9199
+.\gradlew.bat :app:assembleDebug -PfirebaseEmulatorHost=127.0.0.1
+```
+
+Android Emulator tiêu chuẩn có thể giữ host mặc định `10.0.2.2`; thiết bị thật
+cần `adb reverse` và host `127.0.0.1`.
 
 Release cần Android Firebase resources cho project đã đăng ký và khai báo
 `firebaseProjectId` trong Gradle properties. Bản build từ giá trị placeholder

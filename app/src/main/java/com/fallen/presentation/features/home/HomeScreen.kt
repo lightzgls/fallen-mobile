@@ -1,4 +1,4 @@
-package vn.fallen.mobile.feature.home
+package com.fallen.presentation.features.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,8 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import vn.fallen.mobile.R
-import vn.fallen.mobile.ui.theme.FallenTheme
+import com.fallen.R
+import com.fallen.presentation.theme.FallenTheme
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier) {

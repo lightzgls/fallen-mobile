@@ -1,11 +1,10 @@
-package vn.fallen.mobile
+package com.fallen.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import vn.fallen.mobile.feature.home.HomeScreen
-import vn.fallen.mobile.ui.theme.FallenTheme
+import com.fallen.presentation.theme.FallenTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,7 +12,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FallenTheme {
-                HomeScreen()
+                LearningEntry()
             }
         }
     }

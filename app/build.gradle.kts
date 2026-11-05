@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "vn.fallen.mobile"
+    namespace = "com.fallen"
     compileSdk = 37
 
     defaultConfig {

@@ -1,0 +1,160 @@
+package com.fallen.presentation.components
+
+import com.fallen.presentation.features.learning.*
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.caverock.androidsvg.SVG
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import java.net.URL
+import java.util.Locale
+import kotlin.math.roundToInt
+import com.fallen.domain.model.*
+import com.fallen.domain.store.*
+import com.fallen.domain.port.*
+
+
+internal val Paper = Color(0xFFF6F8FD)
+internal val Ink = Color(0xFF21314D)
+internal val Muted = Color(0xFF65738A)
+internal val Primary = Color(0xFF345FE8)
+internal val Tint = Color(0xFFE9EFFF)
+internal val Rule = Color(0xFFDCE3F0)
+internal val Green = Color(0xFF237D57)
+internal val White = Color.White
+internal val Radius = RoundedCornerShape(14.dp)
+
+@Composable internal fun Header(title: String, back: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (back == null) 24.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Tint).clickable(onClick = back), contentAlignment = Alignment.Center) { Asset("0b77a.svg", Modifier.size(24.dp), "Quay lại") }
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(title, Modifier.weight(1f), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        trailing?.invoke()
+    }
+}
+
+@Composable internal fun MeaningCard(meaning: Meaning, index: Int) {
+    Column(Modifier.fillMaxWidth().border(1.dp, Rule, Radius).background(White, Radius).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("${index.toString().padStart(2, '0')} · ${partOfSpeechLabel(meaning.partOfSpeech)}", color = Ink, fontSize = 12.sp)
+        Text(meaning.text, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        if (meaning.example.isNotBlank()) Text(meaning.example, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+        if (meaning.translation.isNotBlank()) Text(meaning.translation, color = Muted, fontSize = 12.sp)
+    }
+}
+
+internal fun partOfSpeechLabel(value: String): String = when (value.trim().lowercase(Locale.ROOT)) {
+    "noun", "n", "n." -> "Danh từ"
+    "verb", "v", "v." -> "Động từ"
+    "adjective", "adj", "adj." -> "Tính từ"
+    "adverb", "adv", "adv." -> "Trạng từ"
+    "pronoun", "pron", "pron." -> "Đại từ"
+    "preposition", "prep", "prep." -> "Giới từ"
+    "conjunction", "conj", "conj." -> "Liên từ"
+    "interjection", "interj", "interj." -> "Thán từ"
+    "determiner", "det", "det." -> "Từ hạn định"
+    "phrasal verb" -> "Cụm động từ"
+    "auxiliary verb" -> "Trợ động từ"
+    "modal verb" -> "Động từ tình thái"
+    "phrase" -> "Cụm từ"
+    "abbreviation" -> "Từ viết tắt"
+    else -> value
+}
+
+@Composable internal fun WordRow(word: Word, detail: String, onClick: () -> Unit, secondaryAction: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().background(White, Radius).clickable(onClick = onClick).testTag("word_${word.id}").padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(word.spelling, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(detail, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(36.dp).clickable { (secondaryAction ?: onClick)() }, contentAlignment = Alignment.Center) { Asset("77600.svg", Modifier.size(20.dp), "Mở") }
+    }
+}
+@Composable internal fun ActionButton(label: String, modifier: Modifier = Modifier, leadingIcon: String? = null, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth().height(48.dp).clip(Radius).background(Primary).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (leadingIcon != null) Asset(leadingIcon, Modifier.size(20.dp), null)
+            Text(label, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+@Composable internal fun OutlineButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth().height(48.dp).border(1.dp, Rule, Radius).background(White, Radius).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Text(label, color = Primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+}
+@Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val background = when { !enabled -> Rule; remembered -> Color(0xFF23734E); else -> White }
+    val foreground = when { !enabled -> Muted; remembered -> White; else -> Primary }
+    Box(modifier.height(48.dp).border(if (enabled && !remembered) 1.dp else 0.dp, Rule, Radius).clip(Radius).background(background).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Asset(if (remembered && enabled) "7910d.svg" else if (remembered) "a3d77.svg" else "ab4f9.svg", Modifier.size(20.dp).alpha(if (enabled) 1f else 0.5f), null)
+            Text(label, color = foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+@Composable internal fun EmptyState(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(subtitle, color = Muted, fontSize = 13.sp)
+    }
+}
+@Composable internal fun CenterLoading() { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Primary, modifier = Modifier.size(26.dp)) } }
+@Composable internal fun ErrorText(message: String, retry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(message, color = Color(0xFFAE3542), fontSize = 13.sp)
+        Text("Thử lại", Modifier.clickable(onClick = retry), color = Primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable internal fun Asset(filename: String?, modifier: Modifier = Modifier, description: String? = null, scale: ContentScale = ContentScale.Fit) {
+    val context = LocalContext.current
+    val displayDensity = context.resources.displayMetrics.density
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = filename, key2 = context) {
+        value = withContext(Dispatchers.IO) {
+            if (filename.isNullOrBlank()) null else try {
+                val remote = filename.startsWith("https://") || filename.startsWith("http://")
+                val name = filename.substringAfterLast('/')
+                val input = if (remote) URL(filename).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }.getInputStream() else context.assets.open("figma/$name")
+                input.use { stream ->
+                    if (name.endsWith(".svg", true)) {
+                        val picture = SVG.getFromInputStream(stream).renderToPicture()
+                        val canvasScale = minOf(displayDensity, 1024f / maxOf(picture.width, picture.height).coerceAtLeast(1))
+                        val width = (picture.width * canvasScale).roundToInt().coerceAtLeast(1)
+                        val height = (picture.height * canvasScale).roundToInt().coerceAtLeast(1)
+                        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                            AndroidCanvas(bitmap).apply { scale(canvasScale, canvasScale); drawPicture(picture) }
+                        }.asImageBitmap()
+                    } else BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            } catch (error: Exception) { if (error is CancellationException) throw error; null }
+        }
+    }
+    val image = bitmap
+    if (image != null) Image(image, description, modifier, contentScale = scale)
+    else Box(modifier.background(Tint, RoundedCornerShape(8.dp)))
+}

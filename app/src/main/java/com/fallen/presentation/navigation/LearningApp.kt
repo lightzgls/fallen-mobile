@@ -1,0 +1,141 @@
+package com.fallen.presentation.navigation
+
+import com.fallen.presentation.features.learning.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fallen.domain.model.*
+import com.fallen.domain.store.*
+import com.fallen.domain.port.*
+import com.fallen.presentation.components.*
+import com.fallen.presentation.features.learning.*
+import com.fallen.presentation.features.dictionary.*
+import com.fallen.presentation.features.decks.*
+import com.fallen.presentation.features.vocabulary.*
+import com.fallen.presentation.features.study.*
+import com.fallen.presentation.features.srs.*
+
+@Composable
+fun LearningApp(
+    store: LearningStore,
+    history: HistoryStore,
+    speech: SpeechPlayer,
+    owner: String,
+    initialQuery: String? = null,
+    quick: Boolean = false,
+    onClose: () -> Unit = {},
+    onSignIn: () -> Unit = {},
+) {
+    val viewModel: LearningViewModel = viewModel(
+        key = "learning:$owner:$quick",
+        factory = remember(store, history, speech, owner, initialQuery, quick) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick) },
+    )
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, viewModel) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) viewModel.stopSpeech() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
+    }
+    BackHandler { if (quick) onClose() else viewModel.back() }
+
+    if (quick) {
+        QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
+    } else {
+        Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
+            if (store.isDemo && uiState.page != LearningPage.STUDY) DemoBanner()
+            when (uiState.page) {
+                LearningPage.TODAY -> TodayScreen(viewModel)
+                LearningPage.DECKS -> DecksScreen(uiState, viewModel)
+                LearningPage.DECK -> DeckScreen(uiState, viewModel)
+                LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
+                LearningPage.DETAIL -> DetailScreen(uiState, viewModel)
+                LearningPage.SAVED -> SavedScreen(uiState, viewModel)
+                LearningPage.DUE -> DueScreen(uiState, viewModel)
+                LearningPage.STUDY -> StudyScreen(uiState, viewModel)
+                LearningPage.RESULT -> ResultScreen(uiState, viewModel)
+            }
+            if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) Dock(uiState.page, viewModel)
+        }
+    }
+    if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel)
+    if (uiState.authRequired) AlertDialog(
+        onDismissRequest = viewModel::dismissAuth,
+        title = { Text("Cần đăng nhập", color = Ink) },
+        text = { Text("Đăng nhập để lưu từ và đồng bộ tiến độ học. Sau khi quay lại, chọn Lưu từ lần nữa.") },
+        confirmButton = { TextButton(onClick = { viewModel.dismissAuth(); onSignIn() }) { Text("Đăng nhập") } },
+        dismissButton = { TextButton(onClick = viewModel::dismissAuth) { Text("Để sau") } },
+    )
+}
+
+@Composable private fun DemoBanner() {
+    Row(Modifier.fillMaxWidth().background(Tint).padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Đang xem dữ liệu mẫu", color = Ink, fontSize = 12.sp)
+    }
+}
+
+@Composable private fun Dock(page: LearningPage, viewModel: LearningViewModel) {
+    val active = when (page) { LearningPage.DECKS, LearningPage.DECK -> LearningPage.DECKS; LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH; LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED; else -> LearningPage.TODAY }
+    Row(Modifier.fillMaxWidth().height(72.dp).background(White).padding(horizontal = 12.dp, vertical = 6.dp)) {
+        listOf(
+            Triple(LearningPage.TODAY, "Hôm nay", "0d002.svg"),
+            Triple(LearningPage.DECKS, "Bộ từ", "d7d4e.svg"),
+            Triple(LearningPage.SEARCH, "Tra cứu", "7451c.svg"),
+            Triple(LearningPage.SAVED, "Kho từ", "cb946.svg"),
+        ).forEach { (target, label, icon) ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (active == target) Tint else White)
+                    .clickable { viewModel.navigate(target) }.testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Asset(icon, Modifier.size(24.dp), label)
+                Spacer(Modifier.height(3.dp))
+                Text(label, color = if (active == target) Primary else Muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel) {
+    Header("Hôm nay")
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
+        ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
+        OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
+        OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
+    }
+}
+
+@Composable private fun ConfirmDialog(action: ConfirmAction, viewModel: LearningViewModel) {
+    val (title, body, button) = when (action) {
+        ConfirmAction.CLEAR_HISTORY -> Triple("Xóa lịch sử tra cứu?", "Những từ đã tra gần đây sẽ bị xóa khỏi thiết bị này.", "Xóa lịch sử")
+        ConfirmAction.REMOVE_SAVED -> Triple("Xóa từ khỏi kho?", "Từ sẽ không còn trong kho từ của bạn.", "Xóa từ")
+        ConfirmAction.END_SESSION -> Triple("Dừng buổi học?", "Kết quả của những từ đã đánh giá sẽ được lưu.", "Dừng học")
+    }
+    AlertDialog(
+        onDismissRequest = viewModel::dismissConfirm,
+        title = { Text(title, color = Ink) }, text = { Text(body, color = Muted) },
+        confirmButton = { TextButton(onClick = viewModel::confirm, modifier = Modifier.testTag("confirm_stop")) { Text(button, color = Primary) } },
+        dismissButton = { TextButton(onClick = viewModel::dismissConfirm) { Text("Tiếp tục", color = Ink) } },
+    )
+}

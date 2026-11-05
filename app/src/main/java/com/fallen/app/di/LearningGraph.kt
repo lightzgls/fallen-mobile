@@ -1,0 +1,88 @@
+package com.fallen.app.di
+
+import com.fallen.BuildConfig
+import android.content.Context
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.functions.FirebaseFunctions
+import com.fallen.domain.store.LearningStore
+import com.fallen.data.store.DemoLearningStore
+import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.local.room.RoomHistoryStore
+
+/** Feature entry point; Auth, widget and reporting can replace these ports independently. */
+class LearningGraph(private val context: Context) {
+    val history by lazy { RoomHistoryStore(context.applicationContext) }
+    val demoStore: LearningStore by lazy { DemoLearningStore() }
+    private var firebaseStore: LearningStore? = null
+    private var firebaseAuth: FirebaseAuth? = null
+
+    fun firebase(): LearningStore {
+        firebaseStore?.let { return it }
+        val app = firebaseApp()
+        if (!BuildConfig.USE_FIREBASE_EMULATORS) {
+            FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
+                PlayIntegrityAppCheckProviderFactory.getInstance(),
+            )
+        }
+        val auth = FirebaseAuth.getInstance(app)
+        val functions = FirebaseFunctions.getInstance(app, "asia-southeast1")
+        if (BuildConfig.USE_FIREBASE_EMULATORS) {
+            auth.useEmulator(BuildConfig.EMULATOR_HOST, 9099)
+            functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
+        }
+        firebaseAuth = auth
+        val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
+        return FirebaseLearningStore(functions, emulatorHost).also { firebaseStore = it }
+    }
+
+    private fun firebaseApp(): FirebaseApp {
+        if (BuildConfig.USE_FIREBASE_EMULATORS) {
+            return FirebaseApp.getApps(context).firstOrNull { it.name == DEBUG_APP_NAME }
+                ?: checkNotNull(FirebaseApp.initializeApp(context, debugOptions(), DEBUG_APP_NAME)) {
+                    "Không thể khởi tạo Firebase Emulator."
+                }
+        }
+
+        val options = FirebaseOptions.fromResource(context)
+            ?: error("Chưa cấu hình Firebase cho ứng dụng này.")
+        check(
+            BuildConfig.FIREBASE_PROJECT_ID != "SET_FIREBASE_PROJECT_ID" &&
+                !BuildConfig.FIREBASE_PROJECT_ID.startsWith("demo-") &&
+                options.projectId == BuildConfig.FIREBASE_PROJECT_ID,
+        ) { "Cấu hình project Firebase của bản phát hành chưa hợp lệ." }
+
+        val existing = FirebaseApp.getApps(context).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+        if (existing != null) {
+            check(existing.options.projectId == BuildConfig.FIREBASE_PROJECT_ID) {
+                "Firebase đã được khởi tạo với project không đúng cho bản phát hành."
+            }
+            return existing
+        }
+        return checkNotNull(FirebaseApp.initializeApp(context, options)) {
+            "Không thể khởi tạo Firebase cho ứng dụng này."
+        }
+    }
+
+    private fun debugOptions(): FirebaseOptions = FirebaseOptions.Builder()
+        .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+        .setApplicationId("1:1234567890:android:321abc456def7890")
+        .setApiKey("AIza" + "0".repeat(35))
+        .build()
+
+    fun auth(): FirebaseAuth {
+        firebase()
+        return checkNotNull(firebaseAuth)
+    }
+
+    companion object {
+        private const val DEBUG_APP_NAME = "fallen_emulator"
+        @Volatile private var instance: LearningGraph? = null
+        fun get(context: Context): LearningGraph = instance ?: synchronized(this) {
+            instance ?: LearningGraph(context.applicationContext).also { instance = it }
+        }
+    }
+}

@@ -37,6 +37,33 @@ function Test-TcpPortOpen {
   }
 }
 
+function Test-FirebaseLearnerSignIn {
+  param(
+    [string]$Email,
+    [string]$Password
+  )
+
+  $uri = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key'
+  $body = @{
+    email = $Email
+    password = $Password
+    returnSecureToken = $true
+  } | ConvertTo-Json -Compress
+
+  try {
+    $result = Invoke-RestMethod -Method Post -Uri $uri -ContentType 'application/json' -Body $body -TimeoutSec 10
+  }
+  catch {
+    $details = $_.ErrorDetails.Message
+    if (-not $details) { $details = $_.Exception.Message }
+    throw "Learner sign-in verification failed for '$Email' against the Auth emulator: $details. Check SEED_LEARNER_EMAIL and SEED_PASSWORD, then rerun the seed."
+  }
+
+  if (-not $result.localId) {
+    throw "Learner sign-in verification returned no user ID for '$Email'. The Auth emulator is not ready for app sign-in."
+  }
+}
+
 function ConvertTo-QuotedProcessArgument {
   param([string]$Value)
 
@@ -85,6 +112,7 @@ $workspaceRoot = Split-Path -Parent $mobileRoot
 $backendRoot = Join-Path $workspaceRoot 'fallEN'
 $firebaseCli = Join-Path $backendRoot 'node_modules\firebase-tools\lib\bin\firebase.js'
 $seedCli = Join-Path $backendRoot 'node_modules\tsx\dist\cli.mjs'
+$seedScript = Join-Path $backendRoot 'tools\seed.ts'
 $emulatorLogRoot = Join-Path $backendRoot '.local'
 $emulatorStdout = Join-Path $emulatorLogRoot 'mobile-emulators.stdout.log'
 $emulatorStderr = Join-Path $emulatorLogRoot 'mobile-emulators.stderr.log'
@@ -105,7 +133,8 @@ try {
     throw "Could not find sibling fallEN repository: $backendRoot"
   }
   if (-not (Test-Path -LiteralPath $firebaseCli -PathType Leaf) -or
-      -not (Test-Path -LiteralPath $seedCli -PathType Leaf)) {
+      -not (Test-Path -LiteralPath $seedCli -PathType Leaf) -or
+      -not (Test-Path -LiteralPath $seedScript -PathType Leaf)) {
     throw "fallEN dependencies are missing. Run 'npm ci' in $backendRoot first."
   }
   if (-not (Test-Path -LiteralPath $gradleWrapper -PathType Leaf)) {
@@ -206,8 +235,13 @@ try {
   Write-Host 'Seeding the demo-fallen Auth and Firestore emulators...' -ForegroundColor Cyan
   Push-Location -LiteralPath $backendRoot
   try {
-    & $nodeCommand.Source $seedCli
+    & $nodeCommand.Source $seedCli $seedScript
     if ($LASTEXITCODE -ne 0) { throw 'The demo-fallen emulator seed failed.' }
+
+    $learnerEmail = if ($env:SEED_LEARNER_EMAIL) { $env:SEED_LEARNER_EMAIL } else { 'learner@fallen.local' }
+    $seedPassword = if ($env:SEED_PASSWORD) { $env:SEED_PASSWORD } else { 'Local-demo-2026!' }
+    Write-Host "Verifying learner sign-in for $learnerEmail against the Auth emulator..." -ForegroundColor Cyan
+    Test-FirebaseLearnerSignIn -Email $learnerEmail -Password $seedPassword
   }
   finally {
     Pop-Location

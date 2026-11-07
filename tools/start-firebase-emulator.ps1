@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
   [string]$Serial,
-  [int]$StartupTimeoutSeconds = 180
+  [int]$StartupTimeoutSeconds = 180,
+  [switch]$IncludeLocalDictionary
 )
 
 $ErrorActionPreference = 'Stop'
@@ -249,7 +250,11 @@ try {
 
   Write-Host 'Building and installing the Android debug app with 127.0.0.1 emulator routing...' -ForegroundColor Cyan
   $env:ANDROID_SERIAL = $targetSerial
-  & $gradleWrapper ':app:assembleDebug' '-PfirebaseEmulatorHost=127.0.0.1'
+  $gradleArguments = @(':app:assembleDebug', '-PfirebaseEmulatorHost=127.0.0.1')
+  if ($IncludeLocalDictionary) {
+    $gradleArguments += '-PincludeLocalDictionary=true'
+  }
+  & $gradleWrapper @gradleArguments
   if ($LASTEXITCODE -ne 0) { throw 'Android debug build failed.' }
   if (-not (Test-Path -LiteralPath $debugApk -PathType Leaf)) {
     throw "Gradle completed but the debug APK was not found at $debugApk"

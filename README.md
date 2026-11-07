@@ -107,3 +107,48 @@ plugin và không thêm `org.jetbrains.kotlin.android` lần nữa.
 
 Xem [cấu trúc app](docs/architecture.md) và
 [hợp đồng tích hợp backend](docs/backend-integration.md).
+
+## Gói từ điển local (tùy chọn)
+
+Ứng dụng Android không đóng gói database KALA theo mặc định. Đặt file nguồn
+`dictionary-full.sqlite` trong thư mục `kala-dictionary` cạnh `fallen-mobile`
+(cấu trúc thư mục anh em), rồi tại thư mục `fallen-mobile` chuẩn bị asset:
+
+```powershell
+python .\tools\prepare-local-dictionary.py
+```
+
+Để build và cài app lên thiết bị/emulator đang kết nối mà không cần Firebase
+Emulator, dùng:
+
+```powershell
+.\gradlew.bat :app:installDebug -PincludeLocalDictionary=true
+```
+
+Nếu asset đã được chuẩn bị trước đó, có thể bỏ qua lệnh Python. Mở app và chọn
+chế độ **Dữ liệu mẫu** để tìm kiếm và mở mục từ local. Mục từ local hiện chưa
+lưu được vào kho từ, chưa thể học/ôn và chưa ghi vào lịch sử.
+
+Để dùng script emulator đã cấu hình sẵn, thêm switch này để không bỏ sót asset
+khi script build và cài app:
+
+```powershell
+.\tools\start-firebase-emulator.ps1 -IncludeLocalDictionary
+```
+
+Script truyền `-PincludeLocalDictionary=true` cho Gradle. Build APK thủ công
+mà không cài dùng `.\gradlew.bat :app:assembleDebug -PincludeLocalDictionary=true`.
+
+Script kiểm tra schema và integrity của SQLite rồi chép nguyên trạng sang
+`app/src/localDictionary/assets/dictionary/kala-9.5.2.sqlite`, đường dẫn đã
+được Git ignore. Script không sửa database nguồn. Asset này khoảng 223 MiB
+trước khi đóng APK. Chỉ build có `-PincludeLocalDictionary=true` mới thêm dữ
+liệu vào gói ứng dụng; bỏ property này ở build thông thường. Reader mở bản
+được đóng gói ở chế độ chỉ đọc và hỗ trợ tra chính xác hoặc theo tiền tố ở cả
+hai chiều Anh→Việt và Việt→Anh. Chiều Việt→Anh cũng tra được bằng khóa không
+dấu có sẵn trong `va.word_ko_dau`.
+
+**Cảnh báo quyền phân phối:** ghi chú chuyển đổi hiện có nhận diện nguồn là
+asset APK KALA 9.5.2 và đánh dấu license chưa xác minh. Chỉ dùng bản build
+local để đánh giá. Không phân phối database hoặc APK có chứa database này cho
+đến khi xác nhận được quyền tái phân phối và yêu cầu ghi nguồn.

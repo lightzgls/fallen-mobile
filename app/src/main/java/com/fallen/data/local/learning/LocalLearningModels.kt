@@ -1,0 +1,54 @@
+package com.fallen.data.local.learning
+
+import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.LocalDictionaryEntry
+
+internal data class Membership(
+    var active: Boolean,
+    var version: Int,
+    var origin: String,
+)
+
+internal data class ReviewPlan(
+    var level: Int,
+    var due: String,
+    var version: Int,
+    var cycle: String,
+)
+
+internal data class SessionItem(
+    val word: Word,
+    val plan: ReviewPlan? = null,
+    val membershipVersion: Int = 0,
+    var rated: Boolean = false,
+)
+
+internal data class LocalSession(
+    val id: String,
+    val srs: Boolean,
+    val source: StudySource,
+    val items: MutableList<SessionItem>,
+    var index: Int = 0,
+    var remembered: Int = 0,
+    var forgotten: Int = 0,
+    var ended: Boolean = false,
+    val forgottenIds: MutableList<String> = mutableListOf(),
+)
+
+internal data class CommandReceipt(val kind: String, val payload: String, val result: String)
+
+internal class LocalLearningState {
+    val words = linkedMapOf<String, Word>()
+    val originals = linkedMapOf<String, LocalDictionaryEntry>()
+    val memberships = linkedMapOf<String, Membership>()
+    val plans = linkedMapOf<String, ReviewPlan>()
+    val sessions = linkedMapOf<String, LocalSession>()
+    val memories = linkedMapOf<String, Int>()
+    val places = linkedMapOf<String, String?>()
+    val placeVersions = linkedMapOf<String, Int>()
+    val receipts = linkedMapOf<String, CommandReceipt>()
+    var serial = 0L
+
+    fun nextId(prefix: String): String = "$prefix:${++serial}"
+}

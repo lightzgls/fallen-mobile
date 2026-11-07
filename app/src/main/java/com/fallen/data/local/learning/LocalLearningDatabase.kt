@@ -1,0 +1,136 @@
+package com.fallen.data.local.learning
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Owner-scoped records; touched entities and command receipts commit together. */
+internal class LocalLearningDatabase(context: Context) {
+    private val helper = Helper(context.applicationContext)
+
+    suspend fun <T> transaction(
+        owner: String,
+        persist: Boolean = true,
+        action: (LocalLearningState) -> T,
+    ): T = withContext(Dispatchers.IO) {
+        synchronized(gate) {
+            val db = helper.writableDatabase
+            db.beginTransaction()
+            try {
+                val before = linkedMapOf<Pair<String, String>, String>()
+                db.rawQuery(
+                    "SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?",
+                    arrayOf(owner),
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        before[cursor.getString(0) to cursor.getString(1)] = cursor.getString(2)
+                    }
+                }
+                val state = LocalLearningCodec.decode(assemble(before))
+                val result = action(state)
+                if (persist) {
+                    val after = flatten(LocalLearningCodec.encode(state))
+                    before.keys.filterNot(after::containsKey).forEach { (collection, key) ->
+                        db.delete(
+                            "learning_item",
+                            "owner = ? AND collection = ? AND item_key = ?",
+                            arrayOf(owner, collection, key),
+                        )
+                    }
+                    after.forEach { (address, json) ->
+                        if (before[address] != json) {
+                            val values = ContentValues().apply {
+                                put("owner", owner)
+                                put("collection", address.first)
+                                put("item_key", address.second)
+                                put("item_json", json)
+                            }
+                            db.replaceOrThrow("learning_item", null, values)
+                        }
+                    }
+                }
+                db.setTransactionSuccessful()
+                result
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
+    private fun assemble(items: Map<Pair<String, String>, String>): String {
+        val root = JSONObject()
+        items.forEach { (address, json) ->
+            if (address.first == "meta") {
+                root.put(address.second, JSONObject(json).get("value"))
+            } else if (address.first != "sessionItems") {
+                val collection = root.optJSONObject(address.first) ?: JSONObject().also {
+                    root.put(address.first, it)
+                }
+                collection.put(address.second, JSONObject(json).get("value"))
+            }
+        }
+        val sessions = root.optJSONObject("sessions")
+        if (sessions != null) {
+            val grouped = items.filterKeys { it.first == "sessionItems" }.entries.groupBy { row ->
+                row.key.second.substringBeforeLast(':')
+            }
+            grouped.forEach { (sessionId, rows) ->
+                val session = sessions.optJSONObject(sessionId) ?: return@forEach
+                val ordered = rows.sortedBy { it.key.second.substringAfterLast(':').toInt() }
+                session.put("items", JSONArray().apply {
+                    ordered.forEach { row ->
+                        put(JSONObject(row.value).getJSONObject("value"))
+                    }
+                })
+            }
+        }
+        return root.toString()
+    }
+
+    private fun flatten(json: String): Map<Pair<String, String>, String> {
+        val root = JSONObject(json)
+        val result = linkedMapOf<Pair<String, String>, String>()
+        root.keys().forEach { collectionName ->
+            if (collectionName == "serial") {
+                result["meta" to "serial"] = JSONObject().put("value", root.getLong("serial")).toString()
+            } else {
+                val collection = root.getJSONObject(collectionName)
+                collection.keys().forEach { key ->
+                    val value = collection.get(key)
+                    if (collectionName == "sessions") {
+                        val session = value as JSONObject
+                        val sessionItems = session.getJSONArray("items")
+                        for (index in 0 until sessionItems.length()) {
+                            val item = sessionItems.getJSONObject(index)
+                            result["sessionItems" to "$key:$index"] = JSONObject().put("value", item).toString()
+                        }
+                        session.remove("items")
+                    }
+                    result[collectionName to key] = JSONObject().put("value", value).toString()
+                }
+            }
+        }
+        return result
+    }
+
+    private class Helper(context: Context) : SQLiteOpenHelper(context, "fallen-local-learning.db", null, 1) {
+        override fun onCreate(db: SQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE learning_item (" +
+                    "owner TEXT NOT NULL, collection TEXT NOT NULL, " +
+                    "item_key TEXT NOT NULL, item_json TEXT NOT NULL, " +
+                    "PRIMARY KEY (owner, collection, item_key))",
+            )
+        }
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            error("Unexpected local learning schema upgrade: $oldVersion -> $newVersion")
+        }
+    }
+
+    private companion object { val gate = Any() }
+}

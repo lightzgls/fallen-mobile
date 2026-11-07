@@ -20,10 +20,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
@@ -60,9 +65,14 @@ import com.fallen.presentation.features.learning.*
         } else {
             Text("Kết quả tra cứu", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
-            if (uiState.searching && uiState.searchItems.isEmpty()) CenterLoading()
-            if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
+            if (uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty()) CenterLoading()
+            if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (uiState.localSearchItems.isNotEmpty()) item { Text("Từ điển trên thiết bị", color = Muted, fontSize = 13.sp) }
+                items(uiState.localSearchItems, key = { it.key }) { entry ->
+                    LocalEntryRow(entry) { viewModel.openLocalEntry(entry, LearningPage.SEARCH) }
+                }
+                if (uiState.searchItems.isNotEmpty()) item { Text("Từ điển tài khoản", color = Muted, fontSize = 13.sp) }
                 items(uiState.searchItems, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
                 if (uiState.searchCursor != null) item { OutlineButton(if (uiState.searching) "Đang tải..." else "Xem thêm", onClick = viewModel::moreSearch) }
             }
@@ -71,7 +81,21 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
+@Composable private fun LocalEntryRow(entry: LocalDictionaryEntry, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(White, Radius).clickable(onClick = onClick).testTag("local_${entry.key}").padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(entry.headword, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(entry.shortMeaning, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Asset("77600.svg", Modifier.size(20.dp), "Mở")
+    }
+}
+
 @Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+    uiState.localEntry?.let { entry ->
+        LocalDetailScreen(entry, viewModel)
+        return
+    }
     val word = uiState.word ?: return
     Header("Chi tiết mục từ", viewModel::back)
     if (uiState.wordUnavailable) {
@@ -111,6 +135,60 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
+@Composable private fun ColumnScope.LocalDetailScreen(entry: LocalDictionaryEntry, viewModel: LearningViewModel) {
+    Header("Chi tiết mục từ", viewModel::back)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(entry.headword, color = Ink, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+        if (entry.phonetic.isNotBlank()) Text(entry.phonetic, color = Muted, fontSize = 14.sp)
+        Text(if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh → Việt · Trên thiết bị" else "Việt → Anh · Trên thiết bị", color = Muted, fontSize = 12.sp)
+    }
+    if (entry.entryHtml.isNotBlank()) {
+        val html = remember(entry.entryHtml) {
+            """<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+                body{font-family:sans-serif;color:#20252b;font-size:16px;line-height:1.5;padding:0 16px 24px;margin:0}
+                .w{font-size:1.35em;font-weight:600}.ub{font-weight:600;margin:16px 0 8px}
+                .m{font-weight:600;margin:10px 0 2px}.e{font-style:italic;margin:6px 0 0}
+                .em{color:#58626d;margin:0 0 8px}.p10{padding:0 8px}
+                section{border-top:1px solid #e0e3e7;padding-top:12px;margin-top:12px}
+                a{color:inherit;text-decoration:none}img{display:none}
+            </style></head><body>${entry.entryHtml}</body></html>"""
+        }
+        AndroidView(
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = false
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.domStorageEnabled = false
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.allowFileAccessFromFileURLs = false
+                    settings.allowUniversalAccessFromFileURLs = false
+                    settings.blockNetworkLoads = true
+                    settings.loadsImagesAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+                    }
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                }
+            },
+            update = { webView ->
+                if (webView.tag != html) {
+                    webView.tag = html
+                    webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                }
+            },
+            onRelease = { webView ->
+                webView.stopLoading()
+                webView.destroy()
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+    } else {
+        Text(entry.entryText.ifBlank { entry.shortMeaning }, Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), color = Ink, fontSize = 16.sp, lineHeight = 24.sp)
+    }
+}
+
 @Composable internal fun Pronunciation(word: Word, viewModel: LearningViewModel, british: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.weight(1f).height(48.dp).clip(Radius).background(Tint), verticalAlignment = Alignment.CenterVertically) {
@@ -138,6 +216,7 @@ import com.fallen.presentation.features.learning.*
                     Text("×", Modifier.clickable(onClick = onClose).padding(8.dp), color = Primary, fontSize = 22.sp)
                 }
                 SearchInput(uiState.query, viewModel::setQuery)
+                val localEntry = uiState.localEntry
                 val word = uiState.word
                 if (uiState.wordUnavailable) EmptyState("Mục từ không còn khả dụng", "Hãy thử tra cứu một từ khác.")
                 else if (word != null) {
@@ -151,6 +230,11 @@ import com.fallen.presentation.features.learning.*
                         word.meanings.forEachIndexed { i, meaning -> Text("${(i + 1).toString().padStart(2, '0')} · ${partOfSpeechLabel(meaning.partOfSpeech)} — ${meaning.text}", color = Ink, fontSize = 14.sp, lineHeight = 21.sp) }
                         uiState.searchItems.filter { it.id != word.id }.forEach { other -> WordRow(other, other.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(other) }) }
                     }
+                } else if (localEntry != null) {
+                    Text(localEntry.headword, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                    if (localEntry.phonetic.isNotBlank()) Text(localEntry.phonetic, color = Muted, fontSize = 13.sp)
+                    Text("Từ điển trên thiết bị", color = Muted, fontSize = 12.sp)
+                    Text(localEntry.entryText.ifBlank { localEntry.shortMeaning }, Modifier.weight(1f).verticalScroll(rememberScrollState()), color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
                 } else if (uiState.error != null) ErrorText(uiState.error) { viewModel.setQuery(uiState.query) }
                 else if (uiState.searching || uiState.searchItems.isNotEmpty()) CenterLoading()
                 else if (uiState.query.isBlank()) EmptyState("Tra nhanh", "Nhập từ để xem nghĩa và phát âm.")

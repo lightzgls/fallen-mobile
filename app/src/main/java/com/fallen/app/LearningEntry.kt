@@ -85,7 +85,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     val featureOwner = remember(mode, owner) { hostState.scope("$mode:$owner") }
     key(mode, owner) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
-            LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true })
+            LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true }, graph.localDictionary)
         }
     }
     if (authDialog && auth != null) {

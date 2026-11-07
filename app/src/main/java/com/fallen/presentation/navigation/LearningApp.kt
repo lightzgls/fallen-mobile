@@ -44,10 +44,11 @@ fun LearningApp(
     quick: Boolean = false,
     onClose: () -> Unit = {},
     onSignIn: () -> Unit = {},
+    localDictionary: LocalDictionaryReader? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
-        factory = remember(store, history, speech, owner, initialQuery, quick) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick) },
+        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary) },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle

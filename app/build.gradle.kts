@@ -43,6 +43,14 @@ android {
         compose = true
         buildConfig = true
     }
+
+    if (providers.gradleProperty("includeLocalDictionary").orNull == "true") {
+        val localDictionaryAssets = layout.projectDirectory.dir("src/localDictionary/assets")
+        require(localDictionaryAssets.file("dictionary/kala-9.5.2.sqlite").asFile.isFile) {
+            "Local dictionary requested, but its asset is missing. Run tools/prepare-local-dictionary.py first."
+        }
+        sourceSets.getByName("main").assets.srcDir(localDictionaryAssets)
+    }
 }
 
 // AGP 9.2 supplies built-in Kotlin; do not apply kotlin-android as well.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -22,8 +23,12 @@ import com.fallen.presentation.features.learning.*
 @Composable internal fun ColumnScope.DueScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     Header("Ôn từ đến hạn", viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (uiState.localAvailable) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Tài khoản", Modifier.clickable { viewModel.selectSpace(false) }.testTag("due_cloud_tab"), color = if (uiState.localSpace) Muted else Primary)
+            Text("Trên thiết bị", Modifier.clickable { viewModel.selectSpace(true) }.testTag("due_local_tab"), color = if (uiState.localSpace) Primary else Muted)
+        }
         Text(if (uiState.due == null) "Từ đến hạn" else "${uiState.due.items.size} từ đến hạn", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text("Xem lại những từ cần ôn hôm nay.", color = Muted, fontSize = 14.sp)
+        Text(if (uiState.localSpace) "Lịch ôn chỉ lưu trên thiết bị này." else "Xem lại những từ cần ôn hôm nay.", color = Muted, fontSize = 14.sp)
         uiState.due?.items?.forEach { due -> WordRow(due.word, "Cấp độ ${due.level} · Đến hạn ${due.dueDate}", onClick = { viewModel.openWord(due.word, LearningPage.DUE) }) }
         if (uiState.due?.items?.isEmpty() == true && uiState.error == null) EmptyState("Đã ôn hết", "Chưa có từ nào đến hạn hôm nay.")
         if (uiState.busy) CenterLoading()

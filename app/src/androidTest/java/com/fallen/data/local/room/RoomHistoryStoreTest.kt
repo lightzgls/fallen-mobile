@@ -8,9 +8,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.Meaning
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class RoomHistoryStoreTest {
+    @Test
+    fun localSnapshotSurvivesReopenAndRemainsOwnerScoped() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val owner = "local-history-${UUID.randomUUID()}"
+        val otherOwner = "account-history-${UUID.randomUUID()}"
+        val first = RoomHistoryStore(context)
+        val snapshot = Word(
+            id = "local:ENGLISH_VIETNAMESE:run", version = 1, spelling = "run", phonetic = "/rʌn/",
+            meanings = listOf(Meaning("local:run:meaning", "verb", "chạy", "I run", "Tôi chạy")),
+            releaseId = null, speechText = "run",
+        )
+        val other = snapshot.copy(spelling = "different owner")
+        try {
+            first.record(owner, snapshot)
+            first.record(owner, snapshot)
+            first.record(otherOwner, other)
+
+            val reopened = RoomHistoryStore(context)
+            assertEquals(listOf(snapshot), reopened.list(owner))
+            assertEquals(listOf(other), reopened.list(otherOwner))
+            reopened.clear(owner)
+            assertTrue(first.list(owner).isEmpty())
+            assertEquals(listOf(other), first.list(otherOwner))
+        } finally {
+            first.clear(owner)
+            first.clear(otherOwner)
+        }
+    }
+
     @Test
     fun historyIsIsolatedAndKeepsOnlyThirtyCanonicalWords() = runBlocking {
         val store = RoomHistoryStore(ApplicationProvider.getApplicationContext())

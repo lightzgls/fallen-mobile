@@ -49,13 +49,15 @@ allowing that account to see its history after signing in again.
 ## Behavior and contracts
 
 - A successful `getWord` detail response is recorded in Room. Search summaries
-  and failed lookups do not enter history. History is unique by canonical word
-  ID and capped at the latest 30 words per owner.
+  and failed lookups do not enter history. Successful local detail lookups are
+  recorded as device snapshots with namespaced IDs. History is capped at the
+  latest 30 distinct words per owner.
 - Quick lookup accepts selected or shared text through `ACTION_PROCESS_TEXT`
   and `ACTION_SEND`; it needs no overlay permission.
 - Save, remove, start, rate, and end operations keep their command/event ID and
   exact request when retrying. The backend receipt is checked after uncertain
-  outcomes. Membership, study progress, and SRS state always come from Firebase.
+  outcomes. Account vocabulary and study state come from Firebase; the device
+  vocabulary tab uses its own transactional SQLite store and persisted receipts.
 - A study pins the deck revision and word versions. A backend conflict requires
   a fresh choice or reload; the app does not apply an old rating to new state.
 - Flashcards reveal before rating. A “not remembered” result may save the word
@@ -68,3 +70,22 @@ allowing that account to see its history after signing in again.
 Backend request and response contracts live in the separate repo at
 `fallEN/functions/src/contracts/`; the mobile callable adapter is
 `data/remote/callable/LearningCallable.kt`.
+
+## Device vocabulary and motion
+
+Local dictionary entries can be saved without signing in. The saved entry
+includes its original formatted content and a plain-text snapshot for study.
+Opening a saved entry or history row remains possible when the dictionary pack
+is absent. Device vocabulary uses the same owner scope as history. Its IDs and
+session IDs are routed only to `LocalLearningStore`.
+
+Use the device vocabulary tab for flashcards or due review. A new membership
+starts at level 1, due tomorrow. Review intervals are 1, 3, 7, 14 and 30 calendar
+days in the Vietnam timezone. Remembering increases the level; forgetting lowers
+it, bounded to 1 through 5. Removing a word cancels its current review cycle.
+Re-adding it creates a new cycle, invalidating stale session ratings.
+
+Cards flip around the vertical axis using Y rotation. After
+revealing the back, drag left for not remembered or right for remembered.
+Short or cancelled drags return to centre. The rating buttons remain available
+as an alternative to gestures. Only a persisted rating advances the session.

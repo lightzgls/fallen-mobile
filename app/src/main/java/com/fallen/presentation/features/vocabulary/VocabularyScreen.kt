@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,10 +25,14 @@ import com.fallen.presentation.features.learning.*
 @Composable internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     Header("Kho từ của bạn")
     Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
+        if (uiState.localAvailable) Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlineButton("Tài khoản", Modifier.weight(1f).testTag("saved_cloud_tab"), onClick = { viewModel.selectSpace(false) })
+            OutlineButton("Trên thiết bị", Modifier.weight(1f).testTag("saved_local_tab"), onClick = { viewModel.selectSpace(true) })
+        }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(uiState.savedCount?.let { "$it từ đã lưu" } ?: "Kho từ của bạn", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                Text("Ôn lại để nhớ lâu hơn", color = Muted, fontSize = 14.sp)
+                Text(if (uiState.localSpace) "Chỉ lưu trên thiết bị này" else "Ôn lại để nhớ lâu hơn", color = Muted, fontSize = 14.sp)
             }
             Text("Tra cứu thêm", Modifier.clickable { viewModel.navigate(LearningPage.SEARCH) }, color = Primary, fontSize = 14.sp)
         }

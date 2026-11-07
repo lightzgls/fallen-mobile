@@ -11,6 +11,8 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.fallen.domain.store.LearningStore
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.domain.port.LocalLearningStore
 import com.fallen.data.local.room.RoomHistoryStore
 import com.fallen.data.local.dictionary.SQLiteLocalDictionaryReader
 import com.fallen.domain.port.DictionaryDirection
@@ -34,6 +36,9 @@ class LearningGraph(private val context: Context) {
         }
     }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
+    private val localStores = mutableMapOf<String, LocalLearningStore>()
+    @Synchronized fun localLearning(owner: String): LocalLearningStore =
+        localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
     private var firebaseStore: LearningStore? = null
     private var firebaseAuth: FirebaseAuth? = null
 

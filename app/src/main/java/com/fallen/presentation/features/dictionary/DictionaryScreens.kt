@@ -93,7 +93,7 @@ import com.fallen.presentation.features.learning.*
 
 @Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     uiState.localEntry?.let { entry ->
-        LocalDetailScreen(entry, viewModel)
+        LocalDetailScreen(entry, uiState, viewModel)
         return
     }
     val word = uiState.word ?: return
@@ -135,12 +135,17 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
-@Composable private fun ColumnScope.LocalDetailScreen(entry: LocalDictionaryEntry, viewModel: LearningViewModel) {
+@Composable private fun ColumnScope.LocalDetailScreen(entry: LocalDictionaryEntry, uiState: LearningUiState, viewModel: LearningViewModel) {
     Header("Chi tiết mục từ", viewModel::back)
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(entry.headword, color = Ink, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(entry.headword, Modifier.weight(1f), color = Ink, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+            OutlineButton(if (uiState.word?.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_local_word"), onClick = { viewModel.saveLocalEntry(entry) })
+        }
         if (entry.phonetic.isNotBlank()) Text(entry.phonetic, color = Muted, fontSize = 14.sp)
         Text(if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh → Việt · Trên thiết bị" else "Việt → Anh · Trên thiết bị", color = Muted, fontSize = 12.sp)
+        uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
+        uiState.error?.let { Text(it, color = Color(0xFFAE3542), fontSize = 13.sp) }
     }
     if (entry.entryHtml.isNotBlank()) {
         val html = remember(entry.entryHtml) {
@@ -219,7 +224,7 @@ import com.fallen.presentation.features.learning.*
                 val localEntry = uiState.localEntry
                 val word = uiState.word
                 if (uiState.wordUnavailable) EmptyState("Mục từ không còn khả dụng", "Hãy thử tra cứu một từ khác.")
-                else if (word != null) {
+                else if (word != null && localEntry == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(word.spelling, Modifier.weight(1f), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         OutlineButton(if (word.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_word"), onClick = { viewModel.saveWord(word) })
@@ -231,7 +236,10 @@ import com.fallen.presentation.features.learning.*
                         uiState.searchItems.filter { it.id != word.id }.forEach { other -> WordRow(other, other.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(other) }) }
                     }
                 } else if (localEntry != null) {
-                    Text(localEntry.headword, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(localEntry.headword, Modifier.weight(1f), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        OutlineButton(if (word?.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_local_word"), onClick = { viewModel.saveLocalEntry(localEntry) })
+                    }
                     if (localEntry.phonetic.isNotBlank()) Text(localEntry.phonetic, color = Muted, fontSize = 13.sp)
                     Text("Từ điển trên thiết bị", color = Muted, fontSize = 12.sp)
                     Text(localEntry.entryText.ifBlank { localEntry.shortMeaning }, Modifier.weight(1f).verticalScroll(rememberScrollState()), color = Ink, fontSize = 14.sp, lineHeight = 21.sp)

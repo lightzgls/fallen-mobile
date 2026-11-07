@@ -126,8 +126,16 @@ Emulator, dùng:
 ```
 
 Nếu asset đã được chuẩn bị trước đó, có thể bỏ qua lệnh Python. Mở app và chọn
-chế độ **Dữ liệu mẫu** để tìm kiếm và mở mục từ local. Mục từ local hiện chưa
-lưu được vào kho từ, chưa thể học/ôn và chưa ghi vào lịch sử.
+chế độ **Dữ liệu mẫu** để tìm kiếm và mở mục từ local. Chọn **Lưu từ** trong
+chi tiết hoặc popup, rồi mở **Kho từ → Trên thiết bị** để xem, xóa, học thẻ
+và ôn SRS. Tra cứu thành công được ghi vào lịch sử của người dùng hiện tại.
+Snapshot mục từ, kho và tiến độ học được giữ trên thiết bị qua các lần mở app.
+Kho local không đồng bộ lên Firebase.
+
+Từ mới lưu được hẹn ôn vào ngày hôm sau. SRS có năm cấp với khoảng cách
+1, 3, 7, 14 và 30 ngày; **Đã nhớ** tăng một cấp, **Chưa nhớ** giảm một cấp,
+giới hạn từ cấp 1 đến 5. Sau khi lật xem nghĩa, vuốt trái để chọn **Chưa nhớ**,
+vuốt phải để chọn **Đã nhớ**, hoặc dùng hai nút đánh giá bên dưới thẻ.
 
 Để dùng script emulator đã cấu hình sẵn, thêm switch này để không bỏ sót asset
 khi script build và cài app:

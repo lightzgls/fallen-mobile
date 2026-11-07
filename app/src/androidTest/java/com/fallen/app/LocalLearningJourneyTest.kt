@@ -1,0 +1,168 @@
+package com.fallen.app
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.data.store.DemoLearningStore
+import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.domain.model.*
+import com.fallen.domain.port.*
+import com.fallen.domain.store.LearningStore
+import com.fallen.presentation.navigation.LearningApp
+import com.fallen.presentation.theme.FallenTheme
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LocalLearningJourneyTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val entry = LocalDictionaryEntry(
+        DictionaryDirection.ENGLISH_VIETNAMESE, "run", "/rʌn/", "chạy",
+        "<section><div class=\"m\">chạy</div></section>", "chạy",
+    )
+    private val dictionary = object : LocalDictionaryReader {
+        override suspend fun search(query: String, limit: Int) = if (query == "run") listOf(entry) else emptyList()
+        override suspend fun entry(direction: DictionaryDirection, headword: String) = entry.takeIf { it.direction == direction && it.headword == headword }
+    }
+    private val history = object : HistoryStore {
+        val words = linkedMapOf<String, Word>()
+        override suspend fun list(owner: String) = words.values.toList()
+        override suspend fun record(owner: String, word: Word) { words[word.id] = word }
+        override suspend fun clear(owner: String) { words.clear() }
+    }
+    private val speech = object : SpeechPlayer {
+        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
+        override fun stop() = Unit
+        override fun close() = Unit
+    }
+    private val cloudDelegate = DemoLearningStore()
+    private val cloud = object : LearningStore by cloudDelegate {
+        override suspend fun word(id: String, releaseId: String?): Word {
+            rejectLocal(id)
+            return cloudDelegate.word(id, releaseId)
+        }
+        override suspend fun connections(word: Word, type: ConnectionType): List<Connection> {
+            rejectLocal(word.id)
+            return cloudDelegate.connections(word, type)
+        }
+        override suspend fun save(word: Word, commandId: String, origin: String, studyId: String?): SavedWord {
+            rejectLocal(word.id)
+            studyId?.let(::rejectLocal)
+            return cloudDelegate.save(word, commandId, origin, studyId)
+        }
+        override suspend fun ratingContext(sessionId: String, wordId: String): RatingContext {
+            rejectLocal(sessionId); rejectLocal(wordId)
+            return cloudDelegate.ratingContext(sessionId, wordId)
+        }
+        override suspend fun rate(request: RatingRequest): RatingReceipt {
+            rejectLocal(request.sessionId); rejectLocal(request.wordId)
+            return cloudDelegate.rate(request)
+        }
+        override suspend fun end(sessionId: String, commandId: String): StudyResult {
+            rejectLocal(sessionId)
+            return cloudDelegate.end(sessionId, commandId)
+        }
+    }
+
+    private fun rejectLocal(id: String) {
+        check(!id.startsWith("local:") && !id.startsWith("local-session:")) { "Device ID reached account store: $id" }
+    }
+    private fun awaitTag(tag: String) = compose.waitUntil(15_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun awaitEnabled(tag: String) = compose.waitUntil(15_000) {
+        try { compose.onNodeWithTag(tag).assertIsEnabled(); true } catch (_: AssertionError) { false }
+    }
+
+    @Test fun saveHistoryVocabularyFlashcardAndResultStayOnDevice() {
+        val owner = "local-ui-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
+
+        compose.onNodeWithTag("search_input").performTextInput("run")
+        awaitTag("local_ENGLISH_VIETNAMESE:run")
+        compose.onNodeWithTag("local_ENGLISH_VIETNAMESE:run").performClick()
+        awaitTag("save_local_word")
+        compose.onNodeWithTag("save_local_word").performClick()
+        compose.waitUntil(15_000) { history.words.values.any { it.id.startsWith("local:") } }
+        compose.waitUntil(15_000) { runBlocking { local.savedCount() == 1 } }
+        compose.onNodeWithText("Đã lưu run trên thiết bị").assertIsDisplayed()
+
+        compose.onNodeWithTag("nav_dictionary").performClick()
+        compose.onNodeWithTag("search_input").performTextClearance()
+        compose.onNodeWithText("run").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Anh → Việt · Trên thiết bị").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Anh → Việt · Trên thiết bị").assertIsDisplayed()
+
+        compose.onNodeWithTag("nav_vocabulary").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("4 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("saved_local_tab").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("run").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Học thẻ ghi nhớ từ kho từ").performClick()
+        awaitTag("study_card")
+        compose.onNodeWithTag("rate_remembered").assertIsNotEnabled()
+        compose.onNodeWithTag("flip_card").performClick()
+        awaitEnabled("rate_remembered")
+        compose.onNodeWithTag("rate_remembered").performClick()
+        awaitTag("results_done")
+        compose.onNodeWithText("1 Đã nhớ · 0 Chưa nhớ").assertIsDisplayed()
+        assertTrue(history.words.keys.all { it.startsWith("local:") })
+    }
+
+    @Test fun localDueReviewPersistsRescheduledDate() {
+        val owner = "local-due-ui-${UUID.randomUUID()}"
+        var day = LocalDate.of(2030, 1, 1)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val local = SQLiteLocalLearningStore(context, owner) { day }
+        runBlocking {
+            val word = local.importEntry(entry)
+            local.save(word, UUID.randomUUID().toString())
+        }
+        day = day.plusDays(1)
+        assertTrue(runBlocking { local.due().items.size == 1 })
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
+
+        compose.onNodeWithTag("nav_vocabulary").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("4 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("saved_local_tab").performClick()
+        compose.onNodeWithText("Ôn từ đến hạn").performClick()
+        awaitTag("review_start")
+        compose.onNodeWithTag("review_start").performClick()
+        awaitTag("study_card")
+        compose.onNodeWithTag("flip_card").performClick()
+        awaitEnabled("rate_remembered")
+        compose.onNodeWithTag("rate_remembered").performClick()
+        awaitTag("results_done")
+
+        assertTrue(runBlocking { local.due().items.isEmpty() })
+        val reopened = SQLiteLocalLearningStore(context, owner) { day }
+        assertTrue(runBlocking { reopened.due().items.isEmpty() })
+    }
+
+    @Test fun quickCanonicalResultStaysVisibleWhenDeviceLookupCompletesLater() {
+        val finished = AtomicBoolean(false)
+        val slowDictionary = object : LocalDictionaryReader {
+            override suspend fun search(query: String, limit: Int): List<LocalDictionaryEntry> {
+                delay(700)
+                finished.set(true)
+                return listOf(entry.copy(headword = "book"))
+            }
+            override suspend fun entry(direction: DictionaryDirection, headword: String) = entry.copy(headword = "book")
+        }
+        val owner = "quick-ui-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, initialQuery = "book", quick = true, localDictionary = slowDictionary, localLearningStore = local) } }
+
+        compose.waitUntil(15_000) { finished.get() }
+        compose.onNodeWithTag("save_word").assertIsDisplayed()
+        compose.onNodeWithTag("save_local_word").assertDoesNotExist()
+        compose.onNodeWithText("Từ điển trên thiết bị").assertDoesNotExist()
+    }
+}

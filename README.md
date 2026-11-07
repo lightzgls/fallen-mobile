@@ -103,60 +103,22 @@ plugin và không thêm `org.jetbrains.kotlin.android` lần nữa.
   phía server, pipeline dữ liệu từ điển và admin web React.
 - Mobile tích hợp qua Firebase SDK/Callable; không import source TypeScript
   hoặc chép Functions vào Android. Nội dung từ điển được server công bố
-  qua release; database KALA và script chuyển đổi ở phía backend.
+  qua release.
 
 Xem [cấu trúc app](docs/architecture.md) và
 [hợp đồng tích hợp backend](docs/backend-integration.md).
 
-## Gói từ điển local (tùy chọn)
+## Từ điển mẫu
 
-Ứng dụng Android không đóng gói database KALA theo mặc định. Đặt file nguồn
-`dictionary-full.sqlite` trong thư mục `kala-dictionary` cạnh `fallen-mobile`
-(cấu trúc thư mục anh em), rồi tại thư mục `fallen-mobile` chuẩn bị asset:
+Android có sẵn 50 mục từ Anh–Việt tự soạn. Chế độ **Dữ liệu mẫu** dùng trực tiếp
+bộ từ này. Khi dùng Firebase, app dùng bản đã tải xuống và có sẵn bộ từ mẫu
+để tra và lưu ngay cả khi chưa kết nối lần đầu.
 
-```powershell
-python .\tools\prepare-local-dictionary.py
-```
+Nguồn mẫu nằm tại `fallEN/tools/dictionary/sample-dictionary.json`. Firebase
+Emulator nạp cùng nguồn khi chạy seed. Sau khi sửa nguồn mẫu, chạy
+`node tools/dictionary/generate-android-sample.mjs` từ thư mục `fallEN` để
+tạo lại dữ liệu Android. Thêm `--check` để kiểm tra hai bản khớp nhau.
 
-Để build và cài app lên thiết bị/emulator đang kết nối mà không cần Firebase
-Emulator, dùng:
-
-```powershell
-.\gradlew.bat :app:installDebug -PincludeLocalDictionary=true
-```
-
-Nếu asset đã được chuẩn bị trước đó, có thể bỏ qua lệnh Python. Mở app và chọn
-chế độ **Dữ liệu mẫu** để tìm kiếm và mở mục từ local. Chọn **Lưu từ** trong
-chi tiết hoặc popup, rồi mở **Kho từ → Trên thiết bị** để xem, xóa, học thẻ
-và ôn SRS. Tra cứu thành công được ghi vào lịch sử của người dùng hiện tại.
-Snapshot mục từ, kho và tiến độ học được giữ trên thiết bị qua các lần mở app.
-Kho local không đồng bộ lên Firebase.
-
-Từ mới lưu được hẹn ôn vào ngày hôm sau. SRS có năm cấp với khoảng cách
-1, 3, 7, 14 và 30 ngày; **Đã nhớ** tăng một cấp, **Chưa nhớ** giảm một cấp,
-giới hạn từ cấp 1 đến 5. Sau khi lật xem nghĩa, vuốt trái để chọn **Chưa nhớ**,
-vuốt phải để chọn **Đã nhớ**, hoặc dùng hai nút đánh giá bên dưới thẻ.
-
-Để dùng script emulator đã cấu hình sẵn, thêm switch này để không bỏ sót asset
-khi script build và cài app:
-
-```powershell
-.\tools\start-firebase-emulator.ps1 -IncludeLocalDictionary
-```
-
-Script truyền `-PincludeLocalDictionary=true` cho Gradle. Build APK thủ công
-mà không cài dùng `.\gradlew.bat :app:assembleDebug -PincludeLocalDictionary=true`.
-
-Script kiểm tra schema và integrity của SQLite rồi chép nguyên trạng sang
-`app/src/localDictionary/assets/dictionary/kala-9.5.2.sqlite`, đường dẫn đã
-được Git ignore. Script không sửa database nguồn. Asset này khoảng 223 MiB
-trước khi đóng APK. Chỉ build có `-PincludeLocalDictionary=true` mới thêm dữ
-liệu vào gói ứng dụng; bỏ property này ở build thông thường. Reader mở bản
-được đóng gói ở chế độ chỉ đọc và hỗ trợ tra chính xác hoặc theo tiền tố ở cả
-hai chiều Anh→Việt và Việt→Anh. Chiều Việt→Anh cũng tra được bằng khóa không
-dấu có sẵn trong `va.word_ko_dau`.
-
-**Cảnh báo quyền phân phối:** ghi chú chuyển đổi hiện có nhận diện nguồn là
-asset APK KALA 9.5.2 và đánh dấu license chưa xác minh. Chỉ dùng bản build
-local để đánh giá. Không phân phối database hoặc APK có chứa database này cho
-đến khi xác nhận được quyền tái phân phối và yêu cầu ghi nguồn.
+**Kho từ** mở, lưu, xóa và ôn được khi mất mạng. Khi đăng nhập và có kết nối,
+app gửi thay đổi của kho lên tài khoản và cập nhật phần từ điển đã xuất bản.
+Tiến độ ôn trong kho được lưu trên máy.

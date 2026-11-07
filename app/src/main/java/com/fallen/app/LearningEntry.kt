@@ -18,6 +18,8 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 class LearningHostState(context: android.content.Context) : ViewModel() {
     val speech = TtsSpeechPlayer(context.applicationContext)
@@ -42,6 +44,8 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     var mode by rememberSaveable { mutableStateOf(if (BuildConfig.DEBUG && !quick) "choose" else "firebase") }
     var authDialog by rememberSaveable { mutableStateOf(false) }
     var authRevision by remember { mutableIntStateOf(0) }
+    var guestClaimRevision by remember { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
     val hostState: LearningHostState = viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningHostState(context.applicationContext) as T
@@ -82,10 +86,11 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         onDispose { auth?.removeAuthStateListener(listener) }
     }
     val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
-    val featureOwner = remember(mode, owner) { hostState.scope("$mode:$owner") }
-    key(mode, owner) {
+    val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
+    key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
-            LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true }, graph.localDictionary, graph.localLearning(owner))
+            LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true },
+                localLearningStore = graph.localLearning(owner), offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null)
         }
     }
     if (authDialog && auth != null) {
@@ -96,7 +101,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         var error by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { if (!busy) authDialog = false },
-            title = { Text("Đăng nhập để lưu và học") },
+            title = { Text("Đăng nhập") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true)
@@ -110,9 +115,20 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
                     busy = true
                     error = null
                     auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { result ->
-                        busy = false
-                        if (result.isSuccessful) { password = ""; authDialog = false }
-                        else error = "Chưa đăng nhập được. Kiểm tra tài khoản và kết nối rồi thử lại."
+                        val uid = if (result.isSuccessful) result.result.user?.uid else null
+                        if (uid == null) {
+                            busy = false
+                            error = "Chưa đăng nhập được. Kiểm tra tài khoản và kết nối rồi thử lại."
+                        } else coroutineScope.launch {
+                            try {
+                                graph.localLearning(uid).adoptGuestVocabulary()
+                                guestClaimRevision++
+                                password = ""
+                                authDialog = false
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { error = "Chưa thể mở kho từ. Vui lòng thử lại." }
+                            finally { busy = false }
+                        }
                     }
                 }) { Text("Đăng nhập") }
             },

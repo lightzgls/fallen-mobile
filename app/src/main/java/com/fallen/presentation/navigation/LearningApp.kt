@@ -22,10 +22,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
+import com.fallen.data.store.OfflineLearningSync
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
@@ -33,6 +35,9 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun LearningApp(
@@ -46,13 +51,34 @@ fun LearningApp(
     onSignIn: () -> Unit = {},
     localDictionary: LocalDictionaryReader? = null,
     localLearningStore: LocalLearningStore? = null,
+    offlineSync: OfflineLearningSync? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
-        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore) },
+        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, offlineSync, viewModel) {
+        if (offlineSync == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch {
+                while (true) {
+                    viewModel.syncVocabulary()
+                    delay(30_000)
+                }
+            }
+            launch {
+                while (true) {
+                    try {
+                        if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { /* Keep serving the last complete release. */ }
+                    delay(60_000)
+                }
+            }
+        }
+    }
     DisposableEffect(lifecycle, viewModel) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) viewModel.stopSpeech() }
         lifecycle.addObserver(observer)
@@ -64,9 +90,10 @@ fun LearningApp(
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
-            if (store.isDemo && uiState.page != LearningPage.STUDY) DemoBanner()
+            val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
+            if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
-                LearningPage.TODAY -> TodayScreen(viewModel)
+                LearningPage.TODAY -> TodayScreen(viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null })
                 LearningPage.DECKS -> DecksScreen(uiState, viewModel)
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
@@ -83,7 +110,7 @@ fun LearningApp(
     if (uiState.authRequired) AlertDialog(
         onDismissRequest = viewModel::dismissAuth,
         title = { Text("Cần đăng nhập", color = Ink) },
-        text = { Text("Đăng nhập để lưu từ và đồng bộ tiến độ học. Sau khi quay lại, chọn Lưu từ lần nữa.") },
+        text = { Text("Đăng nhập để tiếp tục.") },
         confirmButton = { TextButton(onClick = { viewModel.dismissAuth(); onSignIn() }) { Text("Đăng nhập") } },
         dismissButton = { TextButton(onClick = viewModel::dismissAuth) { Text("Để sau") } },
     )
@@ -117,7 +144,7 @@ fun LearningApp(
     }
 }
 
-@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel) {
+@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel, onSignIn: (() -> Unit)?) {
     Header("Hôm nay")
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -125,6 +152,7 @@ fun LearningApp(
         ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
         OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
         OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
+        onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
     }
 }
 

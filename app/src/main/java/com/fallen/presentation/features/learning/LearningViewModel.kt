@@ -14,6 +14,7 @@ import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
+import com.fallen.data.store.OfflineLearningSync
 import java.util.UUID
 
 enum class LearningPage { TODAY, DECKS, DECK, SEARCH, DETAIL, SAVED, DUE, STUDY, RESULT }
@@ -43,8 +44,6 @@ data class LearningUiState(
     val savedCount: Int? = null,
     val savedWordIds: Set<String> = emptySet(),
     val savedLoaded: Boolean = false,
-    val localSpace: Boolean = false,
-    val localAvailable: Boolean = false,
     val decksLoaded: Boolean = false,
     val due: DuePage? = null,
     val session: StudySession? = null,
@@ -79,8 +78,9 @@ class LearningViewModel(
     private val quick: Boolean,
     private val localDictionary: LocalDictionaryReader? = null,
     private val localLearningStore: LocalLearningStore? = null,
+    private val offlineSync: OfflineLearningSync? = null,
 ) : ViewModel() {
-    private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty(), localAvailable = localLearningStore != null))
+    private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty()))
     val state = mutable.asStateFlow()
     private var searchJob: Job? = null
     private var searchGeneration = 0
@@ -91,26 +91,50 @@ class LearningViewModel(
     private val operationIds = mutableMapOf<String, String>()
     private val saveCommands = mutableMapOf<String, SaveCommand>()
     private var detailGeneration = 0
-    private var spaceGeneration = 0
+    private var savedGeneration = 0
     private var localMembershipGeneration = 0
+    private var vocabularyJob: Job? = null
     private val detailBackStack = mutableListOf<Word>()
-    private fun activeStore(): LearningStore = if (state.value.localSpace) localLearningStore ?: store else store
+    private fun activeStore(): LearningStore = localLearningStore ?: store
     private fun wordStore(id: String): LearningStore = if (id.startsWith("local:")) localLearningStore ?: error("Local learning unavailable") else store
     private fun sessionStore(id: String): LearningStore = if (id.startsWith("local-session:")) localLearningStore ?: error("Local learning unavailable") else store
+    private val usesSampleVocabulary get() = owner == "demo" && store.isDemo && localLearningStore != null
 
-    fun selectSpace(local: Boolean) {
-        if (state.value.localSpace == local || state.value.busy || (local && localLearningStore == null)) return
-        ++spaceGeneration
-        mutable.update { it.copy(localSpace = local, saved = emptyList(), savedCursor = null, savedCount = null, savedLoaded = false, due = null, busy = false, error = null) }
-        when (state.value.page) {
-            LearningPage.DUE -> loadDue()
-            else -> refreshSaved()
+    fun syncVocabulary() {
+        if ((offlineSync == null && !usesSampleVocabulary) || vocabularyJob?.isActive == true) return
+        vocabularyJob = viewModelScope.launch {
+            try {
+                val changed = offlineSync?.updateVocabulary() ?: mergeSampleVocabulary()
+                if (changed) {
+                    refreshLocalMembership()
+                    if (state.value.page == LearningPage.SAVED && !state.value.busy && state.value.savedLoaded) refreshSaved(quiet = true)
+                    if (state.value.page == LearningPage.DUE && !state.value.busy) loadDue(quiet = true)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Pending writes stay on disk for the next attempt. */ }
         }
+    }
+
+    private suspend fun mergeSampleVocabulary(): Boolean {
+        val local = localLearningStore ?: return false
+        val plans = store.due().items.associateBy { it.word.id }
+        return local.mergeVocabulary(store.saved().items.map { saved ->
+            val plan = plans[saved.wordId]?.let { RemoteReviewPlan(it.level, it.dueDate, it.planVersion, it.cycleId) }
+            RemoteMembership(saved.wordId, saved.membershipVersion, true, saved.word, plan)
+        })
+    }
+
+    fun dictionaryUpdated() {
+        val current = state.value
+        if (!quick && current.page == LearningPage.SEARCH && current.query.isNotBlank()) setQuery(current.query)
+        if (current.page == LearningPage.SAVED && !current.busy) refreshSaved(quiet = true)
+        syncVocabulary()
     }
 
     init {
         refreshHistory()
         refreshLocalMembership()
+        if (usesSampleVocabulary) syncVocabulary()
         if (!initialQuery.isNullOrBlank()) setQuery(initialQuery) else if (!quick) refreshSaved()
     }
 
@@ -125,7 +149,7 @@ class LearningViewModel(
                 ids += page.items.map { it.wordId }
                 cursor = page.cursor
             } while (cursor != null)
-            if (generation == localMembershipGeneration) mutable.update { it.copy(savedWordIds = it.savedWordIds.filterNot { id -> id.startsWith("local:") }.toSet() + ids) }
+            if (generation == localMembershipGeneration) mutable.update { it.copy(savedWordIds = ids) }
         } catch (e: Exception) { if (e is CancellationException) throw e }
     }
 
@@ -172,17 +196,37 @@ class LearningViewModel(
         searchJob = viewModelScope.launch {
             delay(300)
             var remoteFailure: Exception? = null
-            if (localDictionary != null) {
+            var remoteSucceeded = false
+            var cachedDictionaryReady = false
+            val published = offlineSync?.published
+            if (published != null || localDictionary != null) {
                 launch {
                     try {
-                        val local = localDictionary.search(query.trim())
-                        if (generation == searchGeneration) {
+                        val cached = published?.search(query.trim()).orEmpty()
+                        if (generation == searchGeneration && !remoteSucceeded && cached.isNotEmpty()) {
+                            mutable.update { it.copy(searchItems = cached, searching = false, error = null) }
+                            if (quick) {
+                                val first = cached.first()
+                                mutable.update { DictionaryFallbackPolicy.quickCanonical(it, first) }
+                                historyStore.record(owner, first)
+                                refreshHistory()
+                            }
+                        }
+                        cachedDictionaryReady = published?.hasRelease() == true
+                        if (cachedDictionaryReady) {
+                            if (generation == searchGeneration && DictionaryFallbackPolicy.useLocalResult((remoteFailure as? LearningException)?.code, true)) {
+                                mutable.update { it.copy(error = null, searching = false) }
+                            }
+                            return@launch
+                        }
+                        val local = localDictionary?.search(query.trim()).orEmpty()
+                        if (generation == searchGeneration && (!remoteSucceeded || state.value.searchItems.isEmpty())) {
                             mutable.update { it.copy(localSearchItems = local) }
                             if (DictionaryFallbackPolicy.useLocalResult((remoteFailure as? LearningException)?.code, local.isNotEmpty())) {
                                 mutable.update { it.copy(error = null, searching = false) }
                             }
                             if (quick) local.firstOrNull()?.let { summary ->
-                                val full = localDictionary.entry(summary.direction, summary.headword) ?: summary
+                                val full = localDictionary?.entry(summary.direction, summary.headword) ?: summary
                                 if (generation == searchGeneration && (state.value.word == null || state.value.word?.id?.startsWith("local:") == true)) {
                                     val snapshot = localLearningStore?.importEntry(full)
                                     if (generation == searchGeneration && (state.value.word == null || state.value.word?.id?.startsWith("local:") == true)) {
@@ -202,7 +246,11 @@ class LearningViewModel(
                 try {
                     val page = store.search(query.trim())
                     if (generation == searchGeneration) {
-                        mutable.update { it.copy(searchItems = page.items, searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
+                        remoteSucceeded = true
+                        mutable.update { it.copy(searchItems = page.items,
+                            localSearchItems = if (page.items.isEmpty()) it.localSearchItems else emptyList(),
+                            word = if (quick && page.items.isEmpty() && it.localEntry == null) null else it.word,
+                            searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
                         if (quick) page.items.firstOrNull()?.let { summary ->
                             try {
                                 val full = store.word(summary.id, summary.releaseId ?: page.releaseId)
@@ -219,7 +267,8 @@ class LearningViewModel(
                     if (e is CancellationException) throw e
                     remoteFailure = e
                     if (generation == searchGeneration) {
-                        if (DictionaryFallbackPolicy.useLocalResult((e as? LearningException)?.code, state.value.localSearchItems.isNotEmpty())) mutable.update { it.copy(searching = false) }
+                        val hasLocal = cachedDictionaryReady || state.value.localSearchItems.isNotEmpty() || state.value.searchItems.isNotEmpty()
+                        if (DictionaryFallbackPolicy.useLocalResult((e as? LearningException)?.code, hasLocal)) mutable.update { it.copy(searching = false) }
                         else fail(e, searching = true)
                     }
                 }
@@ -285,8 +334,14 @@ class LearningViewModel(
         if (from == LearningPage.DETAIL) state.value.word?.let { detailBackStack.add(it) } else detailBackStack.clear()
         mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = if (from == LearningPage.DETAIL) it.previousPage else from, word = word, localEntry = null, wordUnavailable = false, relation = ConnectionType.SYNONYM, connections = emptyList(), connectionsLoading = true, error = null) }
         viewModelScope.launch {
+            val cached = offlineSync?.published?.word(word.id) ?: localLearningStore?.let {
+                try { it.word(word.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            }
+            if (generation != detailGeneration) return@launch
+            if (cached != null && cached.version >= word.version) mutable.update { it.copy(word = cached) }
             try {
-                val full = wordStore(word.id).word(word.id, word.releaseId)
+                val release = word.releaseId.takeUnless { from == LearningPage.SAVED || from == LearningPage.DUE }
+                val full = wordStore(word.id).word(word.id, release)
                 if (generation != detailGeneration) return@launch
                 mutable.update { if (it.word?.id == word.id) it.copy(word = full) else it }
                 historyStore.record(owner, full)
@@ -295,7 +350,17 @@ class LearningViewModel(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (generation == detailGeneration) {
-                    val unavailable = (e as? LearningException)?.code in setOf("RELEASE_UNAVAILABLE", "WORD_NOT_FOUND", "NOT_FOUND")
+                    val code = (e as? LearningException)?.code
+                    val hasSnapshot = cached != null || word.meanings.isNotEmpty()
+                    val retiredSavedWord = (from == LearningPage.SAVED || from == LearningPage.DUE) &&
+                        hasSnapshot && code in setOf("WORD_NOT_FOUND", "WORD_UNAVAILABLE")
+                    if (retiredSavedWord || DictionaryFallbackPolicy.useLocalResult(code, hasSnapshot)) {
+                        mutable.update { it.copy(connectionsLoading = false) }
+                        historyStore.record(owner, state.value.word ?: word)
+                        refreshHistory()
+                        return@launch
+                    }
+                    val unavailable = code in setOf("RELEASE_UNAVAILABLE", "WORD_NOT_FOUND", "WORD_UNAVAILABLE", "NOT_FOUND")
                     mutable.update { it.copy(connectionsLoading = false, wordUnavailable = unavailable) }
                     if (unavailable) mutable.update { it.copy(error = "Mục từ không còn khả dụng. Hãy tra cứu lại.") } else fail(e)
                 }
@@ -319,7 +384,13 @@ class LearningViewModel(
             try {
                 val result = wordStore(word.id).connections(word, type)
                 if (generation == connectionGeneration && state.value.word?.id == word.id) mutable.update { it.copy(connections = result, connectionsLoading = false) }
-            } catch (e: Exception) { if (e is CancellationException) throw e; if (generation == connectionGeneration) { mutable.update { it.copy(connectionsLoading = false) }; fail(e) } }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (generation == connectionGeneration) {
+                    mutable.update { it.copy(connectionsLoading = false) }
+                    if (!DictionaryFallbackPolicy.useLocalResult((e as? LearningException)?.code, word.meanings.isNotEmpty())) fail(e)
+                }
+            }
         }
     }
 
@@ -357,30 +428,40 @@ class LearningViewModel(
         }
     }
 
-    fun refreshSaved() = viewModelScope.launch {
-        val generation = spaceGeneration
+    fun refreshSaved(quiet: Boolean = false) = viewModelScope.launch {
+        val generation = ++savedGeneration
         val selected = activeStore()
-        mutable.update { it.copy(busy = true, error = null) }
+        if (!quiet) mutable.update { it.copy(busy = true, error = null) }
         try {
             val page = selected.saved()
             val count = selected.savedCount()
-            if (generation == spaceGeneration) mutable.update {
-                val oldOtherIds = it.savedWordIds.filterNot { id -> id.startsWith("local:") == it.localSpace }
-                it.copy(saved = page.items, savedCursor = page.cursor, savedCount = count,
-                    savedWordIds = oldOtherIds.toSet() + page.items.map { saved -> saved.wordId }, savedLoaded = true)
+            val items = latestWords(page.items)
+            if (generation == savedGeneration) mutable.update {
+                it.copy(saved = items, savedCursor = page.cursor, savedCount = count,
+                    savedWordIds = it.savedWordIds + items.map { saved -> saved.wordId }, savedLoaded = true)
             }
-        } catch (e: Exception) { if (generation == spaceGeneration) fail(e) }
-        finally { if (generation == spaceGeneration) mutable.update { it.copy(busy = false) } }
+        } catch (e: Exception) { if (e is CancellationException) throw e; if (!quiet && generation == savedGeneration) fail(e) }
+        finally { if (!quiet && generation == savedGeneration) mutable.update { it.copy(busy = false) } }
     }
+
+    private suspend fun latestWords(items: List<SavedWord>): List<SavedWord> = items.map { item ->
+        val latest = offlineSync?.published?.word(item.wordId)
+        if (latest != null && latest.version >= (item.word?.version ?: 0)) item.copy(word = latest, available = true) else item
+    }
+
     fun moreSaved() {
         val cursor = state.value.savedCursor ?: return
-        val generation = spaceGeneration
+        if (state.value.busy) return
+        val generation = ++savedGeneration
         val selected = activeStore()
         viewModelScope.launch {
             mutable.update { it.copy(busy = true) }
-            try { val page = selected.saved(cursor); if (generation == spaceGeneration) mutable.update { it.copy(saved = it.saved + page.items, savedCursor = page.cursor, savedWordIds = it.savedWordIds + page.items.map { saved -> saved.wordId }) } }
-            catch (e: Exception) { if (generation == spaceGeneration) fail(e) }
-            finally { if (generation == spaceGeneration) mutable.update { it.copy(busy = false) } }
+            try {
+                val page = selected.saved(cursor)
+                val items = latestWords(page.items)
+                if (generation == savedGeneration) mutable.update { it.copy(saved = (it.saved + items).distinctBy(SavedWord::wordId), savedCursor = page.cursor, savedWordIds = it.savedWordIds + items.map { saved -> saved.wordId }) }
+            } catch (e: Exception) { if (e is CancellationException) throw e; if (generation == savedGeneration) fail(e) }
+            finally { if (generation == savedGeneration) mutable.update { it.copy(busy = false) } }
         }
     }
     fun saveLocalEntry(entry: LocalDictionaryEntry) = viewModelScope.launch {
@@ -390,11 +471,11 @@ class LearningViewModel(
         try {
             val full = try { localDictionary?.entry(entry.direction, entry.headword) ?: entry }
                 catch (e: Exception) { if (e is CancellationException) throw e; entry }
-            val word = local.importEntry(full)
+            val word = offlineSync?.published?.resolveLegacy(full) ?: local.importEntry(full)
             local.save(word, UUID.randomUUID().toString())
-            mutable.update { it.copy(word = word, localEntry = full, savedWordIds = it.savedWordIds + word.id, notice = "Đã lưu ${word.spelling} trên thiết bị") }
-            if (state.value.localSpace) refreshSaved()
+            mutable.update { it.copy(word = word, localEntry = full, savedWordIds = it.savedWordIds + word.id, notice = "Đã lưu ${word.spelling}") }
             refreshLocalMembership()
+            syncVocabulary()
         } catch (e: Exception) { fail(e) }
         finally { mutable.update { it.copy(busy = false) } }
     }
@@ -405,11 +486,12 @@ class LearningViewModel(
         val key = "save:${word.id}:$origin:${studyId.orEmpty()}"
         val command = saveCommands.getOrPut(key) { SaveCommand(word, origin, studyId, UUID.randomUUID().toString()) }
         try {
-            wordStore(command.word.id).save(command.word, command.id, command.origin, command.studyId)
+            activeStore().save(command.word, command.id, command.origin, command.studyId)
             saveCommands.remove(key)
-            mutable.update { it.copy(notice = if (command.word.id.startsWith("local:")) "Đã lưu ${command.word.spelling} trên thiết bị" else "Đã lưu ${command.word.spelling}", pendingSave = null, authRequired = false, savedWordIds = it.savedWordIds + command.word.id, savedCount = if (command.word.id in it.savedWordIds || command.word.id.startsWith("local:") != it.localSpace) it.savedCount else it.savedCount?.plus(1)) }
-            if (state.value.localSpace == command.word.id.startsWith("local:")) refreshSaved()
-            if (command.word.id.startsWith("local:")) refreshLocalMembership()
+            mutable.update { it.copy(notice = "Đã lưu ${command.word.spelling}", pendingSave = null, authRequired = false, savedWordIds = it.savedWordIds + command.word.id, savedCount = if (command.word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
+            if (state.value.page == LearningPage.SAVED) refreshSaved()
+            refreshLocalMembership()
+            syncVocabulary()
         } catch (e: Exception) {
             if (isAuth(e)) mutable.update { it.copy(authRequired = true, pendingSave = word, notice = "Đăng nhập để lưu từ") }
             else fail(e)
@@ -424,18 +506,25 @@ class LearningViewModel(
         viewModelScope.launch {
             val key = "remove:${target.wordId}:${target.membershipVersion}"
             val command = operationIds.getOrPut(key) { UUID.randomUUID().toString() }
-            try { wordStore(target.wordId).remove(target, command); operationIds.remove(key); mutable.update { it.copy(savedWordIds = it.savedWordIds - target.wordId, savedCount = it.savedCount?.minus(1), due = if (target.wordId.startsWith("local:")) it.due?.let { page -> page.copy(items = page.items.filterNot { due -> due.word.id == target.wordId }) } else it.due) }; refreshSaved(); if (target.wordId.startsWith("local:")) refreshLocalMembership() }
+            try {
+                activeStore().remove(target, command)
+                operationIds.remove(key)
+                mutable.update { it.copy(saved = it.saved.filterNot { saved -> saved.wordId == target.wordId }, savedWordIds = it.savedWordIds - target.wordId, savedCount = it.savedCount?.minus(1), due = it.due?.let { page -> page.copy(items = page.items.filterNot { due -> due.word.id == target.wordId }) }) }
+                refreshSaved()
+                refreshLocalMembership()
+                syncVocabulary()
+            }
             catch (e: Exception) { fail(e) }
             finally { mutable.update { it.copy(busy = false) } }
         }
     }
 
-    fun loadDue() = viewModelScope.launch {
-        val generation = spaceGeneration
+    fun loadDue(quiet: Boolean = false) = viewModelScope.launch {
         val selected = activeStore()
-        mutable.update { it.copy(due = null, busy = true, error = null) }
-        try { val due = selected.due(); if (generation == spaceGeneration) mutable.update { it.copy(due = due) } } catch (e: Exception) { if (generation == spaceGeneration) fail(e) }
-        finally { if (generation == spaceGeneration) mutable.update { it.copy(busy = false) } }
+        if (!quiet) mutable.update { it.copy(due = null, busy = true, error = null) }
+        try { val due = selected.due(); mutable.update { it.copy(due = due) } }
+        catch (e: Exception) { if (e is CancellationException) throw e; if (!quiet) fail(e) }
+        finally { if (!quiet) mutable.update { it.copy(busy = false) } }
     }
     fun startDeck(mode: String, wordId: String? = null) {
         val deck = state.value.deck ?: return
@@ -444,25 +533,23 @@ class LearningViewModel(
     fun startSaved(mode: String = "CONTINUE", wordId: String? = null) = start(StudySource(), mode, wordId)
     private fun start(source: StudySource, mode: String, wordId: String?) = viewModelScope.launch {
         if (state.value.busy) return@launch
-        val generation = spaceGeneration
         val selected = if (source.deckId == null) activeStore() else store
         mutable.update { it.copy(busy = true, error = null) }
         val key = "start:${selected === localLearningStore}:${source.deckId}:${source.revisionId}:$mode:$wordId"
         val command = operationIds.getOrPut(key) { UUID.randomUUID().toString() }
-        try { val session = selected.start(source, mode, wordId, command); if (generation == spaceGeneration) enterSession(session); operationIds.remove(key) }
-        catch (e: Exception) { if (generation == spaceGeneration) fail(e) }
-        finally { if (generation == spaceGeneration) mutable.update { it.copy(busy = false) } }
+        try { val session = selected.start(source, mode, wordId, command); enterSession(session); operationIds.remove(key) }
+        catch (e: Exception) { fail(e) }
+        finally { mutable.update { it.copy(busy = false) } }
     }
     fun startReview() = viewModelScope.launch {
         if (state.value.busy) return@launch
-        val generation = spaceGeneration
         val selected = activeStore()
         mutable.update { it.copy(busy = true, error = null) }
         val key = "review:${selected === localLearningStore}"
         val command = operationIds.getOrPut(key) { UUID.randomUUID().toString() }
-        try { val session = selected.startReview(command); if (generation == spaceGeneration) enterSession(session); operationIds.remove(key) }
-        catch (e: Exception) { if (generation == spaceGeneration) fail(e) }
-        finally { if (generation == spaceGeneration) mutable.update { it.copy(busy = false) } }
+        try { val session = selected.startReview(command); enterSession(session); operationIds.remove(key) }
+        catch (e: Exception) { fail(e) }
+        finally { mutable.update { it.copy(busy = false) } }
     }
     private fun enterSession(session: StudySession) {
         speech.stop(); ratingCommand = null; endCommandId = null
@@ -483,7 +570,7 @@ class LearningViewModel(
         val uiState = state.value
         val session = uiState.session ?: return
         val word = session.words.getOrNull(uiState.studyIndex) ?: return
-        if (!uiState.flipped || !uiState.revealedOnce || uiState.busy || uiState.conflict || uiState.awaitingResult || (ratingCommand != null && ratingCommand?.choice != choice)) return
+        if (!uiState.revealedOnce || uiState.busy || uiState.conflict || uiState.awaitingResult || (ratingCommand != null && ratingCommand?.choice != choice)) return
         mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             var ratingAccepted = false
@@ -496,7 +583,10 @@ class LearningViewModel(
                 val receipt = sessionStore(session.id).rate(request)
                 ratingAccepted = true
                 ratingCommand = null
-                if (choice == RatingChoice.NOT_REMEMBERED && !session.srs) mutable.update { it.copy(savedWordIds = it.savedWordIds + word.id, savedCount = if (word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
+                if (choice == RatingChoice.NOT_REMEMBERED && !session.srs) {
+                    mutable.update { it.copy(savedWordIds = it.savedWordIds + word.id, savedCount = if (word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
+                    syncVocabulary()
+                }
                 mutable.update { it.copy(pendingRating = null) }
                 if (receipt.completed) {
                     mutable.update { it.copy(awaitingResult = true) }
@@ -575,7 +665,8 @@ class LearningViewModelFactory(
     private val quick: Boolean,
     private val localDictionary: LocalDictionaryReader? = null,
     private val localLearningStore: LocalLearningStore? = null,
+    private val offlineSync: OfflineLearningSync? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningViewModel(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore) as T
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningViewModel(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) as T
 }

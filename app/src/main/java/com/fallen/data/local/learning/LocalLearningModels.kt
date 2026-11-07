@@ -3,6 +3,7 @@ package com.fallen.data.local.learning
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.LocalDictionaryEntry
+import com.fallen.domain.port.VocabularyChange
 
 internal data class Membership(
     var active: Boolean,
@@ -48,6 +49,8 @@ internal class LocalLearningState {
     val places = linkedMapOf<String, String?>()
     val placeVersions = linkedMapOf<String, Int>()
     val receipts = linkedMapOf<String, CommandReceipt>()
+    val pendingVocabulary = linkedMapOf<String, VocabularyChange>()
+    val cloudMemberships = linkedMapOf<String, Int>()
     var serial = 0L
 
     fun nextId(prefix: String): String = "$prefix:${++serial}"

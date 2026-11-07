@@ -11,6 +11,12 @@ import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
+import com.fallen.domain.port.DictionaryChange
+import com.fallen.domain.port.DictionaryChanges
+import com.fallen.domain.port.VocabularyChange
+import com.fallen.domain.port.RemoteMembership
+import com.fallen.domain.port.RemoteReviewPlan
+import com.fallen.domain.port.RemoteVocabularyPage
 import com.fallen.core.errors.LearningException
 import java.net.URI
 
@@ -31,6 +37,27 @@ class FirebaseLearningStore internal constructor(
     private fun Map<String, Any?>.integer(key: String, fallback: Int = 0) = (this[key] as? Number)?.toInt() ?: fallback
     private fun Map<String, Any?>.boolean(key: String, fallback: Boolean = false) = this[key] as? Boolean ?: fallback
     private fun Map<String, Any?>.list(key: String) = this[key] as? List<*> ?: emptyList<Any?>()
+
+    suspend fun dictionaryChanges(base: String?, release: String?, cursor: String?): DictionaryChanges {
+        val result = call("getOfflineDictionary", buildMap {
+            base?.let { put("base", it) }
+            release?.let { put("releaseId", it) }
+            cursor?.let { put("cursor", it) }
+        })
+        val releaseId = result.string("releaseId").ifBlank { throw LearningException("INVALID_RESPONSE") }
+        val changes = result["changes"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
+        return DictionaryChanges(releaseId, result.string("cursor").ifBlank { null }, changes.map { value ->
+            val row = value.asMap()
+            val id = row.string("wordId").ifBlank { throw LearningException("INVALID_RESPONSE") }
+            if (row.boolean("removed")) DictionaryChange(id, null) else {
+                val raw = row.obj("word")
+                val word = LearningResponseMapper.word(raw)
+                if (word.id != id) throw LearningException("INVALID_RESPONSE")
+                DictionaryChange(id, word, raw.list("otherSpellings").filterIsInstance<String>(),
+                    raw.list("dictionaryRefs").map { it.asMap().string("sourceEntryId") }.filter { it.startsWith("av:") })
+            }
+        })
+    }
 
     private suspend fun hydrate(ref: Map<String, Any?>, releaseId: String?): Word {
         val id = ref.string("wordId", ref.string("id")); val version = ref.integer("wordVersion", ref.integer("version", 0))
@@ -144,6 +171,39 @@ class FirebaseLearningStore internal constructor(
                 cursor?.let { put("cursor", it) }
             },
         )
+        return savedPage(response)
+    }
+
+    suspend fun syncSaved(owner: String, cursor: String?): RemoteVocabularyPage {
+        val response = call("syncVocabulary", buildMap {
+            put("action", "list")
+            put("owner", owner)
+            cursor?.let { put("cursor", it) }
+        })
+        val items = response["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
+        return RemoteVocabularyPage(items.map { value ->
+            val row = value.asMap()
+            val id = row.string("wordId")
+            val version = row.integer("membershipVersion")
+            val active = row["active"] as? Boolean ?: throw LearningException("INVALID_RESPONSE")
+            if (id.isBlank() || version < 1) throw LearningException("INVALID_RESPONSE")
+            val word = row.obj("word").takeIf { it.isNotEmpty() }?.let(LearningResponseMapper::word)
+            val plan = row.obj("plan").takeIf { it.isNotEmpty() }?.let {
+                RemoteReviewPlan(it.integer("level"), it.string("dueDate"), it.integer("version"), it.string("cycleId"))
+            }
+            RemoteMembership(id, version, active, word, plan)
+        }, response.string("cursor").ifBlank { null })
+    }
+
+    suspend fun sendVocabularyChange(owner: String, change: VocabularyChange): Int? {
+        val result = call("syncVocabulary", mapOf("owner" to owner, "action" to if (change.saved) "save" else "remove",
+            "wordId" to change.id, "commandId" to change.commandId))
+        if (!change.saved) return null
+        return result.obj("savedWord").integer("membershipVersion").takeIf { it > 0 }
+            ?: throw LearningException("INVALID_RESPONSE")
+    }
+
+    private suspend fun savedPage(response: Map<String, Any?>): SavedPage {
         val items = response.list("items").map { savedWordValue ->
             val savedWordData = savedWordValue.asMap()
             val word = savedWordData["word"]?.let { wordValue ->

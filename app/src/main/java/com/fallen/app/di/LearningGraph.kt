@@ -12,37 +12,27 @@ import com.fallen.domain.store.LearningStore
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.data.local.room.RoomHistoryStore
-import com.fallen.data.local.dictionary.SQLiteLocalDictionaryReader
-import com.fallen.domain.port.DictionaryDirection
-import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.LocalDictionaryReader
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
     val history by lazy { RoomHistoryStore(context.applicationContext) }
-    val localDictionary: LocalDictionaryReader by lazy {
-        object : LocalDictionaryReader {
-            private val reader by lazy { SQLiteLocalDictionaryReader.open(context.applicationContext) }
-
-            override suspend fun search(query: String, limit: Int): List<LocalDictionaryEntry> =
-                withContext(Dispatchers.IO) { reader?.search(query, limit).orEmpty() }
-
-            override suspend fun entry(direction: DictionaryDirection, headword: String): LocalDictionaryEntry? =
-                withContext(Dispatchers.IO) { reader?.entry(direction, headword) }
-        }
-    }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
     private val localStores = mutableMapOf<String, LocalLearningStore>()
     @Synchronized fun localLearning(owner: String): LocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
-    private var firebaseStore: LearningStore? = null
+    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true) }
+    private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
+    @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
+        OfflineLearningSync(owner, firebase(), localLearning(owner), publishedDictionary) { auth().currentUser?.uid == owner }
+    }
+    private var firebaseStore: FirebaseLearningStore? = null
     private var firebaseAuth: FirebaseAuth? = null
 
-    fun firebase(): LearningStore {
+    fun firebase(): FirebaseLearningStore {
         firebaseStore?.let { return it }
         val app = firebaseApp()
         if (!BuildConfig.USE_FIREBASE_EMULATORS) {

@@ -3,27 +3,25 @@ package com.fallen.data.store
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.core.errors.LearningException
+import com.fallen.data.local.dictionary.SampleDictionary
 import java.time.LocalDate
 import java.time.ZoneId
 
 /** Explicit, deterministic local learning fixture. It is never selected implicitly by FirebaseLearningStore. */
 class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) }) : LearningStore {
     override val isDemo: Boolean = true
-    private val release = "demo-release-2026-11"
-    private val words = linkedMapOf(
-        "bank" to Word("bank", 2, "bank", "/bæŋk/", listOf(
-            Meaning("bank-n-finance", "noun", "Tổ chức nhận gửi tiền và cho vay.", "She opened an account at the bank.", "Cô ấy mở một tài khoản ở ngân hàng."),
-            Meaning("bank-n-river", "noun", "Vùng đất nằm dọc theo một con sông.", "We sat on the river bank.", "Chúng tôi ngồi bên bờ sông."),
-            Meaning("bank-v", "verb", "Gửi tiền vào ngân hàng.", "She banks part of her salary every month.", "Cô ấy gửi một phần lương vào ngân hàng mỗi tháng.")
-        ), release, "asset://figma/d9128.png"),
-        "journey" to Word("journey", 1, "journey", "/ˈdʒɜːrni/", listOf(Meaning("journey-n", "noun", "Việc đi từ nơi này đến nơi khác, thường là quãng đường dài.", "The journey took three hours.", "Chuyến đi mất ba tiếng.")), release, "asset://figma/418d4.png"),
-        "book" to Word("book", 3, "book", "/bʊk/", listOf(Meaning("book-n", "noun", "Tác phẩm được viết hoặc in thành các trang và đóng thành quyển.", "I borrowed a book from the library.", "Tôi mượn một quyển sách ở thư viện."), Meaning("book-v", "verb", "Sắp xếp hoặc giữ chỗ trước.", "We booked a table for two.", "Chúng tôi đã đặt bàn cho hai người.")), release, "asset://figma/8f641.png"),
-        "reservation" to Word("reservation", 1, "reservation", "/ˌrezərˈveɪʃən/", listOf(Meaning("reservation-n", "noun", "Việc đặt trước để giữ chỗ hoặc giữ một thứ gì đó.", "I have a reservation at seven.", "Tôi đã đặt chỗ lúc bảy giờ.")), release, "asset://figma/418d4.png"),
-        "available" to Word("available", 1, "available", "/əˈveɪləbəl/", listOf(Meaning("available-adj", "adjective", "Có thể được sử dụng hoặc tìm thấy.", "Tickets are still available.", "Vé vẫn còn.")), release, "asset://figma/a1cb1.png"),
-        "daily" to Word("daily", 1, "daily", "/ˈdeɪli/", listOf(Meaning("daily-adj", "adjective", "Xảy ra hoặc được thực hiện mỗi ngày.", "Walking is part of my daily routine.", "Đi bộ là một phần trong thói quen hằng ngày của tôi.")), release, "asset://figma/d9128.png"),
-        "work" to Word("work", 1, "work", "/wɜːrk/", listOf(Meaning("work-n", "noun", "Hoạt động cần nỗ lực để đạt được kết quả.", "She has a lot of work today.", "Hôm nay cô ấy có nhiều việc phải làm."), Meaning("work-v", "verb", "Thực hiện một công việc hoặc hoạt động.", "He works at a bank.", "Anh ấy làm việc ở một ngân hàng.")), release, "asset://figma/a1cb1.png"),
-        "food" to Word("food", 1, "food", "/fuːd/", listOf(Meaning("food-n", "noun", "Những thứ mà con người hoặc động vật ăn.", "The local food was delicious.", "Món ăn địa phương rất ngon.")), release, "asset://figma/9b86b.png")
-    )
+    private val release = SampleDictionary.releaseId
+    private val words = SampleDictionary.words.associate { word ->
+        val image = when (word.id) {
+            "bank", "daily" -> "d9128.png"
+            "journey", "reservation" -> "418d4.png"
+            "book" -> "8f641.png"
+            "available", "work" -> "a1cb1.png"
+            "food" -> "9b86b.png"
+            else -> null
+        }
+        word.id to word.copy(image = image?.let { "asset://figma/$it" })
+    }
     private val decksFixture = listOf(
         Deck("travel", "travel-r4", "Đi đây, đi đó", "Từ vựng thiết thực cho những chuyến đi và hành trình khám phá.", "Du lịch", "asset://figma/418d4.png", 4),
         Deck("daily-life", "daily-r2", "Một ngày thường", "Những từ quen thuộc giúp bạn kể về nhịp sống mỗi ngày.", "Đời sống", "asset://figma/d9128.png", 4),
@@ -71,7 +69,8 @@ class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(Zon
         val queryText = query.trim().lowercase()
         if (queryText.isEmpty()) throw LearningException("VALIDATION_FAILED")
         val matches = words.values.filter { word ->
-            word.spelling.contains(queryText) || word.meanings.any { meaning -> meaning.text.contains(queryText, true) }
+            word.spelling.contains(queryText) || SampleDictionary.aliases[word.id].orEmpty().any { it.contains(queryText) } ||
+                word.meanings.any { meaning -> meaning.text.contains(queryText, true) }
         }
         val offset = cursor?.toIntOrNull() ?: 0
         val pageItems = matches.drop(offset).take(20)

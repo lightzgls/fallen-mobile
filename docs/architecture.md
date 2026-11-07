@@ -12,8 +12,8 @@ app/src/main/java/com/fallen/
     di/LearningGraph.kt
   core/errors/LearningException.kt
   data/
-    local/dictionary/LocalDictionaryAsset.kt
-    local/dictionary/SQLiteLocalDictionaryReader.kt
+    local/dictionary/PublishedDictionaryDatabase.kt
+    local/dictionary/SampleDictionary.kt
     local/learning/LocalLearningDatabase.kt
     local/learning/LocalLearningModels.kt
     local/learning/LocalLearningState.kt

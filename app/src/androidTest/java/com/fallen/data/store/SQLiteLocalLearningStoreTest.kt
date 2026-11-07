@@ -6,8 +6,10 @@ import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
+import com.fallen.domain.port.RemoteMembership
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -39,6 +41,28 @@ class SQLiteLocalLearningStoreTest {
         } catch (error: LearningException) {
             assertEquals("CONFLICT", error.code)
         }
+    }
+
+    @Test fun pendingOfflineRemovalSurvivesReopenAndWinsOverAnOlderCloudSnapshot() = runBlocking {
+        val account = owner()
+        val word = Word("canonical-bank", 1, "bank")
+        val active = RemoteMembership(word.id, 1, true, word, null)
+        val original = store(account)
+        original.mergeVocabulary(listOf(active))
+        original.remove(original.saved().items.single(), "offline-remove")
+
+        val reopened = store(account)
+        reopened.mergeVocabulary(listOf(active))
+        assertEquals(0, reopened.savedCount())
+        val removal = reopened.pendingVocabulary().single()
+        assertEquals("offline-remove", removal.commandId)
+        assertFalse(removal.saved)
+
+        reopened.save(word, "offline-resave")
+        reopened.acknowledge(removal, null)
+        assertEquals("offline-resave", reopened.pendingVocabulary().single().commandId)
+        reopened.mergeVocabulary(listOf(active.copy(version = 2, active = false)))
+        assertEquals(word.id, reopened.saved().items.single().wordId)
     }
 
     @Test fun entrySnapshotAndMembershipPersistAcrossReopeningAndOwners() = runBlocking {

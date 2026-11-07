@@ -3,6 +3,7 @@ package com.fallen.data.local.learning
 import com.fallen.domain.model.*
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
+import com.fallen.domain.port.VocabularyChange
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,6 +29,10 @@ internal object LocalLearningCodec {
                 .put("kind", receipt.kind)
                 .put("payload", receipt.payload)
                 .put("result", receipt.result)
+        })
+        put("cloudMemberships", map(state.cloudMemberships) { it })
+        put("pendingVocabulary", map(state.pendingVocabulary) { change ->
+            JSONObject().put("commandId", change.commandId).put("saved", change.saved)
         })
     }.toString()
 
@@ -72,6 +77,13 @@ internal object LocalLearningCodec {
                 payload = obj.getString("payload"),
                 result = obj.getString("result"),
             )
+        }
+        values(source.optJSONObject("cloudMemberships")) { key, value ->
+            state.cloudMemberships[key] = (value as Number).toInt()
+        }
+        values(source.optJSONObject("pendingVocabulary")) { key, value ->
+            val obj = value as JSONObject
+            state.pendingVocabulary[key] = VocabularyChange(key, obj.getString("commandId"), obj.getBoolean("saved"))
         }
         return state
     }

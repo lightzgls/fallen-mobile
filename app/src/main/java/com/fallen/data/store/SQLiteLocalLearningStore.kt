@@ -7,10 +7,13 @@ import com.fallen.data.local.learning.*
 import com.fallen.domain.model.*
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.LocalLearningStore
+import com.fallen.domain.port.VocabularyChange
+import com.fallen.domain.port.RemoteMembership
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 import org.json.JSONObject
 
 /** Persistent, offline learning for bundled dictionary entries. */
@@ -57,6 +60,124 @@ class SQLiteLocalLearningStore(
         state.originals[wordId]
     }
 
+    override suspend fun adoptGuestVocabulary() {
+        if (owner == "guest" || owner == "demo") return
+        database.transfer("guest", owner) { guest, account ->
+            for ((id, membership) in guest.memberships) {
+                val word = guest.words[id] ?: continue
+                if (!membership.active) continue
+                val existing = account.memberships[id]
+                if (existing?.active != true) {
+                    account.memberships[id] = Membership(true, (existing?.version ?: 0) + 1, membership.origin)
+                    enqueue(account, id, UUID.randomUUID().toString(), true)
+                }
+                if (word.version >= (account.words[id]?.version ?: 0)) account.words[id] = word
+                guest.originals[id]?.let { account.originals.putIfAbsent(id, it) }
+                mergeProgress(guest, id, account, id)
+                membership.active = false
+                membership.version++
+                guest.plans.remove(id)
+                guest.pendingVocabulary.remove(id)
+            }
+        }
+    }
+
+    override suspend fun legacySavedEntries() = database.transaction(owner, persist = false) { state ->
+        state.originals.entries.mapNotNull { (id, entry) ->
+            (id to entry).takeIf { state.memberships[id]?.active == true }
+        }
+    }
+
+    override suspend fun migrateLegacy(id: String, word: Word) {
+        database.transaction(owner) { state ->
+            val old = state.memberships[id]?.takeIf { id.startsWith("local:") && it.active } ?: return@transaction
+            val current = state.memberships[word.id]
+            if (current?.active != true && state.pendingVocabulary[word.id]?.saved != false) {
+                state.memberships[word.id] = Membership(true, (current?.version ?: 0) + 1, old.origin)
+                enqueue(state, word.id, UUID.randomUUID().toString(), true)
+            }
+            if (state.memberships[word.id]?.active == true) mergeProgress(state, id, state, word.id)
+            state.plans.remove(id)
+            state.words[word.id] = word
+            old.active = false
+            old.version++
+        }
+    }
+
+    private fun mergeProgress(from: LocalLearningState, oldId: String, to: LocalLearningState, newId: String) {
+        from.plans[oldId]?.let { plan ->
+            val current = to.plans[newId]
+            if (current == null || plan.level > current.level || (plan.level == current.level && plan.version > current.version)) {
+                to.plans[newId] = plan.copy(cycle = to.nextId("local-cycle"))
+            }
+        }
+        from.memories[oldId]?.let { memory -> to.memories[newId] = maxOf(memory, to.memories[newId] ?: 0) }
+        if (from.places[placeKey] == oldId && (from === to || to.places[placeKey] == null)) {
+            to.places[placeKey] = newId
+            to.placeVersions[placeKey] = (to.placeVersions[placeKey] ?: 0) + 1
+        }
+    }
+
+    override suspend fun pendingVocabulary() = database.transaction(owner, persist = false) { it.pendingVocabulary.values.toList() }
+
+    override suspend fun acknowledge(change: VocabularyChange, remoteVersion: Int?) {
+        database.transaction(owner) { state ->
+            if (state.pendingVocabulary[change.id]?.commandId == change.commandId) state.pendingVocabulary.remove(change.id)
+            if (remoteVersion == null) state.cloudMemberships.remove(change.id)
+            else state.cloudMemberships[change.id] = remoteVersion
+        }
+    }
+
+    override suspend fun mergeVocabulary(items: List<RemoteMembership>) = database.transaction(owner) { state ->
+        var changed = false
+        for (item in items) {
+            val id = item.id
+            if (id in state.pendingVocabulary || item.version < (state.cloudMemberships[id] ?: 0)) continue
+            state.cloudMemberships[id] = item.version
+            val current = state.memberships[id]
+            if (!item.active) {
+                if (current?.active == true) {
+                    current.active = false
+                    current.version++
+                    state.plans.remove(id)
+                    changed = true
+                }
+                continue
+            }
+            item.word?.let { word ->
+                val cached = state.words[id]
+                if (word != cached && (cached?.version ?: 0) <= word.version) {
+                    state.words[id] = word
+                    changed = true
+                }
+            }
+            val cloudPlan = item.plan?.let { ReviewPlan(it.level, it.due, it.version, it.cycle) }
+            if (current?.active != true) {
+                state.memberships[id] = Membership(true, (current?.version ?: 0) + 1, "DICTIONARY")
+                state.plans[id] = cloudPlan ?: newPlan(state)
+                changed = true
+            } else if (cloudPlan != null && cloudPlan.version > 1 && state.plans[id]?.version == 1) {
+                state.plans[id] = cloudPlan
+                changed = true
+            }
+        }
+        changed
+    }
+
+    override suspend fun cacheVocabularyWords(words: List<Word>) {
+        database.transaction(owner) { state ->
+            for (word in words) {
+                if (state.memberships[word.id]?.active == true && (state.words[word.id]?.version ?: 0) <= word.version) {
+                    state.words[word.id] = word
+                }
+            }
+        }
+    }
+
+    private fun enqueue(state: LocalLearningState, id: String, commandId: String, saved: Boolean) {
+        if (!id.startsWith("local:")) state.pendingVocabulary[id] = VocabularyChange(id, commandId, saved)
+    }
+
     override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage = database.transaction(owner, persist = false) { state ->
         checkRelease(releaseId)
         val text = query.trim()
@@ -72,7 +193,6 @@ class SQLiteLocalLearningStore(
     }
 
     override suspend fun word(id: String, releaseId: String?): Word = database.transaction(owner, persist = false) { state ->
-        checkRelease(releaseId)
         state.words[id] ?: throw LearningException("WORD_NOT_FOUND")
     }
 
@@ -111,18 +231,24 @@ class SQLiteLocalLearningStore(
             put("releaseId", word.releaseId)
         }.toString()
         command(state, commandId, "saveWord", payload, LocalLearningCodec::readSaved, LocalLearningCodec::saved) {
-            val known = state.words[word.id] ?: throw LearningException("WORD_NOT_FOUND")
-            if (known.version != word.version) throw LearningException("WORD_VERSION_INVALID")
-            checkRelease(word.releaseId)
+            val known = if (word.id.startsWith("local:")) {
+                val cached = state.words[word.id] ?: throw LearningException("WORD_NOT_FOUND")
+                if (cached.version != word.version) throw LearningException("WORD_VERSION_INVALID")
+                cached
+            } else {
+                val cached = state.words[word.id]
+                (cached?.takeIf { it.version > word.version } ?: word).also { state.words[word.id] = it }
+            }
             val membership = state.memberships[word.id]
             if (membership?.active == true) return@command SavedWord(word.id, membership.version, known)
-            if (origin == "FLASHCARD") {
+            if (origin == "FLASHCARD" && studyId?.startsWith("local-session:") == true) {
                 val inSession = studyId?.let(state.sessions::get)?.items?.any { it.word.id == word.id } == true
                 if (!inSession) throw LearningException("VALIDATION_FAILED")
             }
             val newMembership = Membership(true, (membership?.version ?: 0) + 1, origin)
             state.memberships[word.id] = newMembership
             state.plans[word.id] = newPlan(state)
+            enqueue(state, known.id, commandId, true)
             SavedWord(word.id, newMembership.version, known)
         }
     }
@@ -139,6 +265,7 @@ class SQLiteLocalLearningStore(
                 membership.active = false
                 membership.version++
                 state.plans.remove(saved.wordId)
+                enqueue(state, saved.wordId, commandId, false)
                 Unit
             }
         }
@@ -264,6 +391,7 @@ class SQLiteLocalLearningStore(
                 if (request.choice == RatingChoice.NOT_REMEMBERED && membership?.active != true) {
                     state.memberships[request.wordId] = Membership(true, (membership?.version ?: 0) + 1, "FLASHCARD")
                     state.plans[request.wordId] = newPlan(state)
+                    enqueue(state, item.word.id, request.eventId, true)
                 }
             }
             item.rated = true

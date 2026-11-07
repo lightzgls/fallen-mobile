@@ -17,7 +17,7 @@ class DemoLearningStoreTest {
         assertTrue(store.isDemo)
         val bank = store.word("bank")
         assertEquals(3, bank.meanings.size)
-        assertEquals("demo-release-2026-11", bank.releaseId)
+        assertEquals("demo-authored-v2", bank.releaseId)
         val pinned = store.source(StudySource("travel", "travel-r4"))
         assertEquals("travel-r4", pinned.source.revisionId)
         assertEquals(4, pinned.words.size)

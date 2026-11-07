@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,15 +28,15 @@ class LocalDictionaryJourneyTest {
 
     private val entry = LocalDictionaryEntry(
         direction = DictionaryDirection.ENGLISH_VIETNAMESE,
-        headword = "run",
-        phonetic = "/rʌn/",
-        shortMeaning = "chạy",
-        entryHtml = "<section><div class=\"m\">chạy</div><div class=\"e\">to run</div></section>",
-        entryText = "chạy\nto run",
+        headword = "sprint",
+        phonetic = "/sprɪnt/",
+        shortMeaning = "chạy nước rút",
+        entryHtml = "<section><div class=\"m\">chạy nước rút</div><div class=\"e\">to sprint</div></section>",
+        entryText = "chạy nước rút\nto sprint",
     )
     private val local = object : LocalDictionaryReader {
         override suspend fun search(query: String, limit: Int): List<LocalDictionaryEntry> =
-            if (query.equals("run", ignoreCase = true)) listOf(entry) else emptyList()
+            if (query.equals("sprint", ignoreCase = true)) listOf(entry) else emptyList()
 
         override suspend fun entry(direction: DictionaryDirection, headword: String): LocalDictionaryEntry? =
             entry.takeIf { it.direction == direction && it.headword == headword }
@@ -58,13 +59,13 @@ class LocalDictionaryJourneyTest {
             }
         }
 
-        compose.onNodeWithTag("search_input").performTextInput("run")
-        val rowTag = "local_ENGLISH_VIETNAMESE:run"
+        compose.onNodeWithTag("search_input").performTextInput("sprint")
+        val rowTag = "local_ENGLISH_VIETNAMESE:sprint"
         compose.waitUntil(15_000) { compose.onAllNodesWithTag(rowTag).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(rowTag).performClick()
 
         compose.onNodeWithText("Chi tiết mục từ").assertIsDisplayed()
-        compose.onNodeWithText("Anh → Việt · Trên thiết bị").assertIsDisplayed()
+        compose.onNodeWithText("Anh → Việt").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("save_word").assertDoesNotExist()
     }
 }

@@ -26,11 +26,11 @@ class LocalLearningJourneyTest {
     @get:Rule val compose = createComposeRule()
 
     private val entry = LocalDictionaryEntry(
-        DictionaryDirection.ENGLISH_VIETNAMESE, "run", "/rʌn/", "chạy",
-        "<section><div class=\"m\">chạy</div></section>", "chạy",
+        DictionaryDirection.ENGLISH_VIETNAMESE, "sprint", "/sprɪnt/", "chạy nước rút",
+        "<section><div class=\"m\">chạy nước rút</div></section>", "chạy nước rút",
     )
     private val dictionary = object : LocalDictionaryReader {
-        override suspend fun search(query: String, limit: Int) = if (query == "run") listOf(entry) else emptyList()
+        override suspend fun search(query: String, limit: Int) = if (query == "sprint") listOf(entry) else emptyList()
         override suspend fun entry(direction: DictionaryDirection, headword: String) = entry.takeIf { it.direction == direction && it.headword == headword }
     }
     private val history = object : HistoryStore {
@@ -86,25 +86,25 @@ class LocalLearningJourneyTest {
         val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
         compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
 
-        compose.onNodeWithTag("search_input").performTextInput("run")
-        awaitTag("local_ENGLISH_VIETNAMESE:run")
-        compose.onNodeWithTag("local_ENGLISH_VIETNAMESE:run").performClick()
+        compose.onNodeWithTag("search_input").performTextInput("sprint")
+        awaitTag("local_ENGLISH_VIETNAMESE:sprint")
+        compose.onNodeWithTag("local_ENGLISH_VIETNAMESE:sprint").performClick()
         awaitTag("save_local_word")
         compose.onNodeWithTag("save_local_word").performClick()
         compose.waitUntil(15_000) { history.words.values.any { it.id.startsWith("local:") } }
         compose.waitUntil(15_000) { runBlocking { local.savedCount() == 1 } }
-        compose.onNodeWithText("Đã lưu run trên thiết bị").assertIsDisplayed()
+        compose.onNodeWithText("Đã lưu sprint").assertIsDisplayed()
 
         compose.onNodeWithTag("nav_dictionary").performClick()
         compose.onNodeWithTag("search_input").performTextClearance()
-        compose.onNodeWithText("run").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Anh → Việt · Trên thiết bị").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Anh → Việt · Trên thiết bị").assertIsDisplayed()
+        compose.onNodeWithText("sprint").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Anh → Việt").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Anh → Việt").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("4 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("saved_local_tab").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("run").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("saved_local_tab").assertDoesNotExist()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("sprint").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Học thẻ ghi nhớ từ kho từ").performClick()
         awaitTag("study_card")
         compose.onNodeWithTag("rate_remembered").assertIsNotEnabled()
@@ -130,8 +130,7 @@ class LocalLearningJourneyTest {
         compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("4 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("saved_local_tab").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Ôn từ đến hạn").performClick()
         awaitTag("review_start")
         compose.onNodeWithTag("review_start").performClick()

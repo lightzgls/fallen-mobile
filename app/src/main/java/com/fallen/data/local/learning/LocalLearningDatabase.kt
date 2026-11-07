@@ -17,47 +17,58 @@ internal class LocalLearningDatabase(context: Context) {
         owner: String,
         persist: Boolean = true,
         action: (LocalLearningState) -> T,
-    ): T = withContext(Dispatchers.IO) {
+    ): T = inTransaction { db ->
+        val before = db.records(owner)
+        val state = LocalLearningCodec.decode(assemble(before))
+        val result = action(state)
+        if (persist) db.persist(owner, before, state)
+        result
+    }
+
+    suspend fun transfer(from: String, to: String, action: (LocalLearningState, LocalLearningState) -> Unit) = inTransaction { db ->
+        require(from != to)
+        val sourceRecords = db.records(from)
+        val targetRecords = db.records(to)
+        val source = LocalLearningCodec.decode(assemble(sourceRecords))
+        val target = LocalLearningCodec.decode(assemble(targetRecords))
+        action(source, target)
+        db.persist(from, sourceRecords, source)
+        db.persist(to, targetRecords, target)
+    }
+
+    private suspend fun <T> inTransaction(action: (SQLiteDatabase) -> T): T = withContext(Dispatchers.IO) {
         synchronized(gate) {
             val db = helper.writableDatabase
             db.beginTransaction()
             try {
-                val before = linkedMapOf<Pair<String, String>, String>()
-                db.rawQuery(
-                    "SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?",
-                    arrayOf(owner),
-                ).use { cursor ->
-                    while (cursor.moveToNext()) {
-                        before[cursor.getString(0) to cursor.getString(1)] = cursor.getString(2)
-                    }
-                }
-                val state = LocalLearningCodec.decode(assemble(before))
-                val result = action(state)
-                if (persist) {
-                    val after = flatten(LocalLearningCodec.encode(state))
-                    before.keys.filterNot(after::containsKey).forEach { (collection, key) ->
-                        db.delete(
-                            "learning_item",
-                            "owner = ? AND collection = ? AND item_key = ?",
-                            arrayOf(owner, collection, key),
-                        )
-                    }
-                    after.forEach { (address, json) ->
-                        if (before[address] != json) {
-                            val values = ContentValues().apply {
-                                put("owner", owner)
-                                put("collection", address.first)
-                                put("item_key", address.second)
-                                put("item_json", json)
-                            }
-                            db.replaceOrThrow("learning_item", null, values)
-                        }
-                    }
-                }
+                val result = action(db)
                 db.setTransactionSuccessful()
                 result
             } finally {
                 db.endTransaction()
+            }
+        }
+    }
+
+    private fun SQLiteDatabase.records(owner: String): Map<Pair<String, String>, String> = buildMap {
+        rawQuery("SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?", arrayOf(owner)).use { cursor ->
+            while (cursor.moveToNext()) put(cursor.getString(0) to cursor.getString(1), cursor.getString(2))
+        }
+    }
+
+    private fun SQLiteDatabase.persist(owner: String, before: Map<Pair<String, String>, String>, state: LocalLearningState) {
+        val after = flatten(LocalLearningCodec.encode(state))
+        before.keys.filterNot(after::containsKey).forEach { (collection, key) ->
+            delete("learning_item", "owner = ? AND collection = ? AND item_key = ?", arrayOf(owner, collection, key))
+        }
+        after.forEach { (address, json) ->
+            if (before[address] != json) {
+                replaceOrThrow("learning_item", null, ContentValues().apply {
+                    put("owner", owner)
+                    put("collection", address.first)
+                    put("item_key", address.second)
+                    put("item_json", json)
+                })
             }
         }
     }

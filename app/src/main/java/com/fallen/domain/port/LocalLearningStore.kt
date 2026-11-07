@@ -3,8 +3,20 @@ package com.fallen.domain.port
 import com.fallen.domain.model.Word
 import com.fallen.domain.store.LearningStore
 
-/** Offline learning accepts bundled entries without assigning them a remote identity. */
+/** Persistent vocabulary and learning data for the active owner. */
 interface LocalLearningStore : LearningStore {
     suspend fun importEntry(entry: LocalDictionaryEntry): Word
     suspend fun originalEntry(wordId: String): LocalDictionaryEntry?
+    suspend fun legacySavedEntries(): List<Pair<String, LocalDictionaryEntry>> = emptyList()
+    suspend fun migrateLegacy(id: String, word: Word) = Unit
+    suspend fun pendingVocabulary(): List<VocabularyChange> = emptyList()
+    suspend fun acknowledge(change: VocabularyChange, remoteVersion: Int?) = Unit
+    suspend fun mergeVocabulary(items: List<RemoteMembership>): Boolean = false
+    suspend fun cacheVocabularyWords(words: List<Word>) = Unit
+    suspend fun adoptGuestVocabulary() = Unit
 }
+
+data class VocabularyChange(val id: String, val commandId: String, val saved: Boolean)
+data class RemoteMembership(val id: String, val version: Int, val active: Boolean, val word: Word?, val plan: RemoteReviewPlan?)
+data class RemoteReviewPlan(val level: Int, val due: String, val version: Int, val cycle: String)
+data class RemoteVocabularyPage(val items: List<RemoteMembership>, val cursor: String?)

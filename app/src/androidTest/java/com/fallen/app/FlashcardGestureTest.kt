@@ -1,0 +1,136 @@
+package com.fallen.app
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.geometry.Offset
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fallen.domain.model.*
+import com.fallen.domain.port.HistoryStore
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.store.LearningStore
+import com.fallen.data.store.DemoLearningStore
+import com.fallen.presentation.navigation.LearningApp
+import com.fallen.presentation.theme.FallenTheme
+import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private val flashcardTestCards = listOf(
+    Word("first", 1, "first", meanings = listOf(Meaning("m1", "noun", "one"))),
+    Word("second", 1, "second", meanings = listOf(Meaning("m2", "noun", "two"))),
+)
+
+@RunWith(AndroidJUnit4::class)
+class FlashcardGestureTest {
+    @get:Rule val compose = createComposeRule()
+    private val history = object : HistoryStore {
+        override suspend fun list(owner: String) = emptyList<Word>()
+        override suspend fun record(owner: String, word: Word) = Unit
+        override suspend fun clear(owner: String) = Unit
+    }
+    private val speech = object : SpeechPlayer {
+        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
+        override fun stop() = Unit
+        override fun close() = Unit
+    }
+
+    private class StudyFixture(
+        private val holdFirstRating: CompletableDeferred<Unit>? = null,
+        private val failFirstRating: Boolean = false,
+    ) : LearningStore by DemoLearningStore() {
+        val requests = CopyOnWriteArrayList<RatingRequest>()
+        val entryCount = AtomicInteger()
+        override val isDemo = true
+        override suspend fun due() = DuePage(
+            listOf(
+                DueWord(flashcardTestCards[0], "2026-11-07", 1, 1, "cycle", 1),
+                DueWord(flashcardTestCards[1], "2026-11-07", 1, 1, "cycle", 1),
+            ), "2026-11-07",
+        )
+        override suspend fun startReview(commandId: String) = StudySession("gesture-session", true, StudySource(), flashcardTestCards)
+        override suspend fun ratingContext(sessionId: String, wordId: String) = RatingContext(memoryVersion = 0)
+        override suspend fun rate(request: RatingRequest): RatingReceipt {
+            requests += request
+            val number = entryCount.incrementAndGet()
+            if (number == 1 && failFirstRating) error("offline")
+            if (number == 1) holdFirstRating?.await()
+            return if (request.wordId == "first") RatingReceipt(false, "second") else RatingReceipt(true)
+        }
+        override suspend fun end(sessionId: String, commandId: String) = StudyResult(sessionId, 2, 2, 1, 1, 0)
+    }
+
+    private fun start(fixture: StudyFixture) {
+        compose.setContent { FallenTheme { LearningApp(fixture, history, speech, "flashcard-motion-test") } }
+        compose.onNodeWithTag("nav_vocabulary").performClick()
+        compose.onNodeWithText("Ôn từ đến hạn").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("review_start").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("review_start").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("study_card").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun reveal() {
+        compose.onNodeWithTag("flip_card").performClick()
+        compose.waitUntil(5_000) { buttonEnabled("rate_remembered") }
+    }
+
+    private fun buttonEnabled(tag: String) = runCatching {
+        compose.onNodeWithTag(tag).assertIsEnabled()
+        true
+    }.getOrDefault(false)
+
+    private fun swipeRight() {
+        compose.onNodeWithTag("study_card").performTouchInput { swipeRight() }
+    }
+
+    @Test fun swipesNeedARevealAndAFullDpThreshold() {
+        val fixture = StudyFixture()
+        start(fixture)
+
+        swipeRight()
+        compose.onNodeWithTag("study_card").performTouchInput {
+            swipe(start = center, end = Offset(center.x + 24f, center.y), durationMillis = 120)
+        }
+        assertEquals(0, fixture.entryCount.get())
+
+        reveal()
+        swipeRight()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, fixture.entryCount.get())
+        assertEquals(RatingChoice.REMEMBERED, fixture.requests.single().choice)
+    }
+
+    @Test fun buttonAndSwipeCannotSubmitTwoRatingsWhileTheStoreIsPending() {
+        val release = CompletableDeferred<Unit>()
+        val fixture = StudyFixture(holdFirstRating = release)
+        start(fixture)
+        reveal()
+
+        compose.onNodeWithTag("rate_remembered").performClick()
+        compose.waitUntil(10_000) { fixture.entryCount.get() == 1 }
+        compose.onNodeWithTag("rate_not_remembered").assertIsNotEnabled()
+        runCatching { compose.onNodeWithTag("study_card").performTouchInput { swipeLeft() } }
+        assertEquals(1, fixture.entryCount.get())
+
+        release.complete(Unit)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, fixture.entryCount.get())
+    }
+
+    @Test fun failedSwipeRestoresCardAndAllowsRetry() {
+        val fixture = StudyFixture(failFirstRating = true)
+        start(fixture)
+        reveal()
+        swipeRight()
+
+        compose.waitUntil(10_000) { fixture.entryCount.get() == 1 && buttonEnabled("rate_remembered") }
+        compose.onNodeWithTag("study_card").assertIsDisplayed()
+        compose.onNodeWithTag("rate_remembered").performClick()
+        compose.waitUntil(10_000) { fixture.entryCount.get() == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, fixture.entryCount.get())
+    }
+}

@@ -1,0 +1,264 @@
+package com.fallen.presentation.features.chat
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fallen.data.store.FirebaseLearningStore
+import java.time.Instant
+import java.time.ZoneOffset
+
+@Composable
+internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
+    val model: ChatViewModel = viewModel { ChatViewModel(ChatStore(learning)) }
+    var confirmEnd by rememberSaveable { mutableStateOf(false) }
+    val session = model.session
+    val summary = model.summary
+    val canLeave = !model.busy && !model.waitingForWrite
+    val back: () -> Unit = {
+        if (canLeave) {
+            if (session != null) confirmEnd = true
+            else if (model.back()) onBack()
+        }
+    }
+    BackHandler(onBack = back)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(back, enabled = canLeave) { Text("‹ Quay lại") }
+                val title = when {
+                    summary != null -> "Tổng kết"
+                    session != null -> "Hội thoại AI"
+                    model.showHistory -> "Lịch sử"
+                    else -> "Luyện hội thoại AI"
+                }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                if (session != null) {
+                    TextButton({ confirmEnd = true }, enabled = canLeave) { Text("Kết thúc") }
+                }
+            }
+            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
+            when {
+                summary != null -> SummaryContent(summary, model)
+                session != null -> Conversation(model, session)
+                model.showHistory -> ChatHistoryContent(model)
+                else -> ChooseConversation(model)
+            }
+        }
+    }
+    if (confirmEnd) {
+        AlertDialog(
+            onDismissRequest = { confirmEnd = false },
+            title = { Text("Kết thúc hội thoại?") },
+            text = { Text("Bạn có thể xem lại tổng kết của các lượt đã xác nhận.") },
+            confirmButton = {
+                TextButton({
+                    confirmEnd = false
+                    model.end()
+                }, enabled = canLeave) { Text("Kết thúc và xem tổng kết") }
+            },
+            dismissButton = { TextButton({ confirmEnd = false }) { Text("Tiếp tục luyện") } },
+        )
+    }
+    model.supplement?.let { words ->
+        val extra = (minOf(5, words.spellings.size) - words.rememberedCount).coerceAtLeast(0)
+        AlertDialog(
+            onDismissRequest = model::dismissSupplement,
+            title = { Text("Bổ sung từ để luyện?") },
+            text = { Text("Bạn đã ghi nhớ ${words.rememberedCount} từ trong bộ này. Bổ sung $extra từ để bắt đầu.") },
+            confirmButton = { TextButton(model::confirmSupplement) { Text("Bổ sung và bắt đầu") } },
+            dismissButton = { TextButton(model::dismissSupplement) { Text("Để sau") } },
+        )
+    }
+}
+
+@Composable
+private fun ChooseConversation(model: ChatViewModel) {
+    val canChoose = !model.busy && !model.waitingForWrite
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Đưa từ vào câu.", style = MaterialTheme.typography.headlineSmall)
+        Text("Chọn bộ từ và tình huống để luyện tiếng Anh cùng AI.")
+        Text("Bộ từ hệ thống", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            model.decks.forEach { deck ->
+                FilterChip(model.deck?.id == deck.id, { model.selectDeck(deck) }, { Text(deck.name) }, enabled = canChoose)
+            }
+        }
+        Text("Tình huống", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            model.topics.forEach { topic ->
+                FilterChip(model.topic?.id == topic.id, { model.selectTopic(topic) }, { Text(topic.name) }, enabled = canChoose)
+            }
+        }
+        model.topic?.let { Text(it.context, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) {
+            Text("Chưa có bộ từ hoặc tình huống để luyện.")
+        }
+        Button(
+            model::prepare,
+            Modifier.fillMaxWidth().testTag("chat_start"),
+            enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null,
+        ) { Text("Bắt đầu hội thoại") }
+        OutlinedButton(model::openHistory, Modifier.fillMaxWidth(), enabled = canChoose) {
+            Text("Lịch sử tổng kết AI")
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(model.pairs.size) {
+        listState.scrollToItem(model.pairs.size * 2)
+    }
+    Text("${model.pairs.size}/15 lượt đã xác nhận", style = MaterialTheme.typography.labelLarge)
+    if (session.words.isNotEmpty()) {
+        Text(
+            session.words.joinToString(" · "),
+            Modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        state = listState,
+        contentPadding = PaddingValues(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { ChatBubble("AI", session.openingLine, false) }
+        model.pairs.forEach { pair ->
+            item(key = "learner-${pair.turnId}") { ChatBubble("Bạn", pair.learner, true) }
+            item(key = "assistant-${pair.turnId}") { ChatBubble("AI", pair.assistant, false) }
+        }
+    }
+    if (model.pairs.size >= 15) {
+        Text("Đã đủ 15 lượt. Chọn Kết thúc để xem tổng kết.", Modifier.padding(vertical = 12.dp))
+    } else if (!model.interrupted) {
+        val canSend = !model.busy && model.retry == null
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                model.draft,
+                model::type,
+                Modifier.weight(1f).testTag("chat_input"),
+                label = { Text("Viết câu trả lời") },
+                maxLines = 3,
+                enabled = canSend,
+            )
+            Button(model::send, enabled = canSend && model.draft.isNotBlank()) { Text("Gửi") }
+        }
+    }
+}
+
+@Composable
+private fun ChatBubble(label: String, text: String, learner: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (learner) colors.secondaryContainer else colors.surfaceVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(text)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.ChatHistoryContent(model: ChatViewModel) {
+    val history = model.history
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { Text("Nhìn lại lần luyện.", style = MaterialTheme.typography.headlineSmall) }
+        if (history != null && history.items.isEmpty()) item { Text("Bạn chưa có phiên hội thoại đã lưu.") }
+        items(history?.items.orEmpty(), key = { it.id }) { summary ->
+            Card(onClick = { model.openSummary(summary.id) }, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(model.topicName(summary), style = MaterialTheme.typography.titleMedium)
+                    Text("${dayLabel(summary.date)} · ${summary.turns} lượt")
+                }
+            }
+        }
+        if (history?.cursor != null) item {
+            OutlinedButton(model::loadMore, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Tải thêm tổng kết") }
+        }
+    }
+}
+
+@Composable
+private fun SummaryContent(summary: ChatSummary, model: ChatViewModel) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(model.topicName(summary), style = MaterialTheme.typography.headlineSmall)
+        Text("${summary.turns}/15 lượt · ${summary.mentionedWords} từ đã dùng")
+        Text(dayLabel(summary.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (summary.strengths.isNotEmpty()) {
+            Text("Điểm tốt", style = MaterialTheme.typography.titleMedium)
+            summary.strengths.forEach { Text(it) }
+        }
+        if (summary.tips.isNotEmpty()) {
+            Text("Gợi ý luyện thêm", style = MaterialTheme.typography.titleMedium)
+            summary.tips.forEach { Text(it) }
+        } else if (summary.feedbackStatus == "UNAVAILABLE") {
+            Text("Chưa lấy được gợi ý cho phiên này.")
+        } else if (summary.turns == 0) {
+            Text("Phiên này chưa có lượt nào được xác nhận.")
+        }
+        Button(model::openHistory, Modifier.fillMaxWidth()) { Text("Xem lịch sử tổng kết") }
+    }
+}
+
+private fun ChatViewModel.topicName(summary: ChatSummary) =
+    topics.firstOrNull { it.id == summary.topicId }?.name ?: "Phiên hội thoại"
+
+private fun dayLabel(value: String): String =
+    runCatching { Instant.parse(value).atOffset(ZoneOffset.ofHours(7)).toLocalDate().toString() }
+        .getOrDefault(value.take(10))

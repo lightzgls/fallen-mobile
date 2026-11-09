@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +29,9 @@ import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.components.*
+import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
 import com.fallen.presentation.features.decks.*
@@ -84,17 +87,27 @@ fun LearningApp(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
+    var showChat by rememberSaveable { mutableStateOf(false) }
     BackHandler { if (quick) onClose() else viewModel.back() }
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
+    } else if (showChat && store is FirebaseLearningStore && owner != "guest") {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            ChatScreen(store) { showChat = false }
+        }
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
             val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
             if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
                 LearningPage.TODAY -> TodayScreen(viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null })
-                LearningPage.DECKS -> DecksScreen(uiState, viewModel)
+                LearningPage.DECKS -> DecksScreen(
+                    uiState, viewModel,
+                    onChat = if (store is FirebaseLearningStore) {
+                        { if (owner == "guest") onSignIn() else showChat = true }
+                    } else null,
+                )
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
                 LearningPage.DETAIL -> DetailScreen(uiState, viewModel)

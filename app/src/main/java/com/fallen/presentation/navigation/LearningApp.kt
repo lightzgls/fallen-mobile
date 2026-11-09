@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +29,7 @@ import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
@@ -35,6 +37,7 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import com.fallen.presentation.features.stats.StatsScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -84,16 +87,26 @@ fun LearningApp(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
+    var showStats by rememberSaveable { mutableStateOf(false) }
     BackHandler { if (quick) onClose() else viewModel.back() }
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
+    } else if (showStats && store is FirebaseLearningStore && owner != "guest") {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            StatsScreen(store) { showStats = false }
+        }
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
             val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
             if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
-                LearningPage.TODAY -> TodayScreen(viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null })
+                LearningPage.TODAY -> TodayScreen(
+                    viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                    onStats = if (store is FirebaseLearningStore) {
+                        { if (owner == "guest") onSignIn() else showStats = true }
+                    } else null,
+                )
                 LearningPage.DECKS -> DecksScreen(uiState, viewModel)
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
@@ -144,11 +157,16 @@ fun LearningApp(
     }
 }
 
-@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel, onSignIn: (() -> Unit)?) {
+@Composable private fun ColumnScope.TodayScreen(
+    viewModel: LearningViewModel,
+    onSignIn: (() -> Unit)?,
+    onStats: (() -> Unit)?,
+) {
     Header("Hôm nay")
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
+        onStats?.let { OutlineButton("Thống kê học tập", onClick = it) }
         ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
         OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
         OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })

@@ -17,19 +17,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.fallen.core.errors.LearningException
+import com.fallen.data.local.DeletionReceipt
+import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AccountProfile
 import com.fallen.data.store.AccountStore
+import com.fallen.data.store.AvatarStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private enum class ProfilePage { PROFILE, EDIT, PASSWORD, DELETE }
+
 @Composable
-internal fun ProfileScreen(store: AccountStore, onBack: () -> Unit) {
+internal fun ProfileScreen(
+    store: AccountStore,
+    avatars: AvatarStore,
+    deletion: AccountDeletionStore,
+    receipts: DeletionReceiptStore,
+    onTracking: (DeletionReceipt) -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<AccountProfile?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    var changingPassword by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(ProfilePage.PROFILE) }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(reload) {
         error = null
@@ -43,29 +56,45 @@ internal fun ProfileScreen(store: AccountStore, onBack: () -> Unit) {
         }
     }
 
-    if (changingPassword) {
-        ChangePasswordScreen(store, onBack = { changingPassword = false }) {
-            changingPassword = false
+    val backToProfile = { page = ProfilePage.PROFILE }
+    val current = profile
+    if (page == ProfilePage.EDIT && current != null) {
+        EditProfileScreen(current, store, avatars, backToProfile) {
+            backToProfile()
+            notice = "Đã lưu hồ sơ."
+            reload++
+        }
+        return
+    }
+    if (page == ProfilePage.PASSWORD) {
+        ChangePasswordScreen(store, onBack = backToProfile) {
+            backToProfile()
             notice = "Đã đổi mật khẩu."
         }
+        return
+    }
+    if (page == ProfilePage.DELETE) {
+        DeleteAccountScreen(store, deletion, receipts, backToProfile, onTracking)
         return
     }
 
     AccountPage("Tài khoản & bảo mật", onBack) {
         AccountError(error)
         notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        val current = profile
         if (current == null) {
             if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else AccountButton("Thử lại") { reload++ }
         } else {
+            ProfileAvatar(current)
             Text(current.displayName, style = MaterialTheme.typography.titleLarge)
             Text(store.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AccountButton("Sửa hồ sơ") { page = ProfilePage.EDIT }
             if (store.hasPassword) {
-                AccountButton("Đổi mật khẩu") { changingPassword = true }
+                OutlinedButton({ page = ProfilePage.PASSWORD }, Modifier.fillMaxWidth()) { Text("Đổi mật khẩu") }
             } else {
                 Text("Bạn đang đăng nhập bằng Google.")
             }
+            OutlinedButton({ page = ProfilePage.DELETE }, Modifier.fillMaxWidth()) { Text("Xóa tài khoản") }
         }
         OutlinedButton(
             { scope.launch { store.signOut(context) } }, Modifier.fillMaxWidth(),

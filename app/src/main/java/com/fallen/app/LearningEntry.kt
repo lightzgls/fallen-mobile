@@ -13,6 +13,8 @@ import com.fallen.presentation.navigation.LearningApp
 import com.fallen.platform.tts.TtsSpeechPlayer
 import com.fallen.presentation.features.account.ProfileScreen
 import com.fallen.presentation.features.account.SignInScreen
+import com.fallen.presentation.features.account.DeletionStatusScreen
+import com.fallen.data.local.DeletionReceipt
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -85,6 +87,22 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         onDispose { auth?.removeAuthStateListener(listener) }
     }
     val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
+    val trackDeletion: (DeletionReceipt) -> Unit = { receipt ->
+        graph.deletionReceipts.save(receipt)
+        if (receipt.accepted && auth?.currentUser?.uid == receipt.uid) auth.signOut()
+        pendingDeletion = receipt
+        showProfile = false
+    }
+    val receipt = pendingDeletion
+    if (receipt != null) {
+        DeletionStatusScreen(graph.account, graph.deletion, receipt, trackDeletion) {
+            graph.clearDeletedAccount(receipt.uid)
+            graph.deletionReceipts.clear()
+            pendingDeletion = null
+        }
+        return
+    }
     if (auth != null && showAuth) {
         SignInScreen(graph.account, initializing = owner != "guest", complete = { uid ->
             graph.localLearning(uid).adoptGuestVocabulary()
@@ -100,7 +118,11 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         if (owner == "guest") showProfile = false
     }
     if (auth != null && owner != "guest" && showProfile) {
-        key(owner) { ProfileScreen(graph.account) { showProfile = false } }
+        key(owner) {
+            ProfileScreen(graph.account, graph.avatars, graph.deletion, graph.deletionReceipts, trackDeletion) {
+                showProfile = false
+            }
+        }
         return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }

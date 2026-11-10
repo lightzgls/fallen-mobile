@@ -8,6 +8,7 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.storage.FirebaseStorage
 import com.fallen.domain.store.LearningStore
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
@@ -19,6 +20,10 @@ import com.fallen.data.local.room.RoomHistoryStore
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.AccountStore
+import com.fallen.data.store.AccountDeletionStore
+import com.fallen.data.store.AvatarStore
+import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.local.learning.LocalLearningDatabase
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
@@ -90,6 +95,7 @@ class LearningGraph(private val context: Context) {
         .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
         .setApplicationId("1:1234567890:android:321abc456def7890")
         .setApiKey("AIza" + "0".repeat(35))
+        .setStorageBucket("${BuildConfig.FIREBASE_PROJECT_ID}.firebasestorage.app")
         .build()
 
     fun auth(): FirebaseAuth {
@@ -103,6 +109,19 @@ class LearningGraph(private val context: Context) {
     }
 
     internal val account by lazy { AccountStore(auth(), callable()) }
+    internal val deletion by lazy { AccountDeletionStore(callable()) }
+    internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
+    internal val avatars by lazy {
+        val transport = callable()
+        val storage = FirebaseStorage.getInstance(firebaseApp())
+        if (BuildConfig.USE_FIREBASE_EMULATORS) storage.useEmulator(BuildConfig.EMULATOR_HOST, 9199)
+        AvatarStore(storage, transport)
+    }
+
+    internal suspend fun clearDeletedAccount(uid: String) {
+        history.clear(uid)
+        LocalLearningDatabase(context).removeOwner(uid)
+    }
 
     companion object {
         private const val DEBUG_APP_NAME = "fallen_emulator"

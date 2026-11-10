@@ -13,6 +13,10 @@ import org.json.JSONObject
 internal class LocalLearningDatabase(context: Context) {
     private val helper = Helper(context.applicationContext)
 
+    suspend fun removeOwner(owner: String) {
+        inTransaction { db -> db.delete("learning_item", "owner = ?", arrayOf(owner)) }
+    }
+
     suspend fun <T> transaction(
         owner: String,
         persist: Boolean = true,

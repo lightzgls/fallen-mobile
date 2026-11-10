@@ -58,7 +58,12 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(back, enabled = !model.waitingForWrite) { Text("‹ Quay lại") }
                 Text(
-                    if (result != null) "Tổng kết" else if (session != null) model.mode.title else "Trò chơi ôn từ",
+                    when {
+                        result != null -> "Tổng kết"
+                        session != null -> model.mode.title
+                        model.mode == GameMode.LISTEN_AND_TYPE -> "Chuẩn bị nghe"
+                        else -> "Trò chơi ôn từ"
+                    },
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                 )
@@ -112,8 +117,9 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
 @Composable
 private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean) {
     var british by rememberSaveable { mutableStateOf(false) }
-    var slow by rememberSaveable { mutableStateOf(false) }
-    Text("Đổi cách ôn một chút.", style = MaterialTheme.typography.headlineSmall)
+    var systemSource by rememberSaveable { mutableStateOf(model.deck != null || model.decks.isNotEmpty()) }
+    val listen = model.mode == GameMode.LISTEN_AND_TYPE
+    Text(if (listen) "Nghe và viết lại một từ." else "Đổi cách ôn một chút.", style = MaterialTheme.typography.headlineSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GameMode.entries.forEach { mode ->
             FilterChip(
@@ -124,39 +130,46 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
             )
         }
     }
-    Text("Chọn nguồn từ", style = MaterialTheme.typography.titleMedium)
-    FilterChip(
-        selected = model.deck == null,
-        onClick = { model.selectSource(model.mode, null) },
-        label = { Text("Kho từ cá nhân") },
-        enabled = canAct,
-    )
-    model.decks.forEach { deck ->
-        FilterChip(
-            selected = model.deck?.id == deck.id,
-            onClick = { model.selectSource(model.mode, deck) },
-            label = { Text(deck.name) },
-            enabled = canAct,
-        )
+    Text("NGUỒN TỪ", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(systemSource, {
+            systemSource = true
+            model.decks.firstOrNull()?.let { model.selectSource(model.mode, it) }
+        }, { Text("Bộ hệ thống") }, enabled = canAct)
+        FilterChip(!systemSource, {
+            systemSource = false
+            model.selectSource(model.mode, null)
+        }, { Text("Kho cá nhân") }, enabled = canAct)
     }
-    if (!model.busy && model.decks.isEmpty()) Text("Chưa có bộ từ hệ thống được công bố.")
-    model.eligible?.let {
+    if (systemSource) {
+        Text("Bộ từ đang chọn", style = MaterialTheme.typography.bodySmall)
+        model.decks.forEach { deck ->
+            FilterChip(model.deck?.id == deck.id, { model.selectSource(model.mode, deck) },
+                { Text(deck.name) }, enabled = canAct)
+        }
+        if (!model.busy && model.decks.isEmpty()) Text("Chưa có bộ từ hệ thống được công bố.")
+    }
+    model.eligible?.takeIf { !systemSource || model.deck != null }?.let {
         Text(
             if (model.ready) "$it từ phù hợp" else "Nguồn này chưa đủ từ phù hợp ($it từ).",
             color = if (model.ready) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
     }
-    if (model.mode == GameMode.LISTEN_AND_TYPE) {
-        Text("Chuẩn bị nghe", style = MaterialTheme.typography.titleMedium)
+    if (listen) {
+        Text("GIỌNG ĐỌC", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(british, { british = true }, { Text("Anh") }, enabled = canAct)
-            FilterChip(!british, { british = false }, { Text("Mỹ") }, enabled = canAct)
-            FilterChip(slow, { slow = !slow }, { Text("Đọc chậm") }, enabled = canAct)
+            FilterChip(british, { british = true }, { Text("Anh–Anh") }, enabled = canAct)
+            FilterChip(!british, { british = false }, { Text("Anh–Mỹ") }, enabled = canAct)
         }
-        Text("Cần có giọng tiếng Anh đã cài trên thiết bị.")
     }
-    GameButton("Bắt đầu", canAct && model.ready) {
-        val voice = if (model.mode == GameMode.LISTEN_AND_TYPE) speech.configuration(british, slow) else null
+    Text(
+        if (listen) "Mỗi lượt một từ. Nghĩa và từ loại hiện ngay từ đầu."
+        else "Mỗi lượt có 5 cặp. Kết quả tính theo lần ghép đầu.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    GameButton(if (listen) "Bắt đầu nghe điền từ" else "Bắt đầu nối nghĩa",
+        canAct && model.ready && (!systemSource || model.deck != null)) {
+        val voice = if (listen) speech.configuration(british, false) else null
         model.start(voice)
     }
 }

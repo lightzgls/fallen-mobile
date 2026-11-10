@@ -25,13 +25,18 @@ import com.fallen.domain.port.*
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 
-@Composable internal fun ColumnScope.DecksScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+@Composable internal fun ColumnScope.DecksScreen(
+    uiState: LearningUiState,
+    viewModel: LearningViewModel,
+    onChat: (() -> Unit)? = null,
+) {
     Header("Bộ từ hệ thống")
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Bạn muốn học gì?", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Text("Những bộ từ gần với việc bạn làm hằng ngày.", color = Muted, fontSize = 14.sp)
+                onChat?.let { OutlineButton("Luyện hội thoại AI", onClick = it) }
             }
         }
         items(uiState.decks, key = { it.id }) { deck ->

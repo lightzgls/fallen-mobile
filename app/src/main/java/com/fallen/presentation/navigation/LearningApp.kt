@@ -30,6 +30,7 @@ import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
@@ -41,6 +42,8 @@ import com.fallen.presentation.features.srs.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private enum class ConnectedFeature { GAMES, CHAT }
 
 @Composable
 fun LearningApp(
@@ -87,14 +90,22 @@ fun LearningApp(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
-    var showGames by rememberSaveable { mutableStateOf(false) }
+    var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
+    val firebaseStore = store as? FirebaseLearningStore
+    fun openFeature(target: ConnectedFeature) {
+        if (owner == "guest") onSignIn() else feature = target
+    }
     BackHandler { if (quick) onClose() else viewModel.back() }
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
-    } else if (showGames && store is FirebaseLearningStore && owner != "guest") {
+    } else if (feature != null && firebaseStore != null && owner != "guest") {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            GameScreen(store, speech) { showGames = false }
+            when (feature) {
+                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech) { feature = null }
+                ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
+                null -> Unit
+            }
         }
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
@@ -103,11 +114,12 @@ fun LearningApp(
             when (uiState.page) {
                 LearningPage.TODAY -> TodayScreen(
                     viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
-                    onGames = if (store is FirebaseLearningStore) {
-                        { if (owner == "guest") onSignIn() else showGames = true }
-                    } else null,
+                    onGames = firebaseStore?.let { { openFeature(ConnectedFeature.GAMES) } },
                 )
-                LearningPage.DECKS -> DecksScreen(uiState, viewModel)
+                LearningPage.DECKS -> DecksScreen(
+                    uiState, viewModel,
+                    onChat = firebaseStore?.let { { openFeature(ConnectedFeature.CHAT) } },
+                )
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
                 LearningPage.DETAIL -> DetailScreen(uiState, viewModel)

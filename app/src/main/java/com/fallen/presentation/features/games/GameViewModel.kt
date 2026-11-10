@@ -51,6 +51,8 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         private set
     var wrong by mutableStateOf(false)
         private set
+    var wrongMeaningId by mutableStateOf<String?>(null)
+        private set
     private var voice: SpeechConfiguration? = null
     val playback: SpeechConfiguration? get() = voice
     private val firstAnswers = linkedMapOf<String, Map<String, Any?>>()
@@ -96,6 +98,7 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         if (!busy && retry == null && question.id !in matched) {
             selected = question
             wrong = false
+            wrongMeaningId = null
         }
     }
 
@@ -105,6 +108,7 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         val attempt = mapOf("questionId" to question.id, "selectedMeaningId" to choice.meaningId)
         rememberFirst(question, attempt, 0)
         wrong = choice.meaningId != question.meaningId
+        wrongMeaningId = choice.id.takeIf { wrong }
         if (!wrong) {
             matched = matched + question.id
             selected = null
@@ -184,6 +188,7 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         matched = emptySet()
         selected = null
         wrong = false
+        wrongMeaningId = null
         answer = ""
         hintLevel = 0
         meaningOrder = session.round.questions.shuffled()

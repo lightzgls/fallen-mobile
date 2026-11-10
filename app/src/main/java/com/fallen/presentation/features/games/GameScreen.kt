@@ -50,6 +50,8 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
     BackHandler(onBack = back)
     if (session != null && result == null && model.mode == GameMode.LISTEN_AND_TYPE) {
         ListenGameRound(model, session.round, speech, canAct, back) { confirmEnd = true }
+    } else if (session != null && result == null) {
+        MatchGameRound(model, session.round, canAct, back) { confirmEnd = true }
     } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -60,39 +62,18 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
                 Text(
                     when {
                         result != null -> "Tổng kết"
-                        session != null -> model.mode.title
                         model.mode == GameMode.LISTEN_AND_TYPE -> "Chuẩn bị nghe"
                         else -> "Trò chơi ôn từ"
                     },
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                if (session != null && result == null) {
-                    TextButton({ confirmEnd = true }, enabled = canAct) { Text("Dừng") }
-                }
             }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
-            when {
-                result != null -> GameSummary(result, model::playAgain, close)
-                session == null -> ChooseGame(model, speech, canAct)
-                model.roundSaved -> {
-                    Text("Kết quả lượt ${session.round.order}", style = MaterialTheme.typography.titleLarge)
-                    session.round.questions.forEach { question ->
-                        val status = when (question.firstResult) {
-                            "CORRECT" -> "Đúng lần đầu"
-                            "INCORRECT" -> "Sai lần đầu"
-                            else -> "Chưa trả lời"
-                        }
-                        Text("${question.spelling} · $status")
-                    }
-                    Text("Kỷ lục chuỗi đúng: ${session.bestStreak}")
-                    GameButton("Chơi lượt tiếp", canAct, model::next)
-                    OutlinedButton(model::end, enabled = canAct) { Text("Xem tổng kết") }
-                }
-                else -> MatchRound(model, session.round, canAct)
-            }
+            if (result != null) GameSummary(result, model::playAgain, close)
+            else ChooseGame(model, speech, canAct)
         }
     }
     if (confirmEnd) {
@@ -172,43 +153,6 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
         val voice = if (listen) speech.configuration(british, false) else null
         model.start(voice)
     }
-}
-
-@Composable
-private fun MatchRound(model: GameViewModel, round: GameRound, canAct: Boolean) {
-    Text("Chọn từ, rồi chọn nghĩa.", style = MaterialTheme.typography.headlineSmall)
-    Text("${model.matched.size}/${round.questions.size} cặp")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            round.questions.forEach { question ->
-                MatchChoice(
-                    question.spelling, model.selected?.id == question.id, question.id in model.matched, canAct,
-                ) { model.selectWord(question) }
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            model.meaningOrder.forEach { question ->
-                MatchChoice(question.meaning, false, question.id in model.matched, canAct && model.selected != null) {
-                    model.selectMeaning(question)
-                }
-            }
-        }
-    }
-    if (model.wrong) Text("Cặp này chưa đúng. Hãy chọn lại.", color = MaterialTheme.colorScheme.error)
-    if (model.matched.size == round.questions.size) {
-        GameButton("Xem kết quả lượt", canAct, model::completeMatch)
-    }
-}
-
-@Composable
-private fun MatchChoice(label: String, selected: Boolean, matched: Boolean, enabled: Boolean, action: () -> Unit) {
-    FilterChip(
-        selected = selected || matched,
-        onClick = action,
-        label = { Text(if (matched) "✓ $label" else label) },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = enabled && !matched,
-    )
 }
 
 @Composable

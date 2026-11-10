@@ -65,7 +65,7 @@ class LocalDictionaryJourneyTest {
         compose.onNodeWithTag(rowTag).performClick()
 
         compose.onNodeWithText("Chi tiết mục từ").assertIsDisplayed()
-        compose.onNodeWithText("Anh → Việt").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nghĩa của từ").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("save_word").assertDoesNotExist()
     }
 }

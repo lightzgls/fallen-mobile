@@ -106,8 +106,8 @@ class LocalLearningJourneyTest {
         compose.onNodeWithTag("nav_dictionary").performClick()
         compose.onNodeWithTag("search_input").performTextClearance()
         compose.onNodeWithText("sprint").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Anh → Việt").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Anh → Việt").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Nghĩa của từ").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Nghĩa của từ").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }

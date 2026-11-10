@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.dictionary
 
-import com.fallen.presentation.features.learning.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -21,12 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
@@ -34,7 +35,8 @@ import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 
 @Composable internal fun SearchInput(value: String, onValueChange: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(56.dp).border(1.dp, Rule, Radius).background(White, Radius).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val shape = RoundedCornerShape(28.dp)
+    Row(Modifier.fillMaxWidth().height(56.dp).border(1.dp, Rule, shape).background(White, shape).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Asset("da93a.svg", Modifier.size(24.dp), "Tìm kiếm")
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
@@ -61,8 +63,11 @@ import com.fallen.presentation.features.learning.*
             else if (uiState.history.isEmpty() && uiState.error == null) EmptyState("Chưa có từ đã tra", "Tìm một từ để bắt đầu.")
             else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(uiState.history, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) } }
         } else {
-            Text("Kết quả tra cứu", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
+            val count = uiState.localSearchItems.size + uiState.searchItems.size
+            if (count > 0) {
+                Text("$count mục từ", color = Muted, fontSize = 14.sp)
+                Spacer(Modifier.height(12.dp))
+            }
             if (uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty()) CenterLoading()
             if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,8 +111,9 @@ import com.fallen.presentation.features.learning.*
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DictionaryEntryHeading(word.spelling, word.id in uiState.savedWordIds, "save_word") { viewModel.saveWord(word) }
-            Text(word.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
+            if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
             Pronunciation(word, viewModel, uiState.britishAccent)
+            uiState.audioError?.let { AudioError(it) }
             DictionaryMeanings(word.meanings.map { meaning ->
                 DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text,
                     if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)))
@@ -118,7 +124,6 @@ import com.fallen.presentation.features.learning.*
             else if (uiState.connections.isEmpty() && uiState.error == null) Text("Chưa có từ liên quan.", color = Muted, fontSize = 14.sp)
             uiState.error?.let { ErrorText(it) { viewModel.openWord(word, uiState.previousPage) } }
             uiState.notice?.let { Text(it, color = Green, fontSize = 14.sp) }
-            uiState.audioError?.let { Text("Phát âm: $it", color = Color(0xFFAE3542), fontSize = 13.sp) }
         }
     }
 }
@@ -126,49 +131,70 @@ import com.fallen.presentation.features.learning.*
 
 @Composable private fun ColumnScope.LocalDetailScreen(entry: LocalDictionaryEntry, uiState: LearningUiState, viewModel: LearningViewModel) {
     val presentation = remember(entry) { presentLocalEntry(entry) }
-    // Pronunciation does not depend on creating a saved learning snapshot.
-    val spokenWord = remember(entry, uiState.word) {
-        uiState.word ?: Word(entry.key, 1, entry.headword, speechText = entry.headword)
-    }
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = DictionaryFont)) {
         Header("Chi tiết mục từ", viewModel::back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DictionaryEntryHeading(entry.headword, uiState.word?.id in uiState.savedWordIds, "save_local_word") { viewModel.saveLocalEntry(entry) }
             uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
             uiState.error?.let { Text(it, color = Color(0xFFAE3542), fontSize = 13.sp) }
-            uiState.audioError?.let { Text("Phát âm: $it", color = Color(0xFFAE3542), fontSize = 13.sp) }
             if (presentation.phonetic.isNotBlank()) Text(presentation.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
-            if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) Pronunciation(spokenWord, viewModel, uiState.britishAccent)
+            LocalPronunciation(entry, uiState, viewModel)
             DictionaryMeanings(presentation.senses)
-            LocalDictionaryRelated(presentation.related, entry.key)
-            presentation.supplements.forEach { DictionarySupplementCard(it) }
-            Text(if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh → Việt" else "Việt → Anh", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            if (presentation.related.values.any { it.isNotEmpty() }) LocalDictionaryRelated(presentation.related, entry.key)
+            if (presentation.supplements.isNotEmpty()) {
+                val extra = presentation.supplements.joinToString("\n\n") { "${it.title}\n${it.text}" }
+                DictionarySupplementCard(DictionarySupplement("Thông tin bổ sung", extra))
+            }
         }
     }
+}
+
+@Composable private fun LocalPronunciation(entry: LocalDictionaryEntry, uiState: LearningUiState, viewModel: LearningViewModel) {
+    if (entry.direction != DictionaryDirection.ENGLISH_VIETNAMESE) return
+    val word = uiState.word ?: remember(entry.key) { Word(entry.key, 1, entry.headword) }
+    Pronunciation(word, viewModel, uiState.britishAccent)
+    uiState.audioError?.let { AudioError(it) }
+}
+
+@Composable private fun AudioError(message: String) {
+    Text(message, color = Color(0xFFAE3542), fontSize = 13.sp)
 }
 
 @Composable internal fun Pronunciation(word: Word, viewModel: LearningViewModel, british: Boolean) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.width(104.dp).height(48.dp).clip(Radius).background(Tint), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (british) Primary else Tint).clickable { viewModel.selectAccent(word, true) }, contentAlignment = Alignment.Center) { Text("UK", color = if (british) White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
-            Box(Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (!british) Primary else Tint).clickable { viewModel.selectAccent(word, false) }, contentAlignment = Alignment.Center) { Text("US", color = if (!british) White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.width(104.dp).height(48.dp).clip(Radius).background(Tint).selectableGroup()) {
+            listOf(true to "UK", false to "US").forEach { (accent, label) ->
+                val selected = british == accent
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (selected) Primary else Tint)
+                        .selectable(selected, role = Role.RadioButton) { viewModel.selectAccent(accent) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = if (selected) White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
         }
-        PronounceButton("1×", Modifier.weight(1f)) { viewModel.speak(word, british) }
-        PronounceButton("0,75×", Modifier.weight(1f)) { viewModel.speak(word, british, true) }
-    }
-}
-@Composable internal fun PronounceButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(modifier.height(48.dp).clip(Radius).border(1.5.dp, Rule, Radius).background(White).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-        Asset("57071.svg", Modifier.size(20.dp), "Nghe")
-        Text(label, color = Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp)
+        PronounceButton("1×", "play_pronunciation", Modifier.weight(1f)) { viewModel.speak(word, british) }
+        PronounceButton("0,75×", "play_pronunciation_slow", Modifier.weight(1f)) { viewModel.speak(word, british, slow = true) }
     }
 }
 
+@Composable private fun PronounceButton(label: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.height(48.dp).clip(Radius).border(1.dp, Rule, Radius).background(White)
+            .clickable(role = Role.Button, onClickLabel = "Nghe phát âm $label", onClick = onClick).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        Asset("57071.svg", Modifier.size(18.dp))
+        Text(label, color = Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
 
 @Composable internal fun QuickLearningPopup(uiState: LearningUiState, viewModel: LearningViewModel, onClose: () -> Unit, onSignIn: () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = Color(0x88000000)) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).clip(RoundedCornerShape(16.dp)).background(White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Surface(Modifier.fillMaxWidth(), color = Color.Transparent) {
+        Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 480.dp).clip(RoundedCornerShape(16.dp)).background(White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("fallEN · Tra nhanh", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text("×", Modifier.clickable(onClick = onClose).padding(8.dp), color = Primary, fontSize = 22.sp)
@@ -182,8 +208,9 @@ import com.fallen.presentation.features.learning.*
                         Text(word.spelling, Modifier.weight(1f), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         OutlineButton(if (word.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_word"), onClick = { viewModel.saveWord(word) })
                     }
-                    Text(word.phonetic, color = Ink, fontSize = 13.sp)
+                    if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 13.sp)
                     Pronunciation(word, viewModel, uiState.britishAccent)
+                    uiState.audioError?.let { AudioError(it) }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         word.meanings.forEachIndexed { i, meaning -> Text("${(i + 1).toString().padStart(2, '0')} · ${partOfSpeechLabel(meaning.partOfSpeech)} — ${meaning.text}", color = Ink, fontSize = 14.sp, lineHeight = 21.sp) }
                         uiState.searchItems.filter { it.id != word.id }.forEach { other -> WordRow(other, other.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(other) }) }
@@ -194,7 +221,14 @@ import com.fallen.presentation.features.learning.*
                         OutlineButton(if (word?.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_local_word"), onClick = { viewModel.saveLocalEntry(localEntry) })
                     }
                     if (localEntry.phonetic.isNotBlank()) Text(localEntry.phonetic, color = Muted, fontSize = 13.sp)
-                    Text(localEntry.entryText.ifBlank { localEntry.shortMeaning }, Modifier.weight(1f).verticalScroll(rememberScrollState()), color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+                    LocalPronunciation(localEntry, uiState, viewModel)
+                    val senses = remember(localEntry) { presentLocalEntry(localEntry).senses }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        senses.forEachIndexed { i, sense ->
+                            val label = sense.label.takeIf(String::isNotBlank)?.let { "$it — " }.orEmpty()
+                            Text("${(i + 1).toString().padStart(2, '0')} · $label${sense.text}", color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+                        }
+                    }
                 } else if (uiState.error != null) ErrorText(uiState.error) { viewModel.setQuery(uiState.query) }
                 else if (uiState.searching || uiState.searchItems.isNotEmpty()) CenterLoading()
                 else if (uiState.query.isBlank()) EmptyState("Tra nhanh", "Nhập từ để xem nghĩa và phát âm.")

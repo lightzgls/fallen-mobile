@@ -2,6 +2,8 @@ package com.fallen.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.fallen.presentation.theme.StudyTheme
@@ -18,6 +20,8 @@ class QuickDictionaryActivity : ComponentActivity() {
         setContent {
             StudyTheme { LearningEntry(initialQuery = text, quick = true, onClose = { finish() }) }
         }
-        window.setLayout((resources.displayMetrics.widthPixels * .94f).toInt(), (resources.displayMetrics.heightPixels * .8f).toInt())
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        window.setGravity(Gravity.BOTTOM)
     }
 }

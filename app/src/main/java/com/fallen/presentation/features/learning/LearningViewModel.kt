@@ -535,10 +535,10 @@ class LearningViewModel(
     fun flip() { mutable.update { it.copy(flipped = !it.flipped, revealedOnce = it.revealedOnce || !it.flipped) } }
     fun setAutoRead(enabled: Boolean) { mutable.update { it.copy(autoRead = enabled) } }
     private fun autoReadCurrent() { val uiState = state.value; if (uiState.autoRead && uiState.session?.srs == false) uiState.session?.words?.getOrNull(uiState.studyIndex)?.let { speak(it, uiState.britishAccent) } }
-    fun selectAccent(word: Word, british: Boolean) { mutable.update { it.copy(britishAccent = british) }; speak(word, british) }
+    fun selectAccent(british: Boolean) { mutable.update { it.copy(britishAccent = british, audioError = null) } }
     fun speak(word: Word, british: Boolean, slow: Boolean = false) {
         mutable.update { it.copy(audioError = null) }
-        speech.speak(word, british, slow) { mutable.update { it.copy(audioError = "Chưa phát được âm thanh. Vui lòng thử lại.") } }
+        speech.speak(word, british, slow) { message -> mutable.update { it.copy(audioError = message) } }
     }
     fun stopSpeech() = speech.stop()
 

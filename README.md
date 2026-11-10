@@ -11,7 +11,7 @@ Emulator. Firebase Emulator dùng một Firebase app có tên riêng. Không c�
 tài khoản đầy đủ thuộc các nhóm triển khai tiếp theo.
 
 Xem [luồng học và điểm ghép](docs/learning-flows.md). Để thử API thật, chạy
-backend và seed theo README repo `fallEN`, chọn **Kết nối Firebase Emulator**,
+backend và seed theo README repo `fallEN`, mở app,
 đăng nhập learner seed. Release cần Firebase resources và App Check đúng project.
 
 ## Mở bằng Android Studio
@@ -54,12 +54,15 @@ Copy-Item ../kala-dictionary/dictionary-full.sqlite "$assets/kala-9.5.2.sqlite"
 .\gradlew.bat :app:assembleDebug -PwithKalaDictionary=true
 ```
 
-Chọn **Dùng dữ liệu mẫu** trong app debug để tra KALA Anh–Việt và Việt–Anh
-theo từ chính xác hoặc tiền tố. Lần tra đầu tiên chép SQLite vào bộ nhớ riêng
+Tra cứu chính và tra nhanh ưu tiên dữ liệu trên máy, gồm bản phát hành đã tải
+và KALA Anh–Việt hoặc Việt–Anh. Chế độ Firebase chỉ tra trên backend khi cả hai
+nguồn trên máy không có kết quả. Lần tra KALA đầu tiên chép SQLite vào bộ nhớ riêng
 của app (khoảng 222 MiB). Tệp SQLite được Git bỏ qua. KALA chỉ có trong bản
 debug được bật cờ này và dùng để đánh giá nội bộ vì quyền phân phối chưa xác minh.
 
 ## Chạy app với Firebase Emulator
+
+Bản debug vào thẳng ứng dụng. Dùng `-PshowEnvironmentPicker=true` khi cần hiện màn chọn dữ liệu mẫu dành cho phát triển.
 
 Trên Windows, khởi động Android emulator hoặc kết nối đúng một thiết bị đã bật
 USB debugging. Đảm bảo repo backend `fallEN` nằm cạnh `fallen-mobile`, đã chạy
@@ -79,7 +82,7 @@ script seed dữ liệu demo và tự cấu hình `adb reverse` cho Auth
 `adb devices`, ví dụ `-Serial emulator-5554`. Giữ cửa sổ PowerShell mở trong
 khi dùng app. `Ctrl+C` dừng phiên do script khởi động; emulator có sẵn vẫn chạy.
 
-Trong app chọn **Kết nối Firebase Emulator** rồi đăng nhập bằng
+Mở app và đăng nhập bằng
 `learner@fallen.local` / `Local-demo-2026!` (chỉ dành cho emulator). Seed lặp
 an toàn và không ghi vào Firebase thật.
 

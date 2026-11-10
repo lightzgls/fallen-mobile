@@ -57,7 +57,7 @@ internal fun LearningEntry(
 ) {
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
-    var mode by rememberSaveable { mutableStateOf(if (BuildConfig.DEBUG && !quick) "choose" else "firebase") }
+    var mode by rememberSaveable { mutableStateOf(if (BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick) "choose" else "firebase") }
     var pendingFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     var showAuth by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +91,7 @@ internal fun LearningEntry(
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Chưa thể kết nối", style = MaterialTheme.typography.titleLarge)
                 Text(storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.")
-                if (BuildConfig.DEBUG) Button({ mode = "choose" }) { Text("Chọn môi trường") }
+                if (BuildConfig.SHOW_ENVIRONMENT_PICKER) Button({ mode = "choose" }) { Text("Chọn môi trường") }
                 if (quick) TextButton(onClose) { Text("Đóng") }
             }
         }

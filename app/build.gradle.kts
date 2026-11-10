@@ -12,6 +12,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
+        buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", "false")
         applicationId = "vn.fallen.mobile"
         minSdk = 26
         targetSdk = 37
@@ -25,6 +26,7 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", (providers.gradleProperty("showEnvironmentPicker").orNull == "true").toString())
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")

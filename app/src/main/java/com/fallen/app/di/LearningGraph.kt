@@ -31,7 +31,7 @@ import com.fallen.data.local.StudyPreferencesStore
 class LearningGraph(private val context: Context) {
     val history by lazy { RoomHistoryStore(context.applicationContext) }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
-    val demoDictionary: LocalDictionaryReader? by lazy {
+    val bundledDictionary: LocalDictionaryReader? by lazy {
         if (BuildConfig.USE_KALA_DICTIONARY) KalaDictionary(context.applicationContext) else null
     }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()

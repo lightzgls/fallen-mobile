@@ -175,7 +175,7 @@ internal fun LearningEntry(
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
                 store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
-                localDictionary = if (mode == "demo") graph.demoDictionary else null,
+                localDictionary = graph.bundledDictionary,
                 onConnectForFeature = { target ->
                     pendingFeature = target
                     mode = "firebase"

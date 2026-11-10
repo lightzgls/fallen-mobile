@@ -12,11 +12,12 @@ import com.fallen.domain.store.LearningStore
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +46,13 @@ class LocalLearningJourneyTest {
         override fun close() = Unit
     }
     private val cloudDelegate = DemoLearningStore()
+    private val cloudSearches = AtomicInteger()
     private val cloud = object : LearningStore by cloudDelegate {
+        override val isDemo = false
+        override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage {
+            cloudSearches.incrementAndGet()
+            return cloudDelegate.search(query, cursor, releaseId)
+        }
         override suspend fun word(id: String, releaseId: String?): Word {
             rejectLocal(id)
             return cloudDelegate.word(id, releaseId)
@@ -88,6 +95,7 @@ class LocalLearningJourneyTest {
 
         compose.onNodeWithTag("search_input").performTextInput("sprint")
         awaitTag("local_ENGLISH_VIETNAMESE:sprint")
+        assertEquals(0, cloudSearches.get())
         compose.onNodeWithTag("local_ENGLISH_VIETNAMESE:sprint").performClick()
         awaitTag("save_local_word")
         compose.onNodeWithTag("save_local_word").performClick()
@@ -145,12 +153,10 @@ class LocalLearningJourneyTest {
         assertTrue(runBlocking { reopened.due().items.isEmpty() })
     }
 
-    @Test fun quickCanonicalResultStaysVisibleWhenDeviceLookupCompletesLater() {
-        val finished = AtomicBoolean(false)
+    @Test fun quickLookupWaitsForDeviceHitAndSkipsBackend() {
         val slowDictionary = object : LocalDictionaryReader {
             override suspend fun search(query: String, limit: Int): List<LocalDictionaryEntry> {
                 delay(700)
-                finished.set(true)
                 return listOf(entry.copy(headword = "book"))
             }
             override suspend fun entry(direction: DictionaryDirection, headword: String) = entry.copy(headword = "book")
@@ -159,9 +165,19 @@ class LocalLearningJourneyTest {
         val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
         compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, initialQuery = "book", quick = true, localDictionary = slowDictionary, localLearningStore = local) } }
 
-        compose.waitUntil(15_000) { finished.get() }
+        awaitTag("save_local_word")
+        compose.onNodeWithTag("save_local_word").assertIsDisplayed()
+        compose.onNodeWithTag("save_word").assertDoesNotExist()
+        assertEquals(0, cloudSearches.get())
+    }
+
+    @Test fun quickLookupFallsBackToBackendOnDeviceMiss() {
+        compose.setContent {
+            FallenTheme { LearningApp(cloud, history, speech, "quick-miss", initialQuery = "book", quick = true, localDictionary = dictionary) }
+        }
+
+        awaitTag("save_word")
         compose.onNodeWithTag("save_word").assertIsDisplayed()
-        compose.onNodeWithTag("save_local_word").assertDoesNotExist()
-        compose.onNodeWithText("Từ điển trên thiết bị").assertDoesNotExist()
+        assertEquals(1, cloudSearches.get())
     }
 }

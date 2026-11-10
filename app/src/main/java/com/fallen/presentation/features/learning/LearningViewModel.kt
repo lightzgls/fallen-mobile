@@ -191,93 +191,64 @@ class LearningViewModel(
 
     fun setQuery(query: String) {
         searchJob?.cancel()
+        if (quick) speech.stop()
         val generation = ++searchGeneration
-        mutable.update { it.copy(query = query, searchItems = emptyList(), localSearchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, wordUnavailable = false, error = null) }
+        mutable.update { it.copy(query = query, searchItems = emptyList(), localSearchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, wordUnavailable = false, error = null, audioError = null) }
         if (query.isBlank()) return
         searchJob = viewModelScope.launch {
             delay(300)
-            var remoteFailure: Exception? = null
-            var remoteSucceeded = false
-            var cachedDictionaryReady = false
-            val published = offlineSync?.published
-            val useBundledDemo = store.isDemo && localDictionary != null
-            if (published != null || localDictionary != null) {
-                launch {
-                    try {
-                        val cached = published?.search(query.trim()).orEmpty()
-                        if (generation == searchGeneration && !remoteSucceeded && cached.isNotEmpty()) {
-                            mutable.update { it.copy(searchItems = cached, searching = false, error = null) }
-                            if (quick) {
-                                val first = cached.first()
-                                mutable.update { DictionaryFallbackPolicy.quickCanonical(it, first) }
-                                historyStore.record(owner, first)
-                                refreshHistory()
-                            }
-                        }
-                        cachedDictionaryReady = published?.hasRelease() == true
-                        if (cachedDictionaryReady) {
-                            if (generation == searchGeneration && DictionaryFallbackPolicy.useLocalResult((remoteFailure as? LearningException)?.code, true)) {
-                                mutable.update { it.copy(error = null, searching = false) }
-                            }
-                            return@launch
-                        }
-                        val local = localDictionary?.search(query.trim()).orEmpty()
-                        if (generation == searchGeneration && (!remoteSucceeded || state.value.searchItems.isEmpty())) {
-                            mutable.update { it.copy(localSearchItems = local, searching = if (useBundledDemo) false else it.searching) }
-                            if (DictionaryFallbackPolicy.useLocalResult((remoteFailure as? LearningException)?.code, local.isNotEmpty())) {
-                                mutable.update { it.copy(error = null, searching = false) }
-                            }
-                            if (quick) local.firstOrNull()?.let { summary ->
-                                val full = localDictionary?.entry(summary.direction, summary.headword) ?: summary
-                                if (generation == searchGeneration && (state.value.word == null || state.value.word?.id?.startsWith("local:") == true)) {
-                                    val snapshot = localLearningStore?.importEntry(full)
-                                    if (generation == searchGeneration && (state.value.word == null || state.value.word?.id?.startsWith("local:") == true)) {
-                                        mutable.update { DictionaryFallbackPolicy.quickLocal(it.copy(word = null), full).copy(word = snapshot) }
-                                        if (snapshot != null) { historyStore.record(owner, snapshot); refreshHistory() }
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        if (useBundledDemo && generation == searchGeneration) fail(e, searching = true)
-                        // The bundled dictionary is optional; the canonical lookup can still succeed.
-                    }
+            val key = query.trim()
+            try {
+                val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
+                if (generation != searchGeneration) return@launch
+                if (cached.isNotEmpty()) {
+                    mutable.update { it.copy(searchItems = cached, searching = false) }
+                    if (quick) showQuickWord(cached.first())
+                    return@launch
                 }
-            }
-            if (useBundledDemo) return@launch
-            launch {
-                try {
-                    val page = store.search(query.trim())
-                    if (generation == searchGeneration) {
-                        remoteSucceeded = true
-                        mutable.update { it.copy(searchItems = page.items,
-                            localSearchItems = if (page.items.isEmpty()) it.localSearchItems else emptyList(),
-                            word = if (quick && page.items.isEmpty() && it.localEntry == null) null else it.word,
-                            searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
-                        if (quick) page.items.firstOrNull()?.let { summary ->
-                            try {
-                                val full = store.word(summary.id, summary.releaseId ?: page.releaseId)
-                                if (generation == searchGeneration) {
-                                    mutable.update { DictionaryFallbackPolicy.quickCanonical(it, full) }
-                                    historyStore.record(owner, full)
-                                    refreshHistory()
-                                }
-                            }
-                            catch (e: Exception) { if (e is CancellationException) throw e; if (generation == searchGeneration) fail(e) }
-                        }
+
+                val local = readLocal { localDictionary?.search(key) }.orEmpty()
+                if (generation != searchGeneration) return@launch
+                if (local.isNotEmpty()) {
+                    mutable.update { it.copy(localSearchItems = local, searching = false) }
+                    if (quick) {
+                        val summary = local.first()
+                        val full = readLocal { localDictionary?.entry(summary.direction, summary.headword) } ?: summary
+                        val snapshot = readLocal { localLearningStore?.importEntry(full) }
+                        if (generation != searchGeneration) return@launch
+                        mutable.update { DictionaryFallbackPolicy.quickLocal(it, full).copy(word = snapshot) }
+                        if (snapshot != null) { historyStore.record(owner, snapshot); refreshHistory() }
                     }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    remoteFailure = e
-                    if (generation == searchGeneration) {
-                        val hasLocal = cachedDictionaryReady || state.value.localSearchItems.isNotEmpty() || state.value.searchItems.isNotEmpty()
-                        if (DictionaryFallbackPolicy.useLocalResult((e as? LearningException)?.code, hasLocal)) mutable.update { it.copy(searching = false) }
-                        else fail(e, searching = true)
-                    }
+                    return@launch
                 }
+
+                val page = store.search(key)
+                if (generation != searchGeneration) return@launch
+                mutable.update { it.copy(searchItems = page.items, searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
+                if (quick) page.items.firstOrNull()?.let { summary ->
+                    val full = store.word(summary.id, summary.releaseId ?: page.releaseId)
+                    if (generation == searchGeneration) showQuickWord(full)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (generation == searchGeneration) fail(e, searching = true)
             }
         }
+    }
+
+    private suspend fun <T> readLocal(read: suspend () -> T?): T? =
+        try { read() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    private suspend fun showQuickWord(word: Word) {
+        mutable.update { DictionaryFallbackPolicy.quickCanonical(it, word) }
+        historyStore.record(owner, word)
+        refreshHistory()
+    }
+
+    private suspend fun cachedWord(id: String, release: String? = null, minimumVersion: Int = 0): Word? {
+        fun Word.matches() = version >= minimumVersion && (release == null || releaseId == release)
+        return readLocal { offlineSync?.published?.word(id) }?.takeIf { it.matches() }
+            ?: readLocal { localLearningStore?.word(id) }?.takeIf { it.matches() }
     }
 
     fun openLocalEntry(entry: LocalDictionaryEntry, from: LearningPage = state.value.page) {
@@ -285,7 +256,7 @@ class LearningViewModel(
         val generation = ++detailGeneration
         ++connectionGeneration
         detailBackStack.clear()
-        mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = from, word = null, localEntry = entry, connections = emptyList(), connectionsLoading = false, wordUnavailable = false, error = null) }
+        mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = from, word = null, localEntry = entry, connections = emptyList(), connectionsLoading = false, wordUnavailable = false, error = null, audioError = null) }
         viewModelScope.launch {
             try {
                 val full = try { localDictionary?.entry(entry.direction, entry.headword) ?: entry }
@@ -332,20 +303,17 @@ class LearningViewModel(
         openSnapshot(word, from)
     }
 
-    private fun openSnapshot(word: Word, from: LearningPage) {
+    private fun openSnapshot(word: Word, from: LearningPage, resolved: Boolean = false) {
         speech.stop()
         val generation = ++detailGeneration
         if (from == LearningPage.DETAIL) state.value.word?.let { detailBackStack.add(it) } else detailBackStack.clear()
-        mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = if (from == LearningPage.DETAIL) it.previousPage else from, word = word, localEntry = null, wordUnavailable = false, relation = ConnectionType.SYNONYM, connections = emptyList(), connectionsLoading = true, error = null) }
+        mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = if (from == LearningPage.DETAIL) it.previousPage else from, word = word, localEntry = null, wordUnavailable = false, relation = ConnectionType.SYNONYM, connections = emptyList(), connectionsLoading = true, error = null, audioError = null) }
         viewModelScope.launch {
-            val cached = offlineSync?.published?.word(word.id) ?: localLearningStore?.let {
-                try { it.word(word.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-            }
+            val release = word.releaseId.takeUnless { from == LearningPage.SAVED || from == LearningPage.DUE }
+            val cached = if (resolved) word else cachedWord(word.id, release, word.version)
             if (generation != detailGeneration) return@launch
-            if (cached != null && cached.version >= word.version) mutable.update { it.copy(word = cached) }
             try {
-                val release = word.releaseId.takeUnless { from == LearningPage.SAVED || from == LearningPage.DUE }
-                val full = wordStore(word.id).word(word.id, release)
+                val full = cached ?: wordStore(word.id).word(word.id, release)
                 if (generation != detailGeneration) return@launch
                 mutable.update { if (it.word?.id == word.id) it.copy(word = full) else it }
                 historyStore.record(owner, full)
@@ -375,7 +343,11 @@ class LearningViewModel(
     fun openWordId(id: String, from: LearningPage = state.value.page) {
         viewModelScope.launch {
             mutable.update { it.copy(busy = true, error = null) }
-            try { openWord(wordStore(id).word(id), from) } catch (e: Exception) { fail(e) }
+            try {
+                val word = cachedWord(id) ?: wordStore(id).word(id)
+                if (id.startsWith("local:")) openWord(word, from) else openSnapshot(word, from, resolved = true)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { fail(e) }
             finally { mutable.update { it.copy(busy = false) } }
         }
     }

@@ -52,6 +52,7 @@ fun LearningApp(
     localDictionary: LocalDictionaryReader? = null,
     localLearningStore: LocalLearningStore? = null,
     offlineSync: OfflineLearningSync? = null,
+    onProfile: (() -> Unit)? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
@@ -93,7 +94,7 @@ fun LearningApp(
             val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
             if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
-                LearningPage.TODAY -> TodayScreen(viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null })
+                LearningPage.TODAY -> TodayScreen(viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null }, onProfile)
                 LearningPage.DECKS -> DecksScreen(uiState, viewModel)
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
@@ -144,7 +145,7 @@ fun LearningApp(
     }
 }
 
-@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel, onSignIn: (() -> Unit)?) {
+@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel, onSignIn: (() -> Unit)?, onProfile: (() -> Unit)?) {
     Header("Hôm nay")
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -153,6 +154,7 @@ fun LearningApp(
         OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
         OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
+        onProfile?.let { OutlineButton("Tài khoản & bảo mật", onClick = it) }
     }
 }
 

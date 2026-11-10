@@ -8,18 +8,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.platform.tts.TtsSpeechPlayer
+import com.fallen.presentation.features.account.ProfileScreen
+import com.fallen.presentation.features.account.SignInScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 class LearningHostState(context: android.content.Context) : ViewModel() {
     val speech = TtsSpeechPlayer(context.applicationContext)
@@ -42,10 +41,10 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
     var mode by rememberSaveable { mutableStateOf(if (BuildConfig.DEBUG && !quick) "choose" else "firebase") }
-    var authDialog by rememberSaveable { mutableStateOf(false) }
+    var showAuth by rememberSaveable { mutableStateOf(false) }
+    var showProfile by rememberSaveable { mutableStateOf(false) }
     var authRevision by remember { mutableIntStateOf(0) }
     var guestClaimRevision by remember { mutableIntStateOf(0) }
-    val coroutineScope = rememberCoroutineScope()
     val hostState: LearningHostState = viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningHostState(context.applicationContext) as T
@@ -86,53 +85,33 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         onDispose { auth?.removeAuthStateListener(listener) }
     }
     val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    if (auth != null && showAuth) {
+        SignInScreen(graph.account, initializing = owner != "guest", complete = { uid ->
+            graph.localLearning(uid).adoptGuestVocabulary()
+            guestClaimRevision++
+            showAuth = false
+        }) {
+            if (auth.currentUser != null) auth.signOut()
+            showAuth = false
+        }
+        return
+    }
+    LaunchedEffect(owner) {
+        if (owner == "guest") showProfile = false
+    }
+    if (auth != null && owner != "guest" && showProfile) {
+        key(owner) { ProfileScreen(graph.account) { showProfile = false } }
+        return
+    }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
-            LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true },
-                localLearningStore = graph.localLearning(owner), offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null)
+            LearningApp(
+                store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
+                localLearningStore = graph.localLearning(owner),
+                offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
+                onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
+            )
         }
-    }
-    if (authDialog && auth != null) {
-        var email by rememberSaveable { mutableStateOf(if (BuildConfig.USE_FIREBASE_EMULATORS) "learner@fallen.local" else "") }
-        // Password stays in composition memory and is never persisted in saved state.
-        var password by remember { mutableStateOf("") }
-        var busy by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { if (!busy) authDialog = false },
-            title = { Text("Đăng nhập") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true)
-                    OutlinedTextField(password, { password = it }, label = { Text("Mật khẩu") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !busy && email.isNotBlank() && password.isNotEmpty(), onClick = {
-                    busy = true
-                    error = null
-                    auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { result ->
-                        val uid = if (result.isSuccessful) result.result.user?.uid else null
-                        if (uid == null) {
-                            busy = false
-                            error = "Chưa đăng nhập được. Kiểm tra tài khoản và kết nối rồi thử lại."
-                        } else coroutineScope.launch {
-                            try {
-                                graph.localLearning(uid).adoptGuestVocabulary()
-                                guestClaimRevision++
-                                password = ""
-                                authDialog = false
-                            } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { error = "Chưa thể mở kho từ. Vui lòng thử lại." }
-                            finally { busy = false }
-                        }
-                    }
-                }) { Text("Đăng nhập") }
-            },
-            dismissButton = { TextButton(enabled = !busy, onClick = { authDialog = false }) { Text("Để sau") } },
-        )
     }
 }

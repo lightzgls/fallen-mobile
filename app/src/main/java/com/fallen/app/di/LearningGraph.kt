@@ -16,6 +16,9 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.data.local.room.RoomHistoryStore
+import com.fallen.data.remote.callable.FirebaseLearningCallable
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.store.AccountStore
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
@@ -31,7 +34,9 @@ class LearningGraph(private val context: Context) {
     }
     private var firebaseStore: FirebaseLearningStore? = null
     private var firebaseAuth: FirebaseAuth? = null
+    private var firebaseCallable: LearningCallable? = null
 
+    @Synchronized
     fun firebase(): FirebaseLearningStore {
         firebaseStore?.let { return it }
         val app = firebaseApp()
@@ -47,8 +52,10 @@ class LearningGraph(private val context: Context) {
             functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
         }
         firebaseAuth = auth
+        val callable = FirebaseLearningCallable(functions)
+        firebaseCallable = callable
         val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
-        return FirebaseLearningStore(functions, emulatorHost).also { firebaseStore = it }
+        return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }
     }
 
     private fun firebaseApp(): FirebaseApp {
@@ -89,6 +96,13 @@ class LearningGraph(private val context: Context) {
         firebase()
         return checkNotNull(firebaseAuth)
     }
+
+    internal fun callable(): LearningCallable {
+        firebase()
+        return checkNotNull(firebaseCallable)
+    }
+
+    internal val account by lazy { AccountStore(auth(), callable()) }
 
     companion object {
         private const val DEBUG_APP_NAME = "fallen_emulator"

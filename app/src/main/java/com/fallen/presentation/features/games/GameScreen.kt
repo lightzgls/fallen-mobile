@@ -102,6 +102,12 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
     var british by rememberSaveable { mutableStateOf(false) }
     var systemSource by rememberSaveable { mutableStateOf(model.deck != null || model.decks.isNotEmpty()) }
     val listen = model.mode == GameMode.LISTEN_AND_TYPE
+    val noPlayableAudio = listen && model.eligible == 0 && (!systemSource || model.deck != null)
+    val selectSystemSource = {
+        systemSource = true
+        model.decks.firstOrNull()?.let { model.selectSource(model.mode, it) }
+        Unit
+    }
     Text(if (listen) "Nghe và viết lại một từ." else "Đổi cách ôn một chút.", style = MaterialTheme.typography.headlineSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GameMode.entries.forEach { mode ->
@@ -115,10 +121,7 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
     }
     Text("NGUỒN TỪ", style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(systemSource, {
-            systemSource = true
-            model.decks.firstOrNull()?.let { model.selectSource(model.mode, it) }
-        }, { Text("Bộ hệ thống") }, enabled = canAct)
+        FilterChip(systemSource, selectSystemSource, { Text("Bộ hệ thống") }, enabled = canAct)
         FilterChip(!systemSource, {
             systemSource = false
             model.selectSource(model.mode, null)
@@ -132,11 +135,18 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
         }
         if (!model.busy && model.decks.isEmpty()) Text("Chưa có bộ từ hệ thống được công bố.")
     }
-    model.eligible?.takeIf { !systemSource || model.deck != null }?.let {
+    model.eligible?.takeIf { !noPlayableAudio && (!systemSource || model.deck != null) }?.let {
         Text(
             if (model.ready) "$it từ phù hợp" else "Nguồn này chưa đủ từ phù hợp ($it từ).",
             color = if (model.ready) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
+    }
+    if (noPlayableAudio) {
+        Text("Chọn nguồn khác nhé.", style = MaterialTheme.typography.titleMedium)
+        Text("Nguồn này chưa có từ kèm âm thanh hợp lệ để chơi Nghe điền từ.")
+        if (!systemSource && canAct && model.decks.isNotEmpty()) {
+            OutlineButton("Chọn bộ từ hệ thống", onClick = selectSystemSource)
+        }
     }
     if (listen) {
         Text("GIỌNG ĐỌC", style = MaterialTheme.typography.labelLarge)

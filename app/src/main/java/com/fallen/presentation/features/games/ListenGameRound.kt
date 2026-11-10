@@ -120,6 +120,11 @@ internal fun ListenGameRound(
                     else -> "Đúng"
                 }
                 Text("$result · ${question.spelling}", color = if (model.roundSkipped) Ink else Green, fontWeight = FontWeight.SemiBold)
+                when (question.firstResult) {
+                    "INCORRECT" -> Text("Kết quả chính thức: Sai lần đầu.", color = Muted, fontSize = 13.sp)
+                    "CORRECT" -> Text("Kết quả chính thức: Đúng lần đầu.", color = Muted, fontSize = 13.sp)
+                    else -> if (model.roundSkipped) Text("Từ này không nằm trong tỷ lệ đúng.", color = Muted, fontSize = 13.sp)
+                }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Gợi ý ${model.hintLevel}/3", Modifier.weight(1f), color = Muted, fontSize = 13.sp)

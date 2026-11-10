@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 
@@ -85,6 +86,7 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     val motion = LocalFlashcardMotionController.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val offsetX = remember(word.id, uiState.studyIndex) { Animatable(0f) }
     val flipAngle = remember(word.id, uiState.studyIndex) { Animatable(0f) }
     var dragDistance by remember(word.id, uiState.studyIndex) { mutableFloatStateOf(0f) }
@@ -95,9 +97,9 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     val flipSettledForCurrentTarget = settledFlipState == uiState.flipped
     SideEffect { motion.updateEligibility(canRate && flipSettledForCurrentTarget, uiState.pendingRating?.choice) }
 
-    LaunchedEffect(uiState.flipped, word.id, uiState.studyIndex) {
+    LaunchedEffect(uiState.flipped, word.id, uiState.studyIndex, reduceMotion) {
         settledFlipState = null
-        flipAngle.animateTo(if (uiState.flipped) 180f else 0f, animationSpec = tween(360))
+        flipAngle.animateTo(if (uiState.flipped) 180f else 0f, animationSpec = tween(if (reduceMotion) 0 else 360))
         settledFlipState = uiState.flipped
     }
     LaunchedEffect(motion, motion.requested, uiState.busy, uiState.error, uiState.studyIndex) {
@@ -105,7 +107,9 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
         if (uiState.busy) return@LaunchedEffect
         if (!motion.beginAnimation()) return@LaunchedEffect
         val direction = if (choice == RatingChoice.NOT_REMEMBERED) -1f else 1f
-        offsetX.animateTo(direction * maxOf(cardSize.width.toFloat() * 1.35f, with(density) { 220.dp.toPx() }), spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+        if (!reduceMotion) {
+            offsetX.animateTo(direction * maxOf(cardSize.width.toFloat() * 1.35f, with(density) { 220.dp.toPx() }), spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+        }
         motion.consume(choice)
         viewModel.rate(choice)
         // The next card is keyed independently. For failures the ViewModel keeps the same card;

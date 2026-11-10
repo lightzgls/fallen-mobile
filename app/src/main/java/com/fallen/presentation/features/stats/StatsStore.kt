@@ -2,6 +2,7 @@ package com.fallen.presentation.features.stats
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.asMap
+import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.FirebaseLearningStore
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -11,8 +12,8 @@ internal data class ChartDay(val date: LocalDate, val learnedCount: Int)
 internal data class HeatmapDay(val date: LocalDate, val totalCount: Int)
 internal data class DayActivity(val total: Int, val flashcards: Int, val reviews: Int, val matches: Int, val listens: Int)
 
-internal class StatsStore(learning: FirebaseLearningStore) {
-    private val callable = learning.callable
+internal class StatsStore(private val callable: LearningCallable) {
+    constructor(learning: FirebaseLearningStore) : this(learning.callable)
 
     suspend fun overview(): StatsOverview {
         val data = callable.call("getStats", emptyMap())

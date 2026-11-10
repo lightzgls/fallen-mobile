@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.fallen.presentation.theme.FallenTheme
+import com.fallen.presentation.theme.StudyTheme
 
 /** Text selection/share fallback stays over the originating app. No overlay permission. */
 class QuickDictionaryActivity : ComponentActivity() {
@@ -16,7 +16,7 @@ class QuickDictionaryActivity : ComponentActivity() {
             else -> null
         }?.toString()?.trim()?.take(100).orEmpty()
         setContent {
-            FallenTheme { LearningEntry(initialQuery = text, quick = true, onClose = { finish() }) }
+            StudyTheme { LearningEntry(initialQuery = text, quick = true, onClose = { finish() }) }
         }
         window.setLayout((resources.displayMetrics.widthPixels * .94f).toInt(), (resources.displayMetrics.heightPixels * .8f).toInt())
     }

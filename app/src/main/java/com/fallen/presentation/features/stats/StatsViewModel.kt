@@ -36,12 +36,15 @@ internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
         viewModelScope.launch {
             val result = load { store.overview() }
             overview = result
-            if (result is StatsLoad.Ready) {
-                loadChart()
-                loadHeatmap()
-                selectDay(result.value.asOfDay)
-            }
+            if (result is StatsLoad.Ready) show(result.value)
         }
+    }
+
+    fun show(data: StatsOverview) {
+        overview = StatsLoad.Ready(data)
+        loadChart()
+        loadHeatmap()
+        selectDay(data.asOfDay)
     }
 
     fun loadChart() {

@@ -8,16 +8,24 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.storage.FirebaseStorage
 import com.fallen.domain.store.LearningStore
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.data.local.dictionary.KalaDictionary
+import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalDictionaryReader
-import com.fallen.domain.port.LocalLearningStore
 import com.fallen.data.local.room.RoomHistoryStore
+import com.fallen.data.remote.callable.FirebaseLearningCallable
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.store.AccountStore
+import com.fallen.data.store.AccountDeletionStore
+import com.fallen.data.store.AvatarStore
+import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.local.StudyPreferencesStore
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
@@ -26,8 +34,8 @@ class LearningGraph(private val context: Context) {
     val demoDictionary: LocalDictionaryReader? by lazy {
         if (BuildConfig.USE_KALA_DICTIONARY) KalaDictionary(context.applicationContext) else null
     }
-    private val localStores = mutableMapOf<String, LocalLearningStore>()
-    @Synchronized fun localLearning(owner: String): LocalLearningStore =
+    private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
+    @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
     private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
@@ -36,7 +44,9 @@ class LearningGraph(private val context: Context) {
     }
     private var firebaseStore: FirebaseLearningStore? = null
     private var firebaseAuth: FirebaseAuth? = null
+    private var firebaseCallable: LearningCallable? = null
 
+    @Synchronized
     fun firebase(): FirebaseLearningStore {
         firebaseStore?.let { return it }
         val app = firebaseApp()
@@ -52,8 +62,10 @@ class LearningGraph(private val context: Context) {
             functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
         }
         firebaseAuth = auth
+        val callable = FirebaseLearningCallable(functions)
+        firebaseCallable = callable
         val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
-        return FirebaseLearningStore(functions, emulatorHost).also { firebaseStore = it }
+        return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }
     }
 
     private fun firebaseApp(): FirebaseApp {
@@ -88,11 +100,33 @@ class LearningGraph(private val context: Context) {
         .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
         .setApplicationId("1:1234567890:android:321abc456def7890")
         .setApiKey("AIza" + "0".repeat(35))
+        .setStorageBucket("${BuildConfig.FIREBASE_PROJECT_ID}.firebasestorage.app")
         .build()
 
     fun auth(): FirebaseAuth {
         firebase()
         return checkNotNull(firebaseAuth)
+    }
+
+    internal fun callable(): LearningCallable {
+        firebase()
+        return checkNotNull(firebaseCallable)
+    }
+
+    internal val account by lazy { AccountStore(auth(), callable()) }
+    internal val preferences by lazy { StudyPreferencesStore(context) }
+    internal val deletion by lazy { AccountDeletionStore(callable()) }
+    internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
+    internal val avatars by lazy {
+        val transport = callable()
+        val storage = FirebaseStorage.getInstance(firebaseApp())
+        if (BuildConfig.USE_FIREBASE_EMULATORS) storage.useEmulator(BuildConfig.EMULATOR_HOST, 9199)
+        AvatarStore(storage, transport)
+    }
+
+    internal suspend fun clearDeletedAccount(uid: String) {
+        history.clear(uid)
+        LocalLearningDatabase(context).removeOwner(uid)
     }
 
     companion object {

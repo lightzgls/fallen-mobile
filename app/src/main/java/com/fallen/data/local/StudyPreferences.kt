@@ -1,0 +1,50 @@
+package com.fallen.data.local
+
+import android.content.Context
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal enum class Appearance(val title: String) { SYSTEM("Hệ thống"), LIGHT("Sáng"), DARK("Tối") }
+
+internal data class StudyPreferences(
+    val appearance: Appearance = Appearance.SYSTEM,
+    val autoRead: Boolean = false,
+    val haptics: Boolean = true,
+    val reduceMotion: Boolean = false,
+    val widgetMinutes: Int = 60,
+    val reminderMinutes: Int = 19 * 60,
+    val reminderOwner: String? = null,
+)
+
+internal val LocalStudyPreferences = staticCompositionLocalOf { StudyPreferences() }
+
+internal class StudyPreferencesStore(context: Context) {
+    private val prefs = context.getSharedPreferences("study_preferences", Context.MODE_PRIVATE)
+    private val current = MutableStateFlow(read())
+    val state = current.asStateFlow()
+
+    fun update(change: (StudyPreferences) -> StudyPreferences) {
+        val value = change(current.value)
+        prefs.edit()
+            .putString("appearance", value.appearance.name)
+            .putBoolean("auto_read", value.autoRead)
+            .putBoolean("haptics", value.haptics)
+            .putBoolean("reduce_motion", value.reduceMotion)
+            .putInt("widget_minutes", value.widgetMinutes)
+            .putInt("reminder_minutes", value.reminderMinutes)
+            .putString("reminder_owner", value.reminderOwner)
+            .apply()
+        current.value = value
+    }
+
+    private fun read() = StudyPreferences(
+        appearance = Appearance.entries.firstOrNull { it.name == prefs.getString("appearance", null) } ?: Appearance.SYSTEM,
+        autoRead = prefs.getBoolean("auto_read", false),
+        haptics = prefs.getBoolean("haptics", true),
+        reduceMotion = prefs.getBoolean("reduce_motion", false),
+        widgetMinutes = prefs.getInt("widget_minutes", 60),
+        reminderMinutes = prefs.getInt("reminder_minutes", 19 * 60),
+        reminderOwner = prefs.getString("reminder_owner", null),
+    )
+}

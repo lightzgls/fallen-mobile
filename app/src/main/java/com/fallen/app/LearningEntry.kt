@@ -8,19 +8,28 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.platform.tts.TtsSpeechPlayer
+import com.fallen.presentation.features.account.ProfileScreen
+import com.fallen.presentation.features.account.SignInScreen
+import com.fallen.presentation.features.account.DeletionStatusScreen
+import com.fallen.data.local.DeletionReceipt
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.platform.reminders.StudyReminders
+import com.fallen.platform.widget.StudyWidget
+import com.fallen.presentation.features.home.TodayDashboard
+import com.fallen.presentation.features.home.TodayStore
+import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.features.reports.ReportStore
+import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 class LearningHostState(context: android.content.Context) : ViewModel() {
     val speech = TtsSpeechPlayer(context.applicationContext)
@@ -39,19 +48,22 @@ class LearningHostState(context: android.content.Context) : ViewModel() {
 }
 
 @Composable
-fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose: () -> Unit = {}) {
+internal fun LearningEntry(
+    initialQuery: String? = null,
+    quick: Boolean = false,
+    onClose: () -> Unit = {},
+    launch: LearningLaunch? = null,
+    onLaunchHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
     var mode by rememberSaveable { mutableStateOf(if (BuildConfig.DEBUG && !quick) "choose" else "firebase") }
-    var authDialog by rememberSaveable { mutableStateOf(false) }
     var pendingFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
-    fun dismissSignIn() {
-        authDialog = false
-        pendingFeature = null
-    }
+    var showAuth by rememberSaveable { mutableStateOf(false) }
+    var showProfile by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var authRevision by remember { mutableIntStateOf(0) }
     var guestClaimRevision by remember { mutableIntStateOf(0) }
-    val coroutineScope = rememberCoroutineScope()
     val hostState: LearningHostState = viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningHostState(context.applicationContext) as T
@@ -79,7 +91,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Chưa thể kết nối", style = MaterialTheme.typography.titleLarge)
                 Text(storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.")
-                if (BuildConfig.DEBUG) Button({ pendingFeature = null; mode = "choose" }) { Text("Chọn môi trường") }
+                if (BuildConfig.DEBUG) Button({ mode = "choose" }) { Text("Chọn môi trường") }
                 if (quick) TextButton(onClose) { Text("Đóng") }
             }
         }
@@ -92,65 +104,103 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         onDispose { auth?.removeAuthStateListener(listener) }
     }
     val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    val uid = owner.takeIf { auth != null && it != "guest" }
     LaunchedEffect(pendingFeature, owner) {
-        if (pendingFeature != null && owner == "guest") authDialog = true
+        if (pendingFeature != null && owner == "guest") showAuth = true
+    }
+    val preferences = LocalStudyPreferences.current
+    LaunchedEffect(uid, preferences.appearance, preferences.widgetMinutes) {
+        StudyReminders(context).update(uid)
+        StudyWidget.refresh(context)
+    }
+    LaunchedEffect(launch, uid) {
+        if (launch == null) return@LaunchedEffect
+        showSettings = false
+        showProfile = false
+        if (launch.widget && uid == null && auth != null) {
+            showAuth = true
+            onLaunchHandled()
+        }
+    }
+    var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
+    val trackDeletion: (DeletionReceipt) -> Unit = { receipt ->
+        graph.deletionReceipts.save(receipt)
+        if (receipt.accepted && auth?.currentUser?.uid == receipt.uid) auth.signOut()
+        pendingDeletion = receipt
+        showProfile = false
+    }
+    val receipt = pendingDeletion
+    if (receipt != null) {
+        LaunchedEffect(receipt) {
+            if (receipt.accepted && auth?.currentUser?.uid == receipt.uid) auth.signOut()
+        }
+        DeletionStatusScreen(graph.account, graph.deletion, receipt, trackDeletion) {
+            graph.clearDeletedAccount(receipt.uid)
+            graph.deletionReceipts.clear()
+            pendingDeletion = null
+        }
+        return
+    }
+    if (auth != null && showAuth) {
+        SignInScreen(graph.account, initializing = owner != "guest", complete = { uid ->
+            graph.localLearning(uid).adoptGuestVocabulary()
+            guestClaimRevision++
+            showAuth = false
+        }) {
+            if (auth.currentUser != null) auth.signOut()
+            pendingFeature = null
+            showAuth = false
+        }
+        return
+    }
+    LaunchedEffect(owner) {
+        if (owner == "guest") showProfile = false
+    }
+    if (showSettings) {
+        SettingsScreen(preferences, graph.preferences::update, uid) { showSettings = false }
+        return
+    }
+    if (auth != null && owner != "guest" && showProfile) {
+        key(owner) {
+            ProfileScreen(graph.account, graph.avatars, graph.deletion, graph.deletionReceipts, trackDeletion) {
+                showProfile = false
+            }
+        }
+        return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
+    val today = remember(uid, store) { uid?.let { TodayStore(graph.callable(), store) } }
+    val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
-            LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true },
+            LearningApp(
+                store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
                 localDictionary = if (mode == "demo") graph.demoDictionary else null,
-                localLearningStore = graph.localLearning(owner),
-                offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onConnectForFeature = { target ->
                     pendingFeature = target
                     mode = "firebase"
                 },
-                pendingFeature = pendingFeature.takeUnless { authDialog },
+                pendingFeature = pendingFeature.takeUnless { showAuth },
                 onFeatureOpened = { pendingFeature = null },
+                localLearningStore = graph.localLearning(owner),
+                offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
+                onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
+                onSettings = { showSettings = true }.takeUnless { quick },
+                reports = reports.takeUnless { quick },
+                todayContent = today?.let { dashboard ->
+                    { model -> TodayDashboard(dashboard, { model.startReview() }, model::openDeck) }
+                },
+                onLaunch = launch?.let { target ->
+                    { model ->
+                        when {
+                            target.review && uid != null -> model.navigate(LearningPage.DUE)
+                            target.wordId != null && uid != null && target.owner == uid -> model.openWordId(target.wordId)
+                            else -> model.navigate(LearningPage.TODAY)
+                        }
+                        onLaunchHandled()
+                    }
+                },
             )
         }
-    }
-    if (authDialog && auth != null) {
-        var email by rememberSaveable { mutableStateOf(if (BuildConfig.USE_FIREBASE_EMULATORS) "learner@fallen.local" else "") }
-        // Password stays in composition memory and is never persisted in saved state.
-        var password by remember { mutableStateOf("") }
-        var busy by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { if (!busy) dismissSignIn() },
-            title = { Text("Đăng nhập") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true)
-                    OutlinedTextField(password, { password = it }, label = { Text("Mật khẩu") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !busy && email.isNotBlank() && password.isNotEmpty(), onClick = {
-                    busy = true
-                    error = null
-                    auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { result ->
-                        val uid = if (result.isSuccessful) result.result.user?.uid else null
-                        if (uid == null) {
-                            busy = false
-                            error = "Chưa đăng nhập được. Kiểm tra tài khoản và kết nối rồi thử lại."
-                        } else coroutineScope.launch {
-                            try {
-                                graph.localLearning(uid).adoptGuestVocabulary()
-                                guestClaimRevision++
-                                password = ""
-                                authDialog = false
-                            } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { error = "Chưa thể mở kho từ. Vui lòng thử lại." }
-                            finally { busy = false }
-                        }
-                    }
-                }) { Text("Đăng nhập") }
-            },
-            dismissButton = { TextButton(enabled = !busy, onClick = ::dismissSignIn) { Text("Để sau") } },
-        )
     }
 }

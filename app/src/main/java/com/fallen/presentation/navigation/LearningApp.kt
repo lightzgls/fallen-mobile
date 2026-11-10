@@ -15,6 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -34,6 +37,8 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.stats.StatsScreen
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
@@ -41,6 +46,10 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import com.fallen.presentation.features.reports.ReportHistory
+import com.fallen.presentation.features.reports.ReportSheet
+import com.fallen.presentation.features.reports.ReportStore
+import com.fallen.presentation.features.reports.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -48,7 +57,7 @@ import kotlinx.coroutines.launch
 enum class ConnectedFeature { GAMES, CHAT, STATS }
 
 @Composable
-fun LearningApp(
+internal fun LearningApp(
     store: LearningStore,
     history: HistoryStore,
     speech: SpeechPlayer,
@@ -63,12 +72,30 @@ fun LearningApp(
     onConnectForFeature: ((ConnectedFeature) -> Unit)? = null,
     pendingFeature: ConnectedFeature? = null,
     onFeatureOpened: () -> Unit = {},
+    onProfile: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    todayContent: (@Composable (LearningViewModel) -> Unit)? = null,
+    onLaunch: ((LearningViewModel) -> Unit)? = null,
+    reports: ReportStore? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
         factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val prefs = LocalStudyPreferences.current
+    val feedback = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var lastRating by remember(viewModel) { mutableIntStateOf(uiState.ratingFeedbackVersion) }
+    LaunchedEffect(viewModel, prefs.autoRead) { viewModel.setAutoRead(prefs.autoRead) }
+    LaunchedEffect(uiState.ratingFeedbackVersion) {
+        if (prefs.haptics && lastRating != uiState.ratingFeedbackVersion) {
+            feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        lastRating = uiState.ratingFeedbackVersion
+    }
+    LaunchedEffect(uiState.savedCount) { if (!quick) StudyWidget.refresh(context) }
+    LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, offlineSync, viewModel) {
         if (offlineSync == null) return@LaunchedEffect
@@ -116,6 +143,15 @@ fun LearningApp(
         }
     }
     BackHandler { if (quick) onClose() else viewModel.back() }
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    val target = uiState.word?.takeIf {
+        uiState.page == LearningPage.DETAIL && uiState.localEntry == null && !uiState.wordUnavailable
+    }?.let { word -> reportTarget(word, uiState.deck.takeIf { uiState.previousPage == LearningPage.DECK }) }
+    if (showHistory && reports != null) {
+        ReportHistory(reports) { showHistory = false }
+        return
+    }
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
@@ -136,6 +172,10 @@ fun LearningApp(
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
                     TodayScreen(
                         viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                        onProfile = onProfile,
+                        onSettings = onSettings,
+                        onReports = { showHistory = true }.takeIf { reports != null },
+                        dashboard = todayContent,
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onStats = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.STATS) }) else null,
                     )
@@ -148,7 +188,9 @@ fun LearningApp(
                 }
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
-                LearningPage.DETAIL -> DetailScreen(uiState, viewModel)
+                LearningPage.DETAIL -> DetailScreen(
+                    uiState, viewModel, onReport = { showReport = true }.takeIf { target != null && reports != null },
+                )
                 LearningPage.SAVED -> SavedScreen(uiState, viewModel)
                 LearningPage.DUE -> DueScreen(uiState, viewModel)
                 LearningPage.STUDY -> StudyScreen(uiState, viewModel)
@@ -170,6 +212,12 @@ fun LearningApp(
             },
             dismissButton = { TextButton(onClick = { demoFeature = null }) { Text("Để sau") } },
         )
+    }
+    if (showReport && reports != null && target != null) {
+        ReportSheet(reports, target, onClose = { showReport = false }) {
+            showReport = false
+            showHistory = true
+        }
     }
     if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel)
     if (uiState.authRequired) AlertDialog(
@@ -214,17 +262,28 @@ fun LearningApp(
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
     onStats: (() -> Unit)?,
+    onProfile: (() -> Unit)?,
+    onSettings: (() -> Unit)?,
+    onReports: (() -> Unit)?,
+    dashboard: (@Composable (LearningViewModel) -> Unit)?,
 ) {
     Header("Hôm nay")
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
+        if (dashboard == null) {
+            Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
+        } else {
+            dashboard(viewModel)
+        }
         ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
         OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
         OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
         onGames?.let { OutlineButton("Trò chơi ôn từ", onClick = it) }
         onStats?.let { OutlineButton("Thống kê học tập", onClick = it) }
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
+        onProfile?.let { OutlineButton("Tài khoản & bảo mật", onClick = it) }
+        onSettings?.let { OutlineButton("Cài đặt học tập", onClick = it) }
+        onReports?.let { OutlineButton("Báo lỗi của tôi", onClick = it) }
     }
 }
 

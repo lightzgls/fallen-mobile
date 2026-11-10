@@ -60,26 +60,36 @@ internal fun StatsScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
                 StatsSection(model.overview, "tổng quan", model::refresh) { overview ->
                     val today = (model.heatmap as? StatsLoad.Ready)?.value?.lastOrNull()?.totalCount
                     Overview(overview, today)
-                    Text("Từ từng ghi nhớ · 7 ngày", style = MaterialTheme.typography.titleMedium)
-                    StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
-                        if (chart.isEmpty()) Text("Chưa có số liệu ghi nhớ.") else LearnedChart(chart)
-                    }
-                    Text("Hoạt động trong 365 ngày", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${overview.asOfDay.minusDays(364).format(fullDay)} – ${overview.asOfDay.format(fullDay)} · UTC+7",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    StatsSection(model.heatmap, "lịch hoạt động", model::loadHeatmap) { days ->
-                        if (days.isEmpty()) Text("Chưa có lịch hoạt động.")
-                        else ActivityHeatmap(days, model.selectedDay, model::selectDay)
-                    }
-                    model.selectedDay?.let { day ->
-                        DayDetails(day, overview.asOfDay, model)
-                    }
+                    StatsDetails(model, overview.asOfDay)
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun TodayStats(store: StatsStore, overview: StatsOverview) {
+    val model: StatsViewModel = viewModel(key = "today-stats") { StatsViewModel(store) }
+    LaunchedEffect(overview) { model.show(overview) }
+    StatsDetails(model, overview.asOfDay)
+}
+
+@Composable
+private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
+    Text("Từ từng ghi nhớ · 7 ngày", style = MaterialTheme.typography.titleMedium)
+    StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
+        if (chart.isEmpty()) Text("Chưa có số liệu ghi nhớ.") else LearnedChart(chart)
+    }
+    Text("Hoạt động trong 365 ngày", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "${today.minusDays(364).format(fullDay)} – ${today.format(fullDay)} · UTC+7",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    StatsSection(model.heatmap, "lịch hoạt động", model::loadHeatmap) { days ->
+        if (days.isEmpty()) Text("Chưa có lịch hoạt động.")
+        else ActivityHeatmap(days, model.selectedDay, model::selectDay)
+    }
+    model.selectedDay?.let { day -> DayDetails(day, today, model) }
 }
 
 @Composable

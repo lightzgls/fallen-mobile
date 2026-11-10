@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -40,12 +41,16 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import com.fallen.presentation.features.reports.ReportHistory
+import com.fallen.presentation.features.reports.ReportSheet
+import com.fallen.presentation.features.reports.ReportStore
+import com.fallen.presentation.features.reports.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun LearningApp(
+internal fun LearningApp(
     store: LearningStore,
     history: HistoryStore,
     speech: SpeechPlayer,
@@ -61,6 +66,7 @@ fun LearningApp(
     onSettings: (() -> Unit)? = null,
     todayContent: (@Composable (LearningViewModel) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
+    reports: ReportStore? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
@@ -107,6 +113,15 @@ fun LearningApp(
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
     BackHandler { if (quick) onClose() else viewModel.back() }
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    val target = uiState.word?.takeIf {
+        uiState.page == LearningPage.DETAIL && uiState.localEntry == null && !uiState.wordUnavailable
+    }?.let { word -> reportTarget(word, uiState.deck.takeIf { uiState.previousPage == LearningPage.DECK }) }
+    if (showHistory && reports != null) {
+        ReportHistory(reports) { showHistory = false }
+        return
+    }
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
@@ -116,18 +131,31 @@ fun LearningApp(
             if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
                 LearningPage.TODAY -> TodayScreen(
-                    viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null }, onProfile, onSettings, todayContent,
+                    viewModel,
+                    onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                    onProfile,
+                    onSettings,
+                    { showHistory = true }.takeIf { reports != null },
+                    todayContent,
                 )
                 LearningPage.DECKS -> DecksScreen(uiState, viewModel)
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
-                LearningPage.DETAIL -> DetailScreen(uiState, viewModel)
+                LearningPage.DETAIL -> DetailScreen(
+                    uiState, viewModel, onReport = { showReport = true }.takeIf { target != null && reports != null },
+                )
                 LearningPage.SAVED -> SavedScreen(uiState, viewModel)
                 LearningPage.DUE -> DueScreen(uiState, viewModel)
                 LearningPage.STUDY -> StudyScreen(uiState, viewModel)
                 LearningPage.RESULT -> ResultScreen(uiState, viewModel)
             }
             if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) Dock(uiState.page, viewModel)
+        }
+    }
+    if (showReport && reports != null && target != null) {
+        ReportSheet(reports, target, onClose = { showReport = false }) {
+            showReport = false
+            showHistory = true
         }
     }
     if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel)
@@ -173,6 +201,7 @@ fun LearningApp(
     onSignIn: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     onSettings: (() -> Unit)?,
+    onReports: (() -> Unit)?,
     dashboard: (@Composable (LearningViewModel) -> Unit)?,
 ) {
     Header("Hôm nay")
@@ -189,6 +218,7 @@ fun LearningApp(
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
         onProfile?.let { OutlineButton("Tài khoản & bảo mật", onClick = it) }
         onSettings?.let { OutlineButton("Cài đặt học tập", onClick = it) }
+        onReports?.let { OutlineButton("Báo lỗi của tôi", onClick = it) }
     }
 }
 

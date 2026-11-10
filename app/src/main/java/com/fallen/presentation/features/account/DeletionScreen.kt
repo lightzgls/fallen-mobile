@@ -21,6 +21,7 @@ import com.fallen.R
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.DeletionReceipt
 import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.remote.callable.uncertainCallableWrites
 import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AccountStore
 import kotlinx.coroutines.CancellationException
@@ -71,7 +72,7 @@ internal fun DeleteAccountScreen(
                         deletion.submit(receipt)
                         receipt.copy(accepted = true)
                     } catch (failure: LearningException) {
-                        if (failure.code in uncertainAccountWrites) receipt else {
+                        if (failure.code in uncertainCallableWrites) receipt else {
                             receipts.clear()
                             throw failure
                         }

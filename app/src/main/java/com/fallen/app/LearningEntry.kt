@@ -21,6 +21,7 @@ import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.home.TodayStore
 import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.features.reports.ReportStore
 import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -163,6 +164,7 @@ internal fun LearningEntry(
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
     val today = remember(uid, store) { uid?.let { TodayStore(graph.callable(), store) } }
+    val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
@@ -171,6 +173,7 @@ internal fun LearningEntry(
                 offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
                 onSettings = { showSettings = true }.takeUnless { quick },
+                reports = reports.takeUnless { quick },
                 todayContent = today?.let { dashboard ->
                     { model -> TodayDashboard(dashboard, { model.startReview() }, model::openDeck) }
                 },

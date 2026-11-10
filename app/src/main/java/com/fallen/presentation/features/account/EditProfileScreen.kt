@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
+import com.fallen.data.remote.callable.uncertainCallableWrites
 import com.fallen.data.store.AccountProfile
 import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AvatarDraft
@@ -130,7 +131,7 @@ internal fun EditProfileScreen(
                     throw cancelled
                 } catch (failure: Exception) {
                     val code = (failure as? LearningException)?.code
-                    if (code !in uncertainAccountWrites) saveId = null
+                    if (code !in uncertainCallableWrites) saveId = null
                     if (code == "CONFLICT") {
                         try {
                             profile = account.profile()
@@ -159,7 +160,3 @@ internal fun EditProfileScreen(
         )
     }
 }
-
-internal val uncertainAccountWrites = setOf(
-    "UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN", "INVALID_RESPONSE", "COMMAND_PENDING",
-)

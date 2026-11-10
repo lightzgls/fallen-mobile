@@ -54,7 +54,7 @@ internal class CommandReceipts(private val callable: LearningCallable) {
             val response = callable.call(name, request)
             if (response["status"] != "IN_PROGRESS") return response
         } catch (error: LearningException) {
-            if (error.code !in uncertainCodes) throw error
+            if (error.code !in uncertainCallableWrites) throw error
         }
         val status = callable.call("getCommandStatus", mapOf("commandId" to id))
         return when (status["status"]) {
@@ -68,10 +68,11 @@ internal class CommandReceipts(private val callable: LearningCallable) {
         }
     }
 
-    private companion object {
-        val uncertainCodes = setOf("UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN", "INVALID_RESPONSE")
-    }
 }
+
+internal val uncertainCallableWrites = setOf(
+    "UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN", "INVALID_RESPONSE", "COMMAND_PENDING",
+)
 
 @Suppress("UNCHECKED_CAST")
 internal fun Any?.asMap(): Map<String, Any?> = this as? Map<String, Any?> ?: emptyMap()

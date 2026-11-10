@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,14 +87,16 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
-@Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+@Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel, onReport: (() -> Unit)? = null) {
     uiState.localEntry?.let { entry ->
         LocalDetailScreen(entry, uiState, viewModel)
         return
     }
     val word = uiState.word ?: return
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = DictionaryFont)) {
-        Header("Chi tiết mục từ", viewModel::back)
+        Header("Chi tiết mục từ", viewModel::back, trailing = onReport?.let { open ->
+            { TextButton(open) { Text("Báo lỗi") } }
+        })
         if (uiState.wordUnavailable) {
             Column(Modifier.weight(1f).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 EmptyState("Mục từ không còn khả dụng", "Bạn có thể tra cứu lại để tìm bản mới nhất.")

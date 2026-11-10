@@ -20,6 +20,7 @@ internal data class GameQuestion(
     val meaningId: String,
     val meaning: String,
     val firstResult: String?,
+    val partOfSpeech: String,
 )
 
 internal data class GameRound(val id: String, val order: Int, val questions: List<GameQuestion>)
@@ -110,6 +111,7 @@ internal class GameStore(private val learning: FirebaseLearningStore) {
             GameQuestion(
                 question.string("id"), word.string("spelling"), (word["otherSpellings"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
                 word.string("meaningId"), word.string("meaning"), question["firstResult"] as? String,
+                word["partOfSpeech"] as? String ?: "",
             )
         })
     }

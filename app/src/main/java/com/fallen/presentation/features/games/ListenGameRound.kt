@@ -1,0 +1,200 @@
+package com.fallen.presentation.features.games
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.presentation.components.*
+
+@Composable
+internal fun ListenGameRound(
+    model: GameViewModel,
+    round: GameRound,
+    speech: SpeechPlayer,
+    canAct: Boolean,
+    onBack: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val question = round.questions.single()
+    val voice = model.playback
+    val focus = LocalFocusManager.current
+    val inputFocus = remember(round.id) { FocusRequester() }
+    var input by remember(round.id) { mutableStateOf(TextFieldValue(model.answer)) }
+    var audioError by remember(round.id) { mutableStateOf<String?>(null) }
+    val saved = model.roundSaved
+    val canCheck = canAct && !saved && model.answer.isNotBlank()
+    LaunchedEffect(saved) { if (saved) focus.clearFocus() }
+
+    fun play(slow: Boolean) {
+        val config = voice ?: return
+        audioError = null
+        speech.speak(Word(question.id, 1, question.spelling), config.locale == "en-GB", slow) { audioError = it }
+    }
+
+    fun check() {
+        if (!canCheck) return
+        if (model.wrong) {
+            input = TextFieldValue()
+            model.type("")
+            inputFocus.requestFocus()
+        } else model.checkAnswer()
+    }
+
+    Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding()) {
+        Header("Nghe điền từ", onBack, trailing = {
+            TextButton(onStop, enabled = canAct, colors = ButtonDefaults.textButtonColors(containerColor = Tint, contentColor = Primary)) {
+                Text("Dừng")
+            }
+        })
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("${model.deck?.name ?: "Kho từ cá nhân"} · Lượt ${round.order}", color = Muted, fontSize = 13.sp)
+            Text("Viết lại từ bạn nghe.", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 24.sp)
+            Column(
+                Modifier.fillMaxWidth().background(Tint, Radius).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (question.partOfSpeech.isNotBlank()) {
+                    Text(partOfSpeechLabel(question.partOfSpeech), color = Muted, fontSize = 12.sp)
+                }
+                Text(question.meaning, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf("1×" to false, "0,75×" to true).forEach { (label, slow) ->
+                    OutlinedButton({ play(slow) }, Modifier.weight(1f).height(48.dp), enabled = voice != null && canAct) {
+                        Asset("57071.svg", Modifier.size(20.dp), "Nghe")
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, color = Primary)
+                    }
+                }
+            }
+            audioError?.let { Text(it, color = Color(0xFFAE3542), fontSize = 13.sp) }
+            key(round.id) {
+                ListenAnswer(
+                    input, question.spelling.length, canAct && !saved, model.wrong,
+                    Modifier.focusRequester(inputFocus), ::check,
+                ) { value ->
+                    if (value.text.length <= 300) {
+                        input = value
+                        if (value.text != model.answer) model.type(value.text)
+                    }
+                }
+            }
+            if (saved) {
+                val result = when {
+                    model.roundSkipped -> "Đã bỏ qua"
+                    question.firstResult == "INCORRECT" -> "Đã sửa đúng"
+                    else -> "Đúng"
+                }
+                Text("$result · ${question.spelling}", color = if (model.roundSkipped) Ink else Green, fontWeight = FontWeight.SemiBold)
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Gợi ý ${model.hintLevel}/3", Modifier.weight(1f), color = Muted, fontSize = 13.sp)
+                    TextButton(model::hint, enabled = canAct && model.hintLevel < 3) { Text("Gợi ý", color = Primary) }
+                }
+                if (model.hintLevel > 0) Text("Bắt đầu bằng: ${question.spelling.take(model.hintLevel)}", color = Ink, fontSize = 14.sp)
+            }
+            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            model.error?.let { Text(it, color = Color(0xFFAE3542), fontSize = 14.sp) }
+            model.retry?.let { retry -> TextButton(retry) { Text("Thử lại") } }
+        }
+        Column(Modifier.fillMaxWidth().background(White).padding(horizontal = 24.dp, vertical = 12.dp)) {
+            if (model.wrong && !saved) {
+                Text("Chưa đúng. Hãy thử lại.", Modifier.padding(bottom = 8.dp), color = Color(0xFFAE3542), fontSize = 14.sp)
+            }
+            Button(
+                onClick = { if (saved) { speech.stop(); model.next() } else check() },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                enabled = if (saved) canAct else canCheck,
+                shape = Radius,
+                colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = White, disabledContainerColor = Rule, disabledContentColor = Muted),
+            ) {
+                Text(if (saved) "Tiếp tục" else if (model.wrong) "Thử lại" else "Kiểm tra")
+            }
+            TextButton(
+                onClick = { focus.clearFocus(); speech.stop(); if (saved) model.end() else model.skip() },
+                modifier = Modifier.fillMaxWidth(), enabled = canAct,
+            ) {
+                Text(if (saved) "Kết thúc" else "Bỏ qua", color = Primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenAnswer(
+    value: TextFieldValue,
+    length: Int,
+    enabled: Boolean,
+    wrong: Boolean,
+    modifier: Modifier,
+    onCheck: () -> Unit,
+    onChange: (TextFieldValue) -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier.fillMaxWidth().testTag("game_answer").onFocusChanged { focused = it.isFocused },
+        enabled = enabled,
+        singleLine = true,
+        textStyle = TextStyle(color = Color.Transparent),
+        cursorBrush = SolidColor(Color.Transparent),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onCheck() }),
+        decorationBox = { inner ->
+            Box {
+                Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)) { index ->
+                        val active = enabled && focused && index == value.selection.end
+                        val reveal = remember { BringIntoViewRequester() }
+                        LaunchedEffect(active) { if (active) reveal.bringIntoView() }
+                        Box(
+                            Modifier.bringIntoViewRequester(reveal).size(38.dp, 48.dp).background(White, Radius)
+                                .border(if (active) 2.dp else 1.dp, if (active) Primary else if (wrong) Color(0xFFAE3542) else Rule, Radius),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            value.text.getOrNull(index)?.let { Text(it.toString(), color = Ink, fontSize = 18.sp) }
+                            if (active && index >= value.text.length) Box(Modifier.size(1.dp, 18.dp).background(Primary))
+                        }
+                    }
+                }
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) { inner() }
+            }
+        },
+    )
+}

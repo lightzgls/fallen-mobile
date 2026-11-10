@@ -11,28 +11,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 
 @Composable
@@ -53,7 +48,9 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
         }
     }
     BackHandler(onBack = back)
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    if (session != null && result == null && model.mode == GameMode.LISTEN_AND_TYPE) {
+        ListenGameRound(model, session.round, speech, canAct, back) { confirmEnd = true }
+    } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -89,8 +86,7 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
                     GameButton("Chơi lượt tiếp", canAct, model::next)
                     OutlinedButton(model::end, enabled = canAct) { Text("Xem tổng kết") }
                 }
-                model.mode == GameMode.MATCH_MEANINGS -> MatchRound(model, session.round, canAct)
-                else -> ListenRound(model, session.round.questions.single(), speech, canAct)
+                else -> MatchRound(model, session.round, canAct)
             }
         }
     }
@@ -200,50 +196,6 @@ private fun MatchChoice(label: String, selected: Boolean, matched: Boolean, enab
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled && !matched,
     )
-}
-
-@Composable
-private fun ListenRound(model: GameViewModel, question: GameQuestion, speech: SpeechPlayer, canAct: Boolean) {
-    var audioError by remember(question.id) { mutableStateOf<String?>(null) }
-    val voice = model.playback
-    Text("Viết lại từ bạn nghe.", style = MaterialTheme.typography.headlineSmall)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Nghe và nhập đáp án")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({
-                    audioError = null
-                    if (voice != null) {
-                        speech.speak(
-                            Word(question.id, 1, question.spelling), voice.locale == "en-GB", voice.rate < 1f,
-                        ) { audioError = it }
-                    }
-                }, enabled = canAct && voice != null) { Text("Nghe") }
-                OutlinedButton(model::hint, enabled = canAct && model.hintLevel < 3) { Text("Gợi ý") }
-            }
-            if (model.hintLevel > 0) {
-                val hint = when (model.hintLevel) {
-                    1 -> "Chữ đầu: ${question.spelling.take(1)}"
-                    2 -> "Bắt đầu bằng: ${question.spelling.take(2)}"
-                    else -> "Nghĩa: ${question.meaning}"
-                }
-                Text(hint)
-            }
-        }
-    }
-    audioError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    OutlinedTextField(
-        value = model.answer,
-        onValueChange = model::type,
-        modifier = Modifier.fillMaxWidth().testTag("game_answer"),
-        label = { Text("Nhập từ nghe được") },
-        singleLine = true,
-        enabled = canAct,
-        isError = model.wrong,
-    )
-    if (model.wrong) Text("Chưa đúng. Bạn có thể nghe lại hoặc dùng gợi ý.", color = MaterialTheme.colorScheme.error)
-    GameButton("Kiểm tra", canAct && model.answer.isNotBlank(), model::checkAnswer)
-    TextButton({ speech.stop(); model.skip() }, enabled = canAct) { Text("Bỏ qua câu này") }
 }
 
 @Composable

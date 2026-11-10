@@ -29,6 +29,8 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         private set
     var roundSaved by mutableStateOf(false)
         private set
+    var roundSkipped by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -171,6 +173,7 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         write { id ->
             val saved = store.save(id, session, reason, first, completion)
             game = saved
+            roundSkipped = reason == "SKIPPED"
             roundSaved = true
             if (finishSession) result = store.end(endId, saved, false)
         }
@@ -185,6 +188,7 @@ internal class GameViewModel(private val store: GameStore, initialMode: GameMode
         hintLevel = 0
         meaningOrder = session.round.questions.shuffled()
         roundSaved = false
+        roundSkipped = false
         game = session
     }
 

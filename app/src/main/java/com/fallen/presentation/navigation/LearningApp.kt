@@ -45,7 +45,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class ConnectedFeature { GAMES, CHAT, STATS }
+enum class ConnectedFeature { GAMES, CHAT, STATS }
 
 @Composable
 fun LearningApp(
@@ -60,6 +60,9 @@ fun LearningApp(
     localDictionary: LocalDictionaryReader? = null,
     localLearningStore: LocalLearningStore? = null,
     offlineSync: OfflineLearningSync? = null,
+    onConnectForFeature: ((ConnectedFeature) -> Unit)? = null,
+    pendingFeature: ConnectedFeature? = null,
+    onFeatureOpened: () -> Unit = {},
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
@@ -95,8 +98,22 @@ fun LearningApp(
     var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     val entryScreenState = rememberSaveableStateHolder()
     val firebaseStore = store as? FirebaseLearningStore
+    var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
+    val showConnectedFeatures = firebaseStore != null || (store.isDemo && onConnectForFeature != null)
+    LaunchedEffect(pendingFeature, firebaseStore, owner) {
+        if (!quick && pendingFeature != null && firebaseStore != null && owner != "guest") {
+            viewModel.navigate(if (pendingFeature == ConnectedFeature.CHAT) LearningPage.DECKS else LearningPage.TODAY)
+            feature = pendingFeature
+            onFeatureOpened()
+        }
+    }
     fun openFeature(target: ConnectedFeature) {
-        if (owner == "guest") onSignIn() else feature = target
+        when {
+            firebaseStore == null -> demoFeature = target
+            owner != "guest" -> feature = target
+            onConnectForFeature != null -> onConnectForFeature(target)
+            else -> onSignIn()
+        }
     }
     BackHandler { if (quick) onClose() else viewModel.back() }
 
@@ -119,14 +136,14 @@ fun LearningApp(
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
                     TodayScreen(
                         viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
-                        onGames = firebaseStore?.let { { openFeature(ConnectedFeature.GAMES) } },
-                        onStats = firebaseStore?.let { { openFeature(ConnectedFeature.STATS) } },
+                        onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
+                        onStats = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.STATS) }) else null,
                     )
                 }
                 LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
                     DecksScreen(
                         uiState, viewModel,
-                        onChat = firebaseStore?.let { { openFeature(ConnectedFeature.CHAT) } },
+                        onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
                     )
                 }
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
@@ -139,6 +156,20 @@ fun LearningApp(
             }
             if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) Dock(uiState.page, viewModel)
         }
+    }
+    demoFeature?.let { target ->
+        AlertDialog(
+            onDismissRequest = { demoFeature = null },
+            title = { Text("Cần kết nối Firebase") },
+            text = { Text("Tính năng này dùng dữ liệu tài khoản. Kết nối Firebase và đăng nhập để tiếp tục.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    demoFeature = null
+                    onConnectForFeature?.invoke(target)
+                }) { Text("Kết nối Firebase Emulator") }
+            },
+            dismissButton = { TextButton(onClick = { demoFeature = null }) { Text("Để sau") } },
+        )
     }
     if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel)
     if (uiState.authRequired) AlertDialog(

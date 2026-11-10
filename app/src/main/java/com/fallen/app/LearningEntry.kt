@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.platform.tts.TtsSpeechPlayer
 import androidx.lifecycle.ViewModelStore
@@ -43,6 +44,11 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     val graph = remember { LearningGraph.get(context) }
     var mode by rememberSaveable { mutableStateOf(if (BuildConfig.DEBUG && !quick) "choose" else "firebase") }
     var authDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
+    fun dismissSignIn() {
+        authDialog = false
+        pendingFeature = null
+    }
     var authRevision by remember { mutableIntStateOf(0) }
     var guestClaimRevision by remember { mutableIntStateOf(0) }
     val coroutineScope = rememberCoroutineScope()
@@ -73,7 +79,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Chưa thể kết nối", style = MaterialTheme.typography.titleLarge)
                 Text(storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.")
-                if (BuildConfig.DEBUG) Button({ mode = "choose" }) { Text("Chọn môi trường") }
+                if (BuildConfig.DEBUG) Button({ pendingFeature = null; mode = "choose" }) { Text("Chọn môi trường") }
                 if (quick) TextButton(onClose) { Text("Đóng") }
             }
         }
@@ -86,11 +92,22 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         onDispose { auth?.removeAuthStateListener(listener) }
     }
     val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    LaunchedEffect(pendingFeature, owner) {
+        if (pendingFeature != null && owner == "guest") authDialog = true
+    }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true },
-                localLearningStore = graph.localLearning(owner), offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null)
+                localLearningStore = graph.localLearning(owner),
+                offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
+                onConnectForFeature = { target ->
+                    pendingFeature = target
+                    mode = "firebase"
+                },
+                pendingFeature = pendingFeature.takeUnless { authDialog },
+                onFeatureOpened = { pendingFeature = null },
+            )
         }
     }
     if (authDialog && auth != null) {
@@ -100,7 +117,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         AlertDialog(
-            onDismissRequest = { if (!busy) authDialog = false },
+            onDismissRequest = { if (!busy) dismissSignIn() },
             title = { Text("Đăng nhập") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -132,7 +149,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
                     }
                 }) { Text("Đăng nhập") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { authDialog = false }) { Text("Để sau") } },
+            dismissButton = { TextButton(enabled = !busy, onClick = ::dismissSignIn) { Text("Để sau") } },
         )
     }
 }

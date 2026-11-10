@@ -26,11 +26,11 @@ import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
 import com.fallen.domain.model.Deck
 import com.fallen.domain.store.DeckReader
-import com.fallen.presentation.features.stats.StatsOverview
 import com.fallen.presentation.features.stats.StatsStore
 import com.fallen.presentation.features.stats.TodayStats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.fallen.presentation.components.OutlineButton
 import kotlinx.coroutines.CancellationException
 
 internal data class Dashboard(
@@ -74,7 +74,7 @@ internal class TodayStore(private val callable: LearningCallable, private val de
 }
 
 @Composable
-internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (Deck) -> Unit) {
+internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (Deck) -> Unit, onMatch: () -> Unit, onListen: () -> Unit) {
     var data by remember(store) { mutableStateOf<Dashboard?>(null) }
     var error by remember(store) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -91,7 +91,7 @@ internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (
 
     val dashboard = data
     when {
-        dashboard != null -> DashboardContent(dashboard, store.stats, onReview, openDeck)
+        dashboard != null -> DashboardContent(dashboard, store.stats, onReview, openDeck, onMatch, onListen)
         error -> {
             Text("Chưa tải được dữ liệu hôm nay.", color = MaterialTheme.colorScheme.error)
             OutlinedButton({ retry++ }) { Text("Thử lại") }
@@ -101,8 +101,8 @@ internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (
 }
 
 @Composable
-private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () -> Unit, openDeck: (Deck) -> Unit) {
-    Text(data.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " · UTC+7")
+private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () -> Unit, openDeck: (Deck) -> Unit, onMatch: () -> Unit, onListen: () -> Unit) {
+    Text(data.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -117,15 +117,15 @@ private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () ->
         TodayCount("${data.streak} ngày", "Chuỗi ngày hiện tại", Modifier.weight(1f))
         TodayCount(data.remembered.toString(), "Từ từng ghi nhớ", Modifier.weight(1f))
     }
-    TodayStats(stats, StatsOverview(data.date, data.remembered, data.streak))
+    TodayStats(stats, data.date)
     Text("Học tiếp", style = MaterialTheme.typography.titleMedium)
     if (data.recent.isEmpty()) Text("Chưa có bộ từ học gần đây.")
     data.recent.forEach { deck ->
-        OutlinedButton({ openDeck(deck) }, Modifier.fillMaxWidth()) { Text(deck.name) }
+        OutlineButton(deck.name, onClick = { openDeck(deck) })
     }
     Text("Kỷ lục trò chơi", style = MaterialTheme.typography.titleMedium)
-    Text("Nối nghĩa · ${data.matchBest}")
-    Text("Nghe điền từ · ${data.listenBest}")
+    OutlineButton("Nối nghĩa · ${data.matchBest}", onClick = onMatch)
+    OutlineButton("Nghe điền từ · ${data.listenBest}", onClick = onListen)
 }
 
 @Composable

@@ -28,7 +28,6 @@ import com.fallen.presentation.features.learning.*
 @Composable internal fun ColumnScope.DecksScreen(
     uiState: LearningUiState,
     viewModel: LearningViewModel,
-    onChat: (() -> Unit)? = null,
 ) {
     Header("Bộ từ hệ thống")
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -36,7 +35,6 @@ import com.fallen.presentation.features.learning.*
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Bạn muốn học gì?", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Text("Những bộ từ gần với việc bạn làm hằng ngày.", color = Muted, fontSize = 14.sp)
-                onChat?.let { OutlineButton("Luyện hội thoại AI", onClick = it) }
             }
         }
         items(uiState.decks, key = { it.id }) { deck ->
@@ -58,7 +56,7 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
-@Composable internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+@Composable internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel, onChat: (() -> Unit)? = null) {
     val deck = uiState.deck ?: return
     Header(deck.name, viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -67,11 +65,10 @@ import com.fallen.presentation.features.learning.*
         Text(deck.name, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Text(deck.description, color = Muted, fontSize = 14.sp)
         Text("${deck.topic.uppercase()} · ${deck.count} TỪ", color = Primary, fontSize = 12.sp)
-        Text("Học với thẻ ghi nhớ", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text("Chọn cách bắt đầu", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         ActionButton("Học từ đầu", modifier = Modifier.testTag("start_study"), onClick = { viewModel.startDeck("START_OVER") })
-        OutlineButton("Tiếp tục", onClick = { viewModel.startDeck("CONTINUE") })
-        uiState.source?.nextWordId?.let { id -> OutlineButton("Tiếp tục từ từ đang học", onClick = { viewModel.startDeck("FROM_WORD", id) }) }
+        if (uiState.source?.nextWordId != null) OutlineButton("Học tiếp", onClick = { viewModel.startDeck("CONTINUE") })
+        onChat?.let { OutlineButton("Dùng từ trong hội thoại", onClick = it) }
         Text("Từ trong bộ", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         uiState.source?.words?.forEachIndexed { i, word -> WordRow(word, "${(i + 1).toString().padStart(2, '0')} · ${word.meanings.firstOrNull()?.text.orEmpty()}", onClick = { viewModel.openWord(word, LearningPage.DECK) }, secondaryAction = { viewModel.startDeck("FROM_WORD", word.id) }) }
         if (uiState.busy) CenterLoading()

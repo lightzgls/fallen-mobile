@@ -36,8 +36,8 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 
 @Composable
-internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, onBack: () -> Unit) {
-    val model: GameViewModel = viewModel { GameViewModel(GameStore(learning)) }
+internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onBack: () -> Unit) {
+    val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(GameStore(learning), initialMode) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.game
     val result = model.result

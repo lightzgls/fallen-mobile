@@ -17,8 +17,6 @@ internal sealed interface StatsLoad<out T> {
 }
 
 internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
-    var overview by mutableStateOf<StatsLoad<StatsOverview>>(StatsLoad.Loading)
-        private set
     var chart by mutableStateOf<StatsLoad<List<ChartDay>>>(StatsLoad.Loading)
         private set
     var heatmap by mutableStateOf<StatsLoad<List<HeatmapDay>>>(StatsLoad.Loading)
@@ -28,23 +26,14 @@ internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
     var selectedDay by mutableStateOf<LocalDate?>(null)
         private set
     private var dayJob: Job? = null
-    private val endDay: LocalDate?
-        get() = (overview as? StatsLoad.Ready)?.value?.asOfDay
+    private var endDay: LocalDate? = null
 
-    fun refresh() {
-        overview = StatsLoad.Loading
-        viewModelScope.launch {
-            val result = load { store.overview() }
-            overview = result
-            if (result is StatsLoad.Ready) show(result.value)
-        }
-    }
-
-    fun show(data: StatsOverview) {
-        overview = StatsLoad.Ready(data)
+    fun show(day: LocalDate) {
+        if (endDay == day) return
+        endDay = day
         loadChart()
         loadHeatmap()
-        selectDay(data.asOfDay)
+        selectDay(day)
     }
 
     fun loadChart() {

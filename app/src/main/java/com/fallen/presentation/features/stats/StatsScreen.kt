@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.stats
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +22,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,40 +36,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.data.store.FirebaseLearningStore
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun StatsScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
-    val model: StatsViewModel = viewModel { StatsViewModel(StatsStore(learning)) }
-    LaunchedEffect(Unit) { model.refresh() }
-    BackHandler(onBack = onBack)
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onBack) { Text("‹ Quay lại") }
-                Text("Thống kê học tập", style = MaterialTheme.typography.titleLarge)
-            }
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                StatsSection(model.overview, "tổng quan", model::refresh) { overview ->
-                    val today = (model.heatmap as? StatsLoad.Ready)?.value?.lastOrNull()?.totalCount
-                    Overview(overview, today)
-                    StatsDetails(model, overview.asOfDay)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TodayStats(store: StatsStore, overview: StatsOverview) {
+internal fun TodayStats(store: StatsStore, day: LocalDate) {
     val model: StatsViewModel = viewModel(key = "today-stats") { StatsViewModel(store) }
-    LaunchedEffect(overview) { model.show(overview) }
-    StatsDetails(model, overview.asOfDay)
+    LaunchedEffect(day) { model.show(day) }
+    StatsDetails(model, day)
 }
 
 @Composable
@@ -90,23 +62,6 @@ private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
         else ActivityHeatmap(days, model.selectedDay, model::selectDay)
     }
     model.selectedDay?.let { day -> DayDetails(day, today, model) }
-}
-
-@Composable
-private fun Overview(data: StatsOverview, todayCount: Int?) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatNumber(data.learnedCount.toString(), "Từ từng ghi nhớ", Modifier.weight(1f))
-        StatNumber("${data.studyStreak} ngày", "Chuỗi học hiện tại", Modifier.weight(1f))
-        StatNumber(todayCount?.toString() ?: "—", "Hoạt động hôm nay", Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatNumber(value: String, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        Text(label, style = MaterialTheme.typography.bodySmall)
-    }
 }
 
 @Composable

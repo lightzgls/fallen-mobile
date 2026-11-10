@@ -36,7 +36,10 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
-import com.fallen.presentation.features.stats.StatsScreen
+import com.fallen.presentation.features.games.GameMode
+import com.fallen.presentation.theme.FallenTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.*
@@ -54,7 +57,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class ConnectedFeature { GAMES, CHAT, STATS }
+enum class ConnectedFeature { GAMES, LISTEN, CHAT }
 
 @Composable
 internal fun LearningApp(
@@ -74,7 +77,7 @@ internal fun LearningApp(
     onFeatureOpened: () -> Unit = {},
     onProfile: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    todayContent: (@Composable (LearningViewModel) -> Unit)? = null,
+    todayContent: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
 ) {
@@ -160,14 +163,13 @@ internal fun LearningApp(
             when (feature) {
                 ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
-                ConnectedFeature.STATS -> StatsScreen(firebaseStore) { feature = null }
+                ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE) { feature = null }
                 null -> Unit
             }
         }
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
-            val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
-            if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
+            if (store.isDemo && uiState.page !in setOf(LearningPage.STUDY, LearningPage.SEARCH, LearningPage.DETAIL)) DemoBanner()
             when (uiState.page) {
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
                     TodayScreen(
@@ -177,16 +179,16 @@ internal fun LearningApp(
                         onReports = { showHistory = true }.takeIf { reports != null },
                         dashboard = todayContent,
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
-                        onStats = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.STATS) }) else null,
+                        onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
                     )
                 }
                 LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
-                    DecksScreen(
-                        uiState, viewModel,
-                        onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
-                    )
+                    DecksScreen(uiState, viewModel)
                 }
-                LearningPage.DECK -> DeckScreen(uiState, viewModel)
+                LearningPage.DECK -> DeckScreen(
+                    uiState, viewModel,
+                    onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
+                )
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
                 LearningPage.DETAIL -> DetailScreen(
                     uiState, viewModel, onReport = { showReport = true }.takeIf { target != null && reports != null },
@@ -261,29 +263,36 @@ internal fun LearningApp(
     viewModel: LearningViewModel,
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
-    onStats: (() -> Unit)?,
+    onListen: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
-    dashboard: (@Composable (LearningViewModel) -> Unit)?,
+    dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
 ) {
-    Header("Hôm nay")
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (dashboard == null) {
-            Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
-        } else {
-            dashboard(viewModel)
+    var menu by remember { mutableStateOf(false) }
+    Header("Hôm nay", trailing = {
+        onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập", color = Primary) } }
+        onProfile?.let { TextButton(onClick = it) { Text("Hồ sơ", color = Primary) } }
+        if (onSettings != null || onReports != null) {
+            Box {
+                TextButton(onClick = { menu = true }) { Text("⋯", color = Primary, fontSize = 24.sp) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    onSettings?.let { DropdownMenuItem(text = { Text("Cài đặt học tập") }, onClick = { menu = false; it() }) }
+                    onReports?.let { DropdownMenuItem(text = { Text("Báo lỗi của tôi") }, onClick = { menu = false; it() }) }
+                }
+            }
         }
-        ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
-        OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
-        OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
-        onGames?.let { OutlineButton("Trò chơi ôn từ", onClick = it) }
-        onStats?.let { OutlineButton("Thống kê học tập", onClick = it) }
-        onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
-        onProfile?.let { OutlineButton("Tài khoản & bảo mật", onClick = it) }
-        onSettings?.let { OutlineButton("Cài đặt học tập", onClick = it) }
-        onReports?.let { OutlineButton("Báo lỗi của tôi", onClick = it) }
+    })
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (dashboard != null && onGames != null && onListen != null) {
+            // The browsing shell currently uses the light palette. Match its surfaces and text.
+            FallenTheme(darkTheme = false) { dashboard(viewModel, onGames, onListen) }
+        } else {
+            Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Text("Chọn bộ từ để học hoặc tra một từ mới.", color = Muted, fontSize = 14.sp)
+            onGames?.let { OutlineButton("Trò chơi ôn từ", onClick = it) }
+        }
     }
 }
 

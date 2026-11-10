@@ -24,7 +24,7 @@ internal data class GameQuestion(
 )
 
 internal data class GameRound(val id: String, val order: Int, val questions: List<GameQuestion>)
-internal data class GameResult(val correct: Int, val incorrect: Int, val unanswered: Int, val bestStreak: Int, val accuracy: Int?)
+internal data class GameResult(val correct: Int, val incorrect: Int, val unanswered: Int, val bestStreak: Int, val accuracy: Int?, val practiced: Int)
 internal data class GameSession(val id: String, val version: Int, val round: GameRound, val bestStreak: Int = 0)
 
 internal class GameStore(private val learning: FirebaseLearningStore) {
@@ -76,6 +76,7 @@ internal class GameStore(private val learning: FirebaseLearningStore) {
         return GameResult(
             result.number("correctCount"), result.number("incorrectCount"), result.number("unansweredCount"),
             result.number("bestStreak"), (result["accuracy"] as? Number)?.toInt(),
+            result.number("practicedWordCount"),
         )
     }
 

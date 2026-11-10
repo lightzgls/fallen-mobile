@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.presentation.components.ActionButton
+import com.fallen.presentation.components.OutlineButton
 
 @Composable
 internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onBack: () -> Unit) {
@@ -61,7 +63,7 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
                 TextButton(back, enabled = !model.waitingForWrite) { Text("‹ Quay lại") }
                 Text(
                     when {
-                        result != null -> "Tổng kết"
+                        result != null -> if (model.mode == GameMode.LISTEN_AND_TYPE) "Tổng kết nghe điền từ" else "Tổng kết nối nghĩa"
                         model.mode == GameMode.LISTEN_AND_TYPE -> "Chuẩn bị nghe"
                         else -> "Trò chơi ôn từ"
                     },
@@ -72,23 +74,23 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
-            if (result != null) GameSummary(result, model::playAgain, close)
+            if (result != null) GameSummary(result, model.mode, model::playAgain, close)
             else ChooseGame(model, speech, canAct)
         }
     }
     if (confirmEnd) {
         AlertDialog(
             onDismissRequest = { confirmEnd = false },
-            title = { Text("Dừng trò chơi?") },
+            title = { Text(if (model.mode == GameMode.LISTEN_AND_TYPE && !model.roundSaved) "Tạm dừng lượt chơi" else "Dừng trò chơi?") },
             text = {
                 Text(when {
                     model.roundSaved -> "Xem tổng kết các lượt đã lưu."
                     model.mode == GameMode.MATCH_MEANINGS -> "Lưu các câu đã trả lời trong lượt này."
-                    else -> "Hủy lượt nghe đang mở và giữ kết quả các lượt đã lưu."
+                    else -> "Thoát sẽ bỏ kết quả tạm của từ đang làm. Các lượt đã lưu vẫn được giữ."
                 })
             },
             confirmButton = {
-                TextButton({ confirmEnd = false; speech.stop(); model.end() }) { Text("Dừng và xem kết quả") }
+                TextButton({ confirmEnd = false; speech.stop(); model.end() }) { Text("Thoát và xem tổng kết") }
             },
             dismissButton = { TextButton({ confirmEnd = false }) { Text("Tiếp tục chơi") } },
         )
@@ -156,13 +158,40 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
 }
 
 @Composable
-private fun GameSummary(result: GameResult, playAgain: () -> Unit, onBack: () -> Unit) {
-    Text("Thêm một lần luyện.", style = MaterialTheme.typography.headlineSmall)
-    Text("${result.correct} đúng · ${result.incorrect} sai · ${result.unanswered} chưa trả lời")
-    Text("Độ chính xác: ${result.accuracy?.let { "$it%" } ?: "—"}")
-    Text("Kỷ lục chuỗi đúng: ${result.bestStreak}")
-    GameButton("Chơi lại", true, playAgain)
-    OutlinedButton(onBack) { Text("Về Hôm nay") }
+private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Unit, onBack: () -> Unit) {
+    val listen = mode == GameMode.LISTEN_AND_TYPE
+    val answered = result.correct + result.incorrect
+    val noScore = answered == 0
+    Text("${mode.title.uppercase()} · PHIÊN ĐÃ KẾT THÚC", style = MaterialTheme.typography.labelLarge)
+    Text(if (noScore) "Bạn đã kết thúc phiên." else "Thêm một lần luyện.", style = MaterialTheme.typography.headlineSmall)
+    Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+    Text("Đúng lần đầu / đã trả lời", style = MaterialTheme.typography.bodyMedium)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ResultMetric(result.accuracy?.let { "$it%" } ?: "Chưa có dữ liệu", "Tỷ lệ đúng", Modifier.weight(1f))
+        ResultMetric(result.bestStreak.toString(), "Chuỗi đúng cao nhất", Modifier.weight(1f))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ResultMetric(result.practiced.toString(), "Từ đã luyện", Modifier.weight(1f))
+        if (listen) ResultMetric(result.unanswered.toString(), "Từ bỏ qua", Modifier.weight(1f))
+    }
+    Text(
+        when {
+            noScore -> "Phiên này chưa có câu trả lời nào được chấm."
+            listen -> "Từ bỏ qua không nằm trong tỷ lệ đúng."
+            else -> "Kết quả tính theo lần ghép đầu tiên của mỗi từ."
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
+    ActionButton(if (noScore) "Bắt đầu phiên mới" else "Chơi lại · phiên mới", onClick = playAgain)
+    OutlineButton("Về Hôm nay", onClick = onBack)
+}
+
+@Composable
+private fun ResultMetric(value: String, label: String, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(value, style = MaterialTheme.typography.headlineSmall)
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable

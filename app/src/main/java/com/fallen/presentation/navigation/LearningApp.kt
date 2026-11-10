@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +93,7 @@ fun LearningApp(
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
     var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
+    val entryScreenState = rememberSaveableStateHolder()
     val firebaseStore = store as? FirebaseLearningStore
     fun openFeature(target: ConnectedFeature) {
         if (owner == "guest") onSignIn() else feature = target
@@ -114,15 +116,19 @@ fun LearningApp(
             val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
             if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
-                LearningPage.TODAY -> TodayScreen(
-                    viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
-                    onGames = firebaseStore?.let { { openFeature(ConnectedFeature.GAMES) } },
-                    onStats = firebaseStore?.let { { openFeature(ConnectedFeature.STATS) } },
-                )
-                LearningPage.DECKS -> DecksScreen(
-                    uiState, viewModel,
-                    onChat = firebaseStore?.let { { openFeature(ConnectedFeature.CHAT) } },
-                )
+                LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
+                    TodayScreen(
+                        viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                        onGames = firebaseStore?.let { { openFeature(ConnectedFeature.GAMES) } },
+                        onStats = firebaseStore?.let { { openFeature(ConnectedFeature.STATS) } },
+                    )
+                }
+                LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
+                    DecksScreen(
+                        uiState, viewModel,
+                        onChat = firebaseStore?.let { { openFeature(ConnectedFeature.CHAT) } },
+                    )
+                }
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
                 LearningPage.DETAIL -> DetailScreen(uiState, viewModel)

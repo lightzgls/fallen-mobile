@@ -1,5 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+val withKalaDictionary = providers.gradleProperty("withKalaDictionary").orNull == "true"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -25,13 +27,23 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")
+            buildConfigField("boolean", "USE_KALA_DICTIONARY", withKalaDictionary.toString())
         }
         release {
             isMinifyEnabled = false
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "false")
+            buildConfigField("boolean", "USE_KALA_DICTIONARY", "false")
             buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${providers.gradleProperty("firebaseProjectId").orElse("SET_FIREBASE_PROJECT_ID").get()}\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+    }
+
+    if (withKalaDictionary) {
+        val assets = file("src/localDictionary/assets")
+        check(assets.resolve("dictionary/kala-9.5.2.sqlite").isFile) {
+            "Copy dictionary-full.sqlite to src/localDictionary/assets/dictionary/kala-9.5.2.sqlite."
+        }
+        sourceSets.getByName("debug").assets.directories.add(assets.path)
     }
 
     compileOptions {

@@ -199,6 +199,7 @@ class LearningViewModel(
             var remoteSucceeded = false
             var cachedDictionaryReady = false
             val published = offlineSync?.published
+            val useBundledDemo = store.isDemo && localDictionary != null
             if (published != null || localDictionary != null) {
                 launch {
                     try {
@@ -221,7 +222,7 @@ class LearningViewModel(
                         }
                         val local = localDictionary?.search(query.trim()).orEmpty()
                         if (generation == searchGeneration && (!remoteSucceeded || state.value.searchItems.isEmpty())) {
-                            mutable.update { it.copy(localSearchItems = local) }
+                            mutable.update { it.copy(localSearchItems = local, searching = if (useBundledDemo) false else it.searching) }
                             if (DictionaryFallbackPolicy.useLocalResult((remoteFailure as? LearningException)?.code, local.isNotEmpty())) {
                                 mutable.update { it.copy(error = null, searching = false) }
                             }
@@ -238,10 +239,12 @@ class LearningViewModel(
                         }
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
+                        if (useBundledDemo && generation == searchGeneration) fail(e, searching = true)
                         // The bundled dictionary is optional; the canonical lookup can still succeed.
                     }
                 }
             }
+            if (useBundledDemo) return@launch
             launch {
                 try {
                     val page = store.search(query.trim())

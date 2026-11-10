@@ -43,6 +43,22 @@ tra cứu/lưu, ôn SRS và Room.
 Chạy `:app:connectedDebugAndroidTest` với emulator Android đang bật. Test Room
 không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và seed.
 
+## Tra cứu KALA trong bản debug nội bộ
+
+Chạy từ thư mục `fallen-mobile`:
+
+```powershell
+$assets = 'app/src/localDictionary/assets/dictionary'
+New-Item -ItemType Directory -Force $assets | Out-Null
+Copy-Item ../kala-dictionary/dictionary-full.sqlite "$assets/kala-9.5.2.sqlite"
+.\gradlew.bat :app:assembleDebug -PwithKalaDictionary=true
+```
+
+Chọn **Dùng dữ liệu mẫu** trong app debug để tra KALA Anh–Việt và Việt–Anh
+theo từ chính xác hoặc tiền tố. Lần tra đầu tiên chép SQLite vào bộ nhớ riêng
+của app (khoảng 222 MiB). Tệp SQLite được Git bỏ qua. KALA chỉ có trong bản
+debug được bật cờ này và dùng để đánh giá nội bộ vì quyền phân phối chưa xác minh.
+
 ## Chạy app với Firebase Emulator
 
 Trên Windows, khởi động Android emulator hoặc kết nối đúng một thiết bị đã bật

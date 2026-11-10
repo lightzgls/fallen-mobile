@@ -99,6 +99,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(store, graph.history, speech, owner, initialQuery, quick, onClose, { authDialog = true },
+                localDictionary = if (mode == "demo") graph.demoDictionary else null,
                 localLearningStore = graph.localLearning(owner),
                 offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onConnectForFeature = { target ->

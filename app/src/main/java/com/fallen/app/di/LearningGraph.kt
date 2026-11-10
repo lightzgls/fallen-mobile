@@ -14,6 +14,8 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
+import com.fallen.data.local.dictionary.KalaDictionary
+import com.fallen.domain.port.LocalDictionaryReader
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.data.local.room.RoomHistoryStore
 
@@ -21,6 +23,9 @@ import com.fallen.data.local.room.RoomHistoryStore
 class LearningGraph(private val context: Context) {
     val history by lazy { RoomHistoryStore(context.applicationContext) }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
+    val demoDictionary: LocalDictionaryReader? by lazy {
+        if (BuildConfig.USE_KALA_DICTIONARY) KalaDictionary(context.applicationContext) else null
+    }
     private val localStores = mutableMapOf<String, LocalLearningStore>()
     @Synchronized fun localLearning(owner: String): LocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }

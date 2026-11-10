@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.model.Word
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
@@ -46,6 +47,15 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
                 }
             })
         }.also { engine = it }
+    }
+
+    override fun configuration(british: Boolean, slow: Boolean): SpeechConfiguration? {
+        val tts = engine ?: return null
+        if (state != State.READY) return null
+        val locale = if (british) Locale.UK else Locale.US
+        val voice = exactInstalledVoice(tts, locale) ?: return null
+        val engineId = tts.defaultEngine ?: return null
+        return SpeechConfiguration(locale.toLanguageTag(), engineId, voice.name, if (slow) 0.75f else 1f)
     }
 
     override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {

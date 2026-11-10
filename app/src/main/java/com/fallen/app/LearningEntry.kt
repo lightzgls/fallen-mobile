@@ -15,6 +15,13 @@ import com.fallen.presentation.features.account.ProfileScreen
 import com.fallen.presentation.features.account.SignInScreen
 import com.fallen.presentation.features.account.DeletionStatusScreen
 import com.fallen.data.local.DeletionReceipt
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.platform.reminders.StudyReminders
+import com.fallen.platform.widget.StudyWidget
+import com.fallen.presentation.features.home.TodayDashboard
+import com.fallen.presentation.features.home.TodayStore
+import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -39,12 +46,19 @@ class LearningHostState(context: android.content.Context) : ViewModel() {
 }
 
 @Composable
-fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose: () -> Unit = {}) {
+internal fun LearningEntry(
+    initialQuery: String? = null,
+    quick: Boolean = false,
+    onClose: () -> Unit = {},
+    launch: LearningLaunch? = null,
+    onLaunchHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
     var mode by rememberSaveable { mutableStateOf(if (BuildConfig.DEBUG && !quick) "choose" else "firebase") }
     var showAuth by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var authRevision by remember { mutableIntStateOf(0) }
     var guestClaimRevision by remember { mutableIntStateOf(0) }
     val hostState: LearningHostState = viewModel(factory = object : ViewModelProvider.Factory {
@@ -87,6 +101,21 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         onDispose { auth?.removeAuthStateListener(listener) }
     }
     val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    val uid = owner.takeIf { auth != null && it != "guest" }
+    val preferences = LocalStudyPreferences.current
+    LaunchedEffect(uid, preferences.appearance, preferences.widgetMinutes) {
+        StudyReminders(context).update(uid)
+        StudyWidget.refresh(context)
+    }
+    LaunchedEffect(launch, uid) {
+        if (launch == null) return@LaunchedEffect
+        showSettings = false
+        showProfile = false
+        if (launch.widget && uid == null && auth != null) {
+            showAuth = true
+            onLaunchHandled()
+        }
+    }
     var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
     val trackDeletion: (DeletionReceipt) -> Unit = { receipt ->
         graph.deletionReceipts.save(receipt)
@@ -96,6 +125,9 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     }
     val receipt = pendingDeletion
     if (receipt != null) {
+        LaunchedEffect(receipt) {
+            if (receipt.accepted && auth?.currentUser?.uid == receipt.uid) auth.signOut()
+        }
         DeletionStatusScreen(graph.account, graph.deletion, receipt, trackDeletion) {
             graph.clearDeletedAccount(receipt.uid)
             graph.deletionReceipts.clear()
@@ -117,6 +149,10 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
     LaunchedEffect(owner) {
         if (owner == "guest") showProfile = false
     }
+    if (showSettings) {
+        SettingsScreen(preferences, graph.preferences::update, uid) { showSettings = false }
+        return
+    }
     if (auth != null && owner != "guest" && showProfile) {
         key(owner) {
             ProfileScreen(graph.account, graph.avatars, graph.deletion, graph.deletionReceipts, trackDeletion) {
@@ -126,6 +162,7 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
         return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
+    val today = remember(uid, store) { uid?.let { TodayStore(graph.callable(), store) } }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
@@ -133,6 +170,20 @@ fun LearningEntry(initialQuery: String? = null, quick: Boolean = false, onClose:
                 localLearningStore = graph.localLearning(owner),
                 offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
+                onSettings = { showSettings = true }.takeUnless { quick },
+                todayContent = today?.let { dashboard ->
+                    { model -> TodayDashboard(dashboard, { model.startReview() }, model::openDeck) }
+                },
+                onLaunch = launch?.let { target ->
+                    { model ->
+                        when {
+                            target.review && uid != null -> model.navigate(LearningPage.DUE)
+                            target.wordId != null && uid != null && target.owner == uid -> model.openWordId(target.wordId)
+                            else -> model.navigate(LearningPage.TODAY)
+                        }
+                        onLaunchHandled()
+                    }
+                },
             )
         }
     }

@@ -22,7 +22,7 @@ import java.net.URI
 
 /** Firebase callable adapter. Commands retain their caller supplied id and exact request across retries. */
 class FirebaseLearningStore internal constructor(
-    private val callable: LearningCallable,
+    internal val callable: LearningCallable,
     private val emulatorHost: String?,
 ) : LearningStore {
     constructor(functions: FirebaseFunctions, emulatorHost: String? = null) :

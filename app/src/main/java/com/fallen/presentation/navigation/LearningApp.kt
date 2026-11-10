@@ -13,6 +13,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -28,6 +31,8 @@ import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
@@ -53,12 +58,28 @@ fun LearningApp(
     localLearningStore: LocalLearningStore? = null,
     offlineSync: OfflineLearningSync? = null,
     onProfile: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    todayContent: (@Composable (LearningViewModel) -> Unit)? = null,
+    onLaunch: ((LearningViewModel) -> Unit)? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
         factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val prefs = LocalStudyPreferences.current
+    val feedback = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var lastRating by remember(viewModel) { mutableIntStateOf(uiState.ratingFeedbackVersion) }
+    LaunchedEffect(viewModel, prefs.autoRead) { viewModel.setAutoRead(prefs.autoRead) }
+    LaunchedEffect(uiState.ratingFeedbackVersion) {
+        if (prefs.haptics && lastRating != uiState.ratingFeedbackVersion) {
+            feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        lastRating = uiState.ratingFeedbackVersion
+    }
+    LaunchedEffect(uiState.savedCount) { if (!quick) StudyWidget.refresh(context) }
+    LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, offlineSync, viewModel) {
         if (offlineSync == null) return@LaunchedEffect
@@ -94,7 +115,9 @@ fun LearningApp(
             val deviceEntry = uiState.page == LearningPage.DETAIL && uiState.localEntry != null
             if (store.isDemo && uiState.page != LearningPage.STUDY && !deviceEntry) DemoBanner()
             when (uiState.page) {
-                LearningPage.TODAY -> TodayScreen(viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null }, onProfile)
+                LearningPage.TODAY -> TodayScreen(
+                    viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null }, onProfile, onSettings, todayContent,
+                )
                 LearningPage.DECKS -> DecksScreen(uiState, viewModel)
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
@@ -145,16 +168,27 @@ fun LearningApp(
     }
 }
 
-@Composable private fun ColumnScope.TodayScreen(viewModel: LearningViewModel, onSignIn: (() -> Unit)?, onProfile: (() -> Unit)?) {
+@Composable private fun ColumnScope.TodayScreen(
+    viewModel: LearningViewModel,
+    onSignIn: (() -> Unit)?,
+    onProfile: (() -> Unit)?,
+    onSettings: (() -> Unit)?,
+    dashboard: (@Composable (LearningViewModel) -> Unit)?,
+) {
     Header("Hôm nay")
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
+        if (dashboard == null) {
+            Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Text("Chọn bộ từ, tra cứu hoặc ôn lại những từ đến hạn.", color = Muted, fontSize = 14.sp)
+        } else {
+            dashboard(viewModel)
+        }
         ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
         OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
         OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
         onProfile?.let { OutlineButton("Tài khoản & bảo mật", onClick = it) }
+        onSettings?.let { OutlineButton("Cài đặt học tập", onClick = it) }
     }
 }
 

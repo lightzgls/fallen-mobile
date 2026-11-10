@@ -5,11 +5,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fallen.app.di.LearningGraph
+import com.fallen.data.local.Appearance
+import com.fallen.data.local.LocalStudyPreferences
+
+@Composable
+internal fun StudyTheme(content: @Composable () -> Unit) {
+    val prefs by LearningGraph.get(LocalContext.current).preferences.state.collectAsStateWithLifecycle()
+    val dark = when (prefs.appearance) {
+        Appearance.SYSTEM -> isSystemInDarkTheme()
+        Appearance.LIGHT -> false
+        Appearance.DARK -> true
+    }
+    CompositionLocalProvider(LocalStudyPreferences provides prefs) {
+        FallenTheme(darkTheme = dark, content = content)
+    }
+}
 
 @Composable
 fun FallenTheme(

@@ -217,6 +217,13 @@ class SQLiteLocalLearningStore(
         state.memberships.values.count { it.active }
     }
 
+    internal suspend fun widgetWord(slot: Long): Word? = database.transaction(owner, persist = false) { state ->
+        val words = state.memberships.keys.sorted().mapNotNull { id ->
+            state.words[id]?.takeIf { state.memberships[id]?.active == true }
+        }
+        if (words.isEmpty()) null else words[Math.floorMod(slot, words.size.toLong()).toInt()]
+    }
+
     override suspend fun save(
         word: Word,
         commandId: String,

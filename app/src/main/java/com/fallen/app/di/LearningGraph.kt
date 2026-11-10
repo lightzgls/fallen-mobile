@@ -15,7 +15,6 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
-import com.fallen.domain.port.LocalLearningStore
 import com.fallen.data.local.room.RoomHistoryStore
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
@@ -24,13 +23,14 @@ import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AvatarStore
 import com.fallen.data.local.DeletionReceiptStore
 import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.local.StudyPreferencesStore
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
     val history by lazy { RoomHistoryStore(context.applicationContext) }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
-    private val localStores = mutableMapOf<String, LocalLearningStore>()
-    @Synchronized fun localLearning(owner: String): LocalLearningStore =
+    private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
+    @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
     private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
@@ -109,6 +109,7 @@ class LearningGraph(private val context: Context) {
     }
 
     internal val account by lazy { AccountStore(auth(), callable()) }
+    internal val preferences by lazy { StudyPreferencesStore(context) }
     internal val deletion by lazy { AccountDeletionStore(callable()) }
     internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
     internal val avatars by lazy {

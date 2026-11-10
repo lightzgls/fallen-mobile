@@ -51,6 +51,7 @@ data class LearningUiState(
     val flipped: Boolean = false,
     val revealedOnce: Boolean = false,
     val autoRead: Boolean = false,
+    val ratingFeedbackVersion: Int = 0,
     val britishAccent: Boolean = true,
     val awaitingResult: Boolean = false,
     val result: StudyResult? = null,
@@ -587,7 +588,7 @@ class LearningViewModel(
                     mutable.update { it.copy(savedWordIds = it.savedWordIds + word.id, savedCount = if (word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
                     syncVocabulary()
                 }
-                mutable.update { it.copy(pendingRating = null) }
+                mutable.update { it.copy(pendingRating = null, ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }
                 if (receipt.completed) {
                     mutable.update { it.copy(awaitingResult = true) }
                     finishSession(session)

@@ -32,6 +32,7 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
+import com.fallen.presentation.features.stats.StatsScreen
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
@@ -43,7 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class ConnectedFeature { GAMES, CHAT }
+private enum class ConnectedFeature { GAMES, CHAT, STATS }
 
 @Composable
 fun LearningApp(
@@ -104,6 +105,7 @@ fun LearningApp(
             when (feature) {
                 ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
+                ConnectedFeature.STATS -> StatsScreen(firebaseStore) { feature = null }
                 null -> Unit
             }
         }
@@ -115,6 +117,7 @@ fun LearningApp(
                 LearningPage.TODAY -> TodayScreen(
                     viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
                     onGames = firebaseStore?.let { { openFeature(ConnectedFeature.GAMES) } },
+                    onStats = firebaseStore?.let { { openFeature(ConnectedFeature.STATS) } },
                 )
                 LearningPage.DECKS -> DecksScreen(
                     uiState, viewModel,
@@ -173,6 +176,7 @@ fun LearningApp(
     viewModel: LearningViewModel,
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
+    onStats: (() -> Unit)?,
 ) {
     Header("Hôm nay")
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -182,6 +186,7 @@ fun LearningApp(
         OutlineButton("Ôn từ đến hạn", onClick = { viewModel.navigate(LearningPage.DUE) })
         OutlineButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
         onGames?.let { OutlineButton("Trò chơi ôn từ", onClick = it) }
+        onStats?.let { OutlineButton("Thống kê học tập", onClick = it) }
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập") } }
     }
 }

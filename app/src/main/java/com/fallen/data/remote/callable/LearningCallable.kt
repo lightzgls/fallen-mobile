@@ -10,17 +10,26 @@ import kotlin.coroutines.resumeWithException
 /** Transport only. Domain request and receipt mapping belong to the store. */
 internal fun interface LearningCallable {
     suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?>
+
+    suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? = call(name, payload)
 }
 
 internal class FirebaseLearningCallable(private val functions: FirebaseFunctions) : LearningCallable {
     override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> =
+        callNullable(name, payload) ?: throw invalidResponse(name)
+
+    override suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? =
         suspendCancellableCoroutine { continuation ->
             functions.getHttpsCallable(name).call(payload).addOnCompleteListener { task ->
                 if (!continuation.isActive) return@addOnCompleteListener
                 if (task.isSuccessful) {
-                    val result = task.result.data.asMap()
-                    if (result.isNotEmpty()) continuation.resume(result)
-                    else continuation.resumeWithException(LearningException("INVALID_RESPONSE", "$name callable returned an empty response"))
+                    val data = task.result.data
+                    val result = data.asMap()
+                    when {
+                        data == null -> continuation.resume(null)
+                        result.isNotEmpty() -> continuation.resume(result)
+                        else -> continuation.resumeWithException(invalidResponse(name))
+                    }
                 } else {
                     val cause = task.exception ?: IllegalStateException("Firebase callable failed without an exception")
                     val error = cause as? FirebaseFunctionsException
@@ -32,6 +41,9 @@ internal class FirebaseLearningCallable(private val functions: FirebaseFunctions
                 }
             }
         }
+
+    private fun invalidResponse(name: String) =
+        LearningException("INVALID_RESPONSE", "$name callable returned an empty response")
 }
 
 /** Server stores receipts by command ID. Reconcile before replaying an uncertain write. */

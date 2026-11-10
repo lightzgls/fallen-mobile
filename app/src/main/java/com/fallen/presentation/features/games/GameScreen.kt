@@ -48,7 +48,7 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, o
         onBack()
     }
     val back: () -> Unit = {
-        if (!model.busy && !model.waitingForWrite) {
+        if (!model.waitingForWrite) {
             if (session == null || result != null) close() else confirmEnd = true
         }
     }
@@ -59,7 +59,7 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, o
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(back, enabled = !model.busy && !model.waitingForWrite) { Text("‹ Quay lại") }
+                TextButton(back, enabled = !model.waitingForWrite) { Text("‹ Quay lại") }
                 Text(
                     if (result != null) "Tổng kết" else if (session != null) model.mode.title else "Trò chơi ôn từ",
                     Modifier.weight(1f),

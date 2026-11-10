@@ -185,8 +185,11 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
         returnToHistory = true
     }
 
+    val canGoBack: Boolean
+        get() = !waitingForWrite && (!busy || (session == null && summary == null && !showHistory))
+
     fun back(): Boolean {
-        if (busy || waitingForWrite || session != null) return false
+        if (!canGoBack || session != null) return false
         error = null
         retry = null
         if (summary != null) {
@@ -207,6 +210,7 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
     private fun runAction(tryAgain: () -> Unit, mutation: Boolean = false, action: suspend () -> Unit) {
         if (busy) return
         busy = true
+        waitingForWrite = mutation
         retry = null
         error = null
         viewModelScope.launch {

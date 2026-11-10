@@ -195,6 +195,7 @@ internal class GameViewModel(private val store: GameStore) : ViewModel() {
     }
 
     private fun launchWrite(action: suspend () -> Unit): Unit = runAction({
+        waitingForWrite = true
         action()
         waitingForWrite = false
     }) { failure ->

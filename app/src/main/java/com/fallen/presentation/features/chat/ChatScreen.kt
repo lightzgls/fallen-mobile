@@ -49,7 +49,7 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.session
     val summary = model.summary
-    val canLeave = !model.busy && !model.waitingForWrite
+    val canLeave = model.canGoBack
     val back: () -> Unit = {
         if (canLeave) {
             if (session != null) confirmEnd = true

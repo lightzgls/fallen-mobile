@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
   [string]$Serial,
+  [switch]$ConnectOnly,
   [int]$StartupTimeoutSeconds = 180
 )
 
@@ -122,6 +123,7 @@ $emulatorPorts = @(9099, 8080, 9199, 5001)
 $mobilePorts = @(9099, 5001, 9199)
 $emulatorProcess = $null
 $startedEmulators = $false
+$keepReversedPorts = $false
 $reversedPorts = [System.Collections.Generic.List[int]]::new()
 $previousAndroidSerial = $env:ANDROID_SERIAL
 $targetSerial = $null
@@ -169,13 +171,19 @@ try {
   }
 
   $occupiedPorts = @($emulatorPorts | Where-Object { Test-TcpPortOpen -Port $_ })
+  if ($ConnectOnly -and $occupiedPorts.Count -ne $emulatorPorts.Count) {
+    throw 'The demo-fallen Firebase emulators must be running before using -ConnectOnly.'
+  }
   if ($occupiedPorts.Count -gt 0 -and $occupiedPorts.Count -lt $emulatorPorts.Count) {
     throw "Only some Firebase ports are active ($($occupiedPorts -join ', ')). Stop that partial session and retry."
   }
 
   Write-Host "Using Android device $targetSerial. Setting up adb reverse for Auth, Functions, and Storage..." -ForegroundColor Cyan
+  $existingRoutes = & $adbPath -s $targetSerial reverse --list
+  if ($LASTEXITCODE -ne 0) { throw 'Could not list existing adb reverse routes.' }
   foreach ($port in $mobilePorts) {
-    & $adbPath -s $targetSerial reverse "tcp:$port" "tcp:$port"
+    if ($existingRoutes -match "\btcp:$port\s+tcp:$port\s*$") { continue }
+    & $adbPath -s $targetSerial reverse --no-rebind "tcp:$port" "tcp:$port"
     if ($LASTEXITCODE -ne 0) { throw "adb reverse failed for port $port." }
     $reversedPorts.Add($port)
   }
@@ -262,8 +270,11 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Launching the Android debug app failed.' }
 
   Write-Host ''
-  Write-Host 'Firebase emulator session is ready. In the app, choose the Firebase Emulator option and sign in as learner@fallen.local.' -ForegroundColor Green
-  Write-Host 'Local-only seed password: Local-demo-2026!' -ForegroundColor Yellow
+  Write-Host "Firebase emulator session is ready. Sign in to the debug app as $learnerEmail." -ForegroundColor Green
+  if ($ConnectOnly) {
+    $keepReversedPorts = $true
+    return
+  }
   Write-Host 'Keep this PowerShell window open while using the app. Press Ctrl+C to stop the emulators.'
   Write-Host 'Emulator UI (when enabled): http://127.0.0.1:4000'
   while (($emulatorPorts | Where-Object { -not (Test-TcpPortOpen -Port $_) }).Count -eq 0) {
@@ -274,7 +285,7 @@ try {
 }
 finally {
   Stop-ProcessTree -Process $emulatorProcess
-  if ($targetSerial -and $adbPath) {
+  if (-not $keepReversedPorts -and $targetSerial -and $adbPath) {
     foreach ($port in $reversedPorts) {
       & $adbPath -s $targetSerial reverse --remove "tcp:$port" 2>$null | Out-Null
     }

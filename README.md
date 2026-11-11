@@ -82,6 +82,11 @@ script seed dữ liệu demo và tự cấu hình `adb reverse` cho Auth
 `adb devices`, ví dụ `-Serial emulator-5554`. Giữ cửa sổ PowerShell mở trong
 khi dùng app. `Ctrl+C` dừng phiên do script khởi động; emulator có sẵn vẫn chạy.
 
+Nếu backend đang chạy, dùng `.\tools\start-firebase-emulator.ps1 -ConnectOnly`
+để nạp dữ liệu demo, cài và mở app. Lệnh kết thúc sau khi mở app và giữ các
+cổng `adb reverse` đã thiết lập. Để khởi động cả backend, web admin và app trong
+một lệnh, chạy `npm.cmd run start:local -- -Mobile` từ thư mục `fallEN`.
+
 Mở app và đăng nhập bằng
 `learner@fallen.local` / `Local-demo-2026!` (chỉ dành cho emulator). Seed lặp
 an toàn và không ghi vào Firebase thật.

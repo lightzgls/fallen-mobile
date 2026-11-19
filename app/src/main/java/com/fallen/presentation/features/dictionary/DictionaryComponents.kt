@@ -17,19 +17,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fallen.R
+import com.fallen.presentation.theme.FallenFont
 import com.fallen.domain.model.ConnectionType
 import com.fallen.presentation.components.*
 
-internal val DictionaryFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->
-    Font(R.font.inter, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-})
+internal val DictionaryFont = FallenFont
 
 @Composable internal fun DictionaryEntryHeading(spelling: String, saved: Boolean, tag: String, onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
@@ -47,16 +42,16 @@ internal val DictionaryFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Me
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Nghĩa của từ", Modifier.weight(1f), color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-            Text("${senses.size} nghĩa", Modifier.width(80.dp), color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("${senses.size} nghĩa", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         }
         senses.forEachIndexed { index, sense ->
             Column(Modifier.fillMaxWidth().border(1.dp, Rule, RoundedCornerShape(12.dp)).background(White, RoundedCornerShape(12.dp))
-                .padding(12.dp).testTag("dictionary_sense_$index"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                .padding(16.dp).testTag("dictionary_sense_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(listOf((index + 1).toString().padStart(2, '0'), sense.label.replaceFirstChar { it.titlecase() }).filter(String::isNotBlank).joinToString(" · "), color = Ink, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
                 Text(sense.text, color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
                 sense.examples.forEach { example ->
-                    Text(example.text, color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
-                    if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(example.text, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
+                    if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
                 }
             }
         }
@@ -70,7 +65,7 @@ internal val DictionaryFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Me
             listOf(
                 Triple(ConnectionType.SYNONYM, "Đồng nghĩa", "d4149.svg"),
                 Triple(ConnectionType.ANTONYM, "Trái nghĩa", "11597.svg"),
-                Triple(ConnectionType.COLLOCATION, "Collocation", "8c851.svg"),
+                Triple(ConnectionType.COLLOCATION, "Cụm từ", "8c851.svg"),
                 Triple(ConnectionType.WORD_FAMILY, "Họ từ", "9a108.svg"),
             ).forEach { (type, label, icon) ->
                 val active = type == selected

@@ -3,11 +3,13 @@ package com.fallen.presentation.navigation
 import com.fallen.presentation.features.learning.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -239,7 +242,7 @@ internal fun LearningApp(
 
 @Composable private fun Dock(page: LearningPage, viewModel: LearningViewModel) {
     val active = when (page) { LearningPage.DECKS, LearningPage.DECK -> LearningPage.DECKS; LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH; LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED; else -> LearningPage.TODAY }
-    Row(Modifier.fillMaxWidth().height(72.dp).background(White).padding(horizontal = 12.dp, vertical = 6.dp)) {
+    Row(Modifier.fillMaxWidth().height(72.dp).background(White).selectableGroup().padding(horizontal = 12.dp, vertical = 6.dp)) {
         listOf(
             Triple(LearningPage.TODAY, "Hôm nay", "0d002.svg"),
             Triple(LearningPage.DECKS, "Bộ từ", "d7d4e.svg"),
@@ -248,12 +251,13 @@ internal fun LearningApp(
         ).forEach { (target, label, icon) ->
             Column(
                 Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (active == target) Tint else White)
-                    .clickable { viewModel.navigate(target) }.testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }),
+                    .selectable(selected = active == target, role = Role.Tab, onClick = { viewModel.navigate(target) }).testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Asset(icon, Modifier.size(24.dp), label)
+                Asset(icon, Modifier.size(24.dp))
                 Spacer(Modifier.height(3.dp))
-                Text(label, color = if (active == target) Primary else Muted, fontSize = 11.sp)
+                Text(label, color = if (active == target) Primary else Muted, fontSize = 12.sp, lineHeight = 18.sp,
+                    fontWeight = if (active == target) FontWeight.SemiBold else FontWeight.Medium)
             }
         }
     }
@@ -305,7 +309,7 @@ internal fun LearningApp(
     AlertDialog(
         onDismissRequest = viewModel::dismissConfirm,
         title = { Text(title, color = Ink) }, text = { Text(body, color = Muted) },
-        confirmButton = { TextButton(onClick = viewModel::confirm, modifier = Modifier.testTag("confirm_stop")) { Text(button, color = Primary) } },
-        dismissButton = { TextButton(onClick = viewModel::dismissConfirm) { Text("Tiếp tục", color = Ink) } },
+        confirmButton = { TextButton(onClick = viewModel::confirm, modifier = Modifier.testTag("confirm_stop")) { Text(button, color = if (action == ConfirmAction.END_SESSION) Primary else MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = viewModel::dismissConfirm) { Text(if (action == ConfirmAction.END_SESSION) "Tiếp tục" else "Hủy", color = Ink) } },
     )
 }

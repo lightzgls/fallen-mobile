@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,6 +34,9 @@ import com.fallen.presentation.features.stats.TodayStats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.Primary
+import com.fallen.presentation.components.Radius
+import com.fallen.presentation.components.Tint
 import kotlinx.coroutines.CancellationException
 
 internal data class Dashboard(
@@ -103,13 +109,15 @@ internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (
 @Composable
 private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () -> Unit, openDeck: (Deck) -> Unit, onMatch: () -> Unit, onListen: () -> Unit) {
     Text(data.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), shape = Radius, colors = CardDefaults.cardColors(containerColor = Tint), border = BorderStroke(1.dp, Primary.copy(alpha = 0.15f))) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(data.due.toString(), style = MaterialTheme.typography.headlineSmall)
-                Text("Từ đến hạn ôn")
+                Text(data.due.toString(), style = MaterialTheme.typography.headlineMedium, color = Primary)
+                Text("Từ đến hạn ôn", style = MaterialTheme.typography.bodyMedium)
             }
-            Button(onReview, enabled = data.due > 0) { Text("Ôn nhanh") }
+            Button(onReview, enabled = data.due > 0, shape = Radius, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (data.due > 0) "Ôn nhanh" else "Đã ôn hết")
+            }
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,6 +140,6 @@ private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () ->
 private fun TodayCount(value: String, title: String, modifier: Modifier) {
     Column(modifier) {
         Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Text(title, style = MaterialTheme.typography.bodySmall)
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

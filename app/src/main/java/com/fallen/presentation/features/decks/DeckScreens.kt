@@ -63,14 +63,19 @@ import com.fallen.presentation.features.learning.*
         val image = deck.image
         Asset(image, Modifier.fillMaxWidth().height(190.dp).clip(Radius), deck.name, ContentScale.Crop)
         Text(deck.name, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text(deck.description, color = Muted, fontSize = 14.sp)
+        Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
         Text("${deck.topic.uppercase()} · ${deck.count} TỪ", color = Primary, fontSize = 12.sp)
         Text("Chọn cách bắt đầu", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        ActionButton("Học từ đầu", modifier = Modifier.testTag("start_study"), onClick = { viewModel.startDeck("START_OVER") })
-        if (uiState.source?.nextWordId != null) OutlineButton("Học tiếp", onClick = { viewModel.startDeck("CONTINUE") })
+        val canContinue = uiState.source?.nextWordId != null
+        val canStart = !uiState.busy && !uiState.source?.words.isNullOrEmpty()
+        ActionButton(if (canContinue) "Học tiếp" else "Học từ đầu", modifier = Modifier.testTag("start_study"), enabled = canStart,
+            onClick = { viewModel.startDeck(if (canContinue) "CONTINUE" else "START_OVER") })
+        if (canContinue) OutlineButton("Học từ đầu", enabled = canStart, onClick = { viewModel.startDeck("START_OVER") })
         onChat?.let { OutlineButton("Dùng từ trong hội thoại", onClick = it) }
         Text("Từ trong bộ", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        uiState.source?.words?.forEachIndexed { i, word -> WordRow(word, "${(i + 1).toString().padStart(2, '0')} · ${word.meanings.firstOrNull()?.text.orEmpty()}", onClick = { viewModel.openWord(word, LearningPage.DECK) }, secondaryAction = { viewModel.startDeck("FROM_WORD", word.id) }) }
+        uiState.source?.words?.forEachIndexed { i, word -> WordRow(word,
+            "${(i + 1).toString().padStart(2, '0')} · ${wordPreview(word.spelling, word.meanings.firstOrNull()?.text.orEmpty())}",
+            onClick = { viewModel.openWord(word, LearningPage.DECK) }, secondaryAction = { viewModel.startDeck("FROM_WORD", word.id) }) }
         if (uiState.busy) CenterLoading()
         uiState.error?.let { ErrorText(it) { viewModel.openDeck(deck) } }
     }

@@ -11,8 +11,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,10 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,14 +42,22 @@ import com.fallen.presentation.features.learning.*
 
 @Composable internal fun SearchInput(value: String, onValueChange: (String) -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    Row(Modifier.fillMaxWidth().height(56.dp).border(1.dp, Rule, shape).background(White, shape).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Asset("da93a.svg", Modifier.size(24.dp), "Tìm kiếm")
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).border(if (focused) 2.dp else 1.dp, if (focused) Primary else Rule, shape)
+        .background(White, shape).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Asset("da93a.svg", Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text("Nhập từ cần tra", color = Muted, fontSize = 14.sp)
-            BasicTextField(value, onValueChange, Modifier.fillMaxWidth().testTag("search_input"), singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 16.sp))
+            BasicTextField(value, onValueChange, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("search_input"),
+                singleLine = true, textStyle = LocalTextStyle.current.copy(color = Ink, fontSize = 16.sp, lineHeight = 24.sp),
+                cursorBrush = SolidColor(Primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); focusManager.clearFocus() }))
         }
-        if (value.isNotEmpty()) Box(Modifier.size(44.dp).clickable { onValueChange("") }, contentAlignment = Alignment.Center) { Asset("86ca5.svg", Modifier.size(20.dp), "Xóa") }
+        if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(48.dp)) { Asset("86ca5.svg", Modifier.size(20.dp), "Xóa nội dung tìm kiếm") }
     }
 }
 
@@ -56,12 +70,14 @@ import com.fallen.presentation.features.learning.*
         if (uiState.query.isBlank()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Tra gần đây", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                if (uiState.history.isNotEmpty()) Text("Xóa lịch sử", Modifier.clickable { viewModel.askClearHistory() }, color = Primary, fontSize = 14.sp)
+                if (uiState.history.isNotEmpty()) TextButton(onClick = viewModel::askClearHistory) { Text("Xóa lịch sử", color = Muted) }
             }
             Spacer(Modifier.height(12.dp))
             if (!uiState.historyLoaded && uiState.error == null) CenterLoading()
             else if (uiState.history.isEmpty() && uiState.error == null) EmptyState("Chưa có từ đã tra", "Tìm một từ để bắt đầu.")
-            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(uiState.history, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) } }
+            else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(uiState.history, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
+            }
         } else {
             val count = uiState.localSearchItems.size + uiState.searchItems.size
             if (count > 0) {
@@ -70,7 +86,7 @@ import com.fallen.presentation.features.learning.*
             }
             if (uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty()) CenterLoading()
             if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(uiState.localSearchItems, key = { it.key }) { entry ->
                     LocalEntryRow(entry) { viewModel.openLocalEntry(entry, LearningPage.SEARCH) }
                 }
@@ -83,13 +99,7 @@ import com.fallen.presentation.features.learning.*
 }
 
 @Composable private fun LocalEntryRow(entry: LocalDictionaryEntry, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(White, Radius).clickable(onClick = onClick).testTag("local_${entry.key}").padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(entry.headword, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(entry.shortMeaning, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Asset("77600.svg", Modifier.size(20.dp), "Mở")
-    }
+    WordListItem(entry.headword, entry.shortMeaning, onClick, Modifier.testTag("local_${entry.key}"))
 }
 
 @Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel, onReport: (() -> Unit)? = null) {
@@ -197,7 +207,7 @@ import com.fallen.presentation.features.learning.*
             Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 480.dp).clip(RoundedCornerShape(16.dp)).background(White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("fallEN · Tra nhanh", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("×", Modifier.clickable(onClick = onClose).padding(8.dp), color = Primary, fontSize = 22.sp)
+                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Asset("86ca5.svg", Modifier.size(24.dp), "Đóng tra cứu nhanh") }
                 }
                 SearchInput(uiState.query, viewModel::setQuery)
                 val localEntry = uiState.localEntry

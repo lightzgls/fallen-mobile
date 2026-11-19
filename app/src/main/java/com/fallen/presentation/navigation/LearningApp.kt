@@ -293,9 +293,8 @@ internal fun LearningApp(
             // The browsing shell currently uses the light palette. Match its surfaces and text.
             FallenTheme(darkTheme = false) { dashboard(viewModel, onGames, onListen) }
         } else {
-            Text("Học một chút mỗi ngày", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text("Chọn bộ từ để học hoặc tra một từ mới.", color = Muted, fontSize = 14.sp)
-            onGames?.let { OutlineButton("Trò chơi ôn từ", onClick = it) }
+            ActionButton("Chọn bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
+            onGames?.let { TextButton(onClick = it) { Text("Trò chơi ôn từ", color = Primary) } }
         }
     }
 }

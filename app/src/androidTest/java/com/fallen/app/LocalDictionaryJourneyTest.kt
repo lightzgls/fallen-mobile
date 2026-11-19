@@ -66,6 +66,11 @@ class LocalDictionaryJourneyTest {
 
         compose.onNodeWithText("Chi tiết mục từ").assertIsDisplayed()
         compose.onNodeWithText("Nghĩa của từ").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("to sprint").assertDoesNotExist()
+        compose.onNodeWithTag("dictionary_examples_0").performScrollTo().performClick()
+        compose.onNodeWithText("to sprint").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("dictionary_examples_0").performScrollTo().performClick()
+        compose.onNodeWithText("to sprint").assertDoesNotExist()
         compose.onNodeWithTag("save_word").assertDoesNotExist()
     }
 }

@@ -113,9 +113,9 @@ class LocalLearningJourneyTest {
         compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("saved_local_tab").assertDoesNotExist()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("sprint").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Học thẻ ghi nhớ từ kho từ").performClick()
+        compose.onNodeWithTag("study_saved").performClick()
         awaitTag("study_card")
-        compose.onNodeWithTag("rate_remembered").assertIsNotEnabled()
+        compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
         compose.onNodeWithTag("flip_card").performClick()
         awaitEnabled("rate_remembered")
         compose.onNodeWithTag("rate_remembered").performClick()

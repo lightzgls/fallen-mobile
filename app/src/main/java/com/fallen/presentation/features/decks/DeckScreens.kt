@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,12 +32,6 @@ import com.fallen.presentation.features.learning.*
 ) {
     Header("Bộ từ hệ thống")
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Bạn muốn học gì?", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                Text("Những bộ từ gần với việc bạn làm hằng ngày.", color = Muted, fontSize = 14.sp)
-            }
-        }
         items(uiState.decks, key = { it.id }) { deck ->
             Row(Modifier.fillMaxWidth().clickable { viewModel.openDeck(deck) }, verticalAlignment = Alignment.CenterVertically) {
                 val image = deck.image
@@ -61,17 +56,15 @@ import com.fallen.presentation.features.learning.*
     Header(deck.name, viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         val image = deck.image
-        Asset(image, Modifier.fillMaxWidth().height(190.dp).clip(Radius), deck.name, ContentScale.Crop)
-        Text(deck.name, color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+        if (!image.isNullOrBlank()) Asset(image, Modifier.fillMaxWidth().height(128.dp).clip(Radius), deck.name, ContentScale.Crop)
+        if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
         Text("${deck.topic.uppercase()} · ${deck.count} TỪ", color = Primary, fontSize = 12.sp)
-        Text("Chọn cách bắt đầu", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         val canContinue = uiState.source?.nextWordId != null
         val canStart = !uiState.busy && !uiState.source?.words.isNullOrEmpty()
         ActionButton(if (canContinue) "Học tiếp" else "Học từ đầu", modifier = Modifier.testTag("start_study"), enabled = canStart,
             onClick = { viewModel.startDeck(if (canContinue) "CONTINUE" else "START_OVER") })
-        if (canContinue) OutlineButton("Học từ đầu", enabled = canStart, onClick = { viewModel.startDeck("START_OVER") })
-        onChat?.let { OutlineButton("Dùng từ trong hội thoại", onClick = it) }
+        if (canContinue) TextButton(onClick = { viewModel.startDeck("START_OVER") }, enabled = canStart) { Text("Học lại từ đầu", color = Primary) }
+        onChat?.let { TextButton(onClick = it) { Text("Luyện hội thoại", color = Primary) } }
         Text("Từ trong bộ", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         uiState.source?.words?.forEachIndexed { i, word -> WordRow(word,
             "${(i + 1).toString().padStart(2, '0')} · ${wordPreview(word.spelling, word.meanings.firstOrNull()?.text.orEmpty())}",

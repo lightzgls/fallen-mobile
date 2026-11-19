@@ -17,10 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -29,6 +31,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,10 +71,14 @@ internal val Radius = RoundedCornerShape(14.dp)
     }
 }
 
-@Composable internal fun MeaningCard(meaning: Meaning, index: Int) {
+@Composable internal fun MeaningCard(meaning: Meaning, index: Int, spelling: String? = null) {
+    val preview = remember(meaning.text, spelling) { spelling?.let { wordPreview(it, meaning.text) }.orEmpty().ifBlank { meaning.text } }
     Column(Modifier.fillMaxWidth().border(1.dp, Rule, Radius).background(White, Radius).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("${index.toString().padStart(2, '0')} · ${partOfSpeechLabel(meaning.partOfSpeech)}", color = Ink, fontSize = 12.sp)
-        Text(meaning.text, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        Text(preview, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        if (preview != meaning.text) DisclosureSection("Xem đầy đủ") {
+            Text(meaning.text, color = Ink, style = MaterialTheme.typography.bodyMedium)
+        }
         if (meaning.example.isNotBlank()) Text(meaning.example, color = Ink, style = MaterialTheme.typography.bodyMedium)
         if (meaning.translation.isNotBlank()) Text(meaning.translation, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
@@ -161,6 +169,19 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(message, color = Color(0xFFAE3542), style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = retry) { Text("Thử lại", color = Primary) }
+    }
+}
+
+@Composable internal fun DisclosureSection(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (expanded) 12.dp else 0.dp)) {
+        Row(modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .semantics { stateDescription = if (expanded) "Đã mở" else "Đã thu gọn" }
+            .clickable(role = Role.Button) { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.labelLarge)
+            Asset("77600.svg", Modifier.size(20.dp).rotate(if (expanded) -90f else 90f))
+        }
+        if (expanded) content()
     }
 }
 

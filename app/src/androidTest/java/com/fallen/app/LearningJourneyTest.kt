@@ -64,7 +64,7 @@ class LearningJourneyTest {
         compose.onNodeWithTag("review_start").performClick()
         awaitTag("study_card")
         screenshot("srs-front")
-        compose.onNodeWithTag("rate_remembered").assertIsNotEnabled()
+        compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
         compose.onNodeWithTag("flip_card").performClick()
         screenshot("srs-back")
         compose.onNodeWithTag("rate_remembered").performClick()

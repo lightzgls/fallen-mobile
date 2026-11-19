@@ -32,8 +32,8 @@ import com.fallen.domain.store.DeckReader
 import com.fallen.presentation.features.stats.StatsStore
 import com.fallen.presentation.features.stats.TodayStats
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.DisclosureSection
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Radius
 import com.fallen.presentation.components.Tint
@@ -108,7 +108,6 @@ internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (
 
 @Composable
 private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () -> Unit, openDeck: (Deck) -> Unit, onMatch: () -> Unit, onListen: () -> Unit) {
-    Text(data.date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Card(Modifier.fillMaxWidth(), shape = Radius, colors = CardDefaults.cardColors(containerColor = Tint), border = BorderStroke(1.dp, Primary.copy(alpha = 0.15f))) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -120,20 +119,26 @@ private fun DashboardContent(data: Dashboard, stats: StatsStore, onReview: () ->
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TodayCount(data.activities.toString(), "Hoạt động hôm nay", Modifier.weight(1f))
-        TodayCount("${data.streak} ngày", "Chuỗi ngày hiện tại", Modifier.weight(1f))
-        TodayCount(data.remembered.toString(), "Từ từng ghi nhớ", Modifier.weight(1f))
+    if (data.recent.isNotEmpty()) {
+        Text("Học tiếp", style = MaterialTheme.typography.titleMedium)
+        val latest = data.recent.first()
+        OutlineButton(latest.name, onClick = { openDeck(latest) })
+        if (data.recent.size > 1) DisclosureSection("Các bộ đã học gần đây") {
+            data.recent.drop(1).forEach { deck -> OutlineButton(deck.name, onClick = { openDeck(deck) }) }
+        }
     }
-    TodayStats(stats, data.date)
-    Text("Học tiếp", style = MaterialTheme.typography.titleMedium)
-    if (data.recent.isEmpty()) Text("Chưa có bộ từ học gần đây.")
-    data.recent.forEach { deck ->
-        OutlineButton(deck.name, onClick = { openDeck(deck) })
+    DisclosureSection("Hoạt động hôm nay") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TodayCount(data.activities.toString(), "Hoạt động", Modifier.weight(1f))
+            TodayCount("${data.streak} ngày", "Chuỗi ngày hiện tại", Modifier.weight(1f))
+            TodayCount(data.remembered.toString(), "Từ từng ghi nhớ", Modifier.weight(1f))
+        }
+        TodayStats(stats, data.date)
     }
-    Text("Kỷ lục trò chơi", style = MaterialTheme.typography.titleMedium)
-    OutlineButton("Nối nghĩa · ${data.matchBest}", onClick = onMatch)
-    OutlineButton("Nghe điền từ · ${data.listenBest}", onClick = onListen)
+    DisclosureSection("Luyện tập") {
+        OutlineButton("Nối nghĩa · Kỷ lục ${data.matchBest}", onClick = onMatch)
+        OutlineButton("Nghe điền từ · Kỷ lục ${data.listenBest}", onClick = onListen)
+    }
 }
 
 @Composable

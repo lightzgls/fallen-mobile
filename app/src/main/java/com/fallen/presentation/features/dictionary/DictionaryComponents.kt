@@ -45,13 +45,17 @@ internal val DictionaryFont = FallenFont
             Text("${senses.size} nghĩa", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         }
         senses.forEachIndexed { index, sense ->
-            Column(Modifier.fillMaxWidth().border(1.dp, Rule, RoundedCornerShape(12.dp)).background(White, RoundedCornerShape(12.dp))
-                .padding(16.dp).testTag("dictionary_sense_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(listOf((index + 1).toString().padStart(2, '0'), sense.label.replaceFirstChar { it.titlecase() }).filter(String::isNotBlank).joinToString(" · "), color = Ink, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
-                Text(sense.text, color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
-                sense.examples.forEach { example ->
-                    Text(example.text, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
-                    if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+            key(index, sense) {
+                Column(Modifier.fillMaxWidth().border(1.dp, Rule, RoundedCornerShape(12.dp)).background(White, RoundedCornerShape(12.dp))
+                    .padding(16.dp).testTag("dictionary_sense_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(listOf((index + 1).toString().padStart(2, '0'), sense.label.replaceFirstChar { it.titlecase() }).filter(String::isNotBlank).joinToString(" · "), color = Ink, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(sense.text, color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
+                    if (sense.examples.isNotEmpty()) DisclosureSection(if (sense.examples.size == 1) "Ví dụ" else "Ví dụ (${sense.examples.size})", Modifier.testTag("dictionary_examples_$index")) {
+                        sense.examples.forEach { example ->
+                            Text(example.text, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
+                            if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+                        }
+                    }
                 }
             }
         }

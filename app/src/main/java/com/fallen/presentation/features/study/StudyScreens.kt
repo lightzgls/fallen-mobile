@@ -178,7 +178,7 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
             Text(faceWord.spelling, color = Ink, fontSize = 36.sp, fontWeight = FontWeight.Medium)
             Text(faceWord.phonetic, color = Ink, fontSize = 14.sp)
             if (faceIsBack) {
-                faceWord.meanings.forEachIndexed { i, meaning -> MeaningCard(meaning, i + 1, faceWord.spelling) }
+                faceWord.meanings.forEachIndexed { i, meaning -> MeaningCard(meaning, i + 1, faceWord.spelling, showExample = i == 0) }
             } else {
                 faceWord.meanings.firstOrNull()?.example?.takeIf { it.isNotBlank() }?.let { example ->
                     Column(Modifier.fillMaxWidth().background(Tint, RoundedCornerShape(8.dp)).padding(12.dp)) {

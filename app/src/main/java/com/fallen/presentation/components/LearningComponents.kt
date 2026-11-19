@@ -17,12 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -31,8 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,16 +67,14 @@ internal val Radius = RoundedCornerShape(14.dp)
     }
 }
 
-@Composable internal fun MeaningCard(meaning: Meaning, index: Int, spelling: String? = null) {
+@Composable internal fun MeaningCard(meaning: Meaning, index: Int, spelling: String? = null, showExample: Boolean = true) {
     val preview = remember(meaning.text, spelling) { spelling?.let { wordPreview(it, meaning.text) }.orEmpty().ifBlank { meaning.text } }
-    Column(Modifier.fillMaxWidth().border(1.dp, Rule, Radius).background(White, Radius).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${index.toString().padStart(2, '0')} · ${partOfSpeechLabel(meaning.partOfSpeech)}", color = Ink, fontSize = 12.sp)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val label = listOf(index.toString(), partOfSpeechLabel(meaning.partOfSpeech)).filter(String::isNotBlank).joinToString(" · ")
+        Text(label, color = Muted, fontSize = 12.sp)
         Text(preview, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        if (preview != meaning.text) DisclosureSection("Xem đầy đủ") {
-            Text(meaning.text, color = Ink, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (meaning.example.isNotBlank()) Text(meaning.example, color = Ink, style = MaterialTheme.typography.bodyMedium)
-        if (meaning.translation.isNotBlank()) Text(meaning.translation, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        if (showExample && meaning.example.isNotBlank()) Text(meaning.example, color = Ink, style = MaterialTheme.typography.bodyMedium)
+        if (showExample && meaning.translation.isNotBlank()) Text(meaning.translation, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -121,17 +115,18 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val preview = remember(spelling, detail) { wordPreview(spelling, detail).ifBlank { "Xem nghĩa và ví dụ" } }
-    Row(modifier.fillMaxWidth().heightIn(min = 88.dp).clip(Radius).background(White).border(1.dp, Rule, Radius)
+    Row(modifier.fillMaxWidth().heightIn(min = 72.dp)
         .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Xem chi tiết $spelling", onClick = onClick)
-        .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(spelling, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(preview, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(preview, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         if (trailing != null) trailing()
         else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Asset("77600.svg", Modifier.size(20.dp)) }
     }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
 }
 @Composable internal fun ActionButton(label: String, modifier: Modifier = Modifier, leadingIcon: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
     Box(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Radius).background(if (enabled) Primary else Rule)
@@ -169,19 +164,6 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(message, color = Color(0xFFAE3542), style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = retry) { Text("Thử lại", color = Primary) }
-    }
-}
-
-@Composable internal fun DisclosureSection(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    var expanded by rememberSaveable(title) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (expanded) 12.dp else 0.dp)) {
-        Row(modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .semantics { stateDescription = if (expanded) "Đã mở" else "Đã thu gọn" }
-            .clickable(role = Role.Button) { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.labelLarge)
-            Asset("77600.svg", Modifier.size(20.dp).rotate(if (expanded) -90f else 90f))
-        }
-        if (expanded) content()
     }
 }
 

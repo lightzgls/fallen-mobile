@@ -64,13 +64,10 @@ class LocalDictionaryJourneyTest {
         compose.waitUntil(15_000) { compose.onAllNodesWithTag(rowTag).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(rowTag).performClick()
 
-        compose.onNodeWithText("Chi tiết mục từ").assertIsDisplayed()
+        compose.onNodeWithText("Từ điển").assertIsDisplayed()
         compose.onNodeWithText("Nghĩa của từ").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("to sprint").assertDoesNotExist()
-        compose.onNodeWithTag("dictionary_examples_0").performScrollTo().performClick()
         compose.onNodeWithText("to sprint").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("dictionary_examples_0").performScrollTo().performClick()
-        compose.onNodeWithText("to sprint").assertDoesNotExist()
+        compose.onNodeWithTag("dictionary_examples_0").assertDoesNotExist()
         compose.onNodeWithTag("save_word").assertDoesNotExist()
     }
 }

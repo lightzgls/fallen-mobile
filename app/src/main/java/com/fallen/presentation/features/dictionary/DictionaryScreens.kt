@@ -109,7 +109,7 @@ import com.fallen.presentation.features.learning.*
     }
     val word = uiState.word ?: return
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = DictionaryFont)) {
-        Header("Chi tiết mục từ", viewModel::back, trailing = onReport?.let { open ->
+        Header("Từ điển", viewModel::back, trailing = onReport?.let { open ->
             { TextButton(open) { Text("Báo lỗi") } }
         })
         if (uiState.wordUnavailable) {
@@ -142,7 +142,7 @@ import com.fallen.presentation.features.learning.*
 @Composable private fun ColumnScope.LocalDetailScreen(entry: LocalDictionaryEntry, uiState: LearningUiState, viewModel: LearningViewModel) {
     val presentation = remember(entry) { presentLocalEntry(entry) }
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = DictionaryFont)) {
-        Header("Chi tiết mục từ", viewModel::back)
+        Header("Từ điển", viewModel::back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DictionaryEntryHeading(entry.headword, uiState.word?.id in uiState.savedWordIds, "save_local_word") { viewModel.saveLocalEntry(entry) }
             uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
@@ -184,8 +184,8 @@ import com.fallen.presentation.features.learning.*
                 }
             }
         }
-        PronounceButton("1×", "play_pronunciation", Modifier.weight(1f)) { viewModel.speak(word, british) }
-        PronounceButton("0,75×", "play_pronunciation_slow", Modifier.weight(1f)) { viewModel.speak(word, british, slow = true) }
+        PronounceButton("Nghe", "play_pronunciation", Modifier.weight(1f)) { viewModel.speak(word, british) }
+        PronounceButton("Chậm", "play_pronunciation_slow", Modifier.weight(1f)) { viewModel.speak(word, british, slow = true) }
     }
 }
 
@@ -196,7 +196,7 @@ import com.fallen.presentation.features.learning.*
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        Asset("57071.svg", Modifier.size(18.dp))
+        if (tag == "play_pronunciation") Asset("57071.svg", Modifier.size(18.dp))
         Text(label, color = Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }

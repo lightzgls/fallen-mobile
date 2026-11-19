@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,6 +30,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
@@ -36,8 +40,25 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fallen.presentation.components.Header
+import com.fallen.presentation.components.Paper
+import com.fallen.presentation.theme.FallenTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+
+@Composable
+internal fun StatsScreen(store: StatsStore, day: LocalDate, onBack: () -> Unit) {
+    Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        FallenTheme(darkTheme = false) {
+            Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().testTag("statistics_screen")) {
+                Header("Thống kê", onBack)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    TodayStats(store, day)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun TodayStats(store: StatsStore, day: LocalDate) {

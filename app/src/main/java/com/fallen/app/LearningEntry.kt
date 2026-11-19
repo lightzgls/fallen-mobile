@@ -21,6 +21,8 @@ import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.home.TodayStore
+import com.fallen.presentation.features.stats.StatsScreen
+import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
 import com.fallen.presentation.features.reports.ReportStore
 import com.fallen.presentation.features.settings.SettingsScreen
@@ -62,6 +64,7 @@ internal fun LearningEntry(
     var showAuth by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var statisticsDay by rememberSaveable { mutableStateOf<String?>(null) }
     var authRevision by remember { mutableIntStateOf(0) }
     var guestClaimRevision by remember { mutableIntStateOf(0) }
     val hostState: LearningHostState = viewModel(factory = object : ViewModelProvider.Factory {
@@ -117,6 +120,7 @@ internal fun LearningEntry(
         if (launch == null) return@LaunchedEffect
         showSettings = false
         showProfile = false
+        statisticsDay = null
         if (launch.widget && uid == null && auth != null) {
             showAuth = true
             onLaunchHandled()
@@ -188,7 +192,7 @@ internal fun LearningEntry(
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
                 todayContent = today?.let { dashboard ->
-                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, model::openDeck, onMatch, onListen) }
+                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, model::openDeck, onMatch, onListen) { statisticsDay = it.toString() } }
                 },
                 onLaunch = launch?.let { target ->
                     { model ->
@@ -201,6 +205,11 @@ internal fun LearningEntry(
                     }
                 },
             )
+        }
+    }
+    if (statisticsDay != null && today != null) {
+        CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
+            StatsScreen(today.stats, LocalDate.parse(statisticsDay)) { statisticsDay = null }
         }
     }
 }

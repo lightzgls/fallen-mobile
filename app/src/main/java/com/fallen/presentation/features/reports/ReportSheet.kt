@@ -33,6 +33,9 @@ import com.fallen.presentation.features.account.AccountError
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import com.fallen.presentation.components.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +45,6 @@ internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -
     var error by remember(target) { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
-    var categoryMenu by remember { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf(ReportCategory.MEANING) }
     var description by rememberSaveable { mutableStateOf("") }
     var commandId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -61,7 +63,7 @@ internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -
     ModalBottomSheet(onDismissRequest = { if (!busy && commandId == null) onClose() }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text("Báo lỗi học liệu", style = MaterialTheme.typography.titleLarge)
             AccountError(error)
@@ -76,17 +78,13 @@ internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -
                     else AccountButton("Thử lại") { reload++ }
                 }
                 else -> {
-                    Text(title.orEmpty())
+                    Text(title.orEmpty(), style = MaterialTheme.typography.headlineMedium)
                     val editable = !busy && commandId == null
-                    Column {
-                        Text("Loại vấn đề")
-                        OutlinedButton({ categoryMenu = true }, Modifier.fillMaxWidth(), enabled = editable) { Text(category.title) }
-                        DropdownMenu(categoryMenu, { categoryMenu = false }) {
+                    FallenCard {
+                        SectionHeading("Loại vấn đề")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ReportCategory.entries.forEach { item ->
-                                DropdownMenuItem({ Text(item.title) }, {
-                                    category = item
-                                    categoryMenu = false
-                                })
+                                FilterChip(category == item, { category = item }, { Text(item.title) }, enabled = editable)
                             }
                         }
                     }

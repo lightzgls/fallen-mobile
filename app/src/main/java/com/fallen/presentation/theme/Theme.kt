@@ -10,6 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Typography
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -33,10 +37,10 @@ private val FallenTypography = Typography(
     displayLarge = fallenTextStyle(57, 64),
     displayMedium = fallenTextStyle(45, 52),
     displaySmall = fallenTextStyle(36, 44),
-    headlineLarge = fallenTextStyle(36, 44, FontWeight.Medium),
-    headlineMedium = fallenTextStyle(28, 36, FontWeight.SemiBold),
-    headlineSmall = fallenTextStyle(24, 32, FontWeight.SemiBold),
-    titleLarge = fallenTextStyle(20, 28, FontWeight.SemiBold),
+    headlineLarge = fallenTextStyle(36, 44, FontWeight.SemiBold),
+    headlineMedium = fallenTextStyle(30, 38, FontWeight.SemiBold),
+    headlineSmall = fallenTextStyle(26, 34, FontWeight.SemiBold),
+    titleLarge = fallenTextStyle(22, 30, FontWeight.SemiBold),
     titleMedium = fallenTextStyle(18, 26, FontWeight.SemiBold),
     titleSmall = fallenTextStyle(14, 20, FontWeight.SemiBold),
     bodyLarge = fallenTextStyle(16, 24),
@@ -65,23 +69,41 @@ fun FallenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) darkColorScheme(
-            primary = Color(0xFF9BB3FF), onPrimary = Color(0xFF142653),
-            background = Color(0xFF101726), onBackground = Color(0xFFE5ECFA),
-            surface = Color(0xFF192339), onSurface = Color(0xFFE5ECFA),
-            surfaceVariant = Color(0xFF243353), onSurfaceVariant = Color(0xFFA7B5CE),
-            outline = Color(0xFF465575), outlineVariant = Color(0xFF33415E),
+    val colors = if (darkTheme) darkColorScheme(
+            primary = Color(0xFFA4D5BE), onPrimary = Color(0xFF103C2C),
+            primaryContainer = Color(0xFF244D3D), onPrimaryContainer = Color(0xFFD8F1E3),
+            background = Color(0xFF111B17), onBackground = Color(0xFFE5ECE6),
+            surface = Color(0xFF1B2821), onSurface = Color(0xFFE5ECE6),
+            surfaceVariant = Color(0xFF2A3B31), onSurfaceVariant = Color(0xFFA9B9AE),
+            surfaceContainer = Color(0xFF223128), surfaceContainerLow = Color(0xFF18241E),
+            surfaceContainerLowest = Color(0xFF0C1510), surfaceContainerHigh = Color(0xFF2A3B31), surfaceContainerHighest = Color(0xFF34463A),
+            outline = Color(0xFF88998E), outlineVariant = Color(0xFF34463A),
+            secondary = Color(0xFFB9CBBF), onSecondary = Color(0xFF243A2C),
+            secondaryContainer = Color(0xFF304538), onSecondaryContainer = Color(0xFFDDEBDF),
+            tertiary = Color(0xFFE9BC8E), onTertiary = Color(0xFF492A10),
+            tertiaryContainer = Color(0xFF503821), onTertiaryContainer = Color(0xFFFFDCB9),
+            error = Color(0xFFFFB4AB), errorContainer = Color(0xFF542D29),
         ) else lightColorScheme(
-            primary = Color(0xFF345FE8), onPrimary = Color.White,
-            primaryContainer = Color(0xFFE9EFFF), onPrimaryContainer = Color(0xFF2D51C7),
-            background = Color(0xFFF6F8FD), onBackground = Color(0xFF21314D),
-            surface = Color.White, onSurface = Color(0xFF21314D),
-            surfaceVariant = Color(0xFFE9EFFF), onSurfaceVariant = Color(0xFF65738A),
-            outline = Color(0xFF65738A), outlineVariant = Color(0xFFDCE3F0),
-            secondary = Color(0xFF23734E), secondaryContainer = Color(0xFFE8F6ED),
-        ),
+            primary = Color(0xFF205B45), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFE3EFE5), onPrimaryContainer = Color(0xFF173E2D),
+            background = Color(0xFFF5F6F0), onBackground = Color(0xFF1F3027),
+            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF1F3027),
+            surfaceVariant = Color(0xFFEDF0E8), onSurfaceVariant = Color(0xFF67766B),
+            surfaceContainer = Color(0xFFEBEEE5), surfaceContainerLow = Color(0xFFF0F3EB),
+            surfaceContainerLowest = Color.White, surfaceContainerHigh = Color(0xFFE6EBE1), surfaceContainerHighest = Color(0xFFDFE5DA),
+            outline = Color(0xFF7B8B7E), outlineVariant = Color(0xFFDDE5D9),
+            secondary = Color(0xFF536B5B), onSecondary = Color.White,
+            secondaryContainer = Color(0xFFE5EBDD), onSecondaryContainer = Color(0xFF354A3B),
+            tertiary = Color(0xFF925B28), onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFF5E8D5), onTertiaryContainer = Color(0xFF68421D),
+            error = Color(0xFFAE3E35), errorContainer = Color(0xFFFBE9E3),
+        )
+    MaterialTheme(
+        colorScheme = colors,
         typography = FallenTypography,
-        content = content,
-    )
+        shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp)),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+    }
 }

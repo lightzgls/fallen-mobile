@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.Animatable
@@ -49,11 +50,11 @@ import com.fallen.presentation.features.learning.*
     val session = uiState.session ?: return
     val word = session.words.getOrNull(uiState.studyIndex) ?: return
     var options by rememberSaveable(session.id) { mutableStateOf(false) }
-    Header(if (session.srs) "Ôn từ đến hạn" else uiState.deck?.name ?: "Thẻ ghi nhớ", viewModel::back, trailing = {
+    Header(if (session.srs) "Ôn tập" else "Thẻ từ", viewModel::back, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = viewModel::askEnd, modifier = Modifier.testTag("stop_study")) { Text("Dừng", color = Primary) }
             if (!session.srs) Box {
-                TextButton(onClick = { options = true }, modifier = Modifier.testTag("study_options").semantics { contentDescription = "Tùy chọn buổi học" }) { Text("⋯", color = Muted, fontSize = 24.sp) }
+                TextButton(onClick = { options = true }, modifier = Modifier.testTag("study_options").semantics { contentDescription = "Tùy chọn buổi học" }) { FallenIcon(AppIcon.Settings, tint = Muted) }
                 DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
                     DropdownMenuItem(text = { Text("Tự đọc từ mới") },
                         onClick = { viewModel.setAutoRead(!uiState.autoRead) },
@@ -76,7 +77,7 @@ import com.fallen.presentation.features.learning.*
             Flashcard(word, uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight().testTag("study_card"))
         }
     }
-    Column(Modifier.fillMaxWidth().background(White).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val canFlip = !motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
         if (!uiState.revealedOnce) {
             ActionButton("Xem nghĩa", modifier = Modifier.testTag("flip_card"), enabled = canFlip, onClick = viewModel::flip)
@@ -94,8 +95,8 @@ import com.fallen.presentation.features.learning.*
         if (uiState.awaitingResult && uiState.error != null) Text("Thử lại kết thúc buổi học", Modifier.clickable { viewModel.endSession() }, color = Primary, fontSize = 13.sp)
         if (uiState.conflict) Text("Kết thúc buổi này và tải lại danh sách", Modifier.clickable { viewModel.resolveConflict() }, color = Primary, fontSize = 13.sp)
         uiState.notice?.let { Text(it, color = Green, fontSize = 12.sp) }
-        uiState.error?.let { Text(it, color = Color(0xFFAE3542), fontSize = 12.sp) }
-        uiState.audioError?.let { Text("Phát âm: $it", color = Color(0xFFAE3542), fontSize = 12.sp) }
+        uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+        uiState.audioError?.let { Text("Phát âm: $it", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
     }
     }
 }
@@ -153,7 +154,7 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
                 rotationY = flipAngle.value
                 cameraDistance = 12 * density.density
             }
-            .border(1.dp, Rule, RoundedCornerShape(16.dp)).background(White, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(28.dp)).background(if (faceIsBack) White else Tint)
             .pointerInput(word.id, uiState.studyIndex, uiState.flipped, faceIsBack, canRate, swipeThreshold) {
                 detectHorizontalDragGestures(onHorizontalDrag = { _, amount ->
                     if (!motion.isLocked && motion.isEligible && !motion.awaitingViewModel) {
@@ -171,44 +172,29 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
                     scope.launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
                     dragDistance = 0f
                 })
-            }.clickable { if (!motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult) viewModel.flip() }.padding(16.dp),
+            }.clickable { if (!motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult) viewModel.flip() }.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer { rotationY = if (faceIsBack) 180f else 0f }, verticalArrangement = Arrangement.spacedBy(8.dp, if (faceIsBack) Alignment.Top else Alignment.CenterVertically)) {
-            Text(faceWord.spelling, color = Ink, fontSize = 36.sp, fontWeight = FontWeight.Medium)
-            Text(faceWord.phonetic, color = Ink, fontSize = 14.sp)
-            if (faceIsBack) {
-                faceWord.meanings.forEachIndexed { i, meaning -> MeaningCard(meaning, i + 1, faceWord.spelling, showExample = i == 0) }
-            } else {
-                faceWord.meanings.firstOrNull()?.example?.takeIf { it.isNotBlank() }?.let { example ->
-                    Column(Modifier.fillMaxWidth().background(Tint, RoundedCornerShape(8.dp)).padding(12.dp)) {
-                        Text("Ví dụ", color = Ink, fontSize = 12.sp)
-                        Text(example, color = Ink, fontSize = 16.sp, lineHeight = 24.sp)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Primary).clickable { viewModel.speak(word, uiState.britishAccent) }, contentAlignment = Alignment.Center) { Asset("1256d.svg", Modifier.size(24.dp), "Phát âm") }
-            Text(if (faceIsBack) "← Chưa nhớ · Đã nhớ →" else "Chạm thẻ để xem nghĩa", Modifier.weight(1f), color = Ink, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Box(Modifier.size(44.dp).border(1.dp, Rule, RoundedCornerShape(22.dp)).clickable { viewModel.saveWord(word, "FLASHCARD") }, contentAlignment = Alignment.Center) { Asset(if (word.id in uiState.savedWordIds) "50b0a.svg" else "48eb4.svg", Modifier.size(24.dp), if (word.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ") }
-        }
+        FlashcardFace(faceWord, uiState, viewModel, faceIsBack,
+            Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f })
     }
 }
 
 @Composable internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     val result = uiState.result ?: return
-    Header(if (uiState.session?.srs == true) "Kết quả ôn SRS" else "Kết quả học", viewModel::back)
+    Header("Kết quả", viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text(if (uiState.session?.srs == true) "KHO TỪ CÁ NHÂN" else uiState.deck?.name?.uppercase() ?: "KHO TỪ CÁ NHÂN", color = Muted, fontSize = 12.sp)
-        Text("Đã ôn ${result.rated} / ${result.planned} từ", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text("${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Text("Lịch ôn chỉ cập nhật cho những đánh giá đã lưu.", Modifier.fillMaxWidth().background(Color(0xFFE7F4EC)).padding(16.dp), color = Green, fontSize = 14.sp)
-        if (result.forgottenWordIds.isNotEmpty()) Text("Những từ Chưa nhớ", color = Ink, fontSize = 16.sp)
+        FallenCard(color = Tint) {
+            FallenIcon(AppIcon.Check, Modifier.size(32.dp), tint = Primary)
+            Text("Đã ôn ${result.rated} / ${result.planned} từ", color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
+            Text("${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ", color = Primary, fontSize = 16.sp)
+            Text("Tiến độ đã được lưu.", color = Muted, fontSize = 14.sp)
+        }
+        if (result.forgottenWordIds.isNotEmpty()) SectionHeading("Cần ôn thêm")
         result.forgottenWordIds.forEach { id ->
             val word = uiState.session?.words?.find { it.id == id }
             if (word != null) WordRow(word, "Chưa nhớ · Xem chi tiết", onClick = { viewModel.openWord(word, LearningPage.RESULT) })
         }
     }
-    Box(Modifier.fillMaxWidth().padding(24.dp)) { ActionButton("← Về hôm nay", modifier = Modifier.testTag("results_done"), onClick = { viewModel.navigate(LearningPage.TODAY) }) }
+    Box(Modifier.fillMaxWidth().padding(24.dp)) { ActionButton("Về hôm nay", modifier = Modifier.testTag("results_done"), onClick = { viewModel.navigate(LearningPage.TODAY) }) }
 }

@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButton
+import com.fallen.presentation.components.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,20 +62,19 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
     }
     BackHandler(onBack = back)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(back, enabled = canLeave) { Text("‹ Quay lại") }
+        Column(Modifier.fillMaxSize().imePadding()) {
                 val title = when {
                     summary != null -> "Tổng kết"
                     session != null -> "Hội thoại AI"
                     model.showHistory -> "Lịch sử"
                     else -> "Luyện hội thoại AI"
                 }
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Header(title, back, trailing = {
                 if (session != null) {
                     TextButton({ confirmEnd = true }, enabled = canLeave) { Text("Kết thúc") }
                 }
-            }
+            })
+            Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
@@ -80,6 +83,7 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
                 session != null -> Conversation(model, session)
                 model.showHistory -> ChatHistoryContent(model)
                 else -> ChooseConversation(model)
+            }
             }
         }
     }
@@ -114,10 +118,13 @@ private fun ChooseConversation(model: ChatViewModel) {
     val canChoose = !model.busy && !model.waitingForWrite
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Text("Đưa từ vào câu.", style = MaterialTheme.typography.headlineSmall)
-        Text("Chọn bộ từ và tình huống để luyện tiếng Anh cùng AI.")
+        FallenCard(color = Tint) {
+            FallenIcon(AppIcon.Listen)
+            Text("Luyện dùng từ trong hội thoại", style = MaterialTheme.typography.headlineSmall)
+            Text("Chọn bộ từ và tình huống. Mỗi phiên tối đa 15 lượt.", color = Muted)
+        }
         Text("Bộ từ hệ thống", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             model.decks.forEach { deck ->
@@ -134,14 +141,9 @@ private fun ChooseConversation(model: ChatViewModel) {
         if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) {
             Text("Chưa có bộ từ hoặc tình huống để luyện.")
         }
-        Button(
-            model::prepare,
-            Modifier.fillMaxWidth().testTag("chat_start"),
-            enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null,
-        ) { Text("Bắt đầu hội thoại") }
-        OutlinedButton(model::openHistory, Modifier.fillMaxWidth(), enabled = canChoose) {
-            Text("Lịch sử tổng kết AI")
-        }
+        ActionButton("Bắt đầu hội thoại", Modifier.testTag("chat_start"),
+            enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null, onClick = model::prepare)
+        OutlineButton("Lịch sử hội thoại", enabled = canChoose, onClick = model::openHistory)
     }
 }
 
@@ -185,10 +187,11 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
                 model::type,
                 Modifier.weight(1f).testTag("chat_input"),
                 label = { Text("Viết câu trả lời") },
+                shape = RoundedCornerShape(20.dp),
                 maxLines = 3,
                 enabled = canSend,
             )
-            Button(model::send, enabled = canSend && model.draft.isNotBlank()) { Text("Gửi") }
+            IconButton(model::send, enabled = canSend && model.draft.isNotBlank()) { FallenIcon(AppIcon.Next, description = "Gửi") }
         }
     }
 }
@@ -196,13 +199,14 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
 @Composable
 private fun ChatBubble(label: String, text: String, learner: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (learner) colors.secondaryContainer else colors.surfaceVariant),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(text)
+    Box(Modifier.fillMaxWidth(), contentAlignment = if (learner) Alignment.CenterEnd else Alignment.CenterStart) {
+        Surface(Modifier.fillMaxWidth(0.88f),
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (learner) 20.dp else 4.dp, bottomEnd = if (learner) 4.dp else 20.dp),
+            color = if (learner) colors.primaryContainer else colors.surface) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text(text, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }
@@ -252,7 +256,7 @@ private fun SummaryContent(summary: ChatSummary, model: ChatViewModel) {
         } else if (summary.turns == 0) {
             Text("Phiên này chưa có lượt nào được xác nhận.")
         }
-        Button(model::openHistory, Modifier.fillMaxWidth()) { Text("Xem lịch sử tổng kết") }
+        ActionButton("Xem lịch sử tổng kết", onClick = model::openHistory)
     }
 }
 

@@ -25,25 +25,25 @@ import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthException
+import com.fallen.presentation.components.*
 
 @Composable
 internal fun AccountPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onBack)
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            TextButton(onBack) { Text("‹ Quay lại") }
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            content()
+    Surface(Modifier.fillMaxSize(), color = Paper) {
+        Column(Modifier.safeDrawingPadding().fillMaxSize()) {
+            Header(title, onBack)
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                content()
+            }
         }
     }
 }
 
 @Composable
 internal fun AccountButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth(), enabled = enabled) { Text(label) }
+    ActionButton(label, enabled = enabled, onClick = onClick)
 }
 
 @Composable

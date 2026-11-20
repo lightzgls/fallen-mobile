@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,9 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fallen.presentation.components.*
 
-private val WrongInk = Color(0xFFAE3542)
-private val WrongTint = Color(0xFFFFEDF0)
-private val MatchTint = Color(0xFFE8F6ED)
+private val WrongInk: Color @Composable get() = MaterialTheme.colorScheme.error
+private val WrongTint: Color @Composable get() = MaterialTheme.colorScheme.errorContainer
+private val MatchTint: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
 
 @Composable
 internal fun MatchGameRound(
@@ -113,9 +114,9 @@ private fun MatchCell(
         else -> Rule
     }
     Box(
-        modifier.heightIn(min = 52.dp).clip(Radius).background(fill).border(1.dp, border, Radius)
+        modifier.heightIn(min = 64.dp).clip(Radius).background(fill).border(1.dp, border, Radius)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected || matched }.padding(10.dp),
+            .semantics { this.selected = selected || matched }.padding(14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(if (matched) "✓ $label" else label, color = Ink, fontSize = 14.sp)

@@ -31,6 +31,7 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.*
 
 @Composable
 internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onBack: () -> Unit) {
@@ -55,27 +56,22 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
     } else if (session != null && result == null) {
         MatchGameRound(model, session.round, canAct, back) { confirmEnd = true }
     } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(back, enabled = !model.waitingForWrite) { Text("‹ Quay lại") }
-                Text(
+        Column(Modifier.fillMaxSize()) {
+            Header(
                     when {
                         result != null -> if (model.mode == GameMode.LISTEN_AND_TYPE) "Tổng kết nghe điền từ" else "Tổng kết nối nghĩa"
                         model.mode == GameMode.LISTEN_AND_TYPE -> "Chuẩn bị nghe"
                         else -> "Trò chơi ôn từ"
                     },
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
+                    back,
+            )
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
             if (result != null) GameSummary(result, model.mode, model::playAgain, close)
             else ChooseGame(model, speech, canAct)
+            }
         }
     }
     if (confirmEnd) {
@@ -108,7 +104,12 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
         model.decks.firstOrNull()?.let { model.selectSource(model.mode, it) }
         Unit
     }
-    Text(if (listen) "Nghe và viết lại một từ." else "Đổi cách ôn một chút.", style = MaterialTheme.typography.headlineSmall)
+    FallenCard(color = Tint) {
+        FallenIcon(if (listen) AppIcon.Listen else AppIcon.Match)
+        Text(if (listen) "Nghe và viết lại một từ" else "Ghép từ với nghĩa", style = MaterialTheme.typography.headlineSmall)
+        Text(if (listen) "Nghe phát âm, dùng nghĩa làm gợi ý, rồi nhập câu trả lời." else "Chọn từ tiếng Anh, rồi chọn nghĩa tương ứng. Mỗi lượt có 5 cặp.", color = Muted)
+    }
+    SectionHeading("Cách luyện")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GameMode.entries.forEach { mode ->
             FilterChip(
@@ -119,7 +120,7 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
             )
         }
     }
-    Text("NGUỒN TỪ", style = MaterialTheme.typography.labelLarge)
+    SectionHeading("Nguồn từ")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(systemSource, selectSystemSource, { Text("Bộ hệ thống") }, enabled = canAct)
         FilterChip(!systemSource, {
@@ -206,5 +207,5 @@ private fun ResultMetric(value: String, label: String, modifier: Modifier) {
 
 @Composable
 private fun GameButton(label: String, enabled: Boolean, action: () -> Unit) {
-    Button(action, Modifier.fillMaxWidth(), enabled = enabled) { Text(label) }
+    ActionButton(label, enabled = enabled, onClick = action)
 }

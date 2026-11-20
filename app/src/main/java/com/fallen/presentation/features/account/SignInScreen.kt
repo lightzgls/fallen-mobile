@@ -26,8 +26,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private enum class AuthPage(val title: String) {
-    SIGN_IN("Gặp lại một từ. Nhớ thêm một chút."),
-    REGISTER("Bắt đầu với fallEN"),
+    SIGN_IN("Đăng nhập"),
+    REGISTER("Tạo tài khoản"),
     RESET("Lấy lại mật khẩu"),
     CHECK_EMAIL("Mở hộp thư của bạn"),
 }

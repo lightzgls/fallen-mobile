@@ -19,6 +19,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +51,12 @@ import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Radius
 import com.fallen.presentation.components.Tint
+import com.fallen.presentation.components.FallenCard
+import com.fallen.presentation.components.FeatureTile
+import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.OnPrimary
 import kotlinx.coroutines.CancellationException
 
 internal data class Dashboard(
@@ -117,30 +128,44 @@ internal fun TodayDashboard(store: TodayStore, onReview: () -> Unit, openDeck: (
 
 @Composable
 private fun DashboardContent(data: Dashboard, onReview: () -> Unit, openDeck: (Deck) -> Unit, onMatch: () -> Unit, onListen: () -> Unit, onStatistics: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = Radius, colors = CardDefaults.cardColors(containerColor = Tint), border = BorderStroke(1.dp, Primary.copy(alpha = 0.15f))) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (data.due > 0) "${data.due} từ đến hạn" else "Chưa có từ đến hạn", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ink)
-            Button(onReview, enabled = data.due > 0, shape = Radius, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Ôn ngay")
+    FallenCard(color = Primary) {
+        Text("ÔN TẬP HÔM NAY", color = OnPrimary.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                Text(data.due.toString(), color = OnPrimary, fontFamily = FontFamily.Serif, fontSize = 64.sp, lineHeight = 72.sp)
+                Text(" từ đến hạn", Modifier.padding(bottom = 12.dp), color = OnPrimary, style = MaterialTheme.typography.bodyLarge)
             }
+            FallenIcon(AppIcon.Flip, Modifier.size(36.dp), tint = OnPrimary.copy(alpha = 0.7f))
+        }
+        Button(onClick = onReview, enabled = data.due > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = OnPrimary, contentColor = Primary,
+                disabledContainerColor = OnPrimary.copy(alpha = 0.15f), disabledContentColor = OnPrimary.copy(alpha = 0.8f))) {
+            Text(if (data.due > 0) "Bắt đầu ôn" else "Chưa có từ đến hạn", fontWeight = FontWeight.SemiBold)
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            FallenIcon(AppIcon.Next, Modifier.size(20.dp))
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("${data.streak} ngày liên tiếp · ${data.remembered} từ đã nhớ", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Muted)
-        TextButton(onClick = onStatistics) { Text("Thống kê", color = Primary) }
+        Text("${data.streak} ngày liên tiếp", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Muted)
+        TextButton(onClick = onStatistics) { FallenIcon(AppIcon.Stats, Modifier.size(18.dp), tint = Primary); androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp)); Text("Thống kê", color = Primary) }
     }
     if (data.recent.isNotEmpty()) {
-        Text("Học tiếp", style = MaterialTheme.typography.titleMedium)
+        SectionHeading("Tiếp tục học")
         val latest = data.recent.first()
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { openDeck(latest) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(latest.name, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Asset("77600.svg", Modifier.size(20.dp))
+        FallenCard(onClick = { openDeck(latest) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(52.dp).background(Tint, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { FallenIcon(AppIcon.Decks, tint = Primary) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(latest.name, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${latest.count} từ", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Muted)
+            }
         }
-        Box(Modifier.fillMaxWidth().heightIn(min = 1.dp).background(Rule))
     }
-    Text("Luyện tập", style = MaterialTheme.typography.titleMedium)
+    SectionHeading("Luyện tập")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlineButton("Nối nghĩa", Modifier.weight(1f), onClick = onMatch)
-        OutlineButton("Nghe điền từ", Modifier.weight(1f), onClick = onListen)
+        FeatureTile("Nối nghĩa", AppIcon.Match, Modifier.weight(1f), onClick = onMatch)
+        FeatureTile("Nghe điền từ", AppIcon.Listen, Modifier.weight(1f), onClick = onListen)
     }
 }

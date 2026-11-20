@@ -25,6 +25,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
+import com.fallen.presentation.components.*
 
 @Composable
 internal fun ReportHistory(store: ReportStore, onBack: () -> Unit) {
@@ -70,16 +71,16 @@ internal fun ReportHistory(store: ReportStore, onBack: () -> Unit) {
         if (selected == null) {
             if (reports?.isEmpty() == true) Text("Bạn chưa gửi báo lỗi nào.")
             reports.orEmpty().forEach { report ->
-                Card({ selected = report.id }, Modifier.fillMaxWidth(), enabled = !busy) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FallenCard(onClick = { if (!busy) selected = report.id }) {
                         Text(report.title, style = MaterialTheme.typography.titleMedium)
-                        Text("${statusTitle(report.status)} · ${reportDay(report.createdAt)}")
-                    }
+                        Text(statusTitle(report.status), color = Primary, style = MaterialTheme.typography.labelLarge)
+                        Text(reportDay(report.createdAt), color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (cursor != null) OutlinedButton({ loadCursor = cursor }, enabled = !busy) { Text("Tải thêm") }
         } else {
             detail?.let { report ->
+                FallenCard {
                 Text(report.title, style = MaterialTheme.typography.titleLarge)
                 Text(statusTitle(report.status), color = MaterialTheme.colorScheme.primary)
                 Text(reportDay(report.createdAt))
@@ -88,6 +89,7 @@ internal fun ReportHistory(store: ReportStore, onBack: () -> Unit) {
                 report.publicResolution?.let {
                     Text("Kết luận", style = MaterialTheme.typography.titleMedium)
                     Text(it)
+                }
                 }
             }
         }

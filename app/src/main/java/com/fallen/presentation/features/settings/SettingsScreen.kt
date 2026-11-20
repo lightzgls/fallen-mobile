@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
@@ -41,6 +44,7 @@ import com.fallen.presentation.features.account.AccountError
 import com.fallen.presentation.features.account.AccountPage
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import com.fallen.presentation.components.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,20 +60,26 @@ internal fun SettingsScreen(
         ReminderScreen(prefs, update, owner) { reminders = false }
         return
     }
-    AccountPage("Cài đặt học tập", onBack) {
-        SettingsSwitch("Tự động đọc khi mở thẻ", prefs.autoRead) { value -> update { it.copy(autoRead = value) } }
-        Text("Giao diện")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Appearance.entries.forEach { appearance ->
-                FilterChip(prefs.appearance == appearance, { update { it.copy(appearance = appearance) } }, { Text(appearance.title) })
+    AccountPage("Cài đặt", onBack) {
+        FallenCard {
+            SectionHeading("Học tập")
+            SettingsSwitch("Tự động đọc khi mở thẻ", prefs.autoRead) { value -> update { it.copy(autoRead = value) } }
+            SettingsSwitch("Phản hồi rung", prefs.haptics) { value -> update { it.copy(haptics = value) } }
+            SettingsSwitch("Giảm chuyển động", prefs.reduceMotion) { value -> update { it.copy(reduceMotion = value) } }
+        }
+        FallenCard {
+            SectionHeading("Giao diện")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Appearance.entries.forEach { appearance ->
+                    FilterChip(prefs.appearance == appearance, { update { it.copy(appearance = appearance) } }, { Text(appearance.title) })
+                }
             }
         }
-        SettingsSwitch("Phản hồi rung", prefs.haptics) { value -> update { it.copy(haptics = value) } }
-        SettingsSwitch("Giảm chuyển động", prefs.reduceMotion) { value -> update { it.copy(reduceMotion = value) } }
-        OutlinedButton({ frequency = true }, Modifier.fillMaxWidth()) {
-            Text("Tần suất đổi từ widget · ${frequencyLabel(prefs.widgetMinutes)}")
+        FallenCard {
+            SectionHeading("Nhắc học & widget")
+            OutlineButton("Nhắc học & ôn tập", onClick = { reminders = true })
+            OutlineButton("Đổi từ widget · ${frequencyLabel(prefs.widgetMinutes)}", onClick = { frequency = true })
         }
-        OutlinedButton({ reminders = true }, Modifier.fillMaxWidth()) { Text("Nhắc học & ôn tập") }
     }
     if (frequency) {
         ModalBottomSheet(onDismissRequest = { frequency = false }) {
@@ -168,9 +178,9 @@ private fun ReminderScreen(
 
 @Composable
 private fun SettingsSwitch(title: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = change), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
-        Switch(checked, change, enabled = enabled)
+        Switch(checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

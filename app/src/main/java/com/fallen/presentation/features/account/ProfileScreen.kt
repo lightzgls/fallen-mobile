@@ -25,6 +25,7 @@ import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AvatarStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.fallen.presentation.components.*
 
 private enum class ProfilePage { PROFILE, EDIT, PASSWORD, DELETE }
 
@@ -85,20 +86,21 @@ internal fun ProfileScreen(
             if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else AccountButton("Thử lại") { reload++ }
         } else {
-            ProfileAvatar(current)
-            Text(current.displayName, style = MaterialTheme.typography.titleLarge)
-            Text(store.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            AccountButton("Sửa hồ sơ") { page = ProfilePage.EDIT }
+            FallenCard(color = Tint) {
+                ProfileAvatar(current)
+                Text(current.displayName, style = MaterialTheme.typography.headlineMedium)
+                Text(store.email, color = Muted)
+                AccountButton("Sửa hồ sơ") { page = ProfilePage.EDIT }
+            }
+            SectionHeading("Bảo mật")
             if (store.hasPassword) {
-                OutlinedButton({ page = ProfilePage.PASSWORD }, Modifier.fillMaxWidth()) { Text("Đổi mật khẩu") }
+                OutlineButton("Đổi mật khẩu", onClick = { page = ProfilePage.PASSWORD })
             } else {
                 Text("Bạn đang đăng nhập bằng Google.")
             }
-            OutlinedButton({ page = ProfilePage.DELETE }, Modifier.fillMaxWidth()) { Text("Xóa tài khoản") }
+            OutlineButton("Xóa tài khoản", onClick = { page = ProfilePage.DELETE })
         }
-        OutlinedButton(
-            { scope.launch { store.signOut(context) } }, Modifier.fillMaxWidth(),
-        ) { Text("Đăng xuất") }
+        OutlineButton("Đăng xuất", onClick = { scope.launch { store.signOut(context) } })
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,12 +42,12 @@ import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 
 @Composable internal fun SearchInput(value: String, onValueChange: (String) -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(20.dp)
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).border(if (focused) 2.dp else 1.dp, if (focused) Primary else Rule, shape)
-        .background(White, shape).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).border(if (focused) 2.dp else 0.dp, if (focused) Primary else Color.Transparent, shape)
+        .background(White, shape).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Asset("da93a.svg", Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
@@ -62,7 +63,7 @@ import com.fallen.presentation.features.learning.*
 }
 
 @Composable internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
-    Header("Tra cứu")
+    Header("Từ điển")
     Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(16.dp))
         SearchInput(uiState.query, viewModel::setQuery)
@@ -75,7 +76,7 @@ import com.fallen.presentation.features.learning.*
             Spacer(Modifier.height(12.dp))
             if (!uiState.historyLoaded && uiState.error == null) CenterLoading()
             else if (uiState.history.isEmpty() && uiState.error == null) EmptyState("Chưa có từ đã tra", "Tìm một từ để bắt đầu.")
-            else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            else LazyColumn(Modifier.weight(1f).background(White, Radius).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(uiState.history, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
             }
         } else {
@@ -86,7 +87,7 @@ import com.fallen.presentation.features.learning.*
             }
             if (uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty()) CenterLoading()
             if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f).background(White, Radius).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(uiState.localSearchItems, key = { it.key }) { entry ->
                     LocalEntryRow(entry) { viewModel.openLocalEntry(entry, LearningPage.SEARCH) }
                 }
@@ -146,7 +147,7 @@ import com.fallen.presentation.features.learning.*
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DictionaryEntryHeading(entry.headword, uiState.word?.id in uiState.savedWordIds, "save_local_word") { viewModel.saveLocalEntry(entry) }
             uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
-            uiState.error?.let { Text(it, color = Color(0xFFAE3542), fontSize = 13.sp) }
+            uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             if (presentation.phonetic.isNotBlank()) Text(presentation.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
             LocalPronunciation(entry, uiState, viewModel)
             DictionaryMeanings(presentation.senses)
@@ -167,7 +168,7 @@ import com.fallen.presentation.features.learning.*
 }
 
 @Composable private fun AudioError(message: String) {
-    Text(message, color = Color(0xFFAE3542), fontSize = 13.sp)
+    Text(message, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
 }
 
 @Composable internal fun Pronunciation(word: Word, viewModel: LearningViewModel, british: Boolean) {
@@ -180,7 +181,7 @@ import com.fallen.presentation.features.learning.*
                         .selectable(selected, role = Role.RadioButton) { viewModel.selectAccent(accent) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = if (selected) White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(label, color = if (selected) OnPrimary else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
         }
@@ -204,7 +205,7 @@ import com.fallen.presentation.features.learning.*
 @Composable internal fun QuickLearningPopup(uiState: LearningUiState, viewModel: LearningViewModel, onClose: () -> Unit, onSignIn: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = Color.Transparent) {
         Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
-            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 480.dp).clip(RoundedCornerShape(16.dp)).background(White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 520.dp).clip(RoundedCornerShape(28.dp)).background(Paper).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("fallEN · Tra nhanh", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Asset("86ca5.svg", Modifier.size(24.dp), "Đóng tra cứu nhanh") }
@@ -215,7 +216,7 @@ import com.fallen.presentation.features.learning.*
                 if (uiState.wordUnavailable) EmptyState("Mục từ không còn khả dụng", "Hãy thử tra cứu một từ khác.")
                 else if (word != null && localEntry == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(word.spelling, Modifier.weight(1f), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Text(word.spelling, Modifier.weight(1f), color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
                         OutlineButton(if (word.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_word"), onClick = { viewModel.saveWord(word) })
                     }
                     if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 13.sp)
@@ -227,7 +228,7 @@ import com.fallen.presentation.features.learning.*
                     }
                 } else if (localEntry != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(localEntry.headword, Modifier.weight(1f), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Text(localEntry.headword, Modifier.weight(1f), color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
                         OutlineButton(if (word?.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_local_word"), onClick = { viewModel.saveLocalEntry(localEntry) })
                     }
                     if (localEntry.phonetic.isNotBlank()) Text(localEntry.phonetic, color = Muted, fontSize = 13.sp)

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.Paper
+import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.theme.FallenTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -49,14 +50,12 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun StatsScreen(store: StatsStore, day: LocalDate, onBack: () -> Unit) {
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        FallenTheme(darkTheme = false) {
             Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().testTag("statistics_screen")) {
                 Header("Thống kê", onBack)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     TodayStats(store, day)
                 }
             }
-        }
     }
 }
 
@@ -69,10 +68,13 @@ internal fun TodayStats(store: StatsStore, day: LocalDate) {
 
 @Composable
 private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
+    FallenCard {
     Text("Từ từng ghi nhớ · 7 ngày", style = MaterialTheme.typography.titleMedium)
     StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
         if (chart.isEmpty()) Text("Chưa có số liệu ghi nhớ.") else LearnedChart(chart)
     }
+    }
+    FallenCard {
     Text("Hoạt động trong 365 ngày", style = MaterialTheme.typography.titleMedium)
     Text(
         "${today.minusDays(364).format(fullDay)} – ${today.format(fullDay)} · UTC+7",
@@ -81,6 +83,7 @@ private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
     StatsSection(model.heatmap, "lịch hoạt động", model::loadHeatmap) { days ->
         if (days.isEmpty()) Text("Chưa có lịch hoạt động.")
         else ActivityHeatmap(days, model.selectedDay, model::selectDay)
+    }
     }
     model.selectedDay?.let { day -> DayDetails(day, today, model) }
 }

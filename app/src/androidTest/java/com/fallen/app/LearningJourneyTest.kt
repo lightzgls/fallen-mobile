@@ -32,9 +32,9 @@ class LearningJourneyTest {
         override fun stop() {}
         override fun close() {}
     }
-    private fun start() {
+    private fun start(dark: Boolean = false) {
         val store = DemoLearningStore()
-        compose.setContent { FallenTheme { LearningApp(store, history, speech, "journey-test") } }
+        compose.setContent { FallenTheme(darkTheme = dark) { LearningApp(store, history, speech, "journey-test") } }
     }
     private fun awaitTag(tag: String) {
         compose.waitUntil(15_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
@@ -55,6 +55,32 @@ class LearningJourneyTest {
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("reservation").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("reservation").assertIsDisplayed()
+        screenshot("new-library")
+    }
+    @Test fun deckGridOpensAndStartsLearning() = deckJourney(false)
+    @Test fun deckLearningWorksInDarkTheme() = deckJourney(true)
+
+    private fun deckJourney(dark: Boolean) {
+        start(dark)
+        compose.onNodeWithTag("nav_home").performClick()
+        screenshot(if (dark) "new-start-dark" else "new-start")
+        compose.onNodeWithTag("nav_decks").performClick()
+        awaitTag("deck_travel")
+        screenshot(if (dark) "new-decks-dark" else "new-decks")
+        compose.onNodeWithTag("deck_travel").performClick()
+        awaitTag("start_study")
+        screenshot(if (dark) "new-deck-dark" else "new-deck")
+        compose.onNodeWithTag("start_study").performClick()
+        awaitTag("study_card")
+        compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
+        screenshot(if (dark) "new-study-dark" else "new-study")
+        compose.onNodeWithTag("flip_card").performClick()
+        compose.onNodeWithTag("rate_remembered").assertIsEnabled().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("reservation", substring = false).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("stop_study").performClick()
+        compose.onNodeWithTag("confirm_stop").performClick()
+        awaitTag("results_done")
+        screenshot(if (dark) "new-results-dark" else "new-results")
     }
     @Test fun srsRequiresFlipAndStopsWithServerShapedResult() {
         start()

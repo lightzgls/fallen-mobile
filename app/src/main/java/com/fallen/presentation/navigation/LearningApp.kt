@@ -10,6 +10,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -242,24 +245,22 @@ internal fun LearningApp(
 
 @Composable private fun Dock(page: LearningPage, viewModel: LearningViewModel) {
     val active = when (page) { LearningPage.DECKS, LearningPage.DECK -> LearningPage.DECKS; LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH; LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED; else -> LearningPage.TODAY }
-    Row(Modifier.fillMaxWidth().height(72.dp).background(White).selectableGroup().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    NavigationBar(modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
+        containerColor = White, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
         listOf(
-            Triple(LearningPage.TODAY, "Hôm nay", "0d002.svg"),
-            Triple(LearningPage.DECKS, "Bộ từ", "d7d4e.svg"),
-            Triple(LearningPage.SEARCH, "Tra cứu", "7451c.svg"),
-            Triple(LearningPage.SAVED, "Kho từ", "cb946.svg"),
+            Triple(LearningPage.TODAY, "Hôm nay", AppIcon.Home),
+            Triple(LearningPage.DECKS, "Bộ từ", AppIcon.Decks),
+            Triple(LearningPage.SEARCH, "Tra cứu", AppIcon.Search),
+            Triple(LearningPage.SAVED, "Đã lưu", AppIcon.Library),
         ).forEach { (target, label, icon) ->
-            Column(
-                Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (active == target) Tint else White)
-                    .selectable(selected = active == target, role = Role.Tab, onClick = { viewModel.navigate(target) }).testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Asset(icon, Modifier.size(24.dp))
-                Spacer(Modifier.height(3.dp))
-                Text(label, color = if (active == target) Primary else Muted, fontSize = 12.sp, lineHeight = 18.sp,
-                    fontWeight = if (active == target) FontWeight.SemiBold else FontWeight.Medium)
-            }
+            NavigationBarItem(selected = active == target, onClick = { viewModel.navigate(target) },
+                icon = { FallenIcon(icon) }, label = { Text(label, fontSize = 12.sp) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Primary, selectedTextColor = Primary,
+                    unselectedIconColor = Muted, unselectedTextColor = Muted, indicatorColor = Tint),
+                modifier = Modifier.testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }))
         }
+    }
     }
 }
 
@@ -279,7 +280,7 @@ internal fun LearningApp(
         onProfile?.let { TextButton(onClick = it) { Text("Hồ sơ", color = Primary) } }
         if (onSettings != null || onReports != null) {
             Box {
-                TextButton(onClick = { menu = true }) { Text("⋯", color = Primary, fontSize = 24.sp) }
+                androidx.compose.material3.IconButton(onClick = { menu = true }) { FallenIcon(AppIcon.More, description = "Tùy chọn", tint = Primary) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     onSettings?.let { DropdownMenuItem(text = { Text("Cài đặt học tập") }, onClick = { menu = false; it() }) }
                     onReports?.let { DropdownMenuItem(text = { Text("Báo lỗi của tôi") }, onClick = { menu = false; it() }) }
@@ -290,11 +291,20 @@ internal fun LearningApp(
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (dashboard != null && onGames != null && onListen != null) {
-            // The browsing shell currently uses the light palette. Match its surfaces and text.
-            FallenTheme(darkTheme = false) { dashboard(viewModel, onGames, onListen) }
+            dashboard(viewModel, onGames, onListen)
         } else {
-            ActionButton("Chọn bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
-            onGames?.let { TextButton(onClick = it) { Text("Trò chơi ôn từ", color = Primary) } }
+            FallenCard(color = Tint) {
+                FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
+                Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
+                ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
+            }
+            SectionHeading("Học theo cách của bạn")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FeatureTile("Tra cứu từ", AppIcon.Search, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SEARCH) }
+                FeatureTile("Từ đã lưu", AppIcon.Library, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SAVED) }
+            }
+            onGames?.let { SectionHeading("Luyện tập"); FeatureTile("Trò chơi ôn từ", AppIcon.Match, onClick = it) }
         }
     }
 }

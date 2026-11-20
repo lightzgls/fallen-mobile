@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -83,10 +84,7 @@ internal fun ListenGameRound(
         ) {
             Text("${model.deck?.name ?: "Kho từ cá nhân"} · Lượt ${round.order}", color = Muted, fontSize = 13.sp)
             Text("Viết lại từ bạn nghe.", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 24.sp)
-            Column(
-                Modifier.fillMaxWidth().background(Tint, Radius).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            FallenCard(color = Tint) {
                 if (question.partOfSpeech.isNotBlank()) {
                     Text(partOfSpeechLabel(question.partOfSpeech), color = Muted, fontSize = 12.sp)
                 }
@@ -101,7 +99,7 @@ internal fun ListenGameRound(
                     }
                 }
             }
-            audioError?.let { Text(it, color = Color(0xFFAE3542), fontSize = 13.sp) }
+            audioError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             key(round.id) {
                 ListenAnswer(
                     input, question.spelling.length, canAct && !saved, model.wrong,
@@ -133,19 +131,19 @@ internal fun ListenGameRound(
                 if (model.hintLevel > 0) Text("Bắt đầu bằng: ${question.spelling.take(model.hintLevel)}", color = Ink, fontSize = 14.sp)
             }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            model.error?.let { Text(it, color = Color(0xFFAE3542), fontSize = 14.sp) }
+            model.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
             model.retry?.let { retry -> TextButton(retry) { Text("Thử lại") } }
         }
         Column(Modifier.fillMaxWidth().background(White).padding(horizontal = 24.dp, vertical = 12.dp)) {
             if (model.wrong && !saved) {
-                Text("Chưa đúng. Hãy thử lại.", Modifier.padding(bottom = 8.dp), color = Color(0xFFAE3542), fontSize = 14.sp)
+                Text("Chưa đúng. Hãy thử lại.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
             }
             Button(
                 onClick = { if (saved) { speech.stop(); model.next() } else check() },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 enabled = if (saved) canAct else canCheck,
                 shape = Radius,
-                colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = White, disabledContainerColor = Rule, disabledContentColor = Muted),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = OnPrimary, disabledContainerColor = Rule, disabledContentColor = Muted),
             ) {
                 Text(if (saved) "Tiếp tục" else if (model.wrong) "Thử lại" else "Kiểm tra")
             }
@@ -190,7 +188,7 @@ private fun ListenAnswer(
                         LaunchedEffect(active) { if (active) reveal.bringIntoView() }
                         Box(
                             Modifier.bringIntoViewRequester(reveal).size(38.dp, 48.dp).background(White, Radius)
-                                .border(if (active) 2.dp else 1.dp, if (active) Primary else if (wrong) Color(0xFFAE3542) else Rule, Radius),
+                                .border(if (active) 2.dp else 1.dp, if (active) Primary else if (wrong) MaterialTheme.colorScheme.error else Rule, Radius),
                             contentAlignment = Alignment.Center,
                         ) {
                             value.text.getOrNull(index)?.let { Text(it.toString(), color = Ink, fontSize = 18.sp) }

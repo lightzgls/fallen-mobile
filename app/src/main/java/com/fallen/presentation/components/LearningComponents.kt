@@ -16,6 +16,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -46,24 +52,46 @@ import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 
 
-internal val Paper = Color(0xFFF6F8FD)
-internal val Ink = Color(0xFF21314D)
-internal val Muted = Color(0xFF65738A)
-internal val Primary = Color(0xFF345FE8)
-internal val Tint = Color(0xFFE9EFFF)
-internal val Rule = Color(0xFFDCE3F0)
-internal val Green = Color(0xFF237D57)
-internal val White = Color.White
-internal val Radius = RoundedCornerShape(14.dp)
+internal val Paper: Color @Composable get() = MaterialTheme.colorScheme.background
+internal val Ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+internal val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+internal val Primary: Color @Composable get() = MaterialTheme.colorScheme.primary
+internal val OnPrimary: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
+internal val Tint: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
+internal val Rule: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
+internal val Green: Color @Composable get() = MaterialTheme.colorScheme.primary
+internal val White: Color @Composable get() = MaterialTheme.colorScheme.surface
+internal val Radius = RoundedCornerShape(24.dp)
 
 @Composable internal fun Header(title: String, back: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (back == null) 24.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = if (back == null) 24.dp else 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) {
-            IconButton(onClick = back, modifier = Modifier.size(48.dp).background(Tint, RoundedCornerShape(24.dp))) { Asset("0b77a.svg", Modifier.size(24.dp), "Quay lại") }
-            Spacer(Modifier.width(12.dp))
+            IconButton(onClick = back, modifier = Modifier.size(48.dp)) { FallenIcon(AppIcon.Back, description = "Quay lại", tint = Ink) }
+            Spacer(Modifier.width(4.dp))
         }
-        Text(title, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f), color = Ink, style = if (back == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing?.invoke()
+    }
+}
+
+@Composable internal fun FallenCard(modifier: Modifier = Modifier, color: Color = White, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val body: @Composable () -> Unit = { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
+    if (onClick == null) Surface(modifier.fillMaxWidth(), shape = Radius, color = color, content = body)
+    else Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = Radius, color = color, content = body)
+}
+
+@Composable internal fun SectionHeading(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.titleMedium)
+        if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action, color = Primary) }
+    }
+}
+
+@Composable internal fun FeatureTile(title: String, icon: AppIcon, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FallenCard(modifier, onClick = onClick) {
+        FallenIcon(icon, Modifier.size(28.dp), tint = Primary)
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -99,8 +127,8 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
 @Composable internal fun WordRow(word: Word, detail: String, onClick: () -> Unit, secondaryAction: (() -> Unit)? = null) {
     WordListItem(word.spelling, detail, onClick, Modifier.testTag("word_${word.id}"), trailing = secondaryAction?.let { study ->
         {
-            IconButton(onClick = study, modifier = Modifier.size(48.dp).background(Tint, RoundedCornerShape(24.dp)).testTag("study_from_word_${word.id}")) {
-                Icon(painterResource(R.drawable.ic_play), "Học từ ${word.spelling}", tint = Primary, modifier = Modifier.size(22.dp))
+            IconButton(onClick = study, modifier = Modifier.size(48.dp).testTag("study_from_word_${word.id}")) {
+                FallenIcon(AppIcon.Play, description = "Học từ ${word.spelling}", tint = Primary)
             }
         }
     })
@@ -117,40 +145,41 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
     val preview = remember(spelling, detail) { wordPreview(spelling, detail).ifBlank { "Xem nghĩa và ví dụ" } }
     Row(modifier.fillMaxWidth().heightIn(min = 72.dp)
         .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Xem chi tiết $spelling", onClick = onClick)
-        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(spelling, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(spelling, color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 22.sp, lineHeight = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(preview, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         if (trailing != null) trailing()
-        else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Asset("77600.svg", Modifier.size(20.dp)) }
+        else Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Muted) }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
 }
 @Composable internal fun ActionButton(label: String, modifier: Modifier = Modifier, leadingIcon: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Radius).background(if (enabled) Primary else Rule)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (leadingIcon != null) Asset(leadingIcon, Modifier.size(20.dp), null)
-            Text(label, color = if (enabled) White else Muted, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
+        shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = OnPrimary, disabledContainerColor = Rule, disabledContentColor = Muted)) {
+        if (leadingIcon != null) { Asset(leadingIcon, Modifier.size(20.dp), tint = OnPrimary); Spacer(Modifier.width(8.dp)) }
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 @Composable internal fun OutlineButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Radius).border(1.dp, Rule, Radius).background(White)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (enabled) Primary else Muted, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
+        shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Rule),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Primary),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 @Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val background = when { !enabled -> Rule; remembered -> Color(0xFF23734E); else -> White }
-    val foreground = when { !enabled -> Muted; remembered -> White; else -> Primary }
-    Box(modifier.height(48.dp).border(if (enabled && !remembered) 1.dp else 0.dp, Rule, Radius).clip(Radius).background(background).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Asset(if (remembered && enabled) "7910d.svg" else if (remembered) "a3d77.svg" else "ab4f9.svg", Modifier.size(20.dp).alpha(if (enabled) 1f else 0.5f), null)
-            Text(label, color = foreground, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        }
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), enabled = enabled, shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (remembered) Primary else Tint,
+            contentColor = if (remembered) OnPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+            disabledContainerColor = Rule, disabledContentColor = Muted), contentPadding = PaddingValues(12.dp)) {
+        FallenIcon(if (remembered) AppIcon.Check else AppIcon.Back, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 @Composable internal fun EmptyState(title: String, subtitle: String) {
@@ -162,12 +191,28 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
 @Composable internal fun CenterLoading() { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Primary, modifier = Modifier.size(26.dp)) } }
 @Composable internal fun ErrorText(message: String, retry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(message, color = Color(0xFFAE3542), style = MaterialTheme.typography.bodyMedium)
+        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = retry) { Text("Thử lại", color = Primary) }
     }
 }
 
-@Composable internal fun Asset(filename: String?, modifier: Modifier = Modifier, description: String? = null, scale: ContentScale = ContentScale.Fit) {
+@Composable internal fun Asset(filename: String?, modifier: Modifier = Modifier, description: String? = null, scale: ContentScale = ContentScale.Fit, tint: Color? = null) {
+    val symbol = when (filename?.substringAfterLast('/')) {
+        "0d002.svg" -> AppIcon.Home
+        "d7d4e.svg" -> AppIcon.Decks
+        "da93a.svg", "7451c.svg" -> AppIcon.Search
+        "cb946.svg" -> AppIcon.Library
+        "0b77a.svg", "ab4f9.svg" -> AppIcon.Back
+        "77600.svg" -> AppIcon.Next
+        "86ca5.svg" -> AppIcon.Close
+        "1256d.svg", "57071.svg" -> AppIcon.Audio
+        "48eb4.svg" -> AppIcon.Bookmark
+        "50b0a.svg" -> AppIcon.Saved
+        "7910d.svg", "a3d77.svg" -> AppIcon.Check
+        "e6f2b.svg" -> AppIcon.Flip
+        else -> null
+    }
+    if (symbol != null) { FallenIcon(symbol, modifier, description, tint ?: Primary); return }
     val context = LocalContext.current
     val displayDensity = context.resources.displayMetrics.density
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = filename, key2 = context) {
@@ -191,6 +236,6 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
         }
     }
     val image = bitmap
-    if (image != null) Image(image, description, modifier, contentScale = scale)
+    if (image != null) Image(image, description, modifier, contentScale = scale, colorFilter = tint?.let { ColorFilter.tint(it) })
     else Box(modifier.background(Tint, RoundedCornerShape(8.dp)))
 }

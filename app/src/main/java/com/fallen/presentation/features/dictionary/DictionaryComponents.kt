@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,34 +30,32 @@ internal val DictionaryFont = FallenFont
 
 @Composable internal fun DictionaryEntryHeading(spelling: String, saved: Boolean, tag: String, onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Text(spelling, Modifier.weight(1f), color = Ink, fontSize = 40.sp, lineHeight = 50.sp, fontWeight = FontWeight.Medium)
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onSave)
-            .testTag(tag).semantics { contentDescription = if (saved) "Đã lưu" else "Lưu từ" }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(40.dp).border(1.dp, Rule, RoundedCornerShape(24.dp)).background(White, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                Asset(if (saved) "50b0a.svg" else "48eb4.svg", Modifier.size(20.dp))
-            }
+        Text(spelling, Modifier.weight(1f), color = Ink, fontFamily = FontFamily.Serif, fontSize = 48.sp, lineHeight = 56.sp)
+        IconButton(onClick = onSave, modifier = Modifier.size(48.dp).background(Tint, RoundedCornerShape(16.dp))
+            .testTag(tag).semantics { contentDescription = if (saved) "Đã lưu" else "Lưu từ" }) {
+            FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark, tint = Primary)
         }
     }
 }
 
 @Composable internal fun DictionaryMeanings(senses: List<DictionarySense>) {
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    FallenCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Nghĩa của từ", Modifier.weight(1f), color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text("Nghĩa của từ", Modifier.weight(1f), color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
             Text("${senses.size} nghĩa", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         }
         senses.forEachIndexed { index, sense ->
             key(index, sense) {
-                Column(Modifier.fillMaxWidth().testTag("dictionary_sense_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("dictionary_sense_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (sense.label.isNotBlank() && (index == 0 || sense.label != senses[index - 1].label)) {
-                        Text(sense.label.replaceFirstChar { it.titlecase() }, color = Primary, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(sense.label.uppercase(), color = Primary, fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${index + 1}.", Modifier.width(20.dp), color = Muted, fontSize = 14.sp, lineHeight = 24.sp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(sense.text, color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
                             sense.examples.forEach { example ->
-                                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Paper, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(example.text, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
                                     if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
                                 }
@@ -109,7 +109,7 @@ internal val DictionaryFont = FallenFont
 }
 
 @Composable internal fun DictionarySupplementCard(supplement: DictionarySupplement) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FallenCard {
         Text(supplement.title, color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
         Text(supplement.text, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
     }

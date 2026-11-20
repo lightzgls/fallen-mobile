@@ -1,0 +1,62 @@
+package com.fallen.presentation.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip }
+
+@Composable
+internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
+    Canvas(modifier.size(24.dp).then(if (description == null) Modifier else Modifier.semantics { contentDescription = description })) {
+        val u = size.minDimension / 24f
+        fun point(x: Float, y: Float) = Offset(x * u, y * u)
+        val stroke = Stroke(1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(tint, point(x, y), point(x2, y2), 1.8f * u, StrokeCap.Round)
+        fun path(vararg coordinates: Float) {
+            val shape = Path().apply {
+                moveTo(coordinates[0] * u, coordinates[1] * u)
+                for (i in 2 until coordinates.size step 2) lineTo(coordinates[i] * u, coordinates[i + 1] * u)
+            }
+            drawPath(shape, tint, style = stroke)
+        }
+        fun box(x: Float, y: Float, w: Float, h: Float, radius: Float = 2f) =
+            drawRoundRect(tint, point(x, y), Size(w * u, h * u), CornerRadius(radius * u), style = stroke)
+        when (icon) {
+            AppIcon.Home -> { path(3f,10f,12f,3f,21f,10f); path(5f,9f,5f,21f,10f,21f,10f,14f,14f,14f,14f,21f,19f,21f,19f,9f) }
+            AppIcon.Decks -> { box(4f,7f,13f,14f); path(8f,3f,20f,3f,20f,17f); line(8f,11f,13f,11f); line(8f,15f,13f,15f) }
+            AppIcon.Search -> { drawCircle(tint, 7f*u, point(10.5f,10.5f), style=stroke); line(16f,16f,21f,21f) }
+            AppIcon.Library -> { box(4f,4f,16f,17f); line(8f,8f,16f,8f); line(8f,12f,16f,12f); line(8f,16f,13f,16f) }
+            AppIcon.Back -> { path(13f,5f,6f,12f,13f,19f); line(6f,12f,21f,12f) }
+            AppIcon.Next -> { path(10f,5f,17f,12f,10f,19f) }
+            AppIcon.Audio -> { path(4f,9f,8f,9f,13f,5f,13f,19f,8f,15f,4f,15f,4f,9f); drawArc(tint,-55f,110f,false,point(10f,5f),Size(11f*u,14f*u),style=stroke) }
+            AppIcon.Bookmark, AppIcon.Saved -> {
+                val mark = Path().apply { moveTo(6*u,3*u); lineTo(18*u,3*u); lineTo(18*u,21*u); lineTo(12*u,17*u); lineTo(6*u,21*u); close() }
+                if (icon == AppIcon.Saved) drawPath(mark,tint) else drawPath(mark,tint,style=stroke)
+            }
+            AppIcon.Check -> path(5f,12f,10f,17f,20f,6f)
+            AppIcon.Close -> { line(6f,6f,18f,18f); line(18f,6f,6f,18f) }
+            AppIcon.More -> { listOf(5f,12f,19f).forEach { drawCircle(tint,1.5f*u,point(it,12f)) } }
+            AppIcon.Settings -> { line(4f,6f,20f,6f); line(4f,12f,20f,12f); line(4f,18f,20f,18f); box(7f,4f,3f,4f,1f); box(14f,10f,3f,4f,1f); box(8f,16f,3f,4f,1f) }
+            AppIcon.User -> { drawCircle(tint,3.5f*u,point(12f,7f),style=stroke); drawArc(tint,180f,180f,false,point(4f,13f),Size(16f*u,14f*u),style=stroke); line(4f,20f,20f,20f) }
+            AppIcon.Stats -> { line(4f,21f,21f,21f); line(7f,16f,7f,11f); line(12f,16f,12f,5f); line(17f,16f,17f,8f) }
+            AppIcon.Listen -> { drawArc(tint,180f,180f,false,point(4f,4f),Size(16f*u,18f*u),style=stroke); box(3f,12f,4f,8f); box(17f,12f,4f,8f) }
+            AppIcon.Match -> { path(4f,7f,18f,7f,15f,4f); path(20f,17f,6f,17f,9f,20f) }
+            AppIcon.Play -> path(8f,5f,19f,12f,8f,19f,8f,5f)
+            AppIcon.Flip -> { path(5f,9f,5f,5f,9f,5f); path(5f,5f,18f,5f,20f,8f); path(19f,15f,19f,19f,15f,19f); path(19f,19f,6f,19f,4f,16f) }
+        }
+    }
+}

@@ -86,7 +86,7 @@ import com.fallen.presentation.features.learning.*
                 Text(if (uiState.flipped) "Xem mặt trước" else "Lật thẻ", color = Muted)
             }
         }
-        val canRate = uiState.flipped && uiState.revealedOnce && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
+        val canRate = uiState.revealedOnce && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
         if (uiState.revealedOnce) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RatingButton("Chưa nhớ", canRate && motion.isEligible && !motion.isLocked && (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.NOT_REMEMBERED), remembered = false, modifier = Modifier.weight(1f).testTag("rate_not_remembered")) { motion.request(RatingChoice.NOT_REMEMBERED) }
             RatingButton("Đã nhớ", canRate && motion.isEligible && !motion.isLocked && (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.REMEMBERED), remembered = true, modifier = Modifier.weight(1f).testTag("rate_remembered")) { motion.request(RatingChoice.REMEMBERED) }
@@ -111,9 +111,10 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     val offsetX = remember(word.id, uiState.studyIndex) { Animatable(0f) }
     val flipAngle = remember(word.id, uiState.studyIndex) { Animatable(0f) }
     var dragDistance by remember(word.id, uiState.studyIndex) { mutableFloatStateOf(0f) }
+    var isDragging by remember(word.id, uiState.studyIndex) { mutableStateOf(false) }
     var cardSize by remember(word.id, uiState.studyIndex) { mutableStateOf(IntSize.Zero) }
     var settledFlipState by remember(word.id, uiState.studyIndex) { mutableStateOf<Boolean?>(null) }
-    val canRate = uiState.flipped && uiState.revealedOnce && !uiState.busy && !uiState.conflict && !uiState.awaitingResult &&
+    val canRate = uiState.revealedOnce && !uiState.busy && !uiState.conflict && !uiState.awaitingResult &&
         (uiState.pendingRating == null || uiState.error != null)
     val flipSettledForCurrentTarget = settledFlipState == uiState.flipped
     SideEffect { motion.updateEligibility(canRate && flipSettledForCurrentTarget, uiState.pendingRating?.choice) }
@@ -143,40 +144,65 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
         }
     }
     val swipeThreshold = with(density) { 96.dp.toPx() }
-    val tiltDegrees = if (cardSize.width == 0) 0f else (offsetX.value / cardSize.width * 9f).coerceIn(-9f, 9f)
+    val visualOffset = if (isDragging) dragDistance else offsetX.value
+    val tiltDegrees = if (cardSize.width == 0) 0f else (visualOffset / cardSize.width * 9f).coerceIn(-9f, 9f)
     val faceIsBack = flipAngle.value >= 90f
     val faceWord = word
-    Column(
-        modifier.onSizeChanged { cardSize = it }
-            .graphicsLayer {
-                translationX = offsetX.value
-                rotationZ = tiltDegrees
-                rotationY = flipAngle.value
-                cameraDistance = 12 * density.density
+    fun finishDrag(cancelled: Boolean) {
+        if (!isDragging) return
+        val releasedOffset = dragDistance
+        val choice = if (cancelled) null else ratingForSwipe(releasedOffset, swipeThreshold, motion.isEligible && !motion.isLocked)
+        scope.launch {
+            offsetX.snapTo(releasedOffset)
+            isDragging = false
+            dragDistance = 0f
+            if (choice == null || !motion.request(choice)) {
+                offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
             }
-            .clip(RoundedCornerShape(28.dp)).background(if (faceIsBack) White else Tint)
-            .pointerInput(word.id, uiState.studyIndex, uiState.flipped, faceIsBack, canRate, swipeThreshold) {
-                detectHorizontalDragGestures(onHorizontalDrag = { _, amount ->
-                    if (!motion.isLocked && motion.isEligible && !motion.awaitingViewModel) {
-                        // The parent is rotated 180° on its back face, so pointer-local X reverses.
-                        val visualAmount = if (faceIsBack) -amount else amount
-                        dragDistance += visualAmount
-                        scope.launch { offsetX.snapTo(dragDistance) }
-                    }
-                }, onDragEnd = {
-                    val choice = ratingForSwipe(dragDistance, swipeThreshold, motion.isEligible && !motion.isLocked)
-                    if (choice != null) motion.request(choice)
-                    else scope.launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
-                    dragDistance = 0f
-                }, onDragCancel = {
-                    scope.launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
-                    dragDistance = 0f
-                })
-            }.clickable { if (!motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult) viewModel.flip() }.padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        }
+    }
+    // Keep touch coordinates outside the translating/rotating card. In particular, the
+    // back face must not reverse the direction of a physical left/right swipe.
+    Box(
+        modifier.onSizeChanged { cardSize = it }
+            .pointerInput(word.id, uiState.studyIndex, swipeThreshold) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        if (!motion.isLocked && motion.isEligible && !motion.awaitingViewModel) {
+                            dragDistance = offsetX.value
+                            isDragging = true
+                            scope.launch { offsetX.stop() }
+                        }
+                    },
+                    onHorizontalDrag = { change, amount ->
+                        if (isDragging && !motion.isLocked && motion.isEligible) {
+                            change.consume()
+                            dragDistance += amount
+                        }
+                    },
+                    onDragEnd = { finishDrag(cancelled = false) },
+                    onDragCancel = { finishDrag(cancelled = true) },
+                )
+            },
     ) {
-        FlashcardFace(faceWord, uiState, viewModel, faceIsBack,
-            Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f })
+        Column(
+            Modifier.matchParentSize()
+                .graphicsLayer {
+                    translationX = visualOffset
+                    rotationZ = tiltDegrees
+                }
+                .graphicsLayer {
+                    rotationY = flipAngle.value
+                    cameraDistance = 12 * density.density
+                }
+                .testTag("study_card_surface")
+                .clip(RoundedCornerShape(28.dp)).background(if (faceIsBack) White else Tint)
+                .clickable { if (!motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult) viewModel.flip() }.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            FlashcardFace(faceWord, uiState, viewModel, faceIsBack,
+                Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f })
+        }
     }
 }
 

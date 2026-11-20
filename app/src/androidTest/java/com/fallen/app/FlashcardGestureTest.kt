@@ -15,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,18 +90,64 @@ class FlashcardGestureTest {
     @Test fun swipesNeedARevealAndAFullDpThreshold() {
         val fixture = StudyFixture()
         start(fixture)
+        val shortDragPx = 48f * compose.density.density
 
         swipeRight()
         compose.onNodeWithTag("study_card").performTouchInput {
-            swipe(start = center, end = Offset(center.x + 24f, center.y), durationMillis = 120)
+            swipe(start = center, end = Offset(center.x + shortDragPx, center.y), durationMillis = 120)
         }
         assertEquals(0, fixture.entryCount.get())
 
         reveal()
+        compose.onNodeWithTag("study_card").performTouchInput {
+            swipe(start = center, end = Offset(center.x + shortDragPx, center.y), durationMillis = 120)
+        }
+        compose.waitForIdle()
+        assertEquals(0, fixture.entryCount.get())
+
+        compose.onNodeWithTag("flip_card").performClick()
+        compose.onNodeWithText("Lật thẻ").assertExists()
+        compose.waitUntil(5_000) { buttonEnabled("rate_remembered") }
         swipeRight()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, fixture.entryCount.get())
         assertEquals(RatingChoice.REMEMBERED, fixture.requests.single().choice)
+    }
+
+    @Test fun swipeLeftRatesNotRememberedAndAdvancesWithoutButtons() {
+        val fixture = StudyFixture()
+        start(fixture)
+        reveal()
+
+        compose.onNodeWithTag("study_card").performTouchInput { swipeLeft() }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, fixture.entryCount.get())
+        assertEquals(RatingChoice.NOT_REMEMBERED, fixture.requests.single().choice)
+    }
+
+    @Test fun cardFollowsFingerBeforeReleaseAndCancelledDragReturnsWithoutRating() {
+        val fixture = StudyFixture()
+        start(fixture)
+        reveal()
+        val surface = compose.onNodeWithTag("study_card_surface", useUnmergedTree = true)
+        val initialLeft = surface.fetchSemanticsNode().boundsInRoot.left
+
+        compose.onNodeWithTag("study_card").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(width * 0.04f, 0f)) }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        val draggedLeft = surface.fetchSemanticsNode().boundsInRoot.left
+        val ratingsBeforeRelease = fixture.entryCount.get()
+
+        compose.onNodeWithTag("study_card").performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertTrue("The card should move right while the finger is still down ($initialLeft to $draggedLeft)", draggedLeft > initialLeft + 20f)
+        assertEquals(0, ratingsBeforeRelease)
+        assertEquals(initialLeft, surface.fetchSemanticsNode().boundsInRoot.left, 1f)
+        assertEquals(0, fixture.entryCount.get())
+        compose.onNodeWithTag("rate_remembered").assertIsEnabled()
     }
 
     @Test fun buttonAndSwipeCannotSubmitTwoRatingsWhileTheStoreIsPending() {

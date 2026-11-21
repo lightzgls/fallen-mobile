@@ -45,6 +45,59 @@ không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và see
 
 ## Tra cứu KALA trong bản debug nội bộ
 
+### Xem thử dữ liệu đã chuyển đổi trong app
+
+Toàn bộ database KALA (cả Anh–Việt và Việt–Anh), không giới hạn từ:
+
+```powershell
+python tools/format-kala-database.py --input ../kala-dictionary/dictionary-full.sqlite --output .local/kala-full/kala-structured-v2.sqlite
+.\gradlew.bat :app:assembleDebug -PdictionaryPreviewDatabase=.local/kala-full/kala-structured-v2.sqlite
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n vn.fallen.mobile.dictionarypreview/com.fallen.app.MainActivity
+```
+
+Công cụ dùng parser chung tại `../fallEN/tools/dictionary/kala/lexical.py`
+(có thể đổi bằng `--parser`). Database đích lưu nghĩa, tất cả ví dụ và bản dịch,
+quan hệ từ, nghĩa Anh–Anh, biến thể từ, ghi chú cách dùng và bản gốc để đối chiếu. Alias được
+giải về mục từ chính; redirect lỗi vẫn được giữ, không bỏ dòng. Hai chiều tra
+cứu tách riêng và có chỉ mục, app đọc từng mục theo nhu cầu. Báo cáo
+`kala-structured-v2.report.json` ghi số lượng nguồn/đích và checksum nguồn.
+Chọn đường dẫn đích mới khi chuyển lại; công cụ không ghi đè database có sẵn.
+
+Định dạng v2 đặt chú giải tiếng Anh cạnh nghĩa tương ứng, tách nghĩa Anh–Anh
+thành từng nghĩa và ví dụ, tách biến thể thành các dòng loại/từ/phiên âm.
+Không nối nội dung vào khối “Thông tin bổ sung”. Có thể nâng database v1 hiện
+có bằng `python tools/structure-kala-database.py --input <v1.sqlite> --output <v2.sqlite>`.
+
+App toàn bộ database có tên **fallEN KALA** (cập nhật app preview đã cài),
+không cần đăng nhập. Thử `electricity`, `photosynthesis`, `computer`, `chạy`
+hoặc bất kỳ mục từ nào trong KALA; lưu từ và học flashcard trên thiết bị.
+
+Để xem manifest đã chuyển sang định dạng fallEN, truyền đường dẫn JSON khi build:
+
+```powershell
+python tools/prepare-dictionary-preview.py --manifest .local/dictionary-format-review/manifest.review.json --input ../kala-dictionary/dictionary-full.sqlite --output .local/dictionary-format-review/manifest.preview.json
+.\gradlew.bat :app:assembleDebug -PdictionaryPreviewManifest=.local/dictionary-format-review/manifest.preview.json
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n vn.fallen.mobile.dictionarypreview/com.fallen.app.MainActivity
+```
+
+Bản này có tên **fallEN Dictionary Preview**, cài riêng với app debug bình thường
+và mở dữ liệu local ngay, không cần đăng nhập. Tìm `apple`, `bank`, `book`,
+`complete`, `run` để kiểm tra nghĩa và ví dụ đã chuyển đổi; các từ mẫu khác vẫn
+có sẵn để thử bộ học. Có thể lưu từ vào Kho từ rồi chọn học bằng flashcard.
+Thay JSON và build lại để xem lần chuyển đổi tiếp theo. Bản release không chứa
+manifest xem thử. Đây là bản xem kết quả chuyển đổi hiện tại, chưa phải dữ liệu
+đã được biên tập hoặc nhóm lại theo mức độ phổ biến.
+
+`prepare-dictionary-preview.py` bổ sung trường `related` từ các phần quan hệ
+trong SQLite nguồn: đồng nghĩa, trái nghĩa, họ từ và cụm từ được ghi rõ.
+Thành ngữ/cụm từ đã có trong nghĩa cũng được giữ trong tab Cụm từ; không suy
+diễn quan hệ từ ví dụ hoặc từ lớp HTML `collocate` vốn còn chứa bảng chia từ.
+Nếu nguồn không có quan hệ tương ứng, tab hiển thị thông báo thiếu dữ liệu.
+Manifest gốc và SQLite được giữ nguyên; file `.preview.json` dùng để xem thử
+trong app, không phải manifest để xuất bản qua backend.
+
 Chạy từ thư mục `fallen-mobile`:
 
 ```powershell

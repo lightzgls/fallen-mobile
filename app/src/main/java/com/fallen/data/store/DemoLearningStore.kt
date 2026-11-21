@@ -8,10 +8,16 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Explicit, deterministic local learning fixture. It is never selected implicitly by FirebaseLearningStore. */
-class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) }) : LearningStore {
+class DemoLearningStore(
+    previewWords: List<Word> = emptyList(),
+    previewAliases: Map<String, List<String>> = emptyMap(),
+    private val release: String = SampleDictionary.releaseId,
+    private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) },
+) : LearningStore {
     override val isDemo: Boolean = true
-    private val release = SampleDictionary.releaseId
-    private val words = SampleDictionary.words.associate { word ->
+    private val aliases = SampleDictionary.aliases + previewAliases
+    private val replacedSpellings = previewWords.map { it.spelling.lowercase() }.toSet()
+    private val words = (SampleDictionary.words.filterNot { it.spelling.lowercase() in replacedSpellings } + previewWords).associate { word ->
         val image = when (word.id) {
             "bank", "daily" -> "d9128.png"
             "journey", "reservation" -> "418d4.png"
@@ -20,7 +26,7 @@ class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(Zon
             "food" -> "9b86b.png"
             else -> null
         }
-        word.id to word.copy(image = image?.let { "asset://figma/$it" })
+        word.id to word.copy(releaseId = release, image = word.image ?: image?.let { "asset://figma/$it" })
     }
     private val decksFixture = listOf(
         Deck("travel", "travel-r4", "Đi đây, đi đó", "Từ vựng thiết thực cho những chuyến đi và hành trình khám phá.", "Du lịch", "asset://figma/418d4.png", 4),
@@ -44,12 +50,14 @@ class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(Zon
     private var serial = 0
     init {
         // Server-shaped fixture: currently due, pinned to a prior cycle and membership version.
-        listOf("bank", "book", "journey").forEachIndexed { index, wordId ->
+        listOf("bank", "book", "journey").forEachIndexed { index, spelling ->
+            val wordId = fixtureWord(spelling).id
             memberships[wordId] = Membership(true, 2, "DICTIONARY")
             plans[wordId] = Plan(index + 1, today().minusDays(1).toString(), 3, "fixture-cycle-$wordId")
         }
-        memberships["daily"] = Membership(true, 1, "DICTIONARY")
-        plans["daily"] = Plan(2, today().plusDays(2).toString(), 2, "fixture-cycle-daily")
+        val dailyId = fixtureWord("daily").id
+        memberships[dailyId] = Membership(true, 1, "DICTIONARY")
+        plans[dailyId] = Plan(2, today().plusDays(2).toString(), 2, "fixture-cycle-daily")
     }
     private fun nextId(prefix: String) = "$prefix-${++serial}"
     private suspend fun <T : Any> command(id: String, kind: String, payload: Any, action: suspend () -> T): T {
@@ -64,12 +72,13 @@ class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(Zon
         return result
     }
     private fun wordOrThrow(id: String) = words[id] ?: throw LearningException("WORD_NOT_FOUND")
+    private fun fixtureWord(spelling: String) = words.values.first { it.spelling == spelling }
     override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage {
         if (releaseId != null && releaseId != release) throw LearningException("RELEASE_UNAVAILABLE")
         val queryText = query.trim().lowercase()
         if (queryText.isEmpty()) throw LearningException("VALIDATION_FAILED")
         val matches = words.values.filter { word ->
-            word.spelling.contains(queryText) || SampleDictionary.aliases[word.id].orEmpty().any { it.contains(queryText) } ||
+            word.spelling.contains(queryText) || aliases[word.id].orEmpty().any { it.contains(queryText) } ||
                 word.meanings.any { meaning -> meaning.text.contains(queryText, true) }
         }
         val offset = cursor?.toIntOrNull() ?: 0
@@ -90,7 +99,7 @@ class DemoLearningStore(private val today: () -> LocalDate = { LocalDate.now(Zon
             "food" -> listOf("food", "reservation")
             else -> listOf("book", "bank")
         }
-        return wordIds.map(::wordOrThrow)
+        return wordIds.map(::fixtureWord)
     }
     override suspend fun source(source: StudySource): SourceContent {
         val pinned = if (source.deckId == null) StudySource() else {

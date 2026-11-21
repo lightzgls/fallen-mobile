@@ -40,6 +40,7 @@ class DictionaryDetailTest {
         assertEquals("Hoá học", result.senses[5].label)
         assertEquals(1, result.supplements.size)
         assertTrue(result.supplements[0].text.contains("Having all necessary"))
+        assertTrue(result.englishSenses.any { it.text.contains("Having all necessary") })
         assertEquals("finished", result.related[ConnectionType.SYNONYM]?.single()?.text)
         assertEquals("unfinished", result.related[ConnectionType.ANTONYM]?.single()?.text)
         assertEquals("incompleteness", result.related[ConnectionType.WORD_FAMILY]?.single()?.text)

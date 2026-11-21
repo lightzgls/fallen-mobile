@@ -12,6 +12,17 @@ import java.time.LocalDate
 class DemoLearningStoreTest {
     private val today = LocalDate.of(2026, 11, 5)
 
+    @Test fun previewReplacesSampleSpellingAndKeepsAliasesDecksAndReviewConsistent() = runBlocking {
+        val preview = Word("converted-bank", 1, "bank", meanings = listOf(Meaning("converted-meaning", "noun", "bờ sông")))
+        val store = DemoLearningStore(listOf(preview), mapOf(preview.id to listOf("banks")), "preview-release") { today }
+        assertEquals(listOf(preview.id), store.search("bank").items.map { it.id })
+        assertEquals(preview.id, store.search("banks").items.single().id)
+        assertEquals("preview-release", store.word(preview.id).releaseId)
+        assertTrue(store.source(StudySource("travel", "travel-r4")).words.any { it.id == preview.id })
+        assertTrue(store.due().items.any { it.word.id == preview.id })
+        assertTrue(store.saved().items.any { it.wordId == preview.id && it.word != null })
+    }
+
     @Test fun fixturesHaveRichDictionaryAndPinnedDecks() = runBlocking {
         val store = DemoLearningStore { today }
         assertTrue(store.isDemo)

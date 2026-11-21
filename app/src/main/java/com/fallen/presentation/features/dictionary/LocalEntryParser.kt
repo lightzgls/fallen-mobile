@@ -1,22 +1,29 @@
 package com.fallen.presentation.features.dictionary
 
 import android.text.Html
+import com.fallen.presentation.components.partOfSpeechLabel
 import com.fallen.domain.model.ConnectionType
+import com.fallen.domain.model.WordForm
 import com.fallen.domain.port.LocalDictionaryEntry
 
-internal data class DictionaryExample(val text: String, val translation: String = "")
+internal typealias DictionaryExample = com.fallen.domain.model.MeaningExample
 internal data class DictionarySense(
     val label: String,
     val text: String,
     val examples: List<DictionaryExample> = emptyList(),
+    val englishGlosses: List<String> = emptyList(),
 )
-internal data class DictionarySupplement(val title: String, val text: String)
-internal data class DictionaryRelatedGroup(val label: String, val text: String)
+internal typealias DictionarySupplement = com.fallen.domain.model.DictionarySection
+internal typealias DictionaryRelatedGroup = com.fallen.domain.model.RelatedWordGroup
 internal data class LocalEntryPresentation(
     val phonetic: String,
     val senses: List<DictionarySense>,
     val supplements: List<DictionarySupplement>,
     val related: Map<ConnectionType, List<DictionaryRelatedGroup>>,
+    val forms: List<WordForm> = emptyList(),
+    val englishSenses: List<DictionarySense> = emptyList(),
+    val usageNotes: List<String> = emptyList(),
+    val references: List<String> = emptyList(),
 )
 
 private val entrySection = Regex("<section\\b([^>]*)>([\\s\\S]*?)</section>", RegexOption.IGNORE_CASE)
@@ -27,6 +34,14 @@ private val antonymPrefix = Regex("""^\s*[•·]?\s*(?:từ trái nghĩa|antonym
 
 /** KALA section indices identify the thesaurus and word forms even when earlier sections are absent. */
 internal fun presentLocalEntry(entry: LocalDictionaryEntry): LocalEntryPresentation {
+    entry.formattedWord?.let { word ->
+        return LocalEntryPresentation(word.phonetic, word.meanings.map { meaning ->
+            DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text,
+                meaning.examples.ifEmpty { if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)) }, meaning.englishGlosses)
+        }, emptyList(), word.related, word.forms, word.englishMeanings.map { meaning ->
+            DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text, meaning.examples)
+        }, word.usageNotes, word.references)
+    }
     val sections = entrySection.findAll(entry.entryHtml).map {
         sectionIndex.find(it.groupValues[1])?.groupValues?.get(1)?.toIntOrNull() to it.groupValues[2]
     }.toList().ifEmpty { listOf(null to entry.entryHtml) }
@@ -108,7 +123,17 @@ internal fun presentLocalEntry(entry: LocalDictionaryEntry): LocalEntryPresentat
             if (plain.isNotBlank() && plain != fallback) supplements += DictionarySupplement("Nội dung từ điển", plain)
         }
     }
-    return LocalEntryPresentation(entry.phonetic.substringBefore('#').trim(), senses, supplements, related)
+    val forms = supplements.filter { it.title in setOf("Dạng động từ", "Dạng số nhiều", "Dạng so sánh") }.flatMap { section ->
+        val lines = section.text.lines().filter(String::isNotBlank)
+        lines.chunked(2).mapNotNull { pair ->
+            if (pair.size < 2) null else WordForm(pair[0], pair[1].substringBefore('[').trim(), pair[1].substringAfter('[', "").let { if (it.isEmpty()) "" else "[$it" })
+        }
+    }
+    val english = supplements.filter { it.title == "Định nghĩa tiếng Anh" }.flatMap { section ->
+        section.text.lines().filter(String::isNotBlank).filterNot { it.matches(Regex(".*\\b(?:noun|verb|adjective|adverb)\\.?$")) }
+            .map { DictionarySense("", it.replace(Regex("^\\d+\\.\\s*"), "")) }
+    }
+    return LocalEntryPresentation(entry.phonetic.substringBefore('#').trim(), senses, supplements, related, forms, english)
 }
 
 private fun dictionaryGroups(html: String, headingPattern: Regex): List<DictionaryRelatedGroup> {

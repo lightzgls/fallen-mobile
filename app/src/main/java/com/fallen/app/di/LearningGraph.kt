@@ -15,6 +15,8 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.local.dictionary.KalaDictionary
+import com.fallen.data.local.dictionary.DictionaryPreview
+import com.fallen.data.local.dictionary.FormattedKalaDictionary
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalDictionaryReader
 import com.fallen.data.local.room.RoomHistoryStore
@@ -30,9 +32,20 @@ import com.fallen.data.local.StudyPreferencesStore
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
     val history by lazy { RoomHistoryStore(context.applicationContext) }
-    val demoStore: LearningStore by lazy { DemoLearningStore() }
+    val demoStore: LearningStore by lazy {
+        if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) {
+            localLearning("dictionary-preview")
+        } else if (BuildConfig.DICTIONARY_PREVIEW) {
+            val preview = DictionaryPreview.load(context.applicationContext)
+            DemoLearningStore(preview.words, preview.aliases, preview.releaseId)
+        } else DemoLearningStore()
+    }
     val bundledDictionary: LocalDictionaryReader? by lazy {
-        if (BuildConfig.USE_KALA_DICTIONARY) KalaDictionary(context.applicationContext) else null
+        when {
+            BuildConfig.FORMATTED_DICTIONARY_PREVIEW -> FormattedKalaDictionary(context.applicationContext)
+            BuildConfig.USE_KALA_DICTIONARY -> KalaDictionary(context.applicationContext)
+            else -> null
+        }
     }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =

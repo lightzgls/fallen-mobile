@@ -10,6 +10,7 @@ data class LocalDictionaryEntry(
     val shortMeaning: String = "",
     val entryHtml: String = "",
     val entryText: String = "",
+    val formattedWord: com.fallen.domain.model.Word? = null,
 ) {
     val key: String get() = "${direction.name}:$headword"
 }

@@ -59,7 +59,11 @@ internal fun LearningEntry(
 ) {
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
-    var mode by rememberSaveable { mutableStateOf(if (BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick) "choose" else "firebase") }
+    var mode by rememberSaveable { mutableStateOf(when {
+        BuildConfig.DICTIONARY_PREVIEW -> "demo"
+        BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick -> "choose"
+        else -> "firebase"
+    }) }
     var pendingFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     var showAuth by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +110,9 @@ internal fun LearningEntry(
         auth?.addAuthStateListener(listener)
         onDispose { auth?.removeAuthStateListener(listener) }
     }
-    val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    val owner = if (mode == "demo") {
+        if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) "dictionary-preview" else "demo"
+    } else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
     val uid = owner.takeIf { auth != null && it != "guest" }
     LaunchedEffect(pendingFeature, owner) {
         if (pendingFeature != null && owner == "guest") showAuth = true

@@ -114,8 +114,25 @@ internal object LocalLearningCodec {
         put("releaseId", value.releaseId ?: JSONObject.NULL)
         put("image", value.image ?: JSONObject.NULL)
         put("speechText", value.speechText)
-        put("meanings", JSONArray().apply {
-            value.meanings.forEach { meaning ->
+        put("englishMeanings", wordMeanings(value.englishMeanings))
+        put("forms", JSONArray().apply { value.forms.forEach { put(JSONObject().put("label", it.label).put("spelling", it.spelling).put("phonetic", it.phonetic)) } })
+        put("usageNotes", JSONArray(value.usageNotes))
+        put("references", JSONArray(value.references))
+        put("supplements", JSONArray().apply {
+            value.supplements.forEach { put(JSONObject().put("title", it.title).put("text", it.text)) }
+        })
+        put("related", JSONObject().apply {
+            value.related.forEach { (type, groups) ->
+                put(type.name, JSONArray().apply {
+                    groups.forEach { group -> put(JSONObject().put("label", group.label).put("text", group.text)) }
+                })
+            }
+        })
+        put("meanings", wordMeanings(value.meanings))
+    }
+
+    private fun wordMeanings(meanings: List<Meaning>) = JSONArray().apply {
+            meanings.forEach { meaning ->
                 put(JSONObject().apply {
                     put("id", meaning.id)
                     put("partOfSpeech", meaning.partOfSpeech)
@@ -123,14 +140,17 @@ internal object LocalLearningCodec {
                     put("example", meaning.example)
                     put("translation", meaning.translation)
                     put("image", meaning.image ?: JSONObject.NULL)
+                    put("englishGlosses", JSONArray(meaning.englishGlosses))
+                    put("examples", JSONArray().apply {
+                        meaning.examples.forEach { put(JSONObject().put("text", it.text).put("translation", it.translation)) }
+                    })
                 })
             }
-        })
     }
 
-    fun readWord(obj: JSONObject): Word {
+    private fun readMeanings(source: JSONArray?): List<Meaning> {
         val meanings = mutableListOf<Meaning>()
-        array(obj.optJSONArray("meanings")) { meaning ->
+        array(source) { meaning ->
             meanings += Meaning(
                 id = meaning.getString("id"),
                 partOfSpeech = meaning.optString("partOfSpeech"),
@@ -138,17 +158,44 @@ internal object LocalLearningCodec {
                 example = meaning.optString("example"),
                 translation = meaning.optString("translation"),
                 image = nullableString(meaning, "image"),
+                examples = buildList {
+                    array(meaning.optJSONArray("examples")) { add(MeaningExample(it.optString("text"), it.optString("translation"))) }
+                },
+                englishGlosses = strings(meaning.optJSONArray("englishGlosses")),
             )
         }
+        return meanings
+    }
+
+    private fun strings(source: JSONArray?) = if (source == null) emptyList() else (0 until source.length()).map { source.getString(it) }
+
+    fun readWord(obj: JSONObject): Word {
         return Word(
             id = obj.getString("id"),
             version = obj.getInt("version"),
             spelling = obj.getString("spelling"),
             phonetic = obj.optString("phonetic"),
-            meanings = meanings,
+            meanings = readMeanings(obj.optJSONArray("meanings")),
+            englishMeanings = readMeanings(obj.optJSONArray("englishMeanings")),
+            forms = buildList { array(obj.optJSONArray("forms")) { add(WordForm(it.getString("label"), it.getString("spelling"), it.optString("phonetic"))) } },
+            usageNotes = strings(obj.optJSONArray("usageNotes")),
+            references = strings(obj.optJSONArray("references")),
             releaseId = nullableString(obj, "releaseId"),
             image = nullableString(obj, "image"),
             speechText = obj.optString("speechText", obj.getString("spelling")),
+            supplements = buildList {
+                array(obj.optJSONArray("supplements")) { add(DictionarySection(it.optString("title"), it.optString("text"))) }
+            },
+            related = buildMap {
+                ConnectionType.entries.forEach { type ->
+                    val groups = mutableListOf<RelatedWordGroup>()
+                    array(obj.optJSONObject("related")?.optJSONArray(type.name)) { group ->
+                        val text = group.optString("text")
+                        if (text.isNotBlank()) groups += RelatedWordGroup(group.optString("label"), text)
+                    }
+                    if (groups.isNotEmpty()) put(type, groups)
+                }
+            },
         )
     }
 
@@ -159,11 +206,13 @@ internal object LocalLearningCodec {
         put("shortMeaning", value.shortMeaning)
         put("entryHtml", value.entryHtml)
         put("entryText", value.entryText)
+        value.formattedWord?.let { put("formattedWord", word(it)) }
     }
 
     fun readEntry(obj: JSONObject) = LocalDictionaryEntry(
         direction = DictionaryDirection.valueOf(obj.getString("direction")),
         headword = obj.getString("headword"),
+        formattedWord = obj.optJSONObject("formattedWord")?.let(::readWord),
         phonetic = obj.optString("phonetic"),
         shortMeaning = obj.optString("shortMeaning"),
         entryHtml = obj.optString("entryHtml"),

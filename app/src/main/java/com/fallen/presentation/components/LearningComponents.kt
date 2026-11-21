@@ -106,7 +106,9 @@ internal val Radius = RoundedCornerShape(24.dp)
     }
 }
 
-internal fun partOfSpeechLabel(value: String): String = when (value.trim().lowercase(Locale.ROOT)) {
+internal fun partOfSpeechLabel(value: String): String = if ('/' in value) {
+    value.split('/').map(::partOfSpeechLabel).filter(String::isNotBlank).distinct().joinToString(" / ")
+} else when (value.trim().lowercase(Locale.ROOT)) {
     "noun", "n", "n." -> "Danh từ"
     "verb", "v", "v." -> "Động từ"
     "adjective", "adj", "adj." -> "Tính từ"
@@ -121,6 +123,15 @@ internal fun partOfSpeechLabel(value: String): String = when (value.trim().lower
     "modal verb" -> "Động từ tình thái"
     "phrase" -> "Cụm từ"
     "abbreviation" -> "Từ viết tắt"
+    "idiom" -> "Thành ngữ"
+    "article" -> "Mạo từ"
+    "numeral" -> "Số từ"
+    "verb form" -> "Dạng động từ"
+    "verb phrase" -> "Cụm động từ"
+    "noun phrase" -> "Cụm danh từ"
+    "prefix" -> "Tiền tố"
+    "suffix" -> "Hậu tố"
+    "other" -> ""
     else -> value
 }
 

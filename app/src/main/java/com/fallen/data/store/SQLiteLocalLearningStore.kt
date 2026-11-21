@@ -36,6 +36,7 @@ class SQLiteLocalLearningStore(
             shortMeaning = entry.shortMeaning.ifBlank { previous.shortMeaning },
             entryHtml = entry.entryHtml.ifBlank { previous.entryHtml },
             entryText = entry.entryText.ifBlank { previous.entryText },
+            formattedWord = entry.formattedWord ?: previous.formattedWord,
         )
         val old = state.words[id]
         if (previous == merged && old != null) return@transaction old
@@ -43,7 +44,7 @@ class SQLiteLocalLearningStore(
             Html.fromHtml(merged.entryHtml, Html.FROM_HTML_MODE_COMPACT).toString().trim()
         }.ifEmpty { merged.shortMeaning.trim()
         }.ifEmpty { headword }
-        val word = Word(
+        val word = merged.formattedWord?.copy(id = id, version = (old?.version ?: 0) + 1) ?: Word(
             id = id,
             version = (old?.version ?: 0) + 1,
             spelling = headword,

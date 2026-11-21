@@ -246,6 +246,8 @@ class LearningViewModel(
     }
 
     private suspend fun cachedWord(id: String, release: String? = null, minimumVersion: Int = 0): Word? {
+        // Bundled demo/preview content may have changed since the word was saved.
+        if (store.isDemo && !id.startsWith("local:")) return null
         fun Word.matches() = version >= minimumVersion && (release == null || releaseId == release)
         return readLocal { offlineSync?.published?.word(id) }?.takeIf { it.matches() }
             ?: readLocal { localLearningStore?.word(id) }?.takeIf { it.matches() }

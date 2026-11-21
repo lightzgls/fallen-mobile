@@ -125,14 +125,21 @@ import com.fallen.presentation.features.learning.*
             if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
             Pronunciation(word, viewModel, uiState.britishAccent)
             uiState.audioError?.let { AudioError(it) }
+            DictionaryWordForms(word.forms)
             DictionaryMeanings(word.meanings.map { meaning ->
                 DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text,
-                    if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)))
+                    meaning.examples.ifEmpty { if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)) }, meaning.englishGlosses)
             })
-            DictionaryRelatedTabs(uiState.relation, viewModel::loadConnections)
-            uiState.connections.forEach { connection -> WordRow(connection.word, connection.word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(connection.word, LearningPage.DETAIL) }) }
-            if (uiState.connectionsLoading) CenterLoading()
-            else if (uiState.connections.isEmpty() && uiState.error == null) Text("Chưa có từ liên quan.", color = Muted, fontSize = 14.sp)
+            DictionaryEnglishMeanings(word.englishMeanings.map { DictionarySense(partOfSpeechLabel(it.partOfSpeech), it.text, it.examples) })
+            DictionaryUsageNotes(word.usageNotes, word.references)
+            if (word.related.isNotEmpty()) {
+                LocalDictionaryRelated(word.related, word.id)
+            } else {
+                DictionaryRelatedTabs(uiState.relation, viewModel::loadConnections)
+                uiState.connections.forEach { connection -> WordRow(connection.word, connection.word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(connection.word, LearningPage.DETAIL) }) }
+                if (uiState.connectionsLoading) CenterLoading()
+                else if (uiState.connections.isEmpty() && uiState.error == null) Text("Chưa có từ liên quan.", color = Muted, fontSize = 14.sp)
+            }
             uiState.error?.let { ErrorText(it) { viewModel.openWord(word, uiState.previousPage) } }
             uiState.notice?.let { Text(it, color = Green, fontSize = 14.sp) }
         }
@@ -150,12 +157,11 @@ import com.fallen.presentation.features.learning.*
             uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             if (presentation.phonetic.isNotBlank()) Text(presentation.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
             LocalPronunciation(entry, uiState, viewModel)
+            DictionaryWordForms(presentation.forms)
             DictionaryMeanings(presentation.senses)
-            if (presentation.related.values.any { it.isNotEmpty() }) LocalDictionaryRelated(presentation.related, entry.key)
-            if (presentation.supplements.isNotEmpty()) {
-                val extra = presentation.supplements.joinToString("\n\n") { "${it.title}\n${it.text}" }
-                DictionarySupplementCard(DictionarySupplement("Thông tin bổ sung", extra))
-            }
+            DictionaryEnglishMeanings(presentation.englishSenses)
+            DictionaryUsageNotes(presentation.usageNotes, presentation.references)
+            LocalDictionaryRelated(presentation.related, entry.key)
         }
     }
 }

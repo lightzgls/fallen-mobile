@@ -1,6 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 val withKalaDictionary = providers.gradleProperty("withKalaDictionary").orNull == "true"
+val dictionaryPreviewManifest = providers.gradleProperty("dictionaryPreviewManifest").orNull
+val dictionaryPreviewDatabase = providers.gradleProperty("dictionaryPreviewDatabase").orNull
+val hasDictionaryPreview = dictionaryPreviewManifest != null || dictionaryPreviewDatabase != null
+check(dictionaryPreviewManifest == null || dictionaryPreviewDatabase == null) { "Choose a JSON preview or the formatted database." }
 
 plugins {
     alias(libs.plugins.android.application)
@@ -13,6 +18,9 @@ android {
 
     defaultConfig {
         buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", "false")
+        buildConfigField("boolean", "DICTIONARY_PREVIEW", "false")
+        buildConfigField("boolean", "FORMATTED_DICTIONARY_PREVIEW", "false")
+        buildConfigField("String", "DICTIONARY_DATABASE_ID", "\"none\"")
         applicationId = "vn.fallen.mobile"
         minSdk = 26
         targetSdk = 37
@@ -26,8 +34,23 @@ android {
 
     buildTypes {
         debug {
+            if (hasDictionaryPreview) {
+                applicationIdSuffix = ".dictionarypreview"
+                resValue("string", "app_name", if (dictionaryPreviewDatabase != null) "fallEN KALA" else "fallEN Dictionary Preview")
+            } else applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "DICTIONARY_PREVIEW", hasDictionaryPreview.toString())
+            buildConfigField("boolean", "FORMATTED_DICTIONARY_PREVIEW", (dictionaryPreviewDatabase != null).toString())
+            dictionaryPreviewDatabase?.let { path ->
+                val digest = MessageDigest.getInstance("SHA-256")
+                rootProject.file(path).inputStream().use { input ->
+                    val buffer = ByteArray(1024 * 1024)
+                    var read = input.read(buffer)
+                    while (read >= 0) { digest.update(buffer, 0, read); read = input.read(buffer) }
+                }
+                val id = digest.digest().take(8).joinToString("") { "%02x".format(it) }
+                buildConfigField("String", "DICTIONARY_DATABASE_ID", "\"$id\"")
+            }
             buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", (providers.gradleProperty("showEnvironmentPicker").orNull == "true").toString())
-            applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")
             buildConfigField("boolean", "USE_KALA_DICTIONARY", withKalaDictionary.toString())
@@ -47,6 +70,32 @@ android {
             "Copy dictionary-full.sqlite to src/localDictionary/assets/dictionary/kala-9.5.2.sqlite."
         }
         sourceSets.getByName("debug").assets.directories.add(assets.path)
+    }
+
+    if (dictionaryPreviewManifest != null) {
+        val previewFile = rootProject.file(dictionaryPreviewManifest)
+        check(previewFile.isFile) { "Dictionary preview manifest does not exist: $previewFile" }
+        val previewAssets = layout.buildDirectory.dir("generated/dictionaryPreviewAssets")
+        val preparePreview = tasks.register<Copy>("prepareDictionaryPreview") {
+            from(previewFile)
+            into(previewAssets.map { it.dir("dictionary") })
+            rename { "preview.json" }
+        }
+        sourceSets.getByName("debug").assets.directories.add(previewAssets.get().asFile.path)
+        tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn(preparePreview) }
+    }
+
+    if (dictionaryPreviewDatabase != null) {
+        val previewFile = rootProject.file(dictionaryPreviewDatabase)
+        check(previewFile.isFile) { "Formatted dictionary database does not exist: $previewFile" }
+        val previewAssets = layout.buildDirectory.dir("generated/formattedDictionaryAssets")
+        val prepareDatabase = tasks.register<Copy>("prepareFormattedDictionary") {
+            from(previewFile)
+            into(previewAssets.map { it.dir("dictionary") })
+            rename { "preview.sqlite" }
+        }
+        sourceSets.getByName("debug").assets.directories.add(previewAssets.get().asFile.path)
+        tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn(prepareDatabase) }
     }
 
     compileOptions {

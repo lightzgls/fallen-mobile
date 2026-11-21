@@ -3,13 +3,17 @@ package com.fallen.data.mapper
 import com.fallen.data.remote.callable.asMap
 import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.Meaning
+import com.fallen.domain.model.MeaningExample
+import com.fallen.domain.model.DictionarySection
+import com.fallen.domain.model.WordForm
+import com.fallen.domain.model.ConnectionType
+import com.fallen.domain.model.RelatedWordGroup
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 
 /** Pure callable DTO mapping. No Firebase types or side effects are allowed here. */
 internal object LearningResponseMapper {
-    fun word(raw: Map<String, Any?>): Word {
-        val meanings = (raw["meanings"] as? List<*>).orEmpty().map { item ->
+    private fun meanings(raw: Any?): List<Meaning> = (raw as? List<*>).orEmpty().map { item ->
             val meaning = item.asMap()
             Meaning(
                 id = meaning.string("id", meaning.string("meaningId")),
@@ -20,8 +24,15 @@ internal object LearningResponseMapper {
                 image = meaning.string("imageUrl", meaning.string("image")).ifEmpty {
                     meaning.string("imageAssetId").takeIf { it.isNotEmpty() }?.let { "asset://$it" }
                 },
+                examples = (meaning["examples"] as? List<*>).orEmpty().map { value ->
+                    val example = value.asMap()
+                    MeaningExample(example.string("text"), example.string("translation"))
+                },
+                englishGlosses = (meaning["englishGlosses"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
             )
-        }
+    }
+
+    fun word(raw: Map<String, Any?>): Word {
         val id = raw.string("wordId", raw.string("id"))
         val spelling = raw.string("spelling")
         if (id.isEmpty() || spelling.isEmpty()) throw LearningException("INVALID_RESPONSE", "Word identity or spelling is missing")
@@ -35,10 +46,28 @@ internal object LearningResponseMapper {
             version = version,
             spelling = spelling,
             phonetic = raw.string("phonetic", raw.string("pronunciation")),
-            meanings = meanings,
+            meanings = meanings(raw["meanings"]),
             releaseId = raw.string("releaseId").ifEmpty { null },
             image = image,
             speechText = raw.string("speechText", raw.obj("speech").string("text")).ifEmpty { spelling },
+            englishMeanings = meanings(raw["englishMeanings"]),
+            forms = (raw["forms"] as? List<*>).orEmpty().map { value ->
+                val form = value.asMap()
+                WordForm(form.string("label"), form.string("spelling"), form.string("phonetic"))
+            },
+            usageNotes = (raw["usageNotes"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            references = (raw["references"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            supplements = (raw["supplements"] as? List<*>).orEmpty().map { item ->
+                val section = item.asMap()
+                DictionarySection(section.string("title"), section.string("text"))
+            },
+            related = ConnectionType.entries.mapNotNull { type ->
+                val groups = (raw.obj("related")[type.name] as? List<*>).orEmpty().mapNotNull { item ->
+                    val group = item.asMap()
+                    group.string("text").takeIf { it.isNotBlank() }?.let { RelatedWordGroup(group.string("label"), it) }
+                }
+                groups.takeIf { it.isNotEmpty() }?.let { type to it }
+            }.toMap(),
         )
     }
 

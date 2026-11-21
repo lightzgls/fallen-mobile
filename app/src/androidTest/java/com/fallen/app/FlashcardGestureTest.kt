@@ -42,26 +42,30 @@ class FlashcardGestureTest {
     private class StudyFixture(
         private val holdFirstRating: CompletableDeferred<Unit>? = null,
         private val failFirstRating: Boolean = false,
+        private val cards: List<Word> = flashcardTestCards,
     ) : LearningStore by DemoLearningStore() {
         val requests = CopyOnWriteArrayList<RatingRequest>()
         val entryCount = AtomicInteger()
         override val isDemo = true
         override suspend fun due() = DuePage(
-            listOf(
-                DueWord(flashcardTestCards[0], "2026-11-07", 1, 1, "cycle", 1),
-                DueWord(flashcardTestCards[1], "2026-11-07", 1, 1, "cycle", 1),
-            ), "2026-11-07",
+            cards.map { DueWord(it, "2026-11-07", 1, 1, "cycle", 1) }, "2026-11-07",
         )
-        override suspend fun startReview(commandId: String) = StudySession("gesture-session", true, StudySource(), flashcardTestCards)
+        override suspend fun startReview(commandId: String) = StudySession("gesture-session", true, StudySource(), cards)
         override suspend fun ratingContext(sessionId: String, wordId: String) = RatingContext(memoryVersion = 0)
         override suspend fun rate(request: RatingRequest): RatingReceipt {
             requests += request
             val number = entryCount.incrementAndGet()
             if (number == 1 && failFirstRating) error("offline")
             if (number == 1) holdFirstRating?.await()
-            return if (request.wordId == "first") RatingReceipt(false, "second") else RatingReceipt(true)
+            val nextWord = cards.getOrNull(cards.indexOfFirst { it.id == request.wordId } + 1)
+            return RatingReceipt(nextWord == null, nextWord?.id)
         }
-        override suspend fun end(sessionId: String, commandId: String) = StudyResult(sessionId, 2, 2, 1, 1, 0)
+        override suspend fun end(sessionId: String, commandId: String): StudyResult {
+            val ratings = requests.distinctBy { it.wordId }
+            return StudyResult(sessionId, cards.size, ratings.size,
+                ratings.count { it.choice == RatingChoice.REMEMBERED },
+                ratings.count { it.choice == RatingChoice.NOT_REMEMBERED }, 0)
+        }
     }
 
     private fun start(fixture: StudyFixture) {
@@ -85,6 +89,32 @@ class FlashcardGestureTest {
 
     private fun swipeRight() {
         compose.onNodeWithTag("study_card").performTouchInput { swipeRight() }
+    }
+
+    @Test fun stackPromotesUpcomingWordsAndShrinksToTheLastCard() {
+        val cards = flashcardTestCards + listOf(
+            Word("third", 1, "third", meanings = listOf(Meaning("m3", "noun", "three"))),
+            Word("fourth", 1, "fourth", meanings = listOf(Meaning("m4", "noun", "four"))),
+        )
+        val fixture = StudyFixture(cards = cards)
+        start(fixture)
+
+        cards.forEachIndexed { index, word ->
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(word.spelling).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithTag("study_card").assertCountEquals(1)
+            compose.onAllNodesWithTag("study_card_preview").assertCountEquals(minOf(2, cards.lastIndex - index))
+            compose.onAllNodesWithTag("study_save").assertCountEquals(1)
+            cards.drop(index + 1).forEach { compose.onNodeWithText(it.spelling).assertDoesNotExist() }
+            cards.take(index).forEach { compose.onNodeWithText(it.spelling).assertDoesNotExist() }
+
+            reveal()
+            if (index % 2 == 0) compose.onNodeWithTag("rate_remembered").performClick()
+            else compose.onNodeWithTag("study_card").performTouchInput { swipeLeft() }
+        }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("results_done").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("study_card_stack").assertDoesNotExist()
+        assertEquals(cards.map { it.id }, fixture.requests.map { it.wordId })
     }
 
     @Test fun swipesNeedARevealAndAFullDpThreshold() {
@@ -175,9 +205,12 @@ class FlashcardGestureTest {
 
         compose.waitUntil(10_000) { fixture.entryCount.get() == 1 && buttonEnabled("rate_remembered") }
         compose.onNodeWithTag("study_card").assertIsDisplayed()
+        compose.onAllNodesWithTag("study_card_preview").assertCountEquals(1)
+        compose.onNodeWithText("second").assertDoesNotExist()
         compose.onNodeWithTag("rate_remembered").performClick()
         compose.waitUntil(10_000) { fixture.entryCount.get() == 2 }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("study_card_preview").assertCountEquals(0)
         assertEquals(2, fixture.entryCount.get())
     }
 }

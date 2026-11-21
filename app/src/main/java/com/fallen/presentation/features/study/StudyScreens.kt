@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -73,9 +74,7 @@ import com.fallen.presentation.features.learning.*
     val motion = remember(session.id, word.id, uiState.studyIndex) { FlashcardMotionController() }
     CompositionLocalProvider(LocalFlashcardMotionController provides motion) {
     Box(Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
-        key(session.id, word.id, uiState.studyIndex) {
-            Flashcard(word, uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight().testTag("study_card"))
-        }
+        FlashcardDeck(uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight())
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val canFlip = !motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
@@ -196,7 +195,9 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
                     cameraDistance = 12 * density.density
                 }
                 .testTag("study_card_surface")
+                .shadow(6.dp, RoundedCornerShape(28.dp))
                 .clip(RoundedCornerShape(28.dp)).background(if (faceIsBack) White else Tint)
+                .border(1.dp, Rule, RoundedCornerShape(28.dp))
                 .clickable { if (!motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult) viewModel.flip() }.padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

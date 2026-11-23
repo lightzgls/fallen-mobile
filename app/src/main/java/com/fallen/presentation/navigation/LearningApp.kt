@@ -55,6 +55,7 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import com.fallen.presentation.features.home.TodayDiscover
 import com.fallen.presentation.features.reports.ReportHistory
 import com.fallen.presentation.features.reports.ReportSheet
 import com.fallen.presentation.features.reports.ReportStore
@@ -293,13 +294,8 @@ internal fun LearningApp(
         if (dashboard != null && onGames != null && onListen != null) {
             dashboard(viewModel, onGames, onListen)
         } else {
-            FallenCard(color = Tint) {
-                FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
-                Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
-                ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
-            }
-            SectionHeading("Học theo cách của bạn")
+            TodayDiscover({ viewModel.navigate(LearningPage.DECKS) })
+            SectionHeading("Tra cứu và lưu từ")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FeatureTile("Tra cứu từ", AppIcon.Search, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SEARCH) }
                 FeatureTile("Từ đã lưu", AppIcon.Library, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SAVED) }

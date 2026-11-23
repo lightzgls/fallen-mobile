@@ -95,6 +95,22 @@ internal val Radius = RoundedCornerShape(24.dp)
     }
 }
 
+@Composable
+internal fun ExamplePassage(sentence: String, translation: String = "", centered: Boolean = false) {
+    if (sentence.isBlank() && translation.isBlank()) return
+    val colors = MaterialTheme.colorScheme
+    val align = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
+    Column(
+        Modifier.fillMaxWidth().background(colors.surfaceContainerLow, MaterialTheme.shapes.small).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (sentence.isNotBlank()) Text(sentence, Modifier.fillMaxWidth(), color = Ink,
+            style = MaterialTheme.typography.bodyMedium, textAlign = align)
+        if (translation.isNotBlank()) Text(translation, Modifier.fillMaxWidth(), color = Muted,
+            style = MaterialTheme.typography.bodyMedium, textAlign = align)
+    }
+}
+
 @Composable internal fun MeaningCard(meaning: Meaning, index: Int, spelling: String? = null, showExample: Boolean = true) {
     val preview = remember(meaning.text, spelling) { spelling?.let { wordPreview(it, meaning.text) }.orEmpty().ifBlank { meaning.text } }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

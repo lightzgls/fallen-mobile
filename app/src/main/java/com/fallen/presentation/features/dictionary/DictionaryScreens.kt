@@ -46,9 +46,9 @@ import com.fallen.presentation.features.learning.*
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).border(if (focused) 2.dp else 0.dp, if (focused) Primary else Color.Transparent, shape)
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).border(if (focused) 2.dp else 1.dp, if (focused) Primary else Rule, shape)
         .background(White, shape).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Asset("da93a.svg", Modifier.size(24.dp))
+        FallenIcon(AppIcon.Search, Modifier.size(23.dp), tint = if (focused) Primary else Muted)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text("Nhập từ cần tra", color = Muted, fontSize = 14.sp)
@@ -69,10 +69,7 @@ import com.fallen.presentation.features.learning.*
         SearchInput(uiState.query, viewModel::setQuery)
         Spacer(Modifier.height(20.dp))
         if (uiState.query.isBlank()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tra gần đây", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                if (uiState.history.isNotEmpty()) TextButton(onClick = viewModel::askClearHistory) { Text("Xóa lịch sử", color = Muted) }
-            }
+            SectionHeading("Tra gần đây", "Xóa lịch sử".takeIf { uiState.history.isNotEmpty() }, viewModel::askClearHistory)
             Spacer(Modifier.height(12.dp))
             if (!uiState.historyLoaded && uiState.error == null) CenterLoading()
             else if (uiState.history.isEmpty() && uiState.error == null) EmptyState("Chưa có từ đã tra", "Tìm một từ để bắt đầu.")
@@ -121,17 +118,22 @@ import com.fallen.presentation.features.learning.*
             return@CompositionLocalProvider
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            DictionaryEntryHeading(word.spelling, word.id in uiState.savedWordIds, "save_word") { viewModel.saveWord(word) }
-            if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
-            Pronunciation(word, viewModel, uiState.britishAccent)
-            uiState.audioError?.let { AudioError(it) }
-            DictionaryWordForms(word.forms)
+            DictionaryEntryHeading(
+                word.spelling, word.phonetic, null, word.id in uiState.savedWordIds, "save_word",
+                onSave = { viewModel.saveWord(word) },
+            ) {
+                Pronunciation(word, viewModel, uiState.britishAccent)
+                uiState.audioError?.let { AudioError(it) }
+            }
+            uiState.notice?.let { Text(it, color = Primary, style = MaterialTheme.typography.bodyMedium) }
             DictionaryMeanings(word.meanings.map { meaning ->
                 DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text,
                     meaning.examples.ifEmpty { if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)) }, meaning.englishGlosses)
             })
             DictionaryEnglishMeanings(word.englishMeanings.map { DictionarySense(partOfSpeechLabel(it.partOfSpeech), it.text, it.examples) })
+            DictionaryWordForms(word.forms)
             DictionaryUsageNotes(word.usageNotes, word.references)
+            DictionarySupplements(word.supplements)
             if (word.related.isNotEmpty()) {
                 LocalDictionaryRelated(word.related, word.id)
             } else {
@@ -141,7 +143,6 @@ import com.fallen.presentation.features.learning.*
                 else if (uiState.connections.isEmpty() && uiState.error == null) Text("Chưa có từ liên quan.", color = Muted, fontSize = 14.sp)
             }
             uiState.error?.let { ErrorText(it) { viewModel.openWord(word, uiState.previousPage) } }
-            uiState.notice?.let { Text(it, color = Green, fontSize = 14.sp) }
         }
     }
 }
@@ -152,15 +153,26 @@ import com.fallen.presentation.features.learning.*
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = DictionaryFont)) {
         Header("Từ điển", viewModel::back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            DictionaryEntryHeading(entry.headword, uiState.word?.id in uiState.savedWordIds, "save_local_word") { viewModel.saveLocalEntry(entry) }
-            uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
-            uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-            if (presentation.phonetic.isNotBlank()) Text(presentation.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
-            LocalPronunciation(entry, uiState, viewModel)
-            DictionaryWordForms(presentation.forms)
+            val direction = if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh–Việt" else "Việt–Anh"
+            DictionaryEntryHeading(
+                entry.headword, presentation.phonetic, direction, uiState.word?.id in uiState.savedWordIds, "save_local_word",
+                onSave = { viewModel.saveLocalEntry(entry) },
+            ) {
+                LocalPronunciation(entry, uiState, viewModel)
+            }
+            uiState.notice?.let { Text(it, color = Primary, style = MaterialTheme.typography.bodyMedium) }
+            uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             DictionaryMeanings(presentation.senses)
             DictionaryEnglishMeanings(presentation.englishSenses)
+            DictionaryWordForms(presentation.forms)
             DictionaryUsageNotes(presentation.usageNotes, presentation.references)
+            DictionarySupplements(entry.formattedWord?.supplements ?: presentation.supplements.filterNot { section ->
+                when (section.title) {
+                    "Định nghĩa tiếng Anh" -> presentation.englishSenses.isNotEmpty()
+                    "Dạng động từ", "Dạng số nhiều", "Dạng so sánh" -> presentation.forms.isNotEmpty()
+                    else -> false
+                }
+            })
             LocalDictionaryRelated(presentation.related, entry.key)
         }
     }
@@ -178,33 +190,36 @@ import com.fallen.presentation.features.learning.*
 }
 
 @Composable internal fun Pronunciation(word: Word, viewModel: LearningViewModel, british: Boolean) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.width(104.dp).height(48.dp).clip(Radius).background(Tint).selectableGroup()) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.clip(Radius).background(White).selectableGroup()) {
             listOf(true to "UK", false to "US").forEach { (accent, label) ->
                 val selected = british == accent
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (selected) Primary else Tint)
-                        .selectable(selected, role = Role.RadioButton) { viewModel.selectAccent(accent) },
+                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(Radius)
+                        .background(if (selected) Primary else White)
+                        .selectable(selected, role = Role.RadioButton) { viewModel.selectAccent(accent) }
+                        .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = if (selected) OnPrimary else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(label, color = if (selected) OnPrimary else Ink, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
-        PronounceButton("Nghe", "play_pronunciation", Modifier.weight(1f)) { viewModel.speak(word, british) }
-        PronounceButton("Chậm", "play_pronunciation_slow", Modifier.weight(1f)) { viewModel.speak(word, british, slow = true) }
+        PronounceButton("Nghe", "play_pronunciation", AppIcon.Audio) { viewModel.speak(word, british) }
+        PronounceButton("Chậm", "play_pronunciation_slow") { viewModel.speak(word, british, slow = true) }
     }
 }
 
-@Composable private fun PronounceButton(label: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.height(48.dp).clip(Radius).border(1.dp, Rule, Radius).background(White)
-            .clickable(role = Role.Button, onClickLabel = "Nghe phát âm $label", onClick = onClick).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-    ) {
-        if (tag == "play_pronunciation") Asset("57071.svg", Modifier.size(18.dp))
-        Text(label, color = Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+@Composable
+private fun PronounceButton(label: String, tag: String, icon: AppIcon? = null, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(tag),
+        shape = Radius, color = White, contentColor = Primary) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            if (icon != null) FallenIcon(icon, Modifier.size(18.dp), tint = Primary)
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

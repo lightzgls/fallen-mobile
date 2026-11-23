@@ -87,7 +87,7 @@ internal fun LearningApp(
     onFeatureOpened: () -> Unit = {},
     onProfile: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    todayContent: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)? = null,
+    todayContent: (@Composable (LearningViewModel, Int?, () -> Unit, () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
 ) {
@@ -182,11 +182,11 @@ internal fun LearningApp(
             if (store.isDemo && uiState.page !in setOf(LearningPage.STUDY, LearningPage.SEARCH, LearningPage.DETAIL)) DemoBanner()
             when (uiState.page) {
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
-                    if (todayContent == null && localLearningStore != null) {
+                    if (localLearningStore != null) {
                         LaunchedEffect(viewModel) { viewModel.loadDue(quiet = true) }
                     }
                     TodayScreen(
-                        viewModel, uiState.due?.items?.size ?: 0,
+                        viewModel, uiState.due?.items?.size.takeIf { localLearningStore != null },
                         recentDeck = uiState.deck?.takeIf { it.id == uiState.session?.source?.deckId },
                         onSignIn = onSignIn.takeIf { owner == "guest" && offlineSync != null },
                         onProfile = onProfile,
@@ -275,7 +275,7 @@ internal fun LearningApp(
 
 @Composable private fun ColumnScope.TodayScreen(
     viewModel: LearningViewModel,
-    due: Int,
+    localDue: Int?,
     recentDeck: Deck?,
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
@@ -283,7 +283,7 @@ internal fun LearningApp(
     onProfile: (() -> Unit)?,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
-    dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
+    dashboard: (@Composable (LearningViewModel, Int?, () -> Unit, () -> Unit) -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
     Header("Hôm nay", trailing = {
@@ -302,8 +302,9 @@ internal fun LearningApp(
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (dashboard != null && onGames != null && onListen != null) {
-            dashboard(viewModel, onGames, onListen)
+            dashboard(viewModel, localDue, onGames, onListen)
         } else {
+            val due = localDue ?: 0
             when {
                 due > 0 -> TodayReview(due) { viewModel.navigate(LearningPage.DUE) }
                 recentDeck != null -> TodayContinue(recentDeck) { viewModel.openDeck(recentDeck) }

@@ -198,11 +198,12 @@ internal fun LearningEntry(
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
                 todayContent = today?.let { dashboard ->
-                    { model, onMatch, onListen ->
+                    { model, localDue, onMatch, onListen ->
                         TodayDashboard(
                             dashboard, { model.navigate(LearningPage.DUE) }, model::openDeck, onMatch, onListen,
                             onStatistics = { statisticsDay = it.toString() },
                             onDiscover = { model.navigate(LearningPage.DECKS) },
+                            localDue = localDue,
                         )
                     }
                 },

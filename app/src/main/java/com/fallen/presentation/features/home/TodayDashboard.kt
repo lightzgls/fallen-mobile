@@ -82,6 +82,7 @@ internal fun TodayDashboard(
     onListen: () -> Unit,
     onStatistics: (LocalDate) -> Unit,
     onDiscover: (() -> Unit)? = null,
+    localDue: Int? = null,
 ) {
     var data by remember(store) { mutableStateOf<Dashboard?>(null) }
     var error by remember(store) { mutableStateOf<String?>(null) }
@@ -104,16 +105,20 @@ internal fun TodayDashboard(
     val dashboard = data
     val failure = error
     when {
-        dashboard != null -> DashboardContent(dashboard, onReview, openDeck, onMatch, onListen, onDiscover) {
+        dashboard != null -> DashboardContent(dashboard, localDue ?: dashboard.due, onReview, openDeck, onMatch, onListen, onDiscover) {
             onStatistics(dashboard.date)
         }
         failure != null -> {
+            if (localDue != null && localDue > 0) TodayReview(localDue, onReview)
             ErrorText(failure) { retry++ }
-            onDiscover?.let { TodayDiscover(it) }
+            if (localDue == null || localDue == 0) onDiscover?.let { TodayDiscover(it) }
         }
-        else -> FallenCard {
-            Text("Đang tải lịch ôn tập", color = Muted, style = MaterialTheme.typography.bodyMedium)
-            CenterLoading()
+        else -> {
+            if (localDue != null && localDue > 0) TodayReview(localDue, onReview)
+            FallenCard {
+                Text("Đang tải tiến độ học", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                CenterLoading()
+            }
         }
     }
 }
@@ -121,6 +126,7 @@ internal fun TodayDashboard(
 @Composable
 private fun DashboardContent(
     data: Dashboard,
+    due: Int,
     onReview: () -> Unit,
     openDeck: (Deck) -> Unit,
     onMatch: () -> Unit,
@@ -130,12 +136,12 @@ private fun DashboardContent(
 ) {
     val latest = data.recent.firstOrNull()
     when {
-        data.due > 0 -> TodayReview(data.due, onReview)
+        due > 0 -> TodayReview(due, onReview)
         latest != null -> TodayContinue(latest) { openDeck(latest) }
         onDiscover != null -> TodayDiscover(onDiscover, "Bạn đã ôn hết từ đến hạn hôm nay.")
         else -> TodayHero("Ôn tập hôm nay", "Đã ôn hết từ đến hạn", "Xem lịch ôn", onReview)
     }
-    if (latest != null && data.due > 0) {
+    if (latest != null && due > 0) {
         SectionHeading("Tiếp tục học")
         StudyShortcut(latest.name, AppIcon.Decks, "${latest.count} từ") { openDeck(latest) }
     }

@@ -77,6 +77,37 @@ class ClearUiJourneyTest {
         assertEquals(1, dashboardLoads)
     }
 
+    @Test fun homeUsesTheDueCountFromTheStoreThatStartsReview() {
+        val decks = DemoLearningStore()
+        val recent = runBlocking { decks.decks().first() }
+        val store = TodayStore(LearningCallable { _, _ ->
+            mapOf(
+                "asOfDay" to "2026-11-23", "dueCount" to 4, "studyStreak" to 0,
+                "learnedCount" to 0, "matchBest" to 0, "listenBest" to 0,
+                "recentSets" to listOf(mapOf("wordSetId" to recent.id)),
+            )
+        }, decks)
+        val localDue = mutableIntStateOf(1)
+        var openedDeckId: String? = null
+        compose.setContent {
+            FallenTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+                    TodayDashboard(
+                        store, {}, { openedDeckId = it.id }, {}, {}, {},
+                        onDiscover = {}, localDue = localDue.intValue,
+                    )
+                }
+            }
+        }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(recent.name).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("1", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("4", substring = false).assertDoesNotExist()
+        compose.runOnIdle { localDue.intValue = 0 }
+        compose.onNodeWithText("Bắt đầu ôn").assertDoesNotExist()
+        compose.onNodeWithText("Tiếp tục học").performClick()
+        assertEquals(recent.id, openedDeckId)
+    }
+
     private fun screenshot(name: String) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.getExternalFilesDir(null), "$name.png").outputStream().use {

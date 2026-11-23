@@ -98,7 +98,10 @@ class LearningJourneyTest {
         compose.onNodeWithTag("stop_study").performClick()
         compose.onNodeWithTag("confirm_stop").performClick()
         awaitTag("results_done")
-        compose.onNodeWithText("1 Đã nhớ · 0 Chưa nhớ").assertIsDisplayed()
+        compose.onNodeWithTag("result_remembered").assertTextEquals("1")
+        compose.onNodeWithTag("result_not_remembered").assertTextEquals("0")
+        compose.onNodeWithTag("result_unrated").assertTextEquals("2")
+        compose.onNodeWithText("Đã dừng buổi học").assertIsDisplayed()
         compose.onAllNodesWithTag("nav_vocabulary").assertCountEquals(0)
     }
 }

@@ -32,20 +32,17 @@ import com.fallen.R
     })
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             item {
-                Text(uiState.savedCount?.let { "$it từ đã lưu" } ?: "Từ đã lưu", Modifier.padding(bottom = 16.dp), color = Muted, fontSize = 14.sp)
-                if (uiState.savedLoaded && uiState.saved.isEmpty()) {
-                    FallenCard(color = Tint) {
+                if (uiState.savedLoaded && uiState.saved.isEmpty() && uiState.error == null) {
+                    FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         FallenIcon(AppIcon.Bookmark, Modifier.size(36.dp), tint = Primary)
                         Text("Bắt đầu kho từ của bạn", style = MaterialTheme.typography.titleMedium, color = Ink)
                         Text("Lưu từ khi tra cứu để học lại tại đây.", color = Muted, style = MaterialTheme.typography.bodyMedium)
                         ActionButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
                     }
-                } else {
+                } else if (uiState.saved.isNotEmpty()) {
                     FallenCard(color = Tint) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            FallenIcon(AppIcon.Flip, tint = Primary)
-                            Text("Ôn tập từ đã lưu", color = Ink, style = MaterialTheme.typography.titleSmall)
-                        }
+                        Text(uiState.savedCount?.let { "$it từ đã lưu" } ?: "Ôn tập từ đã lưu",
+                            color = Ink, style = MaterialTheme.typography.titleLarge)
                         ActionButton("Ôn từ đến hạn", enabled = canStudy, onClick = { viewModel.navigate(LearningPage.DUE) })
                     }
                 }

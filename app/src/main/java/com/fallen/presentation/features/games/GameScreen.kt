@@ -67,8 +67,9 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
             )
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
+            if (model.error != null || model.retry != null) {
+                ErrorText(model.error ?: "Chưa hoàn tất lượt chơi.", model.retry)
+            }
             if (result != null) GameSummary(result, model.mode, model::playAgain, close)
             else ChooseGame(model, speech, canAct)
             }
@@ -134,7 +135,9 @@ private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
             FilterChip(model.deck?.id == deck.id, { model.selectSource(model.mode, deck) },
                 { Text(deck.name) }, enabled = canAct)
         }
-        if (!model.busy && model.decks.isEmpty()) Text("Chưa có bộ từ hệ thống được công bố.")
+        if (!model.busy && model.decks.isEmpty()) {
+            EmptyState("Chưa có bộ từ hệ thống", "Bạn có thể chọn từ trong kho cá nhân.")
+        }
     }
     model.eligible?.takeIf { !noPlayableAudio && (!systemSource || model.deck != null) }?.let {
         Text(
@@ -173,10 +176,11 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
     val listen = mode == GameMode.LISTEN_AND_TYPE
     val answered = result.correct + result.incorrect
     val noScore = answered == 0
-    Text("${mode.title.uppercase()} · PHIÊN ĐÃ KẾT THÚC", style = MaterialTheme.typography.labelLarge)
-    Text(if (noScore) "Bạn đã kết thúc phiên." else "Thêm một lần luyện.", style = MaterialTheme.typography.headlineSmall)
-    Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-    Text("Đúng lần đầu / đã trả lời", style = MaterialTheme.typography.bodyMedium)
+    FallenCard(color = Tint) {
+        Text(if (noScore) "Phiên đã kết thúc" else "Kết quả lượt chơi", style = MaterialTheme.typography.titleLarge, color = Ink)
+        Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = Primary)
+        Text("Đúng lần đầu / đã trả lời", style = MaterialTheme.typography.bodyMedium, color = Muted)
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ResultMetric(result.accuracy?.let { "$it%" } ?: "Chưa có dữ liệu", "Tỷ lệ đúng", Modifier.weight(1f))
         ResultMetric(result.bestStreak.toString(), "Chuỗi đúng cao nhất", Modifier.weight(1f))

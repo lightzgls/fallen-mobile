@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
@@ -29,6 +30,20 @@ import com.fallen.R
 internal val FallenFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->
     Font(R.font.inter, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 })
+
+internal data class FocusColors(
+    val start: Color,
+    val end: Color,
+    val content: Color,
+    val accent: Color,
+)
+
+private val lightFocusColors =
+    FocusColors(Color(0xFF173E31), Color(0xFF255644), Color(0xFFF7F6EC), Color(0xFFF4DBAE))
+internal val LocalFocusColors = staticCompositionLocalOf { lightFocusColors }
+
+private val darkFocusColors =
+    FocusColors(Color(0xFF1A3F32), Color(0xFF285644), Color(0xFFF7F6EC), Color(0xFFF4DBAE))
 
 private fun fallenTextStyle(size: Int, lineHeight: Int, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = FallenFont, fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = weight)
@@ -88,7 +103,7 @@ fun FallenTheme(
             primaryContainer = Color(0xFFE3EFE5), onPrimaryContainer = Color(0xFF173E2D),
             background = Color(0xFFF5F6F0), onBackground = Color(0xFF1F3027),
             surface = Color(0xFFFFFFFF), onSurface = Color(0xFF1F3027),
-            surfaceVariant = Color(0xFFEDF0E8), onSurfaceVariant = Color(0xFF67766B),
+            surfaceVariant = Color(0xFFEDF0E8), onSurfaceVariant = Color(0xFF56685D),
             surfaceContainer = Color(0xFFEBEEE5), surfaceContainerLow = Color(0xFFF0F3EB),
             surfaceContainerLowest = Color.White, surfaceContainerHigh = Color(0xFFE6EBE1), surfaceContainerHighest = Color(0xFFDFE5DA),
             outline = Color(0xFF7B8B7E), outlineVariant = Color(0xFFDDE5D9),
@@ -104,6 +119,7 @@ fun FallenTheme(
         shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp)),
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+        val focusColors = if (darkTheme) darkFocusColors else lightFocusColors
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, LocalFocusColors provides focusColors, content = content)
     }
 }

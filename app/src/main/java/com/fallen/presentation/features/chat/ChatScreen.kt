@@ -76,8 +76,9 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
             })
             Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            model.retry?.let { retry -> OutlinedButton(retry) { Text("Thử lại") } }
+            if (model.error != null || model.retry != null) {
+                ErrorText(model.error ?: "Chưa hoàn tất thao tác.", model.retry)
+            }
             when {
                 summary != null -> SummaryContent(summary, model)
                 session != null -> Conversation(model, session)
@@ -125,13 +126,13 @@ private fun ChooseConversation(model: ChatViewModel) {
             Text("Luyện dùng từ trong hội thoại", style = MaterialTheme.typography.headlineSmall)
             Text("Chọn bộ từ và tình huống. Mỗi phiên tối đa 15 lượt.", color = Muted)
         }
-        Text("Bộ từ hệ thống", style = MaterialTheme.typography.titleMedium)
+        SectionHeading("Bộ từ hệ thống")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             model.decks.forEach { deck ->
                 FilterChip(model.deck?.id == deck.id, { model.selectDeck(deck) }, { Text(deck.name) }, enabled = canChoose)
             }
         }
-        Text("Tình huống", style = MaterialTheme.typography.titleMedium)
+        SectionHeading("Tình huống")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             model.topics.forEach { topic ->
                 FilterChip(model.topic?.id == topic.id, { model.selectTopic(topic) }, { Text(topic.name) }, enabled = canChoose)
@@ -139,7 +140,7 @@ private fun ChooseConversation(model: ChatViewModel) {
         }
         model.topic?.let { Text(it.context, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) {
-            Text("Chưa có bộ từ hoặc tình huống để luyện.")
+            EmptyState("Chưa có dữ liệu hội thoại", "Cần một bộ từ và một tình huống để bắt đầu.")
         }
         ActionButton("Bắt đầu hội thoại", Modifier.testTag("chat_start"),
             enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null, onClick = model::prepare)
@@ -220,7 +221,9 @@ private fun ColumnScope.ChatHistoryContent(model: ChatViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { Text("Nhìn lại lần luyện.", style = MaterialTheme.typography.headlineSmall) }
-        if (history != null && history.items.isEmpty()) item { Text("Bạn chưa có phiên hội thoại đã lưu.") }
+        if (history != null && history.items.isEmpty()) {
+            item { EmptyState("Chưa có phiên hội thoại", "Tổng kết các phiên đã hoàn thành sẽ xuất hiện ở đây.") }
+        }
         items(history?.items.orEmpty(), key = { it.id }) { summary ->
             Card(onClick = { model.openSummary(summary.id) }, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

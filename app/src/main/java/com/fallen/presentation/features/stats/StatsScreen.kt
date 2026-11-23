@@ -43,6 +43,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.Paper
 import com.fallen.presentation.components.FallenCard
+import com.fallen.presentation.components.ErrorText
+import com.fallen.presentation.components.Muted
 import com.fallen.presentation.theme.FallenTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -71,7 +73,9 @@ private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
     FallenCard {
     Text("Từ từng ghi nhớ · 7 ngày", style = MaterialTheme.typography.titleMedium)
     StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
-        if (chart.isEmpty()) Text("Chưa có số liệu ghi nhớ.") else LearnedChart(chart)
+        if (chart.isEmpty()) {
+            Text("Chưa có số liệu ghi nhớ.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+        } else LearnedChart(chart)
     }
     }
     FallenCard {
@@ -81,7 +85,7 @@ private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
         style = MaterialTheme.typography.bodySmall,
     )
     StatsSection(model.heatmap, "lịch hoạt động", model::loadHeatmap) { days ->
-        if (days.isEmpty()) Text("Chưa có lịch hoạt động.")
+        if (days.isEmpty()) Text("Chưa có lịch hoạt động.", color = Muted, style = MaterialTheme.typography.bodyMedium)
         else ActivityHeatmap(days, model.selectedDay, model::selectDay)
     }
     }
@@ -181,8 +185,7 @@ private fun DayDetails(day: LocalDate, today: LocalDate, model: StatsViewModel) 
         Text(day.format(shortDay), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         TextButton({ model.selectDay(day.plusDays(1)) }, enabled = day < today) { Text("Ngày sau ›") }
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FallenCard {
             Text(day.format(fullDay), style = MaterialTheme.typography.titleMedium)
             StatsSection(model.dayActivity, "chi tiết ngày", { model.selectDay(day) }) { activity ->
                 if (activity == null || activity.total == 0) {
@@ -195,7 +198,6 @@ private fun DayDetails(day: LocalDate, today: LocalDate, model: StatsViewModel) 
                     Text("Nghe điền từ: ${activity.listens} câu được chấm")
                 }
             }
-        }
     }
 }
 
@@ -203,10 +205,7 @@ private fun DayDetails(day: LocalDate, today: LocalDate, model: StatsViewModel) 
 private fun <T> StatsSection(state: StatsLoad<T>, label: String, retry: () -> Unit, content: @Composable (T) -> Unit) {
     when (state) {
         StatsLoad.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        StatsLoad.Failed -> {
-            Text("Chưa tải được $label.", color = MaterialTheme.colorScheme.error)
-            OutlinedButton(retry) { Text("Thử lại") }
-        }
+        StatsLoad.Failed -> ErrorText("Chưa tải được $label.", retry)
         is StatsLoad.Ready -> content(state.value)
     }
 }

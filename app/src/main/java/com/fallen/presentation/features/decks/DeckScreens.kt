@@ -44,7 +44,11 @@ import com.fallen.presentation.features.learning.*
         items(uiState.decks, key = { it.id }) { deck ->
             FallenCard(Modifier.testTag("deck_${deck.id}"), onClick = { viewModel.openDeck(deck) }) {
                 Box(Modifier.fillMaxWidth().height(84.dp).background(Tint, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                    FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
+                    if (deck.image.isNullOrBlank()) {
+                        FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
+                    } else {
+                        Asset(deck.image, Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)), scale = ContentScale.Crop)
+                    }
                 }
                 Text(deck.name, Modifier.heightIn(min = 48.dp), color = Ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (deck.topic.isNotBlank()) Text(deck.topic, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

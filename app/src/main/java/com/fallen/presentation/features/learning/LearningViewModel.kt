@@ -109,7 +109,7 @@ class LearningViewModel(
                 if (changed) {
                     refreshLocalMembership()
                     if (state.value.page == LearningPage.SAVED && !state.value.busy && state.value.savedLoaded) refreshSaved(quiet = true)
-                    if (state.value.page == LearningPage.DUE && !state.value.busy) loadDue(quiet = true)
+                    if (state.value.page in setOf(LearningPage.TODAY, LearningPage.DUE) && !state.value.busy) loadDue(quiet = true)
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Pending writes stay on disk for the next attempt. */ }

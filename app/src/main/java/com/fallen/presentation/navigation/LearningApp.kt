@@ -56,6 +56,9 @@ import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
 import com.fallen.presentation.features.home.TodayDiscover
+import com.fallen.presentation.features.home.TodayContinue
+import com.fallen.presentation.features.home.TodayReview
+import com.fallen.presentation.features.home.StudyShortcut
 import com.fallen.presentation.features.reports.ReportHistory
 import com.fallen.presentation.features.reports.ReportSheet
 import com.fallen.presentation.features.reports.ReportStore
@@ -179,8 +182,13 @@ internal fun LearningApp(
             if (store.isDemo && uiState.page !in setOf(LearningPage.STUDY, LearningPage.SEARCH, LearningPage.DETAIL)) DemoBanner()
             when (uiState.page) {
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
+                    if (todayContent == null && localLearningStore != null) {
+                        LaunchedEffect(viewModel) { viewModel.loadDue(quiet = true) }
+                    }
                     TodayScreen(
-                        viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                        viewModel, uiState.due?.items?.size ?: 0,
+                        recentDeck = uiState.deck?.takeIf { it.id == uiState.session?.source?.deckId },
+                        onSignIn = onSignIn.takeIf { owner == "guest" && offlineSync != null },
                         onProfile = onProfile,
                         onSettings = onSettings,
                         onReports = { showHistory = true }.takeIf { reports != null },
@@ -267,6 +275,8 @@ internal fun LearningApp(
 
 @Composable private fun ColumnScope.TodayScreen(
     viewModel: LearningViewModel,
+    due: Int,
+    recentDeck: Deck?,
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
     onListen: (() -> Unit)?,
@@ -294,13 +304,23 @@ internal fun LearningApp(
         if (dashboard != null && onGames != null && onListen != null) {
             dashboard(viewModel, onGames, onListen)
         } else {
-            TodayDiscover({ viewModel.navigate(LearningPage.DECKS) })
-            SectionHeading("Tra cứu và lưu từ")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FeatureTile("Tra cứu từ", AppIcon.Search, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SEARCH) }
-                FeatureTile("Từ đã lưu", AppIcon.Library, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SAVED) }
+            when {
+                due > 0 -> TodayReview(due) { viewModel.navigate(LearningPage.DUE) }
+                recentDeck != null -> TodayContinue(recentDeck) { viewModel.openDeck(recentDeck) }
+                else -> TodayDiscover({ viewModel.navigate(LearningPage.DECKS) })
             }
-            onGames?.let { SectionHeading("Luyện tập"); FeatureTile("Trò chơi ôn từ", AppIcon.Match, onClick = it) }
+            if (due > 0 && recentDeck != null) {
+                StudyShortcut(recentDeck.name, AppIcon.Decks, "Bộ học gần đây") { viewModel.openDeck(recentDeck) }
+            }
+            SectionHeading("Tra cứu và lưu từ")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudyShortcut("Tra cứu từ", AppIcon.Search) { viewModel.navigate(LearningPage.SEARCH) }
+                StudyShortcut("Từ đã lưu", AppIcon.Library) { viewModel.navigate(LearningPage.SAVED) }
+            }
+            onGames?.let {
+                SectionHeading("Luyện tập")
+                StudyShortcut("Trò chơi ôn từ", AppIcon.Match, onClick = it)
+            }
         }
     }
 }

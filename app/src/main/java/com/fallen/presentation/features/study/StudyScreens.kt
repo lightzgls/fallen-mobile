@@ -24,6 +24,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
@@ -80,7 +81,8 @@ internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: Learni
         LinearProgressIndicator(
             progress = { (uiState.studyIndex + 1f) / session.words.size },
             modifier = Modifier.fillMaxWidth(),
-            color = Primary, trackColor = Tint,
+            color = if (session.srs) Green else Primary,
+            trackColor = if (session.srs) SuccessSurface else Tint,
         )
     }
 
@@ -152,7 +154,13 @@ private fun StudyRetry(label: String, onRetry: () -> Unit) {
 
 private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionController> { error("Flashcard motion controller missing") }
 
-@Composable internal fun Flashcard(word: Word, uiState: LearningUiState, viewModel: LearningViewModel, modifier: Modifier = Modifier) {
+@Composable internal fun Flashcard(
+    word: Word,
+    uiState: LearningUiState,
+    viewModel: LearningViewModel,
+    frontColor: Color,
+    modifier: Modifier = Modifier,
+) {
     val motion = LocalFlashcardMotionController.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -201,7 +209,7 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     val swipeDirection = ratingForSwipe(visualOffset, swipeThreshold, motion.isEligible)
     val colors = MaterialTheme.colorScheme
     val frame = when (swipeDirection) {
-        RatingChoice.REMEMBERED -> colors.primary
+        RatingChoice.REMEMBERED -> Green
         RatingChoice.NOT_REMEMBERED -> colors.tertiary
         null -> colors.outlineVariant
     }
@@ -256,7 +264,7 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
                 }
                 .testTag("study_card_surface")
                 .shadow(5.dp, shape)
-                .clip(shape).background(if (faceIsBack) White else Tint)
+                .clip(shape).background(if (faceIsBack) White else frontColor)
                 .border(if (swipeDirection == null) 1.dp else 2.dp, frame, shape)
                 .clickable(enabled = canFlip, role = Role.Button,
                     onClickLabel = if (faceIsBack) "Xem mặt trước" else "Xem nghĩa", onClick = viewModel::flip)

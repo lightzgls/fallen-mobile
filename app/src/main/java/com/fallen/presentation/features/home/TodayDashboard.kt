@@ -2,9 +2,9 @@ package com.fallen.presentation.features.home
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -29,7 +29,7 @@ import com.fallen.data.remote.callable.asMap
 import com.fallen.domain.model.Deck
 import com.fallen.domain.store.DeckReader
 import com.fallen.presentation.features.stats.StatsStore
-import com.fallen.presentation.theme.LocalFocusColors
+import com.fallen.presentation.theme.LocalFallenBrandColors
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
@@ -177,7 +177,7 @@ private fun TodayHero(
     count: Int? = null,
     supporting: String? = null,
 ) {
-    val colors = LocalFocusColors.current
+    val colors = LocalFallenBrandColors.current.focus
     Column(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
             .background(Brush.linearGradient(listOf(colors.start, colors.end))).padding(22.dp),
@@ -196,14 +196,18 @@ private fun TodayHero(
             if (LocalDensity.current.fontScale < 1.4f) CardMotif(Modifier.size(96.dp))
         }
         if (supporting != null) Text(supporting, color = colors.content, style = MaterialTheme.typography.bodyMedium)
-        ActionButton(action, buttonColors = ButtonDefaults.buttonColors(containerColor = colors.content, contentColor = colors.start),
-            trailingIcon = AppIcon.Next, onClick = onClick)
+        ActionButton(
+            action,
+            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
+            trailingIcon = AppIcon.Next,
+            onClick = onClick,
+        )
     }
 }
 
 @Composable
 private fun CardMotif(modifier: Modifier) {
-    val colors = LocalFocusColors.current
+    val colors = LocalFallenBrandColors.current.focus
     val line = colors.start.copy(alpha = 0.44f)
     Canvas(modifier) {
         val sheet = Size(size.width * 0.52f, size.height * 0.66f)

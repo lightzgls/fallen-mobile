@@ -12,8 +12,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -143,7 +143,7 @@ internal fun ListenGameRound(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 enabled = if (saved) canAct else canCheck,
                 shape = Radius,
-                colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = OnPrimary, disabledContainerColor = Rule, disabledContentColor = Muted),
+                colors = primaryActionColors(),
             ) {
                 Text(if (saved) "Tiếp tục" else if (model.wrong) "Thử lại" else "Kiểm tra")
             }

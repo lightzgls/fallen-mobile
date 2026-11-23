@@ -1,0 +1,10 @@
+<resources>
+    <color name="fallen_background_light">#FFF9F0</color>
+    <color name="fallen_background_dark">#10192A</color>
+    <color name="fallen_surface_light">#FFFDF8</color>
+    <color name="fallen_surface_dark">#1C2940</color>
+    <color name="fallen_ink_light">#1A2944</color>
+    <color name="fallen_ink_dark">#F5F2EB</color>
+    <color name="fallen_accent_light">#304BC4</color>
+    <color name="fallen_accent_dark">#A7B9FF</color>
+</resources>

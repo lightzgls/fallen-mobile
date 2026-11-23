@@ -27,18 +27,24 @@ import com.fallen.presentation.features.learning.LearningViewModel
 @Composable
 internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val cardInk = if (back) Ink else colors.onPrimaryContainer
+    val reviewFront = !back && state.session?.srs == true
+    val cardInk = when {
+        back -> Ink
+        reviewFront -> Green
+        else -> colors.onPrimaryContainer
+    }
+    val accent = if (reviewFront) Green else Primary
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(if (back) "Mặt sau" else "Mặt trước", Modifier.weight(1f), color = cardInk,
                 style = MaterialTheme.typography.labelLarge)
             IconButton(onClick = { model.speak(word, state.britishAccent) }, modifier = Modifier.size(48.dp)) {
-                FallenIcon(AppIcon.Audio, description = "Nghe phát âm", tint = Primary)
+                FallenIcon(AppIcon.Audio, description = "Nghe phát âm", tint = accent)
             }
             val saved = word.id in state.savedWordIds
             IconButton(onClick = { model.saveWord(word, "FLASHCARD") }, modifier = Modifier.size(48.dp).testTag("study_save")) {
                 FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark,
-                    description = if (saved) "Đã lưu" else "Lưu từ", tint = Primary)
+                    description = if (saved) "Đã lưu" else "Lưu từ", tint = accent)
             }
         }
         key(back) {

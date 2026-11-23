@@ -30,7 +30,7 @@ internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: Learn
     val words = uiState.session?.words.orEmpty().associateBy { it.id }
     val forgotten = result.forgottenWordIds.mapNotNull(words::get)
     val categories = listOf(
-        ResultCategory("Đã nhớ", result.remembered, colors.primary, "result_remembered"),
+        ResultCategory("Đã nhớ", result.remembered, Green, "result_remembered"),
         ResultCategory("Chưa nhớ", result.notRemembered, colors.tertiary, "result_not_remembered"),
         ResultCategory("Chưa đánh giá", result.unrated, colors.outline, "result_unrated"),
     )
@@ -41,7 +41,7 @@ internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: Learn
         FallenCard(color = Tint) {
             val contentColor = colors.onPrimaryContainer
             Box(Modifier.size(48.dp).background(White, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
-                FallenIcon(if (complete) AppIcon.Check else AppIcon.Flip, tint = Primary)
+                FallenIcon(if (complete) AppIcon.Check else AppIcon.Flip, tint = if (complete) Green else Primary)
             }
             Text(if (complete) "Hoàn thành buổi học" else "Đã dừng buổi học",
                 Modifier.semantics { heading() }, color = contentColor, style = MaterialTheme.typography.headlineSmall)

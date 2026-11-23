@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Color
 import android.widget.RemoteViews
 import com.fallen.R
 import com.fallen.app.MainActivity
@@ -97,7 +96,7 @@ class StudyWidget : AppWidgetProvider() {
     }.getOrNull()
 
     private fun views(context: Context, dark: Boolean, owner: String?, status: String, word: WidgetWord? = null): RemoteViews {
-        val foreground = if (dark) Color.rgb(229, 236, 250) else Color.rgb(33, 49, 77)
+        val foreground = context.getColor(if (dark) R.color.fallen_ink_dark else R.color.fallen_ink_light)
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(MainActivity.WIDGET, true)

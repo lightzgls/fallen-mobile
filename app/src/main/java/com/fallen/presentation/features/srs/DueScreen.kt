@@ -26,9 +26,9 @@ import com.fallen.presentation.features.learning.*
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val dueWords = uiState.due?.items.orEmpty()
         if (dueWords.isNotEmpty()) {
-            FallenCard(color = Tint) {
-                FallenIcon(AppIcon.Flip)
-                Text("${dueWords.size} từ đến hạn", color = Ink, style = MaterialTheme.typography.headlineMedium)
+            FallenCard(color = SuccessSurface) {
+                FallenIcon(AppIcon.Flip, tint = Green)
+                Text("${dueWords.size} từ đến hạn", color = Green, style = MaterialTheme.typography.headlineMedium)
             }
             SectionHeading("Từ trong lượt ôn")
             FallenCard {

@@ -40,9 +40,9 @@ import com.fallen.R
                         ActionButton("Tra cứu từ", onClick = { viewModel.navigate(LearningPage.SEARCH) })
                     }
                 } else if (uiState.saved.isNotEmpty()) {
-                    FallenCard(color = Tint) {
+                    FallenCard(color = SuccessSurface) {
                         Text(uiState.savedCount?.let { "$it từ đã lưu" } ?: "Ôn tập từ đã lưu",
-                            color = Ink, style = MaterialTheme.typography.titleLarge)
+                            color = Green, style = MaterialTheme.typography.titleLarge)
                         ActionButton("Ôn từ đến hạn", enabled = canStudy, onClick = { viewModel.navigate(LearningPage.DUE) })
                     }
                 }

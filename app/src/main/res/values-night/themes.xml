@@ -1,5 +1,7 @@
 <resources>
     <style name="Theme.Fallen" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/fallen_background_dark</item>
+        <item name="android:colorAccent">@color/fallen_accent_dark</item>
     </style>
 </resources>

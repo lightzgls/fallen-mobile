@@ -25,7 +25,6 @@ import com.fallen.presentation.components.*
 
 private val WrongInk: Color @Composable get() = MaterialTheme.colorScheme.error
 private val WrongTint: Color @Composable get() = MaterialTheme.colorScheme.errorContainer
-private val MatchTint: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
 
 @Composable
 internal fun MatchGameRound(
@@ -102,7 +101,7 @@ private fun MatchCell(
     onClick: () -> Unit,
 ) {
     val fill = when {
-        matched -> MatchTint
+        matched -> SuccessSurface
         wrong -> WrongTint
         selected -> Tint
         else -> White

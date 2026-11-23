@@ -38,12 +38,72 @@ internal data class FocusColors(
     val accent: Color,
 )
 
-private val lightFocusColors =
-    FocusColors(Color(0xFF173E31), Color(0xFF255644), Color(0xFFF7F6EC), Color(0xFFF4DBAE))
-internal val LocalFocusColors = staticCompositionLocalOf { lightFocusColors }
+internal data class FallenBrandColors(
+    val action: Color,
+    val onAction: Color,
+    val success: Color,
+    val onSuccess: Color,
+    val successSurface: Color,
+    val focus: FocusColors,
+)
 
-private val darkFocusColors =
-    FocusColors(Color(0xFF1A3F32), Color(0xFF285644), Color(0xFFF7F6EC), Color(0xFFF4DBAE))
+private val lightBrandColors = FallenBrandColors(
+    action = Color(0xFF304BC4),
+    onAction = Color.White,
+    success = Color(0xFF246649),
+    onSuccess = Color.White,
+    successSurface = Color(0xFFDFF2E8),
+    focus = FocusColors(Color(0xFF1A2944), Color(0xFF27385E), Color(0xFFFFF9F0), Color(0xFFFFD382)),
+)
+private val darkBrandColors = FallenBrandColors(
+    action = Color(0xFF4967DE),
+    onAction = Color(0xFFFFF9F0),
+    success = Color(0xFF8DE0B4),
+    onSuccess = Color(0xFF183D35),
+    successSurface = Color(0xFF183D35),
+    focus = FocusColors(Color(0xFF1B2B45), Color(0xFF27385E), Color(0xFFF5F2EB), Color(0xFFFFD382)),
+)
+internal val LocalFallenBrandColors = staticCompositionLocalOf { lightBrandColors }
+
+private val lightColors = lightColorScheme(
+    primary = lightBrandColors.action, onPrimary = lightBrandColors.onAction,
+    primaryContainer = Color(0xFFE9EDFF), onPrimaryContainer = Color(0xFF1A2944),
+    background = Color(0xFFFFF9F0), onBackground = Color(0xFF1A2944),
+    surface = Color(0xFFFFFDF8), onSurface = Color(0xFF1A2944),
+    surfaceVariant = Color(0xFFEFF3F6), onSurfaceVariant = Color(0xFF53617A),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF6F2EB),
+    surfaceContainer = Color(0xFFF2EEE7), surfaceContainerHigh = Color(0xFFECE8E0),
+    surfaceContainerHighest = Color(0xFFE7E4DD),
+    outline = Color(0xFF65738A), outlineVariant = Color(0xFFE4DFD6),
+    secondary = Color(0xFF53617A), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE4F2FF), onSecondaryContainer = Color(0xFF1A2944),
+    tertiary = Color(0xFF865917), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFD382), onTertiaryContainer = Color(0xFF1A2944),
+    error = Color(0xFFAD3D47), onError = Color.White,
+    errorContainer = Color(0xFFFFE5E0), onErrorContainer = Color(0xFF7F232E),
+    inverseSurface = Color(0xFF1C2940), inverseOnSurface = Color(0xFFF5F2EB),
+    inversePrimary = Color(0xFFA7B9FF), surfaceTint = lightBrandColors.action,
+)
+
+private val darkColors = darkColorScheme(
+    primary = Color(0xFFA7B9FF), onPrimary = Color(0xFF10192A),
+    primaryContainer = Color(0xFF27385E), onPrimaryContainer = Color(0xFFF5F2EB),
+    background = Color(0xFF10192A), onBackground = Color(0xFFF5F2EB),
+    surface = Color(0xFF1C2940), onSurface = Color(0xFFF5F2EB),
+    surfaceVariant = Color(0xFF233247), onSurfaceVariant = Color(0xFFB5C3D8),
+    surfaceContainerLowest = Color(0xFF10192A), surfaceContainerLow = Color(0xFF19253B),
+    surfaceContainer = Color(0xFF233247), surfaceContainerHigh = Color(0xFF243752),
+    surfaceContainerHighest = Color(0xFF344158),
+    outline = Color(0xFF8190A8), outlineVariant = Color(0xFF435570),
+    secondary = Color(0xFFB5C3D8), onSecondary = Color(0xFF1C2940),
+    secondaryContainer = Color(0xFF243752), onSecondaryContainer = Color(0xFFF5F2EB),
+    tertiary = Color(0xFFFFD382), onTertiary = Color(0xFF4D3B23),
+    tertiaryContainer = Color(0xFF4D3B23), onTertiaryContainer = Color(0xFFFFD382),
+    error = Color(0xFFFF9F9F), onError = Color(0xFF541E2C),
+    errorContainer = Color(0xFF462C37), onErrorContainer = Color(0xFFFFE5E0),
+    inverseSurface = Color(0xFFFFFDF8), inverseOnSurface = Color(0xFF1A2944),
+    inversePrimary = lightBrandColors.action, surfaceTint = darkBrandColors.action,
+)
 
 private fun fallenTextStyle(size: Int, lineHeight: Int, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = FallenFont, fontSize = size.sp, lineHeight = lineHeight.sp, fontWeight = weight)
@@ -84,42 +144,18 @@ fun FallenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) darkColorScheme(
-            primary = Color(0xFFA4D5BE), onPrimary = Color(0xFF103C2C),
-            primaryContainer = Color(0xFF244D3D), onPrimaryContainer = Color(0xFFD8F1E3),
-            background = Color(0xFF111B17), onBackground = Color(0xFFE5ECE6),
-            surface = Color(0xFF1B2821), onSurface = Color(0xFFE5ECE6),
-            surfaceVariant = Color(0xFF2A3B31), onSurfaceVariant = Color(0xFFA9B9AE),
-            surfaceContainer = Color(0xFF223128), surfaceContainerLow = Color(0xFF18241E),
-            surfaceContainerLowest = Color(0xFF0C1510), surfaceContainerHigh = Color(0xFF2A3B31), surfaceContainerHighest = Color(0xFF34463A),
-            outline = Color(0xFF88998E), outlineVariant = Color(0xFF34463A),
-            secondary = Color(0xFFB9CBBF), onSecondary = Color(0xFF243A2C),
-            secondaryContainer = Color(0xFF304538), onSecondaryContainer = Color(0xFFDDEBDF),
-            tertiary = Color(0xFFE9BC8E), onTertiary = Color(0xFF492A10),
-            tertiaryContainer = Color(0xFF503821), onTertiaryContainer = Color(0xFFFFDCB9),
-            error = Color(0xFFFFB4AB), errorContainer = Color(0xFF542D29),
-        ) else lightColorScheme(
-            primary = Color(0xFF205B45), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFE3EFE5), onPrimaryContainer = Color(0xFF173E2D),
-            background = Color(0xFFF5F6F0), onBackground = Color(0xFF1F3027),
-            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF1F3027),
-            surfaceVariant = Color(0xFFEDF0E8), onSurfaceVariant = Color(0xFF56685D),
-            surfaceContainer = Color(0xFFEBEEE5), surfaceContainerLow = Color(0xFFF0F3EB),
-            surfaceContainerLowest = Color.White, surfaceContainerHigh = Color(0xFFE6EBE1), surfaceContainerHighest = Color(0xFFDFE5DA),
-            outline = Color(0xFF7B8B7E), outlineVariant = Color(0xFFDDE5D9),
-            secondary = Color(0xFF536B5B), onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE5EBDD), onSecondaryContainer = Color(0xFF354A3B),
-            tertiary = Color(0xFF925B28), onTertiary = Color.White,
-            tertiaryContainer = Color(0xFFF5E8D5), onTertiaryContainer = Color(0xFF68421D),
-            error = Color(0xFFAE3E35), errorContainer = Color(0xFFFBE9E3),
-        )
+    val colors = if (darkTheme) darkColors else lightColors
+    val brand = if (darkTheme) darkBrandColors else lightBrandColors
     MaterialTheme(
         colorScheme = colors,
         typography = FallenTypography,
         shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp)),
     ) {
-        val focusColors = if (darkTheme) darkFocusColors else lightFocusColors
-        CompositionLocalProvider(LocalContentColor provides colors.onBackground, LocalFocusColors provides focusColors, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides colors.onBackground,
+            LocalFallenBrandColors provides brand,
+            content = content,
+        )
     }
 }

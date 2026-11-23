@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.*
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.caverock.androidsvg.SVG
 import com.fallen.R
+import com.fallen.presentation.theme.LocalFallenBrandColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -62,7 +64,8 @@ internal val Primary: Color @Composable get() = MaterialTheme.colorScheme.primar
 internal val OnPrimary: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
 internal val Tint: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
 internal val Rule: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
-internal val Green: Color @Composable get() = MaterialTheme.colorScheme.primary
+internal val Green: Color @Composable get() = LocalFallenBrandColors.current.success
+internal val SuccessSurface: Color @Composable get() = LocalFallenBrandColors.current.successSurface
 internal val White: Color @Composable get() = MaterialTheme.colorScheme.surface
 internal val Radius = RoundedCornerShape(24.dp)
 
@@ -187,16 +190,14 @@ internal fun ActionButton(
     modifier: Modifier = Modifier,
     leadingIcon: String? = null,
     enabled: Boolean = true,
-    buttonColors: ButtonColors? = null,
     trailingIcon: AppIcon? = null,
     onClick: () -> Unit,
 ) {
     Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
         shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        colors = buttonColors ?: ButtonDefaults.buttonColors(containerColor = Primary, contentColor = OnPrimary,
-            disabledContainerColor = Rule, disabledContentColor = Muted)) {
+        colors = primaryActionColors()) {
         if (leadingIcon != null) {
-            Asset(leadingIcon, Modifier.size(20.dp), tint = OnPrimary)
+            Asset(leadingIcon, Modifier.size(20.dp), tint = LocalContentColor.current)
             Spacer(Modifier.width(8.dp))
         }
         val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
@@ -209,6 +210,18 @@ internal fun ActionButton(
         }
     }
 }
+
+@Composable
+internal fun primaryActionColors(): ButtonColors {
+    val brand = LocalFallenBrandColors.current
+    return ButtonDefaults.buttonColors(
+        containerColor = brand.action,
+        contentColor = brand.onAction,
+        disabledContainerColor = Rule,
+        disabledContentColor = Muted,
+    )
+}
+
 @Composable internal fun OutlineButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
         shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Rule),
@@ -219,9 +232,10 @@ internal fun ActionButton(
 }
 @Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val brand = LocalFallenBrandColors.current
     Button(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = if (remembered) Primary else colors.tertiaryContainer,
-            contentColor = if (remembered) OnPrimary else colors.onTertiaryContainer,
+        colors = ButtonDefaults.buttonColors(containerColor = if (remembered) brand.success else colors.tertiaryContainer,
+            contentColor = if (remembered) brand.onSuccess else colors.onTertiaryContainer,
             disabledContainerColor = Rule, disabledContentColor = Muted), contentPadding = PaddingValues(10.dp)) {
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f) {
             FallenIcon(if (remembered) AppIcon.Check else AppIcon.Back, Modifier.size(18.dp))

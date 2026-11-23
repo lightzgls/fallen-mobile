@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -28,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -253,23 +252,47 @@ internal fun LearningApp(
 }
 
 @Composable private fun Dock(page: LearningPage, viewModel: LearningViewModel) {
-    val active = when (page) { LearningPage.DECKS, LearningPage.DECK -> LearningPage.DECKS; LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH; LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED; else -> LearningPage.TODAY }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-    NavigationBar(modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
-        containerColor = White, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
+    val active = when (page) {
+        LearningPage.DECKS, LearningPage.DECK -> LearningPage.DECKS
+        LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH
+        LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED
+        else -> LearningPage.TODAY
+    }
+    val shape = MaterialTheme.shapes.large
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(shape).background(White).height(IntrinsicSize.Min).selectableGroup(),
+    ) {
         listOf(
             Triple(LearningPage.TODAY, "Hôm nay", AppIcon.Home),
             Triple(LearningPage.DECKS, "Bộ từ", AppIcon.Decks),
             Triple(LearningPage.SEARCH, "Tra cứu", AppIcon.Search),
             Triple(LearningPage.SAVED, "Đã lưu", AppIcon.Library),
         ).forEach { (target, label, icon) ->
-            NavigationBarItem(selected = active == target, onClick = { viewModel.navigate(target) },
-                icon = { FallenIcon(icon) }, label = { Text(label, fontSize = 12.sp) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Primary, selectedTextColor = Primary,
-                    unselectedIconColor = Muted, unselectedTextColor = Muted, indicatorColor = Tint),
-                modifier = Modifier.testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }))
+            val selected = active == target
+            val color = if (selected) Primary else Muted
+            val tag = when (target) {
+                LearningPage.TODAY -> "nav_home"
+                LearningPage.DECKS -> "nav_decks"
+                LearningPage.SEARCH -> "nav_dictionary"
+                else -> "nav_vocabulary"
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)
+                    .selectable(selected, role = Role.Tab) { viewModel.navigate(target) }
+                    .testTag(tag).padding(horizontal = 4.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.size(width = 54.dp, height = 32.dp)
+                    .background(if (selected) Tint else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center) {
+                    FallenIcon(icon, tint = color)
+                }
+                Text(label, Modifier.fillMaxWidth(), color = color, style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center)
+            }
         }
-    }
     }
 }
 

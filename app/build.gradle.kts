@@ -4,6 +4,9 @@ import java.security.MessageDigest
 val withKalaDictionary = providers.gradleProperty("withKalaDictionary").orNull == "true"
 val dictionaryPreviewManifest = providers.gradleProperty("dictionaryPreviewManifest").orNull
 val dictionaryPreviewDatabase = providers.gradleProperty("dictionaryPreviewDatabase").orNull
+// Bundle the formatted dictionary without switching the app to offline preview mode.
+val kalaDatabase = providers.gradleProperty("kalaDatabase").orNull
+val formattedDictionaryDatabase = dictionaryPreviewDatabase ?: kalaDatabase
 val hasDictionaryPreview = dictionaryPreviewManifest != null || dictionaryPreviewDatabase != null
 check(dictionaryPreviewManifest == null || dictionaryPreviewDatabase == null) { "Choose a JSON preview or the formatted database." }
 
@@ -37,10 +40,13 @@ android {
             if (hasDictionaryPreview) {
                 applicationIdSuffix = ".dictionarypreview"
                 resValue("string", "app_name", if (dictionaryPreviewDatabase != null) "fallEN KALA" else "fallEN Dictionary Preview")
-            } else applicationIdSuffix = ".debug"
+            } else {
+                applicationIdSuffix = ".debug"
+                if (kalaDatabase != null) resValue("string", "app_name", "fallEN KALA")
+            }
             buildConfigField("boolean", "DICTIONARY_PREVIEW", hasDictionaryPreview.toString())
-            buildConfigField("boolean", "FORMATTED_DICTIONARY_PREVIEW", (dictionaryPreviewDatabase != null).toString())
-            dictionaryPreviewDatabase?.let { path ->
+            buildConfigField("boolean", "FORMATTED_DICTIONARY_PREVIEW", (formattedDictionaryDatabase != null).toString())
+            formattedDictionaryDatabase?.let { path ->
                 val digest = MessageDigest.getInstance("SHA-256")
                 rootProject.file(path).inputStream().use { input ->
                     val buffer = ByteArray(1024 * 1024)
@@ -85,8 +91,8 @@ android {
         tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn(preparePreview) }
     }
 
-    if (dictionaryPreviewDatabase != null) {
-        val previewFile = rootProject.file(dictionaryPreviewDatabase)
+    if (formattedDictionaryDatabase != null) {
+        val previewFile = rootProject.file(formattedDictionaryDatabase)
         check(previewFile.isFile) { "Formatted dictionary database does not exist: $previewFile" }
         val previewAssets = layout.buildDirectory.dir("generated/formattedDictionaryAssets")
         val prepareDatabase = tasks.register<Copy>("prepareFormattedDictionary") {
@@ -95,7 +101,8 @@ android {
             rename { "preview.sqlite" }
         }
         sourceSets.getByName("debug").assets.directories.add(previewAssets.get().asFile.path)
-        tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn(prepareDatabase) }
+        tasks.matching { it.name == "mergeDebugAssets" || (it.name.contains("Debug") && it.name.contains("lint", ignoreCase = true)) }
+            .configureEach { dependsOn(prepareDatabase) }
     }
 
     compileOptions {

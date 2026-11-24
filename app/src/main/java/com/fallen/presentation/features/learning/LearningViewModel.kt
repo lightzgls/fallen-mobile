@@ -201,14 +201,6 @@ class LearningViewModel(
             delay(300)
             val key = query.trim()
             try {
-                val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
-                if (generation != searchGeneration) return@launch
-                if (cached.isNotEmpty()) {
-                    mutable.update { it.copy(searchItems = cached, searching = false) }
-                    if (quick) showQuickWord(cached.first())
-                    return@launch
-                }
-
                 val local = readLocal { localDictionary?.search(key) }.orEmpty()
                 if (generation != searchGeneration) return@launch
                 if (local.isNotEmpty()) {
@@ -221,6 +213,14 @@ class LearningViewModel(
                         mutable.update { DictionaryFallbackPolicy.quickLocal(it, full).copy(word = snapshot) }
                         if (snapshot != null) { historyStore.record(owner, snapshot); refreshHistory() }
                     }
+                    return@launch
+                }
+
+                val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
+                if (generation != searchGeneration) return@launch
+                if (cached.isNotEmpty()) {
+                    mutable.update { it.copy(searchItems = cached, searching = false) }
+                    if (quick) showQuickWord(cached.first())
                     return@launch
                 }
 

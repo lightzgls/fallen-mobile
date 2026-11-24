@@ -34,7 +34,7 @@ internal class FormattedKalaDictionary(private val context: Context) : LocalDict
         val key = normalize(query)
         if (key.isEmpty() || limit <= 0) return@withContext emptyList()
         val prefix = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        database.rawQuery("""SELECT e.direction,e.headword,e.phonetic,e.short_mean FROM
+        database.rawQuery("""SELECT e.direction,e.headword,e.phonetic,e.short_mean,e.payload FROM
             (SELECT direction,entry_id,MIN(CASE WHEN lookup=? THEN 0 ELSE 1 END) AS rank,MIN(lookup) AS sort_key
              FROM lookup WHERE lookup LIKE ? ESCAPE '\' GROUP BY direction,entry_id
              ORDER BY rank,sort_key,direction LIMIT ?) k
@@ -42,7 +42,8 @@ internal class FormattedKalaDictionary(private val context: Context) : LocalDict
             arrayOf(key, prefix, limit.coerceAtMost(50).toString())).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(LocalDictionaryEntry(direction(cursor.getString(0)),
-                    cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+                    cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                    formattedWord = LocalLearningCodec.readWord(JSONObject(cursor.getString(4)))))
             }
         }
     }

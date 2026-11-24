@@ -42,12 +42,12 @@ import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 
 @Composable internal fun SearchInput(value: String, onValueChange: (String) -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(17.dp)
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).border(if (focused) 2.dp else 0.dp, if (focused) Primary else Color.Transparent, shape)
-        .background(White, shape).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).border(if (focused) 2.dp else 1.dp, if (focused) Primary else Rule, shape)
+        .background(White, shape).padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Asset("da93a.svg", Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
@@ -63,44 +63,84 @@ import com.fallen.presentation.features.learning.*
 }
 
 @Composable internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
-    Header("Từ điển")
+    Text("Tra cứu", Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 20.dp),
+        color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
     Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
-        Spacer(Modifier.height(16.dp))
         SearchInput(uiState.query, viewModel::setQuery)
         Spacer(Modifier.height(20.dp))
-        if (uiState.query.isBlank()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tra gần đây", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                if (uiState.history.isNotEmpty()) TextButton(onClick = viewModel::askClearHistory) { Text("Xóa lịch sử", color = Muted) }
-            }
-            Spacer(Modifier.height(12.dp))
-            if (!uiState.historyLoaded && uiState.error == null) CenterLoading()
-            else if (uiState.history.isEmpty() && uiState.error == null) EmptyState("Chưa có từ đã tra", "Tìm một từ để bắt đầu.")
-            else LazyColumn(Modifier.weight(1f).background(White, Radius).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(uiState.history, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
-            }
-        } else {
-            val count = uiState.localSearchItems.size + uiState.searchItems.size
-            if (count > 0) {
-                Text("$count mục từ", color = Muted, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-            }
-            if (uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty()) CenterLoading()
-            if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
-            LazyColumn(Modifier.weight(1f).background(White, Radius).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(uiState.localSearchItems, key = { it.key }) { entry ->
-                    LocalEntryRow(entry) { viewModel.openLocalEntry(entry, LearningPage.SEARCH) }
-                }
-                items(uiState.searchItems, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
-                if (uiState.searchCursor != null) item { OutlineButton(if (uiState.searching) "Đang tải..." else "Xem thêm", onClick = viewModel::moreSearch) }
+        val history = uiState.query.isBlank()
+        val count = uiState.localSearchItems.size + uiState.searchItems.size
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (history) "Tra gần đây" else "$count kết quả", Modifier.weight(1f),
+                color = if (history) Ink else Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            if (history && uiState.history.isNotEmpty()) TextButton(onClick = viewModel::askClearHistory) {
+                Text("Xóa lịch sử", color = Muted, fontSize = 12.sp)
             }
         }
-        uiState.error?.let { ErrorText(it) { viewModel.setQuery(uiState.query) } }
+        val mixedDirections = uiState.localSearchItems.map { it.direction }.distinct().size > 1
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (history) {
+                if (!uiState.historyLoaded && uiState.error == null) item { CenterLoading() }
+                else if (uiState.history.isEmpty() && uiState.error == null) item {
+                    EmptyState("Chưa có từ đã tra", "Những từ bạn tra sẽ xuất hiện ở đây.")
+                }
+                items(uiState.history, key = { "history_${it.id}" }) { word ->
+                    SearchWordRow(word, viewModel) { viewModel.openWord(word, LearningPage.SEARCH) }
+                }
+            } else {
+                if (uiState.searching && count == 0) item { CenterLoading() }
+                if (!uiState.searching && count == 0 && uiState.error == null) item {
+                    EmptyState("Không tìm thấy từ", "Bạn thử kiểm tra lại cách viết nhé.")
+                }
+                items(uiState.localSearchItems, key = { "local_${it.key}" }) { entry ->
+                    val word = entry.formattedWord
+                    SearchResultRow(entry.headword, entry.phonetic,
+                        searchPartsOfSpeech(word?.meanings.orEmpty()),
+                        word?.meanings.orEmpty().map { it.text }.filter { it.isNotBlank() }.distinct().take(2).joinToString("; ").ifBlank { entry.shortMeaning },
+                        Modifier.testTag("local_${entry.key}"),
+                        if (mixedDirections) if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh–Việt" else "Việt–Anh" else null,
+                        onClick = { viewModel.openLocalEntry(entry, LearningPage.SEARCH) },
+                        onAudio = if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) ({ viewModel.speak(word ?: Word(entry.key, 1, entry.headword), uiState.britishAccent) }) else null)
+                }
+                items(uiState.searchItems, key = { "word_${it.id}" }) { word ->
+                    SearchWordRow(word, viewModel) { viewModel.openWord(word, LearningPage.SEARCH) }
+                }
+                if (uiState.searchCursor != null) item { OutlineButton(if (uiState.searching) "Đang tải..." else "Xem thêm", onClick = viewModel::moreSearch) }
+            }
+            uiState.error?.let { item { ErrorText(it) { viewModel.setQuery(uiState.query) } } }
+            uiState.audioError?.let { item { Text(it, color = Muted, fontSize = 12.sp) } }
+        }
     }
 }
 
-@Composable private fun LocalEntryRow(entry: LocalDictionaryEntry, onClick: () -> Unit) {
-    WordListItem(entry.headword, entry.shortMeaning, onClick, Modifier.testTag("local_${entry.key}"))
+private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
+    .flatMap { it.partOfSpeech.split('/') }.map { partOfSpeechLabel(it.trim()) }
+    .filter { it.any(Char::isLetter) }.distinct().take(3).joinToString(" · ")
+
+@Composable private fun SearchWordRow(word: Word, viewModel: LearningViewModel, onClick: () -> Unit) {
+    SearchResultRow(word.spelling, word.phonetic,
+        searchPartsOfSpeech(word.meanings),
+        word.meanings.map { it.text }.filter { it.isNotBlank() }.distinct().take(2).joinToString("; "),
+        Modifier.testTag("word_${word.id}"), onClick = onClick,
+        onAudio = { viewModel.speak(word, viewModel.state.value.britishAccent) })
+}
+
+@Composable private fun SearchResultRow(
+    headword: String, phonetic: String, partOfSpeech: String, meaning: String,
+    modifier: Modifier = Modifier, direction: String? = null,
+    onClick: () -> Unit, onAudio: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier.weight(1f).clickable(role = Role.Button, onClick = onClick).padding(vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(headword, color = Ink, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold)
+            val metadata = listOfNotNull(phonetic.takeIf { it.any(Char::isLetter) }, partOfSpeech.takeIf { it.isNotBlank() }, direction).joinToString(" · ")
+            if (metadata.isNotBlank()) Text(metadata, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            if (meaning.isNotBlank()) Text(meaning, color = Ink, fontSize = 14.sp, lineHeight = 22.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        onAudio?.let { play -> IconButton(onClick = play) { FallenIcon(AppIcon.Audio, Modifier.size(21.dp), "Nghe $headword", tint = Primary) } }
+    }
+    androidx.compose.material3.HorizontalDivider(color = Rule)
 }
 
 @Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel, onReport: (() -> Unit)? = null) {

@@ -28,6 +28,11 @@ class FormattedDictionaryTest {
         assumeTrue(BuildConfig.FORMATTED_DICTIONARY_PREVIEW)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dictionary = FormattedKalaDictionary(context)
+        val bookResults = dictionary.search("book")
+        val book = bookResults.first { it.headword == "book" && it.direction == DictionaryDirection.ENGLISH_VIETNAMESE }
+        assertTrue(book.phonetic.isNotBlank())
+        assertTrue(book.formattedWord!!.meanings.any { it.partOfSpeech.isNotBlank() })
+        assertTrue(bookResults.any { it.headword != "book" })
         val complete = dictionary.entry(DictionaryDirection.ENGLISH_VIETNAMESE, "complete")!!
         val word = complete.formattedWord!!
         assertEquals(10, word.meanings.size)

@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/widget_light" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/widget_title" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="fallEN" android:textStyle="bold" android:textSize="11sp" />
+        <TextView android:id="@+id/widget_label" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="TỪ ĐÃ LƯU" android:textSize="9sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/widget_word" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="6dp" android:fontFamily="serif"
+        android:textSize="22sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/widget_meaning" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:id="@+id/widget_footer" android:layout_width="match_parent"
+        android:layout_height="0dp" android:visibility="gone">
+        <TextView android:id="@+id/widget_rule" android:layout_width="0dp" android:layout_height="1dp" />
+        <TextView android:id="@+id/widget_status" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+</LinearLayout>

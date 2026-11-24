@@ -164,7 +164,7 @@ class LearningViewModel(
         mutable.update { it.copy(page = page, error = null, notice = null, audioError = null) }
         when (page) {
             LearningPage.DECKS -> loadDecks()
-            LearningPage.SAVED -> refreshSaved()
+            LearningPage.SAVED -> { refreshSaved(); refreshSavedDue() }
             LearningPage.DUE -> loadDue()
             LearningPage.SEARCH -> refreshHistory()
             else -> Unit
@@ -435,6 +435,12 @@ class LearningViewModel(
             }
         } catch (e: Exception) { if (e is CancellationException) throw e; if (!quiet && generation == savedGeneration) fail(e) }
         finally { if (!quiet && generation == savedGeneration) mutable.update { it.copy(busy = false) } }
+    }
+
+    fun refreshSavedDue() = viewModelScope.launch {
+        mutable.update { it.copy(due = null) }
+        try { val due = activeStore().due(); mutable.update { it.copy(due = due) } }
+        catch (e: Exception) { if (e is CancellationException) throw e }
     }
 
     private suspend fun latestWords(items: List<SavedWord>): List<SavedWord> = items.map { item ->

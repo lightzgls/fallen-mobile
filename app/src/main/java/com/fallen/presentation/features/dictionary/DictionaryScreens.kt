@@ -211,18 +211,6 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
-@Composable
-private fun PronounceButton(label: String, tag: String, icon: AppIcon? = null, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(tag),
-        shape = Radius, color = White, contentColor = Primary) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            if (icon != null) FallenIcon(icon, Modifier.size(18.dp), tint = Primary)
-            Text(label, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
 @Composable internal fun QuickLearningPopup(uiState: LearningUiState, viewModel: LearningViewModel, onClose: () -> Unit, onSignIn: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = Color.Transparent) {
         Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {

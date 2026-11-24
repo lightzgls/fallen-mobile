@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.SuccessSurface
 import com.fallen.presentation.components.Tint
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
@@ -32,7 +31,7 @@ internal fun FlashcardDeck(state: LearningUiState, model: LearningViewModel, mod
     val session = state.session ?: return
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val shape = MaterialTheme.shapes.extraLarge
-    val frontColor = if (session.srs) SuccessSurface else Tint
+    val frontColor = Tint
     // Reserve the full depth even on the last card, keeping the study area steady.
     Box(modifier.padding(bottom = 28.dp).testTag("study_card_stack")) {
         val lastVisibleIndex = minOf(state.studyIndex + 2, session.words.lastIndex)

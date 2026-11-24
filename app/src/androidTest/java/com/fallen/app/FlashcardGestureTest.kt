@@ -33,8 +33,11 @@ class FlashcardGestureTest {
         override suspend fun record(owner: String, word: Word) = Unit
         override suspend fun clear(owner: String) = Unit
     }
+    private val pronunciations = CopyOnWriteArrayList<Pair<String, Boolean>>()
     private val speech = object : SpeechPlayer {
-        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
+        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+            pronunciations += word.id to slow
+        }
         override fun stop() = Unit
         override fun close() = Unit
     }
@@ -140,6 +143,18 @@ class FlashcardGestureTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
         reveal()
         compose.onNodeWithTag("study_swipe_hint", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun pronunciationButtonsPlayTheCurrentWordAtEachSpeed() {
+        val fixture = StudyFixture()
+        start(fixture)
+
+        compose.onNodeWithTag("study_pronunciation").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("study_pronunciation_slow").assertIsDisplayed().performClick()
+
+        assertEquals(listOf("first" to false, "first" to true), pronunciations.toList())
+        compose.onNodeWithText("Xem nghĩa").assertIsDisplayed()
+        assertEquals(0, fixture.entryCount.get())
     }
 
     @Test fun swipesNeedARevealAndAFullDpThreshold() {

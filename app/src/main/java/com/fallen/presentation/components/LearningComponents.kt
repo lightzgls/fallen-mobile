@@ -69,6 +69,24 @@ internal val SuccessSurface: Color @Composable get() = LocalFallenBrandColors.cu
 internal val White: Color @Composable get() = MaterialTheme.colorScheme.surface
 internal val Radius = RoundedCornerShape(24.dp)
 
+@Composable
+internal fun PronounceButton(
+    label: String,
+    tag: String,
+    icon: AppIcon? = null,
+    containerColor: Color = White,
+    onClick: () -> Unit,
+) {
+    Surface(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(tag),
+        shape = Radius, color = containerColor, contentColor = Primary) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            if (icon != null) FallenIcon(icon, Modifier.size(18.dp), tint = Primary)
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
 @Composable internal fun Header(title: String, back: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = if (back == null) 24.dp else 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {

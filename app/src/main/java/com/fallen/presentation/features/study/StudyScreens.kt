@@ -6,8 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,29 +79,36 @@ internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: Learni
         LinearProgressIndicator(
             progress = { (uiState.studyIndex + 1f) / session.words.size },
             modifier = Modifier.fillMaxWidth(),
-            color = if (session.srs) Green else Primary,
-            trackColor = if (session.srs) SuccessSurface else Tint,
+            color = Primary,
+            trackColor = Tint,
         )
     }
 
     val motion = remember(session.id, word.id, uiState.studyIndex) { FlashcardMotionController() }
-    val cardHeight = if (LocalDensity.current.fontScale >= 1.3f) 520.dp else 432.dp
+    val studyHeight = if (LocalDensity.current.fontScale >= 1.3f) 552.dp else 496.dp
     CompositionLocalProvider(LocalFlashcardMotionController provides motion) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center) {
-            FlashcardDeck(uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = cardHeight).fillMaxHeight())
-            if (uiState.busy || motion.awaitingViewModel && uiState.error == null) {
-                Surface(shape = MaterialTheme.shapes.medium, color = White, shadowElevation = 3.dp) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
-                        Text(if (uiState.awaitingResult) "Đang lưu kết quả" else "Đang lưu", color = Ink,
-                            style = MaterialTheme.typography.labelLarge)
+            Column(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = studyHeight),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    FlashcardDeck(uiState, viewModel, Modifier.fillMaxSize())
+                    if (uiState.busy || motion.awaitingViewModel && uiState.error == null) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = White, shadowElevation = 3.dp) {
+                            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
+                                Text(if (uiState.awaitingResult) "Đang lưu kết quả" else "Đang lưu", color = Ink,
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
+                StudyActions(uiState, viewModel)
             }
         }
-        StudyActions(uiState, viewModel)
     }
 }
 
@@ -112,19 +117,7 @@ private fun StudyActions(state: LearningUiState, model: LearningViewModel) {
     val motion = LocalFlashcardMotionController.current
     val canFlip = !motion.isLocked && !state.busy && !state.conflict && !state.awaitingResult
     val failure = state.error
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-            when {
-                state.conflict -> StudyRetry("Tải lại danh sách", model::resolveConflict)
-                state.awaitingResult && failure != null -> StudyRetry("Thử lại kết thúc buổi học", model::endSession)
-                state.pendingRating != null && failure != null -> StudyRetry("Thử lại đánh giá", model::retryRating)
-                state.revealedOnce -> TextButton(onClick = model::flip, enabled = canFlip, modifier = Modifier.testTag("flip_card")) {
-                    Text(if (state.flipped) "Xem mặt trước" else "Lật thẻ")
-                }
-                else -> Unit
-            }
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!state.revealedOnce) {
             ActionButton("Xem nghĩa", Modifier.testTag("flip_card"), enabled = canFlip, onClick = model::flip)
         } else {
@@ -138,6 +131,17 @@ private fun StudyActions(state: LearningUiState, model: LearningViewModel) {
                     remembered = true, modifier = Modifier.weight(1f).testTag("rate_remembered")) {
                     motion.request(RatingChoice.REMEMBERED)
                 }
+            }
+        }
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            when {
+                state.conflict -> StudyRetry("Tải lại danh sách", model::resolveConflict)
+                state.awaitingResult && failure != null -> StudyRetry("Thử lại kết thúc buổi học", model::endSession)
+                state.pendingRating != null && failure != null -> StudyRetry("Thử lại đánh giá", model::retryRating)
+                state.revealedOnce -> TextButton(onClick = model::flip, enabled = canFlip, modifier = Modifier.testTag("flip_card")) {
+                    Text(if (state.flipped) "Xem mặt trước" else "Lật thẻ")
+                }
+                else -> Unit
             }
         }
         state.notice?.let { Text(it, color = Primary, style = MaterialTheme.typography.bodySmall) }

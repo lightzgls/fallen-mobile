@@ -37,6 +37,7 @@ data class LearningUiState(
     val connectionsLoading: Boolean = false,
     val relation: ConnectionType = ConnectionType.SYNONYM,
     val decks: List<Deck> = emptyList(),
+    val deckProgress: Map<String, DeckProgress> = emptyMap(),
     val deck: Deck? = null,
     val source: SourceContent? = null,
     val saved: List<SavedWord> = emptyList(),
@@ -93,6 +94,7 @@ class LearningViewModel(
     private val saveCommands = mutableMapOf<String, SaveCommand>()
     private var detailGeneration = 0
     private var savedGeneration = 0
+    private var decksGeneration = 0
     private var localMembershipGeneration = 0
     private var vocabularyJob: Job? = null
     private val detailBackStack = mutableListOf<Word>()
@@ -392,8 +394,21 @@ class LearningViewModel(
     }
 
     fun loadDecks() = viewModelScope.launch {
+        val generation = ++decksGeneration
         mutable.update { it.copy(busy = true, error = null) }
-        try { mutable.update { it.copy(decks = store.decks(), decksLoaded = true) } } catch (e: Exception) { fail(e) }
+        try {
+            val decks = store.decks()
+            if (generation != decksGeneration) return@launch
+            mutable.update { it.copy(decks = decks, decksLoaded = true, deckProgress = emptyMap()) }
+            decks.forEach { deck ->
+                launch {
+                    try {
+                        val progress = store.deckProgress(deck)
+                        if (generation == decksGeneration) mutable.update { it.copy(deckProgress = it.deckProgress + (deck.id to progress)) }
+                    } catch (e: Exception) { if (e is CancellationException) throw e }
+                }
+            }
+        } catch (e: Exception) { fail(e) }
         finally { mutable.update { it.copy(busy = false) } }
     }
     fun openDeck(deck: Deck) {

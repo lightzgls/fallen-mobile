@@ -15,6 +15,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirebaseLearningStoreTest {
+    @Test fun deckProgressUsesPinnedBookmarkWithoutHydratingWords() = runBlocking {
+        val deck = com.fallen.domain.model.Deck("travel", "revision-2", "Travel")
+        for ((bookmark, expected) in listOf(
+            emptyMap<String, Any?>() to 0,
+            mapOf("nextWordId" to "b", "completed" to false) to 1,
+            mapOf("nextWordId" to null, "completed" to true) to 3,
+            mapOf("nextWordId" to "removed", "completed" to false) to 0,
+        )) {
+            val store = FirebaseLearningStore(LearningCallable { name, payload ->
+                assertEquals("getStudySource", name)
+                assertEquals(mapOf("sourceType" to "SYSTEM_DECK", "wordSetId" to "travel", "revisionId" to "revision-2"), payload["source"])
+                mapOf("wordRefs" to listOf("a", "b", "c").map { mapOf("wordId" to it) }, "bookmark" to bookmark)
+            }, null)
+            val progress = store.deckProgress(deck)
+            assertEquals(expected, progress.studied)
+            assertEquals(3, progress.total)
+            assertEquals(expected / 3f, progress.fraction, 0.001f)
+        }
+    }
+
     @Test fun uncertainRatingUsesEventIdAndReconcilesSameRequestReceipt() = runBlocking {
         val seen = mutableListOf<Pair<String, Map<String, Any?>>>()
         val callable = LearningCallable { name, payload ->

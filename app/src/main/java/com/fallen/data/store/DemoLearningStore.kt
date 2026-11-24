@@ -89,6 +89,13 @@ class DemoLearningStore(
     override suspend fun word(id: String, releaseId: String?) = wordOrThrow(id).let { if (releaseId != null && releaseId != release) throw LearningException("RELEASE_UNAVAILABLE") else it }
     override suspend fun connections(word: Word, type: ConnectionType): List<Connection> = emptyList()
     override suspend fun decks() = decksFixture
+    override suspend fun deckProgress(deck: Deck): DeckProgress {
+        val source = StudySource(deck.id, deck.revisionId)
+        val words = deckWords(source)
+        val position = if (places.containsKey(source) && places[source] == null) words.size else
+            words.indexOfFirst { it.id == places[source] }.coerceAtLeast(0)
+        return DeckProgress(position, words.size)
+    }
     private fun deckWords(src: StudySource): List<Word> {
         val deck = decksFixture.firstOrNull { it.id == src.deckId } ?: throw LearningException("DECK_NOT_FOUND")
         if (src.revisionId != null && src.revisionId != deck.revisionId) throw LearningException("REVISION_NOT_FOUND")

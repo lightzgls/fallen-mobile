@@ -1,14 +1,9 @@
 package com.fallen.presentation.features.decks
 
 import com.fallen.presentation.features.learning.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,35 +21,81 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
-import com.fallen.domain.store.*
-import com.fallen.domain.port.*
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
 
 @Composable internal fun ColumnScope.DecksScreen(
     uiState: LearningUiState,
     viewModel: LearningViewModel,
 ) {
     Header("Bộ từ", trailing = { Text(uiState.decks.size.toString(), color = Muted, fontSize = 14.sp) })
-    LazyVerticalGrid(columns = GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f).fillMaxWidth(),
+    val featured = uiState.decks.firstOrNull { deck ->
+        uiState.deckProgress[deck.id]?.let { it.studied > 0 && it.studied < it.total } == true
+    }
+    LazyColumn(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(uiState.decks, key = { it.id }) { deck ->
-            FallenCard(Modifier.testTag("deck_${deck.id}"), onClick = { viewModel.openDeck(deck) }) {
-                Box(Modifier.fillMaxWidth().height(84.dp).background(Tint, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                    FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
-                }
-                Text(deck.name, Modifier.heightIn(min = 48.dp), color = Ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (deck.topic.isNotBlank()) Text(deck.topic, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${deck.count} từ", color = Primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item { Text("Chọn những từ bạn muốn dùng trong cuộc sống.", color = Muted, fontSize = 14.sp, lineHeight = 22.sp) }
+        featured?.let { deck ->
+            item { SectionHeading("Đang học") }
+            item(key = deck.id) {
+                DeckShelfCard(deck, uiState.deckProgress[deck.id], featured = true, onClick = { viewModel.openDeck(deck) })
             }
         }
-        if (uiState.busy) item(span = { GridItemSpan(maxLineSpan) }) { CenterLoading() }
-        if (uiState.decks.isEmpty() && uiState.decksLoaded && uiState.error == null) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState("Chưa có bộ từ", "Vui lòng thử lại sau.") }
-        uiState.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { ErrorText(it, viewModel::loadDecks) } }
+        if (uiState.decks.any { it.id != featured?.id }) item { SectionHeading("Khám phá bộ từ") }
+        items(uiState.decks.filter { it.id != featured?.id }, key = { it.id }) { deck ->
+            DeckShelfCard(deck, uiState.deckProgress[deck.id], onClick = { viewModel.openDeck(deck) })
+        }
+        if (uiState.busy) item { CenterLoading() }
+        if (uiState.decks.isEmpty() && uiState.decksLoaded && uiState.error == null) item { EmptyState("Chưa có bộ từ", "Vui lòng thử lại sau.") }
+        uiState.error?.let { item { ErrorText(it, viewModel::loadDecks) } }
     }
+}
+
+@Composable private fun DeckShelfCard(deck: Deck, progress: DeckProgress?, featured: Boolean = false, onClick: () -> Unit) {
+    FallenCard(Modifier.fillMaxWidth().testTag("deck_${deck.id}"), color = if (featured) Tint else White, onClick = onClick) {
+        if (featured) DeckCover(deck, Modifier.fillMaxWidth().height(128.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!featured) DeckCover(deck, Modifier.width(76.dp).height(106.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (deck.topic.isNotBlank()) Text(deck.topic, color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(deck.name, color = Ink, fontSize = if (featured) 24.sp else 18.sp, lineHeight = if (featured) 30.sp else 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (!featured) FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)
+        }
+        DeckProgressBar(progress, deck.count)
+        if (featured) ActionButton("Tiếp tục học", onClick = onClick)
+    }
+}
+
+@Composable private fun DeckCover(deck: Deck, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(Tint), contentAlignment = Alignment.Center) {
+        if (deck.image.isNullOrBlank()) FallenIcon(AppIcon.Decks, Modifier.size(30.dp), tint = Primary)
+        else Asset(deck.image, Modifier.fillMaxSize(), scale = ContentScale.Crop)
+    }
+}
+
+@Composable private fun DeckProgressBar(progress: DeckProgress?, fallbackTotal: Int) {
+    val total = progress?.total ?: fallbackTotal
+    val label = when {
+        progress == null -> "Tiến độ chưa có sẵn"
+        total == 0 -> "Chưa có từ"
+        progress.studied == 0 -> "Chưa bắt đầu"
+        progress.studied >= total -> "Đã hoàn thành lượt học"
+        else -> "Lượt học · ${progress.studied}/$total từ"
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text("$total từ", color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+    androidx.compose.material3.LinearProgressIndicator(
+        progress = { progress?.fraction ?: 0f },
+        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+        color = Primary, trackColor = Rule,
+    )
 }
 
 @Composable internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel, onChat: (() -> Unit)? = null) {
@@ -62,10 +103,11 @@ import com.fallen.presentation.features.learning.*
     Header("Bộ từ", viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         FallenCard(color = Tint) {
+            DeckCover(deck, Modifier.fillMaxWidth().height(160.dp))
             Text(deck.topic.ifBlank { "TỪ VỰNG" }.uppercase(), color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(deck.name, color = Ink, fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 38.sp)
             if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
-            Text("${deck.count} từ trong bộ", color = Primary, fontSize = 14.sp)
+            DeckProgressBar(uiState.deckProgress[deck.id], deck.count)
         }
         val canContinue = uiState.source?.nextWordId != null
         val canStart = !uiState.busy && !uiState.source?.words.isNullOrEmpty()

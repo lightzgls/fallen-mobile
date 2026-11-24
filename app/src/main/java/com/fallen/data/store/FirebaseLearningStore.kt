@@ -127,6 +127,15 @@ class FirebaseLearningStore internal constructor(
             count = deckData.integer("wordCount", deckData.integer("count")),
         )
     }
+    override suspend fun deckProgress(deck: Deck): DeckProgress {
+        // Read source references without hydrating every word and its image for the shelf.
+        val response = call("getStudySource", mapOf("source" to LearningResponseMapper.sourcePayload(StudySource(deck.id, deck.revisionId))))
+        val refs = response.list("wordRefs").ifEmpty { response.list("words") }
+        val bookmark = response.obj("bookmark")
+        val position = if (bookmark.boolean("completed")) refs.size else
+            refs.indexOfFirst { it.asMap().string("wordId") == bookmark.string("nextWordId") }.coerceAtLeast(0)
+        return DeckProgress(position, refs.size)
+    }
     override suspend fun source(source: StudySource): SourceContent {
         val response = call("getStudySource", mapOf("source" to LearningResponseMapper.sourcePayload(source)))
         val pinned = LearningResponseMapper.source(response.obj("source"))

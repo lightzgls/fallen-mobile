@@ -11,6 +11,11 @@ interface DictionaryReader {
 interface DeckReader {
     suspend fun decks(): List<Deck>
     suspend fun source(source: StudySource): SourceContent
+    suspend fun deckProgress(deck: Deck): DeckProgress {
+        val content = source(StudySource(deck.id, deck.revisionId))
+        val position = content.words.indexOfFirst { it.id == content.nextWordId }.coerceAtLeast(0)
+        return DeckProgress(position, content.words.size)
+    }
 }
 
 interface VocabularyStore {

@@ -40,6 +40,8 @@ import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.store.GuestLearningStore
+import com.fallen.presentation.features.games.GameRepository
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.GameMode
@@ -87,6 +89,7 @@ internal fun LearningApp(
     todayContent: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
+    guestGames: GameRepository? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
@@ -134,7 +137,7 @@ internal fun LearningApp(
     }
     var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     val entryScreenState = rememberSaveableStateHolder()
-    val firebaseStore = store as? FirebaseLearningStore
+    val firebaseStore = (store as? FirebaseLearningStore) ?: (store as? GuestLearningStore)?.catalog
     var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     val showConnectedFeatures = firebaseStore != null || (store.isDemo && onConnectForFeature != null)
     LaunchedEffect(pendingFeature, firebaseStore, owner) {
@@ -146,6 +149,8 @@ internal fun LearningApp(
     }
     fun openFeature(target: ConnectedFeature) {
         when {
+            owner == "guest" && target != ConnectedFeature.CHAT && guestGames != null -> feature = target
+            owner == "guest" && target == ConnectedFeature.CHAT -> demoFeature = target
             firebaseStore == null -> demoFeature = target
             owner != "guest" -> feature = target
             onConnectForFeature != null -> onConnectForFeature(target)
@@ -165,12 +170,12 @@ internal fun LearningApp(
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
-    } else if (feature != null && firebaseStore != null && owner != "guest") {
+    } else if (feature != null && firebaseStore != null && (owner != "guest" || (feature != ConnectedFeature.CHAT && guestGames != null))) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             when (feature) {
-                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech) { feature = null }
+                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, guest = guestGames) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
-                ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE) { feature = null }
+                ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE, guest = guestGames) { feature = null }
                 null -> Unit
             }
         }
@@ -209,13 +214,13 @@ internal fun LearningApp(
     demoFeature?.let { target ->
         AlertDialog(
             onDismissRequest = { demoFeature = null },
-            title = { Text("Cần kết nối Firebase") },
-            text = { Text("Tính năng này dùng dữ liệu tài khoản. Kết nối Firebase và đăng nhập để tiếp tục.") },
+            title = { Text(if (owner == "guest") "Luyện hội thoại cùng AI" else "Kết nối để luyện tập") },
+            text = { Text(if (owner == "guest") "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập." else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.") },
             confirmButton = {
                 TextButton(onClick = {
                     demoFeature = null
-                    onConnectForFeature?.invoke(target)
-                }) { Text("Kết nối Firebase Emulator") }
+                    if (onConnectForFeature != null) onConnectForFeature.invoke(target) else onSignIn()
+                }) { Text("Đăng nhập") }
             },
             dismissButton = { TextButton(onClick = { demoFeature = null }) { Text("Để sau") } },
         )
@@ -316,6 +321,13 @@ internal fun LearningApp(
                 FeatureTile("Từ đã lưu", AppIcon.Library, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SAVED) }
             }
             if (onGames != null && onListen != null) PracticeActions(onGames, onListen)
+        }
+        onSignIn?.let { signIn ->
+            FallenCard(color = Tint) {
+                Text("Giữ lại những gì bạn đã học", color = Ink, style = MaterialTheme.typography.titleMedium)
+                Text("Từ đã lưu và tiến độ đang được giữ trên thiết bị này. Đăng nhập để gắn dữ liệu đã học với tài khoản của bạn.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                OutlineButton("Đăng nhập để đồng bộ", modifier = Modifier.testTag("guest_sign_in"), onClick = signIn)
+            }
         }
         onChat?.let { ChatPracticeAction(it) }
     }

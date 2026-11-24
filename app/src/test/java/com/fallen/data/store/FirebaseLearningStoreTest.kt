@@ -117,7 +117,7 @@ class FirebaseLearningStoreTest {
                     )),
                     "bookmark" to mapOf("nextWordId" to "bank"),
                 )
-                "getImageAsset" -> mapOf("url" to "https://storage.example/topic-bank.png")
+                "getPublicImageAsset" -> mapOf("url" to "https://storage.example/topic-bank.png")
                 else -> error("Unexpected callable: $name")
             }
         }

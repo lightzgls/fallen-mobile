@@ -43,7 +43,7 @@ internal fun VocabularyGrowth(
     history: List<ChartDay>?,
     failed: Boolean,
     onRetry: () -> Unit,
-    onStatistics: () -> Unit,
+    onStatistics: (() -> Unit)?,
 ) {
     val days = remember(history, today) {
         history?.filter { !it.date.isBefore(today.withDayOfMonth(1)) && !it.date.isAfter(today) }?.sortedBy { it.date }
@@ -65,7 +65,7 @@ internal fun VocabularyGrowth(
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Tháng ${today.monthValue}", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onStatistics) {
+            if (onStatistics != null) TextButton(onClick = onStatistics) {
                 FallenIcon(AppIcon.Stats, Modifier.size(16.dp), tint = Primary)
                 Spacer(Modifier.width(6.dp))
                 Text("Thống kê", color = Primary, style = MaterialTheme.typography.labelMedium)

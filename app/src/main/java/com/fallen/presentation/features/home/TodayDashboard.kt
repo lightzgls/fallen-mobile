@@ -19,6 +19,28 @@ import com.fallen.presentation.features.stats.ChartDay
 import com.fallen.presentation.features.stats.StatsStore
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import com.fallen.data.store.SQLiteLocalLearningStore
+
+@Composable
+internal fun GuestTodayDashboard(store: SQLiteLocalLearningStore, onReview: () -> Unit, onExplore: () -> Unit, onMatch: () -> Unit, onListen: () -> Unit) {
+    var remembered by remember(store) { mutableStateOf<Map<String, String>?>(null) }
+    var due by remember(store) { mutableIntStateOf(0) }
+    var failed by remember(store) { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    val today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+    LaunchedEffect(store, retry) {
+        try { remembered = store.rememberedHistory(); due = store.due().items.size; failed = false }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { failed = true }
+    }
+    val history = remembered?.let { words ->
+        generateSequence(minOf(today.withDayOfMonth(1), today.minusDays(7))) { it.plusDays(1) }
+            .takeWhile { it <= today }.map { date -> ChartDay(date, words.values.count { it <= date.toString() }) }.toList()
+    }
+    VocabularyGrowth(today, remembered?.size ?: 0, history, failed, { retry++ }, null)
+    ReviewAction(due, remembered?.size ?: 0, onReview, onExplore)
+    PracticeActions(onMatch, onListen)
+}
 
 internal data class Dashboard(val date: LocalDate, val due: Int, val remembered: Int)
 

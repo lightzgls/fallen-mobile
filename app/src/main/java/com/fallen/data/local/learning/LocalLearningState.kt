@@ -11,6 +11,9 @@ import org.json.JSONObject
 internal object LocalLearningCodec {
     fun encode(state: LocalLearningState): String = JSONObject().apply {
         put("serial", state.serial)
+        put("deckSources", map(state.deckSources) { content -> JSONObject().put("source", source(content.source)).put("words", JSONArray().apply { content.words.forEach { put(word(it)) } }) })
+        put("rememberedDays", map(state.rememberedDays) { it })
+        put("activityDays", map(state.activityDays) { it })
         put("words", map(state.words) { word(it) })
         put("originals", map(state.originals) { entry(it) })
         put("memberships", map(state.memberships) { membership ->
@@ -41,6 +44,14 @@ internal object LocalLearningCodec {
         if (json == null) return state
         val source = JSONObject(json)
         state.serial = source.optLong("serial")
+        values(source.optJSONObject("deckSources")) { key, value ->
+            val obj = value as JSONObject
+            val words = mutableListOf<Word>()
+            array(obj.optJSONArray("words")) { words += readWord(it) }
+            state.deckSources[key] = SourceContent(readSource(obj.getJSONObject("source")), words)
+        }
+        values(source.optJSONObject("rememberedDays")) { key, value -> state.rememberedDays[key] = value as String }
+        values(source.optJSONObject("activityDays")) { key, value -> state.activityDays[key] = (value as Number).toInt() }
         values(source.optJSONObject("words")) { key, value ->
             state.words[key] = readWord(value as JSONObject)
         }

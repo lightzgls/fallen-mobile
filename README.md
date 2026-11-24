@@ -7,8 +7,19 @@ Backend/admin web ở [lightzgls/fallEN](https://github.com/lightzgls/fallEN).
 Android namespace là `com.fallen`; application ID vẫn là `vn.fallen.mobile`
 (debug thêm hậu tố `.debug`). Debug cho chọn dữ liệu mẫu hoặc kết nối Firebase
 Emulator. Firebase Emulator dùng một Firebase app có tên riêng. Không cần
-`google-services.json` để chạy hai môi trường debug này. Game, AI và app shell
-tài khoản đầy đủ thuộc các nhóm triển khai tiếp theo.
+`google-services.json` để chạy hai môi trường debug này.
+
+Người chưa đăng nhập dùng được tra cứu, lưu từ, bộ từ, flashcard, SRS, nối nghĩa
+và nghe điền từ. Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
+đăng nhập, còn hội thoại AI yêu cầu tài khoản. Khi đăng nhập, app chuyển kho từ,
+lịch ôn và vị trí học local sang tài khoản. Từ thuộc từ điển đã xuất bản và vị trí
+bộ từ được đưa vào hàng đợi đồng bộ; mất mạng sẽ thử lại với cùng mã lệnh.
+Mục KALA chưa xuất bản và kết quả trò chơi của khách vẫn chỉ có trên thiết bị.
+
+Backend cần các callable `getPublicDeckSource`, `getPublicImageAsset` và
+`importGuestProgress` trong repo `fallEN`. Kiểm tra trên emulator bằng
+`node tools/check-guest-mode.mjs` và các Android test `GuestLearningTest`,
+`GuestUiJourneyTest`. Script tạo tài khoản kiểm thử riêng rồi tự dọn dữ liệu đó.
 
 Xem [luồng học và điểm ghép](docs/learning-flows.md). Để thử API thật, chạy
 backend và seed theo README repo `fallEN`, mở app,

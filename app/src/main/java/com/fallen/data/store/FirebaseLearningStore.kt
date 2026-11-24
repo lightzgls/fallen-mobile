@@ -66,7 +66,7 @@ class FirebaseLearningStore internal constructor(
         return resolveWordAssets(LearningResponseMapper.word(raw))
     }
     private suspend fun resolveAsset(assetId: String, context: Map<String, Any?>): String? = try {
-        val result = call("getImageAsset", mapOf("assetId" to assetId) + context)
+        val result = call("getPublicImageAsset", mapOf("assetId" to assetId) + context)
         val url = result.string("url")
         val uri = URI(url)
         when {
@@ -138,6 +138,12 @@ class FirebaseLearningStore internal constructor(
     }
     override suspend fun source(source: StudySource): SourceContent {
         val response = call("getStudySource", mapOf("source" to LearningResponseMapper.sourcePayload(source)))
+        return decodeSource(response)
+    }
+    internal suspend fun publicSource(source: StudySource): SourceContent = decodeSource(
+        call("getPublicDeckSource", mapOf("source" to LearningResponseMapper.sourcePayload(source))))
+
+    private suspend fun decodeSource(response: Map<String, Any?>): SourceContent {
         val pinned = LearningResponseMapper.source(response.obj("source"))
         val release = response.string("releaseId").ifEmpty { null }
         val sourceRows = response.list("words").associateBy { sourceWordValue ->

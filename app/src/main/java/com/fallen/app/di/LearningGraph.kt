@@ -14,6 +14,9 @@ import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.store.GuestLearningStore
+import com.fallen.data.store.GuestProgressTransfer
+import com.fallen.presentation.features.games.LocalGameRepository
 import com.fallen.data.local.dictionary.KalaDictionary
 import com.fallen.data.local.dictionary.DictionaryPreview
 import com.fallen.data.local.dictionary.FormattedKalaDictionary
@@ -51,6 +54,9 @@ class LearningGraph(private val context: Context) {
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
     private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true) }
+    internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning("guest")) }
+    internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
+    internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning("guest"), ::localLearning, callable()) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
     @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
         OfflineLearningSync(owner, firebase(), localLearning(owner), publishedDictionary) { auth().currentUser?.uid == owner }

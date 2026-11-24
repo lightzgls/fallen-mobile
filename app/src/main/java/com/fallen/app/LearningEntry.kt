@@ -21,6 +21,7 @@ import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.home.TodayStore
+import com.fallen.presentation.features.home.GuestTodayDashboard
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
@@ -119,7 +120,7 @@ internal fun LearningEntry(
     }
     val preferences = LocalStudyPreferences.current
     LaunchedEffect(uid, preferences.appearance, preferences.widgetMinutes) {
-        StudyReminders(context).update(uid)
+        StudyReminders(context).update(if (mode == "firebase") owner else uid)
         StudyWidget.refresh(context)
     }
     LaunchedEffect(launch, uid) {
@@ -127,10 +128,6 @@ internal fun LearningEntry(
         showSettings = false
         showProfile = false
         statisticsDay = null
-        if (launch.widget && uid == null && auth != null) {
-            showAuth = true
-            onLaunchHandled()
-        }
     }
     var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
     val trackDeletion: (DeletionReceipt) -> Unit = { receipt ->
@@ -153,7 +150,8 @@ internal fun LearningEntry(
     }
     if (auth != null && showAuth) {
         SignInScreen(graph.account, initializing = owner != "guest", complete = { uid ->
-            graph.localLearning(uid).adoptGuestVocabulary()
+            graph.offlineSync("guest").updateVocabulary()
+            graph.guestTransfer.adopt(uid)
             guestClaimRevision++
             showAuth = false
         }) {
@@ -167,7 +165,7 @@ internal fun LearningEntry(
         if (owner == "guest") showProfile = false
     }
     if (showSettings) {
-        SettingsScreen(preferences, graph.preferences::update, uid) { showSettings = false }
+        SettingsScreen(preferences, graph.preferences::update, if (mode == "firebase") owner else uid) { showSettings = false }
         return
     }
     if (auth != null && owner != "guest" && showProfile) {
@@ -179,12 +177,21 @@ internal fun LearningEntry(
         return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
+    LaunchedEffect(uid) {
+        val account = uid ?: return@LaunchedEffect
+        while (true) {
+            try { if (graph.guestTransfer.flush(account)) guestClaimRevision++ }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { /* A pending import stays on disk until connectivity returns. */ }
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
     val today = remember(uid) { uid?.let { TodayStore(graph.callable()) } }
     val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
-                store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
+                if (mode == "firebase" && owner == "guest") graph.guestStore else store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
                 localDictionary = graph.bundledDictionary,
                 onConnectForFeature = { target ->
                     pendingFeature = target
@@ -192,6 +199,7 @@ internal fun LearningEntry(
                 },
                 pendingFeature = pendingFeature.takeUnless { showAuth },
                 onFeatureOpened = { pendingFeature = null },
+                guestGames = graph.guestGames.takeIf { mode == "firebase" && owner == "guest" },
                 localLearningStore = graph.localLearning(owner),
                 offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
@@ -199,12 +207,14 @@ internal fun LearningEntry(
                 reports = reports.takeUnless { quick },
                 todayContent = today?.let { dashboard ->
                     { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(LearningPage.DECKS) }, onMatch, onListen) { statisticsDay = it.toString() } }
-                },
+                } ?: if (owner == "guest" && mode == "firebase") {
+                    { model, onMatch, onListen -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(LearningPage.DECKS) }, onMatch, onListen) }
+                } else null,
                 onLaunch = launch?.let { target ->
                     { model ->
                         when {
-                            target.review && uid != null -> model.navigate(LearningPage.DUE)
-                            target.wordId != null && uid != null && target.owner == uid -> model.openWordId(target.wordId)
+                            target.review -> model.navigate(LearningPage.DUE)
+                            target.wordId != null && target.owner == owner -> model.openWordId(target.wordId)
                             else -> model.navigate(LearningPage.TODAY)
                         }
                         onLaunchHandled()

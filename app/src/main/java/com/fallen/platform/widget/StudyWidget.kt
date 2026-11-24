@@ -44,7 +44,7 @@ class StudyWidget : AppWidgetProvider() {
     private suspend fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val graph = LearningGraph.get(context)
         val prefs = graph.preferences.state.value
-        val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull()
+        val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull() ?: "guest"
         val cache = context.getSharedPreferences("study_widget", Context.MODE_PRIVATE)
         val dark = when (prefs.appearance) {
             Appearance.DARK -> true
@@ -52,12 +52,6 @@ class StudyWidget : AppWidgetProvider() {
             Appearance.SYSTEM ->
                 context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
-        if (owner == null) {
-            cache.edit().clear().apply()
-            updateWidgets(context, manager, ids, dark, null, "Đăng nhập để xem từ")
-            return
-        }
-
         val cached = cache.getString("word", null)?.let { decode(it, owner) }
         if (cached == null) updateWidgets(context, manager, ids, dark, owner, "Đang tải từ…")
         else updateWidgets(context, manager, ids, dark, owner, "Xem từ ↗", cached)
@@ -67,16 +61,16 @@ class StudyWidget : AppWidgetProvider() {
                 val local = graph.localLearning(owner).widgetWord(slot)
                 if (local != null) {
                     listOf(local)
-                } else {
+                } else if (owner != "guest") {
                     graph.firebase().saved().items.mapNotNull { it.word }
-                }
+                } else emptyList()
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             null
         }
-        if (graph.auth().currentUser?.uid != owner) return
+        if ((graph.auth().currentUser?.uid ?: "guest") != owner) return
         val next = result?.takeIf { it.isNotEmpty() }?.let { words -> words[(slot % words.size).toInt()] }
         val word = next?.let { saved ->
             val bundled = try {

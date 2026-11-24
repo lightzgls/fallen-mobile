@@ -34,8 +34,8 @@ import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.*
 
 @Composable
-internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onBack: () -> Unit) {
-    val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(GameStore(learning), initialMode) }
+internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, guest: GameRepository? = null, onBack: () -> Unit) {
+    val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(guest ?: GameStore(learning), initialMode) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.game
     val result = model.result

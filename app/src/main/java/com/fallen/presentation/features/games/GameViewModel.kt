@@ -14,7 +14,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal class GameViewModel(private val store: GameStore, initialMode: GameMode = GameMode.MATCH_MEANINGS) : ViewModel() {
+internal class GameViewModel(private val store: GameRepository, initialMode: GameMode = GameMode.MATCH_MEANINGS) : ViewModel() {
     var decks by mutableStateOf<List<Deck>>(emptyList())
         private set
     var mode by mutableStateOf(initialMode)

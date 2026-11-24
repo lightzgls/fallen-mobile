@@ -27,29 +27,38 @@ internal data class GameRound(val id: String, val order: Int, val questions: Lis
 internal data class GameResult(val correct: Int, val incorrect: Int, val unanswered: Int, val bestStreak: Int, val accuracy: Int?, val practiced: Int)
 internal data class GameSession(val id: String, val version: Int, val round: GameRound, val bestStreak: Int = 0)
 
-internal class GameStore(private val learning: FirebaseLearningStore) {
+internal interface GameRepository {
+    suspend fun decks(): List<Deck>
+    suspend fun eligible(mode: GameMode, deck: Deck?): Int
+    suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession
+    suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?): GameSession
+    suspend fun save(id: String, game: GameSession, reason: String, first: List<Map<String, Any?>>, completion: List<Map<String, Any?>>): GameSession
+    suspend fun end(id: String, game: GameSession, cancelRound: Boolean): GameResult
+}
+
+internal class GameStore(private val learning: FirebaseLearningStore) : GameRepository {
     private val callable = learning.callable
     private val receipts = CommandReceipts(callable)
 
-    suspend fun decks() = learning.decks()
+    override suspend fun decks() = learning.decks()
 
-    suspend fun eligible(mode: GameMode, deck: Deck?): Int {
+    override suspend fun eligible(mode: GameMode, deck: Deck?): Int {
         val result = callable.call("getEligibleGameSource", mapOf("mode" to mode.name, "source" to source(deck)))
         return result.number("count")
     }
 
-    suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession {
+    override suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession {
         val result = submit("startGame", id, mapOf("mode" to mode.name, "source" to source(deck)) + tts(voice))
         val game = result["game"].asMap()
         return GameSession(game.string("id"), game.number("version"), round(result["firstRound"].asMap()))
     }
 
-    suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?): GameSession {
+    override suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?): GameSession {
         val result = submit("createRound", id, request(game) + tts(voice))
         return game.copy(version = result.number("gameVersion"), round = round(result["round"].asMap()))
     }
 
-    suspend fun save(
+    override suspend fun save(
         id: String,
         game: GameSession,
         reason: String,
@@ -69,7 +78,7 @@ internal class GameStore(private val learning: FirebaseLearningStore) {
         )
     }
 
-    suspend fun end(id: String, game: GameSession, cancelRound: Boolean): GameResult {
+    override suspend fun end(id: String, game: GameSession, cancelRound: Boolean): GameResult {
         val payload = request(game).toMutableMap()
         if (cancelRound) payload["cancelledRoundId"] = game.round.id
         val result = submit("endGame", id, payload)

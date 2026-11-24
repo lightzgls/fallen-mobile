@@ -15,6 +15,7 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** Persistent, offline learning for bundled dictionary entries. */
 class SQLiteLocalLearningStore(
@@ -25,6 +26,37 @@ class SQLiteLocalLearningStore(
     override val isDemo: Boolean = false
     private val owner = owner.trim().also { require(it.isNotEmpty()) { "Owner is required" } }
     private val database = LocalLearningDatabase(context)
+
+    internal suspend fun cacheDeck(content: SourceContent) = database.transaction(owner) { state ->
+        require(content.source.deckId != null && content.source.revisionId != null)
+        state.deckSources[positionKey(content.source)] = content
+        content.words.forEach { word ->
+            if ((state.words[word.id]?.version ?: 0) <= word.version) state.words[word.id] = word
+        }
+    }
+
+    internal suspend fun hasDeck(source: StudySource): Boolean = database.transaction(owner, persist = false) {
+        positionKey(source) in it.deckSources
+    }
+
+    internal suspend fun deckPosition(source: StudySource): Pair<Boolean, String?> = database.transaction(owner, persist = false) {
+        val key = positionKey(source)
+        (key in it.places) to it.places[key]
+    }
+
+    internal suspend fun learnedCount(): Int = database.transaction(owner, persist = false) { it.rememberedDays.size }
+    internal suspend fun rememberedHistory(): Map<String, String> = database.transaction(owner, persist = false) { it.rememberedDays.toMap() }
+
+    internal suspend fun guestProgress(): JSONObject = database.transaction(owner, persist = false) { state ->
+        JSONObject().put("remembered", JSONArray().apply {
+            state.rememberedDays.filterKeys { !it.startsWith("local:") }.forEach { (id, day) -> put(JSONObject().put("wordId", id).put("day", day)) }
+        }).put("positions", JSONArray().apply {
+            state.deckSources.forEach { (key, content) ->
+                if (key in state.places) put(JSONObject().put("wordSetId", content.source.deckId).put("revisionId", content.source.revisionId)
+                    .put("nextWordId", state.places[key] ?: JSONObject.NULL).put("completed", state.places[key] == null))
+            }
+        })
+    }
 
     override suspend fun importEntry(entry: LocalDictionaryEntry): Word = database.transaction(owner) { state ->
         val headword = entry.headword.trim()
@@ -63,7 +95,25 @@ class SQLiteLocalLearningStore(
 
     override suspend fun adoptGuestVocabulary() {
         if (owner == "guest" || owner == "demo") return
-        database.transfer("guest", owner) { guest, account ->
+        adoptGuestVocabularyFrom("guest")
+    }
+
+    internal suspend fun adoptGuestVocabularyFrom(guestOwner: String) {
+        require(guestOwner != owner)
+        database.transfer(guestOwner, owner) { guest, account ->
+            guest.words.forEach { (id, word) ->
+                if ((account.words[id]?.version ?: 0) <= word.version) account.words[id] = word
+            }
+            guest.deckSources.forEach { (key, content) ->
+                if (key !in account.places) {
+                    account.deckSources[key] = content
+                    if (key in guest.places) account.places[key] = guest.places[key]
+                    account.placeVersions[key] = (account.placeVersions[key] ?: 0) + 1
+                }
+            }
+            guest.rememberedDays.forEach { (id, day) -> account.rememberedDays.putIfAbsent(id, day) }
+            guest.activityDays.forEach { (day, count) -> account.activityDays[day] = (account.activityDays[day] ?: 0) + count }
+            guest.memories.forEach { (id, version) -> account.memories[id] = maxOf(version, account.memories[id] ?: 0) }
             for ((id, membership) in guest.memberships) {
                 val word = guest.words[id] ?: continue
                 if (!membership.active) continue
@@ -80,6 +130,12 @@ class SQLiteLocalLearningStore(
                 guest.plans.remove(id)
                 guest.pendingVocabulary.remove(id)
             }
+            guest.deckSources.clear()
+            guest.rememberedDays.clear()
+            guest.activityDays.clear()
+            guest.memories.clear()
+            guest.places.clear()
+            guest.placeVersions.clear()
         }
     }
 
@@ -99,6 +155,7 @@ class SQLiteLocalLearningStore(
             }
             if (state.memberships[word.id]?.active == true) mergeProgress(state, id, state, word.id)
             state.plans.remove(id)
+            state.rememberedDays.remove(id)
             state.words[word.id] = word
             old.active = false
             old.version++
@@ -113,6 +170,7 @@ class SQLiteLocalLearningStore(
             }
         }
         from.memories[oldId]?.let { memory -> to.memories[newId] = maxOf(memory, to.memories[newId] ?: 0) }
+        from.rememberedDays[oldId]?.let { day -> to.rememberedDays.putIfAbsent(newId, day) }
         if (from.places[placeKey] == oldId && (from === to || to.places[placeKey] == null)) {
             to.places[placeKey] = newId
             to.placeVersions[placeKey] = (to.placeVersions[placeKey] ?: 0) + 1
@@ -311,10 +369,11 @@ class SQLiteLocalLearningStore(
             val items = content.words.drop(index).map { word ->
                 SessionItem(word, membershipVersion = state.memberships[word.id]?.version ?: 0)
             }.toMutableList()
-            val session = LocalSession(state.nextId("local-session"), false, StudySource(), items)
+            val session = LocalSession(state.nextId("local-session"), false, source, items)
             state.sessions[session.id] = session
-            state.places[placeKey] = items.firstOrNull()?.word?.id
-            state.placeVersions[placeKey] = (state.placeVersions[placeKey] ?: 0) + 1
+            val key = positionKey(source)
+            state.places[key] = items.firstOrNull()?.word?.id
+            state.placeVersions[key] = (state.placeVersions[key] ?: 0) + 1
             view(session)
         }
     }
@@ -352,7 +411,7 @@ class SQLiteLocalLearningStore(
                 membershipVersion = item.membershipVersion,
             )
         } else {
-            RatingContext(state.memories[wordId] ?: 0, placeVersion = state.placeVersions[placeKey] ?: 0)
+            RatingContext(state.memories[wordId] ?: 0, placeVersion = state.placeVersions[positionKey(session.source)] ?: 0)
         }
     }
 
@@ -374,8 +433,8 @@ class SQLiteLocalLearningStore(
                 throw LearningException("CONFLICT")
             }
             val membership = state.memberships[request.wordId]
-            if ((membership?.version ?: 0) != item.membershipVersion) throw LearningException("CONFLICT")
             if (session.srs) {
+                if ((membership?.version ?: 0) != item.membershipVersion) throw LearningException("CONFLICT")
                 val pinned = item.plan ?: throw LearningException("CONFLICT")
                 val current = state.plans[request.wordId] ?: throw LearningException("CONFLICT")
                 val stalePlan = current.version != pinned.version || current.cycle != pinned.cycle
@@ -389,13 +448,14 @@ class SQLiteLocalLearningStore(
                 current.due = LocalReviewSchedule.dueDate(today(), current.level).toString()
                 current.version++
             } else {
-                val stalePlace = request.context.placeVersion != state.placeVersions[placeKey] ||
-                    state.places[placeKey] != request.wordId ||
+                val key = positionKey(session.source)
+                val stalePlace = request.context.placeVersion != state.placeVersions[key] ||
+                    state.places[key] != request.wordId ||
                     session.items.getOrNull(session.index) !== item
                 if (stalePlace) throw LearningException("CONFLICT")
                 session.index++
-                state.places[placeKey] = session.items.getOrNull(session.index)?.word?.id
-                state.placeVersions[placeKey] = (state.placeVersions[placeKey] ?: 0) + 1
+                state.places[key] = session.items.getOrNull(session.index)?.word?.id
+                state.placeVersions[key] = (state.placeVersions[key] ?: 0) + 1
                 if (request.choice == RatingChoice.NOT_REMEMBERED && membership?.active != true) {
                     state.memberships[request.wordId] = Membership(true, (membership?.version ?: 0) + 1, "FLASHCARD")
                     state.plans[request.wordId] = newPlan(state)
@@ -404,7 +464,10 @@ class SQLiteLocalLearningStore(
             }
             item.rated = true
             state.memories[request.wordId] = (state.memories[request.wordId] ?: 0) + 1
+            val day = today().toString()
+            state.activityDays[day] = (state.activityDays[day] ?: 0) + 1
             if (request.choice == RatingChoice.REMEMBERED) {
+                state.rememberedDays.putIfAbsent(request.wordId, day)
                 session.remembered++
             } else {
                 session.forgotten++
@@ -437,7 +500,12 @@ class SQLiteLocalLearningStore(
     }
 
     private fun content(state: LocalLearningState, source: StudySource): SourceContent {
-        if (source.deckId != null || source.revisionId != null) throw LearningException("DECK_NOT_FOUND")
+        if (source.deckId != null) {
+            val key = positionKey(source)
+            val cached = state.deckSources[key] ?: throw LearningException("DECK_NOT_FOUND")
+            return cached.copy(nextWordId = state.places[key])
+        }
+        if (source.revisionId != null) throw LearningException("DECK_NOT_FOUND")
         val words = state.memberships.filterValues { it.active }.keys.sorted().mapNotNull(state.words::get)
         return SourceContent(StudySource(), words, state.places[placeKey])
     }
@@ -514,4 +582,6 @@ class SQLiteLocalLearningStore(
     }
 
     private companion object { const val placeKey = "vocabulary" }
+
+    private fun positionKey(source: StudySource) = if (source.deckId == null) placeKey else "deck:${source.deckId}:${source.revisionId}"
 }

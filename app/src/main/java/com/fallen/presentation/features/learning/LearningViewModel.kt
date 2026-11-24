@@ -83,7 +83,7 @@ class LearningViewModel(
     private val localLearningStore: LocalLearningStore? = null,
     private val offlineSync: OfflineLearningSync? = null,
 ) : ViewModel() {
-    private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty()))
+    private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty(), page = if (owner == "guest" && initialQuery.isNullOrBlank() && !quick) LearningPage.TODAY else LearningPage.SEARCH))
     val state = mutable.asStateFlow()
     private var searchJob: Job? = null
     private var searchGeneration = 0

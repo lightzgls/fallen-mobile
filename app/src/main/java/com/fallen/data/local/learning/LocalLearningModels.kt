@@ -2,6 +2,7 @@ package com.fallen.data.local.learning
 
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.SourceContent
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.VocabularyChange
 
@@ -40,6 +41,9 @@ internal data class LocalSession(
 internal data class CommandReceipt(val kind: String, val payload: String, val result: String)
 
 internal class LocalLearningState {
+    val deckSources = linkedMapOf<String, SourceContent>()
+    val rememberedDays = linkedMapOf<String, String>()
+    val activityDays = linkedMapOf<String, Int>()
     val words = linkedMapOf<String, Word>()
     val originals = linkedMapOf<String, LocalDictionaryEntry>()
     val memberships = linkedMapOf<String, Membership>()

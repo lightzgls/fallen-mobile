@@ -72,7 +72,7 @@ internal class StudyReminders(private val context: Context) {
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val graph = LearningGraph.get(context)
-        val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull()
+        val owner = runCatching { graph.auth().currentUser?.uid ?: "guest" }.getOrNull()
         val reminders = StudyReminders(context)
         if (intent.action == StudyReminders.fire) reminders.deliver(owner)
         reminders.update(owner)

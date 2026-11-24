@@ -165,17 +165,17 @@ private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
             if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
             Pronunciation(word, viewModel, uiState.britishAccent)
             uiState.audioError?.let { AudioError(it) }
-            DictionaryWordForms(word.forms)
             DictionaryMeanings(word.meanings.map { meaning ->
                 DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text,
                     meaning.examples.ifEmpty { if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)) }, meaning.englishGlosses)
             })
+            DictionaryWordForms(word.forms)
             DictionaryEnglishMeanings(word.englishMeanings.map { DictionarySense(partOfSpeechLabel(it.partOfSpeech), it.text, it.examples) })
             DictionaryUsageNotes(word.usageNotes, word.references)
             if (word.related.isNotEmpty()) {
                 LocalDictionaryRelated(word.related, word.id)
             } else {
-                DictionaryRelatedTabs(uiState.relation, viewModel::loadConnections)
+                DictionaryRelatedTabs(uiState.relation, onSelect = viewModel::loadConnections)
                 uiState.connections.forEach { connection -> WordRow(connection.word, connection.word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(connection.word, LearningPage.DETAIL) }) }
                 if (uiState.connectionsLoading) CenterLoading()
                 else if (uiState.connections.isEmpty() && uiState.error == null) Text("Chưa có từ liên quan.", color = Muted, fontSize = 14.sp)
@@ -197,8 +197,8 @@ private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
             uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             if (presentation.phonetic.isNotBlank()) Text(presentation.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
             LocalPronunciation(entry, uiState, viewModel)
-            DictionaryWordForms(presentation.forms)
             DictionaryMeanings(presentation.senses)
+            DictionaryWordForms(presentation.forms)
             DictionaryEnglishMeanings(presentation.englishSenses)
             DictionaryUsageNotes(presentation.usageNotes, presentation.references)
             LocalDictionaryRelated(presentation.related, entry.key)
@@ -218,80 +218,121 @@ private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
 }
 
 @Composable internal fun Pronunciation(word: Word, viewModel: LearningViewModel, british: Boolean) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.width(104.dp).height(48.dp).clip(Radius).background(Tint).selectableGroup()) {
-            listOf(true to "UK", false to "US").forEach { (accent, label) ->
-                val selected = british == accent
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(Radius).background(if (selected) Primary else Tint)
-                        .selectable(selected, role = Role.RadioButton) { viewModel.selectAccent(accent) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(label, color = if (selected) OnPrimary else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                }
+    var slow by androidx.compose.runtime.saveable.rememberSaveable(word.id) { mutableStateOf(false) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(true to "UK", false to "US").forEach { (accent, label) ->
+            Row(Modifier.heightIn(min = 48.dp).clip(Radius).background(Tint)
+                .clickable(role = Role.Button, onClickLabel = "Nghe giọng $label") {
+                    viewModel.selectAccent(accent)
+                    viewModel.speak(word, accent, slow)
+                }.testTag(if (accent) "play_pronunciation_uk" else "play_pronunciation_us")
+                .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FallenIcon(AppIcon.Audio, Modifier.size(18.dp), tint = Primary)
+                Text(label, color = Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
-        PronounceButton("Nghe", "play_pronunciation", Modifier.weight(1f)) { viewModel.speak(word, british) }
-        PronounceButton("Chậm", "play_pronunciation_slow", Modifier.weight(1f)) { viewModel.speak(word, british, slow = true) }
-    }
-}
-
-@Composable private fun PronounceButton(label: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.height(48.dp).clip(Radius).border(1.dp, Rule, Radius).background(White)
-            .clickable(role = Role.Button, onClickLabel = "Nghe phát âm $label", onClick = onClick).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-    ) {
-        if (tag == "play_pronunciation") Asset("57071.svg", Modifier.size(18.dp))
-        Text(label, color = Primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Row(Modifier.heightIn(min = 48.dp).clip(Radius).border(1.dp, if (slow) Primary else Rule, Radius)
+            .background(if (slow) Primary else Color.Transparent)
+            .selectable(selected = slow, role = Role.Checkbox) { slow = !slow }
+            .testTag("play_pronunciation_slow").padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Nghe chậm", color = if (slow) OnPrimary else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
 @Composable internal fun QuickLearningPopup(uiState: LearningUiState, viewModel: LearningViewModel, onClose: () -> Unit, onSignIn: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = Color.Transparent) {
-        Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
-            Column(Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 520.dp).clip(RoundedCornerShape(28.dp)).background(Paper).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 520.dp).clip(RoundedCornerShape(24.dp)).background(Paper).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("fallEN · Tra nhanh", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Asset("86ca5.svg", Modifier.size(24.dp), "Đóng tra cứu nhanh") }
+                    Text("fallEN · Tra nhanh", Modifier.weight(1f), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { FallenIcon(AppIcon.Close, Modifier.size(21.dp), "Đóng tra cứu nhanh", tint = Primary) }
                 }
                 SearchInput(uiState.query, viewModel::setQuery)
-                val localEntry = uiState.localEntry
+                val entry = uiState.localEntry
                 val word = uiState.word
-                if (uiState.wordUnavailable) EmptyState("Mục từ không còn khả dụng", "Hãy thử tra cứu một từ khác.")
-                else if (word != null && localEntry == null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(word.spelling, Modifier.weight(1f), color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
-                        OutlineButton(if (word.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_word"), onClick = { viewModel.saveWord(word) })
-                    }
-                    if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Ink, fontSize = 13.sp)
-                    Pronunciation(word, viewModel, uiState.britishAccent)
-                    uiState.audioError?.let { AudioError(it) }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        word.meanings.forEachIndexed { i, meaning -> Text("${(i + 1).toString().padStart(2, '0')} · ${partOfSpeechLabel(meaning.partOfSpeech)} — ${meaning.text}", color = Ink, fontSize = 14.sp, lineHeight = 21.sp) }
-                        uiState.searchItems.filter { it.id != word.id }.forEach { other -> WordRow(other, other.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(other) }) }
-                    }
-                } else if (localEntry != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(localEntry.headword, Modifier.weight(1f), color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
-                        OutlineButton(if (word?.id in uiState.savedWordIds) "Đã lưu" else "Lưu từ", Modifier.width(104.dp).testTag("save_local_word"), onClick = { viewModel.saveLocalEntry(localEntry) })
-                    }
-                    if (localEntry.phonetic.isNotBlank()) Text(localEntry.phonetic, color = Muted, fontSize = 13.sp)
-                    LocalPronunciation(localEntry, uiState, viewModel)
-                    val senses = remember(localEntry) { presentLocalEntry(localEntry).senses }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        senses.forEachIndexed { i, sense ->
-                            val label = sense.label.takeIf(String::isNotBlank)?.let { "$it — " }.orEmpty()
-                            Text("${(i + 1).toString().padStart(2, '0')} · $label${sense.text}", color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+                when {
+                    uiState.wordUnavailable -> EmptyState("Mục từ không còn khả dụng", "Hãy thử tra cứu một từ khác.")
+                    entry != null || word != null -> {
+                        val title = entry?.headword ?: word!!.spelling
+                        val phonetic = entry?.phonetic ?: word?.phonetic.orEmpty()
+                        val senses = if (entry != null) remember(entry) { presentLocalEntry(entry).senses } else word!!.meanings.map { meaning ->
+                            DictionarySense(partOfSpeechLabel(meaning.partOfSpeech), meaning.text,
+                                meaning.examples.ifEmpty { if (meaning.example.isBlank()) emptyList() else listOf(DictionaryExample(meaning.example, meaning.translation)) }, meaning.englishGlosses)
                         }
+                        val saved = word != null && word.id in uiState.savedWordIds
+                        val scroll = rememberScrollState()
+                        Column(Modifier.weight(1f).verticalScroll(scroll).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
+                                    if (uiState.quickMatchedForm) Text("Dạng gốc của “${uiState.query.trim()}”", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                }
+                                IconButton(onClick = { if (entry != null) viewModel.saveLocalEntry(entry) else if (word != null) viewModel.saveWord(word) },
+                                    enabled = !saved && !uiState.busy, modifier = Modifier.size(48.dp).background(if (saved) Tint else White, RoundedCornerShape(13.dp))
+                                        .testTag(if (entry != null) "save_local_word" else "save_word")) {
+                                    FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark, Modifier.size(21.dp), if (saved) "Đã lưu" else "Lưu từ", tint = Primary)
+                                }
+                            }
+                            if (phonetic.any(Char::isLetter)) Text(phonetic, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                            if (entry == null || entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) {
+                                val speechWord = word ?: remember(entry?.key) { Word(entry?.key.orEmpty(), 1, title) }
+                                QuickPronunciation(speechWord, viewModel)
+                            }
+                            uiState.audioError?.let { AudioError(it) }
+                            androidx.compose.material3.HorizontalDivider(color = Rule)
+                            senses.forEachIndexed { index, sense ->
+                                if (sense.label.isNotBlank() && (index == 0 || sense.label != senses[index - 1].label)) {
+                                    Text(sense.label.uppercase(), Modifier.padding(top = 4.dp), color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (senses.size > 1) Text("${index + 1}.", color = Muted, fontSize = 12.sp, lineHeight = 21.sp)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(sense.text, color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+                                        sense.englishGlosses.forEach { Text(it, color = Muted, fontSize = 13.sp, lineHeight = 20.sp) }
+                                        sense.examples.forEach { example ->
+                                            if (example.text.isNotBlank()) Text(example.text, color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
+                                            if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            if (entry == null) uiState.searchItems.filter { it.id != word?.id }.forEach { other ->
+                                WordRow(other, other.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(other) })
+                            }
+                            uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                        }
+                        if (scroll.canScrollForward) Text("Cuộn để xem thêm", color = Muted, fontSize = 12.sp)
                     }
-                } else if (uiState.error != null) ErrorText(uiState.error) { viewModel.setQuery(uiState.query) }
-                else if (uiState.searching || uiState.searchItems.isNotEmpty()) CenterLoading()
-                else if (uiState.query.isBlank()) EmptyState("Tra nhanh", "Nhập từ để xem nghĩa và phát âm.")
-                else EmptyState("Không tìm thấy từ", "Thử nhập cách viết khác.")
-                uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
+                    uiState.error != null -> ErrorText(uiState.error) { viewModel.setQuery(uiState.query) }
+                    uiState.searching || uiState.searchItems.isNotEmpty() -> CenterLoading()
+                    uiState.query.isBlank() -> EmptyState("Tra nhanh", "Nhập từ để xem nghĩa và phát âm.")
+                    else -> EmptyState("Không tìm thấy từ", "Thử nhập cách viết khác.")
+                }
+                uiState.notice?.let { Text(it, color = Green, fontSize = 12.sp) }
             }
+        }
+    }
+}
+
+@Composable private fun QuickPronunciation(word: Word, viewModel: LearningViewModel) {
+    var slow by androidx.compose.runtime.saveable.rememberSaveable(word.id) { mutableStateOf(false) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(true to "UK", false to "US").forEach { (accent, label) ->
+            Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(Tint)
+                .clickable(role = Role.Button, onClickLabel = "Nghe giọng $label") { viewModel.selectAccent(accent); viewModel.speak(word, accent, slow) }
+                .testTag(if (accent) "quick_audio_uk" else "quick_audio_us").padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                FallenIcon(AppIcon.Audio, Modifier.size(16.dp), tint = Primary)
+                Text(label, color = Primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, if (slow) Primary else Rule, RoundedCornerShape(22.dp))
+            .background(if (slow) Primary else Color.Transparent).selectable(slow, role = Role.Checkbox) { slow = !slow }
+            .testTag("quick_slow").padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FallenIcon(AppIcon.Speed, Modifier.size(16.dp), if (slow) "Tắt nghe chậm" else "Bật nghe chậm", tint = if (slow) OnPrimary else Muted)
+            Text("0.75×", color = if (slow) OnPrimary else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

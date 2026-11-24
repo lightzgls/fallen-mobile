@@ -32,6 +32,7 @@ data class LearningUiState(
     val historyLoaded: Boolean = false,
     val word: Word? = null,
     val localEntry: LocalDictionaryEntry? = null,
+    val quickMatchedForm: Boolean = false,
     val wordUnavailable: Boolean = false,
     val connections: List<Connection> = emptyList(),
     val connectionsLoading: Boolean = false,
@@ -195,7 +196,7 @@ class LearningViewModel(
         searchJob?.cancel()
         if (quick) speech.stop()
         val generation = ++searchGeneration
-        mutable.update { it.copy(query = query, searchItems = emptyList(), localSearchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, wordUnavailable = false, error = null, audioError = null) }
+        mutable.update { it.copy(query = query, searchItems = emptyList(), localSearchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, quickMatchedForm = false, wordUnavailable = false, error = null, audioError = null) }
         if (query.isBlank()) return
         searchJob = viewModelScope.launch {
             delay(300)
@@ -207,10 +208,11 @@ class LearningViewModel(
                     mutable.update { it.copy(localSearchItems = local, searching = false) }
                     if (quick) {
                         val summary = local.first()
-                        val full = readLocal { localDictionary?.entry(summary.direction, summary.headword) } ?: summary
+                        val exact = readLocal { localDictionary?.entry(summary.direction, key) }
+                        val full = exact ?: readLocal { localDictionary?.entry(summary.direction, summary.headword) } ?: summary
                         val snapshot = readLocal { localLearningStore?.importEntry(full) }
                         if (generation != searchGeneration) return@launch
-                        mutable.update { DictionaryFallbackPolicy.quickLocal(it, full).copy(word = snapshot) }
+                        mutable.update { DictionaryFallbackPolicy.quickLocal(it, full).copy(word = snapshot, quickMatchedForm = exact != null && !full.headword.equals(key, ignoreCase = true)) }
                         if (snapshot != null) { historyStore.record(owner, snapshot); refreshHistory() }
                     }
                     return@launch

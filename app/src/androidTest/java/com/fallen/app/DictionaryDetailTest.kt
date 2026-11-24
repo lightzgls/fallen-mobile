@@ -84,19 +84,18 @@ class DictionaryDetailTest {
         compose.onNodeWithTag("local_${entry.key}").performClick()
         compose.onNodeWithText("[kəmˈpliːt]").assertIsDisplayed()
         compose.onNodeWithText("Nghĩa của từ").assertIsDisplayed()
-        compose.onNodeWithText("10 nghĩa").assertIsDisplayed()
         compose.onNodeWithTag("dictionary_sense_0").assertIsDisplayed()
         compose.onNodeWithTag("save_local_word").assertContentDescriptionEquals("Lưu từ")
         compose.onAllNodesWithText("complete").assertCountEquals(1)
         compose.onNodeWithText("Đang xem dữ liệu mẫu").assertDoesNotExist()
-        compose.onNodeWithTag("play_pronunciation").assertIsDisplayed()
+        compose.onNodeWithTag("play_pronunciation_uk").assertIsDisplayed()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.getExternalFilesDir(null), "dictionary-detail-complete.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
-        compose.onNodeWithTag("play_pronunciation").performClick()
-        compose.onNodeWithText("US").performClick()
+        compose.onNodeWithTag("play_pronunciation_uk").performClick()
         compose.onNodeWithTag("play_pronunciation_slow").performClick()
+        compose.onNodeWithTag("play_pronunciation_us").performClick()
         compose.runOnIdle {
             assertEquals(listOf(Triple("complete", true, false), Triple("complete", false, true)), requests)
         }
@@ -106,8 +105,7 @@ class DictionaryDetailTest {
         compose.onNodeWithTag("relation_ANTONYM").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("unfinished").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("finished").assertDoesNotExist()
-        compose.onNodeWithTag("relation_COLLOCATION").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithText("Chưa có dữ liệu cho mục này.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("relation_COLLOCATION").assertDoesNotExist()
         compose.onNodeWithTag("relation_WORD_FAMILY").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("incompleteness").performScrollTo().assertIsDisplayed()
     }

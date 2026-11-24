@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle }
+internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed }
 
 @Composable
 internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
@@ -56,6 +56,7 @@ internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, descriptio
             AppIcon.Listen -> { drawArc(tint,180f,180f,false,point(4f,4f),Size(16f*u,18f*u),style=stroke); box(3f,12f,4f,8f); box(17f,12f,4f,8f) }
             AppIcon.Match -> { path(4f,7f,18f,7f,15f,4f); path(20f,17f,6f,17f,9f,20f) }
             AppIcon.Play -> path(8f,5f,19f,12f,8f,19f,8f,5f)
+            AppIcon.Speed -> { drawArc(tint, 180f, 180f, false, point(3f,5f), Size(18f*u,18f*u), style=stroke); line(5f,17f,19f,17f); line(12f,15f,16f,10f); drawCircle(tint,1.3f*u,point(12f,15f)) }
             AppIcon.History -> { drawArc(tint, -75f, 280f, false, point(3f,3f), Size(18f*u,18f*u), style=stroke); path(3f,4f,3f,9f,8f,9f); path(12f,7f,12f,12f,16f,14f) }
             AppIcon.Shuffle -> { path(4f,6f,7f,6f,17f,18f,20f,18f); path(17f,15f,20f,18f,17f,21f); path(4f,18f,7f,18f,10f,14f); path(14f,9f,17f,6f,20f,6f); path(17f,3f,20f,6f,17f,9f) }
             AppIcon.Chat -> { box(3f, 4f, 18f, 14f, 3f); path(7f,18f,7f,21f,11f,18f); line(7f,9f,17f,9f); line(7f,13f,14f,13f) }

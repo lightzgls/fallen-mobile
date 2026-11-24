@@ -180,4 +180,22 @@ class LocalLearningJourneyTest {
         compose.onNodeWithTag("save_word").assertIsDisplayed()
         assertEquals(1, cloudSearches.get())
     }
+
+    @Test fun quickLookupLabelsOnlyVerifiedInflections() {
+        val reader = object : LocalDictionaryReader {
+            override suspend fun search(query: String, limit: Int) = listOf(entry)
+            override suspend fun entry(direction: DictionaryDirection, headword: String) =
+                entry.takeIf { headword == "sprints" || headword == "sprint" }
+        }
+        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, "quick-form-${UUID.randomUUID()}")
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, "quick-form", initialQuery = "sprints", quick = true, localDictionary = reader, localLearningStore = local) } }
+        awaitTag("save_local_word")
+        compose.onNodeWithText("Dạng gốc của “sprints”").assertIsDisplayed()
+        compose.onNodeWithTag("quick_slow").performClick().assertIsSelected()
+        compose.onNodeWithTag("quick_audio_us").performClick()
+        compose.onNodeWithTag("search_input").performTextClearance()
+        compose.onNodeWithTag("search_input").performTextInput("spr")
+        awaitTag("save_local_word")
+        compose.onNodeWithText("Dạng gốc của “spr”").assertDoesNotExist()
+    }
 }

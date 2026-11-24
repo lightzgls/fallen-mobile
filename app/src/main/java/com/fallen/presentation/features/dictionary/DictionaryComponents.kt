@@ -31,7 +31,7 @@ internal val DictionaryFont = FallenFont
 
 @Composable internal fun DictionaryEntryHeading(spelling: String, saved: Boolean, tag: String, onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Text(spelling, Modifier.weight(1f), color = Ink, fontFamily = FontFamily.Serif, fontSize = 48.sp, lineHeight = 56.sp)
+        Text(spelling, Modifier.weight(1f), color = Ink, fontFamily = FontFamily.Serif, fontSize = 38.sp, lineHeight = 46.sp)
         IconButton(onClick = onSave, modifier = Modifier.size(48.dp).background(Tint, RoundedCornerShape(16.dp))
             .testTag(tag).semantics { contentDescription = if (saved) "Đã lưu" else "Lưu từ" }) {
             FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark, tint = Primary)
@@ -41,11 +41,9 @@ internal val DictionaryFont = FallenFont
 
 @Composable internal fun DictionaryMeanings(senses: List<DictionarySense>, title: String = "Nghĩa của từ", tagPrefix: String = "dictionary_sense") {
     if (senses.isEmpty()) return
-    FallenCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text("${senses.size} nghĩa", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text(title, color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+      FallenCard {
         senses.forEachIndexed { index, sense ->
             key(index, sense) {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("${tagPrefix}_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -53,7 +51,7 @@ internal val DictionaryFont = FallenFont
                         Text(sense.label.uppercase(), color = Primary, fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${index + 1}.", Modifier.width(20.dp), color = Muted, fontSize = 14.sp, lineHeight = 24.sp)
+                        if (senses.size > 1) Text("${index + 1}.", Modifier.width(20.dp), color = Muted, fontSize = 14.sp, lineHeight = 24.sp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(sense.text, color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
                             sense.englishGlosses.forEach { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 22.sp) }
@@ -68,10 +66,11 @@ internal val DictionaryFont = FallenFont
                 }
             }
         }
+      }
     }
 }
 
-@Composable internal fun DictionaryRelatedTabs(selected: ConnectionType, onSelect: (ConnectionType) -> Unit) {
+@Composable internal fun DictionaryRelatedTabs(selected: ConnectionType, available: Set<ConnectionType> = ConnectionType.entries.toSet(), onSelect: (ConnectionType) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Từ liên quan", color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().selectableGroup()) {
@@ -80,7 +79,7 @@ internal val DictionaryFont = FallenFont
                 ConnectionType.ANTONYM to "Trái nghĩa",
                 ConnectionType.COLLOCATION to "Cụm từ",
                 ConnectionType.WORD_FAMILY to "Họ từ",
-            ).forEach { (type, label) ->
+            ).filter { it.first in available }.forEach { (type, label) ->
                 val active = type == selected
                 Column(Modifier.weight(1f).heightIn(min = 48.dp)
                     .selectable(selected = active, role = Role.Tab, onClick = { onSelect(type) })
@@ -95,18 +94,23 @@ internal val DictionaryFont = FallenFont
 }
 
 @Composable internal fun LocalDictionaryRelated(related: Map<ConnectionType, List<DictionaryRelatedGroup>>, entryKey: String) {
-    var selected by androidx.compose.runtime.saveable.rememberSaveable(entryKey) { mutableStateOf(ConnectionType.SYNONYM) }
-    val groups = related[selected].orEmpty()
+    val available = remember(related) { related.filterValues { groups -> groups.any { it.text.isNotBlank() } }.keys }
+    if (available.isEmpty()) return
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(entryKey) { mutableStateOf(available.first()) }
+    val active = selected.takeIf { it in available } ?: available.first()
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(entryKey, active) { mutableStateOf(false) }
+    val groups = related[active].orEmpty().filter { it.text.isNotBlank() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DictionaryRelatedTabs(selected) { selected = it }
-        if (groups.isEmpty()) {
-            Text("Chưa có dữ liệu cho mục này.", color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
-        }
+        DictionaryRelatedTabs(active, available) { selected = it }
         groups.forEach { group ->
-            if (group.label.isNotBlank()) {
-                Text(group.label, color = Ink, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+            if (group.label.isNotBlank()) Text(group.label, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            // Only split plain comma-separated lists; preserve structured text as supplied.
+            val entries = remember(group.text) { if ('\n' !in group.text && '(' !in group.text && ')' !in group.text && ',' in group.text) group.text.split(',').map { it.trim() }.filter { it.isNotEmpty() } else listOf(group.text) }
+            val visible = if (expanded) entries else entries.take(3)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                visible.forEach { item -> Text(item, Modifier.background(Tint, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp), color = Primary, fontSize = 13.sp, lineHeight = 20.sp, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
-            Text(group.text, Modifier.fillMaxWidth(), color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
+            if (entries.size > 3 || entries.any { it.length > 100 || '\n' in it }) androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Thu gọn" else "Xem thêm", color = Primary) }
         }
     }
 }

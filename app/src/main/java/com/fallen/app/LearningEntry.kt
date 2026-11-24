@@ -179,7 +179,7 @@ internal fun LearningEntry(
         return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
-    val today = remember(uid, store) { uid?.let { TodayStore(graph.callable(), store) } }
+    val today = remember(uid) { uid?.let { TodayStore(graph.callable()) } }
     val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
@@ -198,7 +198,7 @@ internal fun LearningEntry(
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
                 todayContent = today?.let { dashboard ->
-                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, model::openDeck, onMatch, onListen) { statisticsDay = it.toString() } }
+                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(LearningPage.DECKS) }, onMatch, onListen) { statisticsDay = it.toString() } }
                 },
                 onLaunch = launch?.let { target ->
                     { model ->

@@ -11,8 +11,8 @@ internal data class HeatmapDay(val date: LocalDate, val totalCount: Int)
 internal data class DayActivity(val total: Int, val flashcards: Int, val reviews: Int, val matches: Int, val listens: Int)
 
 internal class StatsStore(private val callable: LearningCallable) {
-    suspend fun chart(to: LocalDate): List<ChartDay> =
-        rows("getChart", to.minusDays(6), to).map { ChartDay(it.date("dayKey"), it.number("learnedCount")) }
+    suspend fun chart(to: LocalDate, from: LocalDate = to.minusDays(6)): List<ChartDay> =
+        rows("getChart", from, to).map { ChartDay(it.date("dayKey"), it.number("learnedCount")) }
 
     suspend fun heatmap(to: LocalDate): List<HeatmapDay> =
         rows("getHeatmap", to.minusDays(364), to).map { HeatmapDay(it.date("dayKey"), it.number("totalCount")) }

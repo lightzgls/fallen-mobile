@@ -55,6 +55,7 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import com.fallen.presentation.features.home.PracticeActions
 import com.fallen.presentation.features.reports.ReportHistory
 import com.fallen.presentation.features.reports.ReportSheet
 import com.fallen.presentation.features.reports.ReportStore
@@ -275,9 +276,22 @@ internal fun LearningApp(
     dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Header("Hôm nay", trailing = {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'tháng' M", java.util.Locale.forLanguageTag("vi"))),
+                color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Hôm nay", color = Ink, style = MaterialTheme.typography.headlineSmall)
+        }
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập", color = Primary) } }
-        onProfile?.let { TextButton(onClick = it) { Text("Hồ sơ", color = Primary) } }
+        onProfile?.let {
+            androidx.compose.material3.IconButton(onClick = it,
+                modifier = Modifier.background(Tint, androidx.compose.foundation.shape.CircleShape).size(44.dp)) {
+                FallenIcon(AppIcon.User, description = "Hồ sơ", tint = Primary)
+            }
+        }
         if (onSettings != null || onReports != null) {
             Box {
                 androidx.compose.material3.IconButton(onClick = { menu = true }) { FallenIcon(AppIcon.More, description = "Tùy chọn", tint = Primary) }
@@ -287,9 +301,7 @@ internal fun LearningApp(
                 }
             }
         }
-    })
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    }
         if (dashboard != null && onGames != null && onListen != null) {
             dashboard(viewModel, onGames, onListen)
         } else {
@@ -304,7 +316,7 @@ internal fun LearningApp(
                 FeatureTile("Tra cứu từ", AppIcon.Search, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SEARCH) }
                 FeatureTile("Từ đã lưu", AppIcon.Library, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SAVED) }
             }
-            onGames?.let { SectionHeading("Luyện tập"); FeatureTile("Trò chơi ôn từ", AppIcon.Match, onClick = it) }
+            if (onGames != null && onListen != null) PracticeActions(onGames, onListen)
         }
     }
 }

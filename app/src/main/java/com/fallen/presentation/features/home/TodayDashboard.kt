@@ -10,13 +10,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -178,27 +180,48 @@ private fun TodayHero(
     supporting: String? = null,
 ) {
     val colors = LocalFallenBrandColors.current.focus
+    val shape = MaterialTheme.shapes.extraLarge
+    val primary = MaterialTheme.colorScheme.primary
+    val gradient = Brush.linearGradient(listOf(colors.start, colors.end))
+    val highlight = if (count == null) Modifier else Modifier.drawWithCache {
+        val center = Offset(size.width - 24.dp.toPx(), 12.dp.toPx())
+        val radius = 168.dp.toPx()
+        val glow = Brush.radialGradient(listOf(primary.copy(alpha = 0.24f), Color.Transparent), center, radius)
+        val ring = primary.copy(alpha = 0.12f)
+        val stroke = Stroke(1.dp.toPx())
+        onDrawBehind {
+            drawRect(glow)
+            drawCircle(ring, radius * 0.38f, center, style = stroke)
+            drawCircle(ring, radius * 0.52f, center, style = stroke)
+        }
+    }
     Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-            .background(Brush.linearGradient(listOf(colors.start, colors.end))).padding(22.dp),
+        Modifier.fillMaxWidth().clip(shape).background(gradient).then(highlight).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, color = colors.content, style = MaterialTheme.typography.labelLarge)
-                if (count != null) {
-                    Text(count.toString(), color = colors.accent, style = MaterialTheme.typography.displayLarge,
-                        fontWeight = FontWeight.SemiBold)
-                }
+        if (count != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, Modifier.semantics { heading() }, color = colors.content,
-                    style = if (count == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium)
+                Text(count.toString(), color = colors.content, style = MaterialTheme.typography.displayLarge,
+                    fontWeight = FontWeight.SemiBold)
             }
-            if (LocalDensity.current.fontScale < 1.4f) CardMotif(Modifier.size(96.dp))
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(label, color = colors.content, style = MaterialTheme.typography.labelLarge)
+                    Text(title, Modifier.semantics { heading() }, color = colors.content,
+                        style = MaterialTheme.typography.headlineSmall)
+                }
+                if (LocalDensity.current.fontScale < 1.4f) CardMotif(Modifier.size(96.dp))
+            }
         }
         if (supporting != null) Text(supporting, color = colors.content, style = MaterialTheme.typography.bodyMedium)
         ActionButton(
             action,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
+            modifier = if (count == null) {
+                Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+            } else Modifier,
             trailingIcon = AppIcon.Next,
             onClick = onClick,
         )

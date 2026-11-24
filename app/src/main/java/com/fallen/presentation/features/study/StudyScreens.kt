@@ -211,12 +211,7 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
         ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
     val swipeDirection = ratingForSwipe(visualOffset, swipeThreshold, motion.isEligible)
         ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
-    val colors = MaterialTheme.colorScheme
-    val frame = when (swipeDirection) {
-        RatingChoice.REMEMBERED -> Green
-        RatingChoice.NOT_REMEMBERED -> colors.tertiary
-        null -> colors.outlineVariant
-    }
+    val frame = if (swipeDirection == null) Rule else ratingColors(swipeDirection == RatingChoice.REMEMBERED).content
     val canFlip = !motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
     fun finishDrag(cancelled: Boolean) {
         if (!isDragging) return
@@ -286,13 +281,13 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
 @Composable
 private fun SwipeFeedback(choice: RatingChoice, ready: Boolean, modifier: Modifier) {
     val remembered = choice == RatingChoice.REMEMBERED
-    val colors = MaterialTheme.colorScheme
+    val colors = ratingColors(remembered)
     val label = if (remembered) "Đã nhớ" else "Chưa nhớ"
     Surface(
         modifier.testTag("study_swipe_feedback"),
         shape = MaterialTheme.shapes.medium,
-        color = if (remembered) SuccessSurface else colors.tertiaryContainer,
-        contentColor = if (remembered) Green else colors.onTertiaryContainer,
+        color = colors.container,
+        contentColor = colors.content,
         shadowElevation = 2.dp,
     ) {
         Text(

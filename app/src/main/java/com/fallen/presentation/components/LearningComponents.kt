@@ -230,14 +230,20 @@ internal fun primaryActionColors(): ButtonColors {
         Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
-@Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal data class RatingColors(val container: Color, val content: Color)
+
+@Composable
+internal fun ratingColors(remembered: Boolean): RatingColors {
     val colors = MaterialTheme.colorScheme
-    val brand = LocalFallenBrandColors.current
-    val content = if (remembered) brand.success else colors.onTertiaryContainer
+    return if (remembered) RatingColors(colors.primaryContainer, colors.primary)
+    else RatingColors(colors.surfaceContainer, colors.onSurfaceVariant)
+}
+
+@Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = ratingColors(remembered)
     Button(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, if (enabled) content else Rule),
-        colors = ButtonDefaults.buttonColors(containerColor = if (remembered) brand.successSurface else colors.tertiaryContainer,
-            contentColor = content,
+        border = BorderStroke(1.dp, if (enabled) colors.content else Rule),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.container, contentColor = colors.content,
             disabledContainerColor = Rule, disabledContentColor = Muted), contentPadding = PaddingValues(10.dp)) {
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f) {
             FallenIcon(if (remembered) AppIcon.Check else AppIcon.Back, Modifier.size(18.dp))

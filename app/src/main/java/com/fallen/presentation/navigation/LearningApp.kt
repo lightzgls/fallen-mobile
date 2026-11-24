@@ -187,15 +187,13 @@ internal fun LearningApp(
                         dashboard = todayContent,
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
+                        onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
                     )
                 }
                 LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
                     DecksScreen(uiState, viewModel)
                 }
-                LearningPage.DECK -> DeckScreen(
-                    uiState, viewModel,
-                    onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
-                )
+                LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
                 LearningPage.DETAIL -> DetailScreen(
                     uiState, viewModel, onReport = { showReport = true }.takeIf { target != null && reports != null },
@@ -270,6 +268,7 @@ internal fun LearningApp(
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
     onListen: (() -> Unit)?,
+    onChat: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
@@ -317,6 +316,25 @@ internal fun LearningApp(
                 FeatureTile("Từ đã lưu", AppIcon.Library, Modifier.weight(1f)) { viewModel.navigate(LearningPage.SAVED) }
             }
             if (onGames != null && onListen != null) PracticeActions(onGames, onListen)
+        }
+        onChat?.let { ChatPracticeAction(it) }
+    }
+}
+
+@Composable private fun ChatPracticeAction(onClick: () -> Unit) {
+    androidx.compose.material3.Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("home_chat"),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(19.dp), color = White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Rule)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(44.dp).background(Tint, androidx.compose.foundation.shape.RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                FallenIcon(AppIcon.Chat, Modifier.size(24.dp), tint = Primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Luyện hội thoại AI", color = Ink, style = MaterialTheme.typography.titleSmall)
+                Text("Chọn bộ từ và tình huống để luyện dùng từ.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)
         }
     }
 }

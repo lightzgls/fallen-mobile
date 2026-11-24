@@ -9,6 +9,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,11 +83,12 @@ import com.fallen.presentation.components.*
     }
 }
 
-@Composable private fun DeckProgressBar(progress: DeckProgress?, fallbackTotal: Int) {
+@Composable private fun DeckProgressBar(progress: DeckProgress?, fallbackTotal: Int, started: Boolean = false) {
     val total = progress?.total ?: fallbackTotal
     val label = when {
         progress == null -> "Tiến độ chưa có sẵn"
         total == 0 -> "Chưa có từ"
+        progress.studied == 0 && started -> "Lượt học · 0/$total từ"
         progress.studied == 0 -> "Chưa bắt đầu"
         progress.studied >= total -> "Đã hoàn thành lượt học"
         else -> "Lượt học · ${progress.studied}/$total từ"
@@ -98,30 +104,66 @@ import com.fallen.presentation.components.*
     )
 }
 
-@Composable internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel, onChat: (() -> Unit)? = null) {
+@Composable internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     val deck = uiState.deck ?: return
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable(deck.id, deck.revisionId) { mutableStateOf(false) }
+    var confirmRestart by remember(deck.id, deck.revisionId) { mutableStateOf(false) }
+    val words = uiState.source?.words.orEmpty()
+    val canContinue = uiState.source?.nextWordId != null
+    val canStart = !uiState.busy && words.isNotEmpty()
     Header("Bộ từ", viewModel::back)
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        FallenCard(color = Tint) {
-            DeckCover(deck, Modifier.fillMaxWidth().height(160.dp))
-            Text(deck.topic.ifBlank { "TỪ VỰNG" }.uppercase(), color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(deck.name, color = Ink, fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 38.sp)
-            if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
-            DeckProgressBar(uiState.deckProgress[deck.id], deck.count)
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            FallenCard(color = Tint) {
+                DeckCover(deck, Modifier.fillMaxWidth().height(160.dp))
+                Text(deck.topic.ifBlank { "TỪ VỰNG" }.uppercase(), color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(deck.name, color = Ink, fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 38.sp)
+                if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+                val progress = uiState.source?.nextWordId?.let { next ->
+                    words.indexOfFirst { it.id == next }.takeIf { it >= 0 }?.let { DeckProgress(it, words.size) }
+                } ?: uiState.deckProgress[deck.id]
+                DeckProgressBar(progress, deck.count, started = canContinue)
+            }
         }
-        val canContinue = uiState.source?.nextWordId != null
-        val canStart = !uiState.busy && !uiState.source?.words.isNullOrEmpty()
-        ActionButton(if (canContinue) "Học tiếp" else "Học từ đầu", modifier = Modifier.testTag("start_study"), enabled = canStart,
-            onClick = { viewModel.startDeck(if (canContinue) "CONTINUE" else "START_OVER") })
-        if (canContinue) TextButton(onClick = { viewModel.startDeck("START_OVER") }, enabled = canStart) { Text("Học lại từ đầu", color = Primary) }
-        onChat?.let { TextButton(onClick = it) { Text("Luyện hội thoại", color = Primary) } }
-        SectionHeading("Nội dung bộ từ")
-        FallenCard {
-        uiState.source?.words?.forEachIndexed { i, word -> WordRow(word,
-            "${(i + 1).toString().padStart(2, '0')} · ${wordPreview(word.spelling, word.meanings.firstOrNull()?.text.orEmpty())}",
-            onClick = { viewModel.openWord(word, LearningPage.DECK) }, secondaryAction = { viewModel.startDeck("FROM_WORD", word.id) }) }
+        item {
+            ActionButton(if (canContinue) "Học tiếp" else "Học từ đầu", modifier = Modifier.testTag("start_study"), enabled = canStart,
+                onClick = { viewModel.startDeck(if (canContinue) "CONTINUE" else "START_OVER") })
         }
-        if (uiState.busy) CenterLoading()
-        uiState.error?.let { ErrorText(it) { viewModel.openDeck(deck) } }
+        if (canContinue) item {
+            OutlineButton("Học lại từ đầu", modifier = Modifier.testTag("restart_study"), enabled = canStart, onClick = { confirmRestart = true })
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Nội dung bộ từ", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("${uiState.source?.words?.size ?: deck.count} từ", color = Muted, fontSize = 12.sp)
+            }
+        }
+        items(if (showAll) words else words.take(3), key = { it.id }) { word -> DeckWordRow(word, uiState.britishAccent, viewModel) }
+        if (words.size > 3) item {
+            OutlineButton(if (showAll) "Thu gọn" else "Xem tất cả ${words.size} từ", modifier = Modifier.testTag("deck_words_toggle"), onClick = { showAll = !showAll })
+        }
+        if (uiState.busy) item { CenterLoading() }
+        uiState.error?.let { item { ErrorText(it) { viewModel.openDeck(deck) } } }
+        uiState.audioError?.let { item { Text(it, color = Muted, fontSize = 12.sp) } }
     }
+    if (confirmRestart) AlertDialog(
+        onDismissRequest = { confirmRestart = false },
+        title = { Text("Học lại từ đầu?") },
+        text = { Text("Lượt học này sẽ bắt đầu lại từ từ đầu tiên. Vị trí học tiếp hiện tại sẽ được thay thế.") },
+        confirmButton = { TextButton(onClick = { confirmRestart = false; viewModel.startDeck("START_OVER") }) { Text("Học lại") } },
+        dismissButton = { TextButton(onClick = { confirmRestart = false }) { Text("Để sau") } },
+    )
+}
+
+@Composable private fun DeckWordRow(word: Word, british: Boolean, viewModel: LearningViewModel) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).testTag("word_${word.id}").clickable(role = Role.Button) { viewModel.openWord(word, LearningPage.DECK) }.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(word.spelling, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            if (word.phonetic.any(Char::isLetter)) Text(word.phonetic, color = Muted, fontSize = 12.sp)
+            word.meanings.firstOrNull()?.text?.takeIf { it.isNotBlank() }?.let { Text(it, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        IconButton(onClick = { viewModel.speak(word, british) }) { FallenIcon(AppIcon.Audio, Modifier.size(21.dp), "Nghe ${word.spelling}", tint = Primary) }
+        IconButton(onClick = { viewModel.startDeck("FROM_WORD", word.id) }, modifier = Modifier.testTag("study_from_word_${word.id}")) { FallenIcon(AppIcon.Play, Modifier.size(20.dp), "Học từ ${word.spelling}", tint = Muted) }
+    }
+    HorizontalDivider(color = Rule)
 }

@@ -16,8 +16,8 @@
         android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="12sp"
         android:maxLines="1" android:ellipsize="end" />
     <LinearLayout android:id="@+id/widget_footer" android:layout_width="match_parent"
-        android:layout_height="0dp" android:visibility="gone">
-        <TextView android:id="@+id/widget_rule" android:layout_width="0dp" android:layout_height="1dp" />
+        android:layout_height="wrap_content" android:visibility="gone">
+        <TextView android:id="@+id/widget_rule" android:layout_width="1dp" android:layout_height="1dp" />
         <TextView android:id="@+id/widget_status" android:layout_width="wrap_content" android:layout_height="wrap_content" />
     </LinearLayout>
 </LinearLayout>

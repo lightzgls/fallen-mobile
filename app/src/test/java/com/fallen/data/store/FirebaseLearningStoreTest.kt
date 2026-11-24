@@ -15,6 +15,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirebaseLearningStoreTest {
+    @Test fun vocabularySyncResolvesImageBeforeCachingOfflineWord() = runBlocking {
+        val calls = mutableListOf<String>()
+        val store = FirebaseLearningStore(LearningCallable { name, _ ->
+            calls += name
+            when (name) {
+                "syncVocabulary" -> mapOf("items" to listOf(mapOf(
+                    "wordId" to "journey", "membershipVersion" to 1, "active" to true,
+                    "word" to mapOf("wordId" to "journey", "version" to 2, "spelling" to "journey", "releaseId" to "release-1",
+                        "meanings" to listOf(mapOf("id" to "m1", "partOfSpeech" to "noun", "text" to "hành trình", "imageAssetId" to "photo-1"))),
+                )))
+                "getPublicImageAsset" -> mapOf("url" to "http://127.0.0.1:9199/v0/b/demo/o/journey.png?alt=media")
+                else -> error(name)
+            }
+        }, "10.0.2.2")
+        val result = store.syncSaved("demo-learner", null)
+        assertEquals("http://10.0.2.2:9199/v0/b/demo/o/journey.png?alt=media", result.items.single().word!!.meanings.single().image)
+        assertEquals(listOf("syncVocabulary", "getPublicImageAsset"), calls)
+    }
+
     @Test fun deckProgressUsesPinnedBookmarkWithoutHydratingWords() = runBlocking {
         val deck = com.fallen.domain.model.Deck("travel", "revision-2", "Travel")
         for ((bookmark, expected) in listOf(

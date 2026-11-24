@@ -81,7 +81,15 @@ class LearningGraph(private val context: Context) {
             functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
         }
         firebaseAuth = auth
-        val callable = FirebaseLearningCallable(functions)
+        val transport: LearningCallable = FirebaseLearningCallable(functions)
+        val callable = if (BuildConfig.DEBUG && BuildConfig.USE_FIREBASE_EMULATORS) {
+            // Optional debug-source adapter; release builds never load scenario code or fixtures.
+            runCatching {
+                Class.forName("com.fallen.debug.SampleScenarioCallable")
+                    .getConstructor(Context::class.java, LearningCallable::class.java)
+                    .newInstance(context.applicationContext, transport) as LearningCallable
+            }.getOrDefault(transport)
+        } else transport
         firebaseCallable = callable
         val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
         return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }

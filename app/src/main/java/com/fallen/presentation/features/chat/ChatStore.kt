@@ -5,8 +5,10 @@ import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.asMap
 import com.fallen.data.store.FirebaseLearningStore
 import org.json.JSONObject
+import java.net.URI
+import com.fallen.BuildConfig
 
-internal data class ChatTopic(val id: String, val name: String, val context: String)
+internal data class ChatTopic(val id: String, val name: String, val context: String, val image: String? = null)
 internal data class ChatWords(val spellings: Map<String, String>, val rememberedCount: Int, val needsSupplement: Boolean)
 internal data class ChatSession(val id: String, val version: Int, val openingLine: String, val words: List<String>)
 internal data class ChatPair(val turnId: String, val learner: String, val assistant: String)
@@ -33,7 +35,18 @@ internal class ChatStore(private val learning: FirebaseLearningStore) {
     suspend fun topics(): List<ChatTopic> =
         callable.call("getTopics", emptyMap()).rows("items").map {
             val item = it.asMap()
-            ChatTopic(item.string("id"), item.string("name"), item.string("context"))
+            val image = (item["imageUrl"] as? String)?.let { value ->
+                runCatching {
+                    val uri = URI(value)
+                    when {
+                        uri.scheme == "https" -> value
+                        BuildConfig.USE_FIREBASE_EMULATORS && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == 9199 ->
+                            "http://${BuildConfig.EMULATOR_HOST}:9199${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
+                        else -> null
+                    }
+                }.getOrNull()
+            }
+            ChatTopic(item.string("id"), item.string("name"), item.string("context"), image)
         }
 
     suspend fun words(deckId: String): ChatWords {

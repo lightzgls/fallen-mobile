@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.chat
 
+import androidx.compose.ui.draw.clip
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
@@ -158,12 +160,17 @@ private fun ChooseConversation(model: ChatViewModel) {
                 modifier = Modifier.fillMaxWidth().testTag("chat_topic_${topic.id}"),
                 shape = RoundedCornerShape(17.dp), color = if (selected) Tint else White,
                 border = BorderStroke(1.dp, if (selected) Primary else Rule)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    topic.image?.let { image ->
+                        Asset(image, Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)), description = "Chủ đề ${topic.name}", scale = androidx.compose.ui.layout.ContentScale.Crop)
+                    }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(topic.name, Modifier.weight(1f), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         if (selected) FallenIcon(AppIcon.Check, Modifier.size(20.dp), description = "Đã chọn", tint = Primary)
                     }
                     if (topic.context.isNotBlank()) Text(topic.context, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+                }
                 }
             }
         }

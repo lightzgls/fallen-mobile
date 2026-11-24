@@ -9,6 +9,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -35,7 +38,12 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
             Text(word.spelling, color = Ink, fontFamily = FontFamily.Serif, fontSize = if (back) 32.sp else 48.sp,
                 lineHeight = if (back) 38.sp else 56.sp, textAlign = if (back) TextAlign.Start else TextAlign.Center)
             if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Muted, fontSize = 16.sp)
-            if (back) word.meanings.forEachIndexed { index, meaning -> MeaningCard(meaning, index + 1, word.spelling, showExample = index == 0) }
+            (word.image ?: word.meanings.firstOrNull()?.image)?.let { image ->
+                Asset(image, Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(16.dp)).testTag("flashcard_image"), description = "Minh họa ${word.spelling}", scale = ContentScale.Crop)
+            }
+            if (back) {
+                word.meanings.forEachIndexed { index, meaning -> MeaningCard(meaning, index + 1, word.spelling, showExample = index == 0) }
+            }
             else word.meanings.firstOrNull()?.example?.takeIf(String::isNotBlank)?.let { example ->
                 FallenCard { Text(example, color = Ink, fontSize = 16.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
             }

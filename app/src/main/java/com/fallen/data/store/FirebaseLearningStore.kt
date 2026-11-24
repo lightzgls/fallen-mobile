@@ -202,7 +202,7 @@ class FirebaseLearningStore internal constructor(
             val version = row.integer("membershipVersion")
             val active = row["active"] as? Boolean ?: throw LearningException("INVALID_RESPONSE")
             if (id.isBlank() || version < 1) throw LearningException("INVALID_RESPONSE")
-            val word = row.obj("word").takeIf { it.isNotEmpty() }?.let(LearningResponseMapper::word)
+            val word = row.obj("word").takeIf { it.isNotEmpty() }?.let { resolveWordAssets(LearningResponseMapper.word(it)) }
             val plan = row.obj("plan").takeIf { it.isNotEmpty() }?.let {
                 RemoteReviewPlan(it.integer("level"), it.string("dueDate"), it.integer("version"), it.string("cycleId"))
             }

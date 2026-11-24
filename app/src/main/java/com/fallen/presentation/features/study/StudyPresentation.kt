@@ -75,7 +75,7 @@ private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningVi
 }
 
 @Composable
-private fun FlashcardPrompt(word: Word, withContext: Boolean, viewportHeight: Dp) {
+private fun ColumnScope.FlashcardPrompt(word: Word, withContext: Boolean, viewportHeight: Dp) {
     val image = word.image?.takeIf { withContext && it.isNotBlank() }
     val sentence = if (withContext) {
         word.meanings.firstOrNull()?.let { it.examples.firstOrNull()?.text ?: it.example }.orEmpty()
@@ -142,10 +142,15 @@ private fun FlashcardAnswer(word: Word, showImage: Boolean) {
 }
 
 @Composable
-private fun FlashcardImage(image: String, height: Dp, fallback: @Composable () -> Unit = {}) {
+private fun ColumnScope.FlashcardImage(image: String, height: Dp, fallback: @Composable () -> Unit = {}) {
+    val imageRatio = 3f / 2f
     Asset(
         image,
-        Modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.medium).testTag("study_card_image"),
+        Modifier.align(Alignment.CenterHorizontally)
+            .width(height * imageRatio)
+            .aspectRatio(imageRatio)
+            .clip(MaterialTheme.shapes.medium)
+            .testTag("study_card_image"),
         scale = ContentScale.Crop,
         fallback = fallback,
     )

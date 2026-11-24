@@ -50,6 +50,7 @@ class LearningJourneyTest {
         start()
         compose.onNodeWithTag("search_input").performTextInput("reservation")
         awaitTag("word_reservation")
+        compose.onNodeWithText("Khớp chính xác").assertIsDisplayed()
         compose.onNodeWithTag("word_reservation").performClick()
         awaitTag("save_word")
         screenshot("dictionary-detail")

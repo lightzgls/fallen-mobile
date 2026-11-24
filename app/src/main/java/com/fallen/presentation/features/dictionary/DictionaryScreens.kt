@@ -77,27 +77,10 @@ import com.fallen.presentation.features.learning.*
                 items(uiState.history, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
             }
         } else {
-            val count = uiState.localSearchItems.size + uiState.searchItems.size
-            if (count > 0) {
-                Text("$count mục từ", color = Muted, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-            }
-            if (uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty()) CenterLoading()
-            if (!uiState.searching && uiState.searchItems.isEmpty() && uiState.localSearchItems.isEmpty() && uiState.error == null) EmptyState("Không tìm thấy từ", "Thử một cách viết khác.")
-            LazyColumn(Modifier.weight(1f).background(White, Radius).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(uiState.localSearchItems, key = { it.key }) { entry ->
-                    LocalEntryRow(entry) { viewModel.openLocalEntry(entry, LearningPage.SEARCH) }
-                }
-                items(uiState.searchItems, key = { it.id }) { word -> WordRow(word, word.meanings.firstOrNull()?.text.orEmpty(), onClick = { viewModel.openWord(word, LearningPage.SEARCH) }) }
-                if (uiState.searchCursor != null) item { OutlineButton(if (uiState.searching) "Đang tải..." else "Xem thêm", onClick = viewModel::moreSearch) }
-            }
+            DictionarySearchResults(uiState, viewModel)
         }
         uiState.error?.let { ErrorText(it) { viewModel.setQuery(uiState.query) } }
     }
-}
-
-@Composable private fun LocalEntryRow(entry: LocalDictionaryEntry, onClick: () -> Unit) {
-    WordListItem(entry.headword, entry.shortMeaning, onClick, Modifier.testTag("local_${entry.key}"))
 }
 
 @Composable internal fun ColumnScope.DetailScreen(uiState: LearningUiState, viewModel: LearningViewModel, onReport: (() -> Unit)? = null) {

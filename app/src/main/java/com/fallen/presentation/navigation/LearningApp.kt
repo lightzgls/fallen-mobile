@@ -168,7 +168,7 @@ internal fun LearningApp(
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
     } else if (feature != null && firebaseStore != null && owner != "guest") {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
             when (feature) {
                 ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }

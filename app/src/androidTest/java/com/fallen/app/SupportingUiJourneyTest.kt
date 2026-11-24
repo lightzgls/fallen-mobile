@@ -16,6 +16,7 @@ import com.fallen.data.local.StudyPreferences
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
@@ -58,10 +59,14 @@ class SupportingUiJourneyTest {
     }
 
     @Test fun practiceSetupCanStartMatchingFromPersonalWords() {
-        val store = FirebaseLearningStore(LearningCallable { name, _ ->
+        var dark by mutableStateOf(false)
+        val store = FirebaseLearningStore(LearningCallable { name, payload ->
             when (name) {
                 "getPublishedDecks" -> mapOf("items" to listOf(deck))
-                "getEligibleGameSource" -> mapOf("count" to 5)
+                "getEligibleGameSource" -> {
+                    val source = payload["source"] as Map<*, *>
+                    mapOf("count" to if (source["wordSetId"] == "travel") 3 else 5)
+                }
                 "startGame" -> mapOf("game" to mapOf("id" to "game-1", "version" to 1),
                     "firstRound" to mapOf("id" to "round-1", "order" to 1, "questions" to (1..5).map {
                         mapOf("id" to "word-$it", "wordCopy" to mapOf("spelling" to "word $it",
@@ -70,18 +75,100 @@ class SupportingUiJourneyTest {
                 else -> error("Unexpected request: $name")
             }
         }, null)
-        compose.setContent { FallenTheme(darkTheme = false) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(store, speech) {} }
+        compose.setContent { FallenTheme(darkTheme = dark) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                GameScreen(store, speech) {}
+            }
         } }
-        compose.onNodeWithText("Kho cá nhân").performScrollTo().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ phù hợp").fetchSemanticsNodes().isNotEmpty() }
-        screenshot("new-practice-setup")
-        compose.onNodeWithText("Bắt đầu nối nghĩa").performScrollTo().performClick()
+        compose.onNodeWithText("Nối nghĩa").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("Nghe điền từ").assertIsDisplayed().assertIsNotSelected()
+        compose.onNodeWithText("Kho cá nhân").assertIsDisplayed()
+        compose.onNodeWithText("Bắt đầu nối nghĩa").assertIsDisplayed().assertIsEnabled()
+        screenshot("practice-setup-light")
+        compose.runOnIdle { dark = true }
+        screenshot("practice-setup-dark")
+
+        compose.onNodeWithText("Kho cá nhân").performClick()
+        compose.onNodeWithText("Chọn nguồn từ").assertIsDisplayed()
+        compose.onNodeWithText("Du lịch").performClick()
+        compose.onNodeWithText("Có 3 từ phù hợp, cần ít nhất 5.").assertIsDisplayed()
+        compose.onNodeWithText("Bắt đầu nối nghĩa").assertIsNotEnabled()
+
+        compose.onNodeWithText("Du lịch").performClick()
+        compose.onNodeWithText("Kho cá nhân").performClick()
+        compose.onNodeWithText("5 từ phù hợp").assertIsDisplayed()
+        compose.onNodeWithText("Bắt đầu nối nghĩa").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("word 1").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("word 1").performClick()
-        compose.onNodeWithText("nghĩa 1").performClick()
+        compose.onNodeWithText("word 1").performScrollTo().performClick()
+        compose.onNodeWithText("nghĩa 1").performScrollTo().performClick()
         compose.onNodeWithText("1 / 5 cặp").assertIsDisplayed()
         screenshot("new-practice-round")
+    }
+
+    @Test fun listeningSetupShowsEligibilityAndUsesSelectedVoice() {
+        var dark by mutableStateOf(false)
+        var voiceSent: Any? = null
+        var failFirstCheck = true
+        val ukSpeech = object : SpeechPlayer by speech {
+            override fun configuration(british: Boolean, slow: Boolean) =
+                if (british) SpeechConfiguration("en-GB", "test-engine", "test-voice", 1f) else null
+        }
+        val store = FirebaseLearningStore(LearningCallable { name, payload ->
+            when (name) {
+                "getPublishedDecks" -> mapOf("items" to listOf(deck))
+                "getEligibleGameSource" -> {
+                    if (failFirstCheck) {
+                        failFirstCheck = false
+                        throw LearningException("UNAVAILABLE")
+                    }
+                    val source = payload["source"] as Map<*, *>
+                    val count = when {
+                        payload["mode"] == "MATCH_MEANINGS" -> 5
+                        source["wordSetId"] == "travel" -> 2
+                        else -> 0
+                    }
+                    mapOf("count" to count)
+                }
+                "startGame" -> {
+                    assertEquals("LISTEN_AND_TYPE", payload["mode"])
+                    voiceSent = (payload["ttsConfig"] as Map<*, *>)["locale"]
+                    mapOf(
+                        "game" to mapOf("id" to "game-2", "version" to 1),
+                        "firstRound" to mapOf("id" to "round-2", "order" to 1, "questions" to listOf(
+                            mapOf("id" to "word-1", "wordCopy" to mapOf(
+                                "spelling" to "journey", "meaningId" to "meaning-1", "meaning" to "hành trình",
+                            )),
+                        )),
+                    )
+                }
+                else -> error("Unexpected request: $name")
+            }
+        }, null)
+        compose.setContent { FallenTheme(darkTheme = dark) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                GameScreen(store, ukSpeech) {}
+            }
+        } }
+        compose.onNodeWithText("Thử lại").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Nghe điền từ").performClick().assertIsSelected()
+        compose.onNodeWithText("Nguồn này chưa có từ có âm thanh.").assertIsDisplayed()
+        compose.onNodeWithText("Bắt đầu nghe điền từ").assertIsNotEnabled()
+        compose.onNodeWithText("Kho cá nhân").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Du lịch").performClick()
+        compose.onNodeWithText("Du lịch").assertIsDisplayed()
+        compose.onNodeWithText("2 từ phù hợp").assertIsDisplayed()
+        compose.onNodeWithText("Bắt đầu nghe điền từ").assertIsDisplayed().assertIsEnabled()
+        screenshot("practice-listen-light")
+        compose.runOnIdle { dark = true }
+        screenshot("practice-listen-dark")
+
+        compose.onNodeWithText("Bắt đầu nghe điền từ").performClick()
+        compose.onNodeWithText("Thiết bị chưa có giọng đọc phù hợp.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Anh–Anh").performScrollTo().performClick()
+        compose.onNodeWithText("Bắt đầu nghe điền từ").performClick()
+        compose.onNodeWithText("hành trình").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("en-GB", voiceSent) }
     }
 
     @Test fun chatCanStartAndSendAReplyWithTheNewComposer() {

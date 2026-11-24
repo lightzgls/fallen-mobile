@@ -208,7 +208,8 @@ private fun TodayHero(
 @Composable
 private fun CardMotif(modifier: Modifier) {
     val colors = LocalFallenBrandColors.current.focus
-    val line = colors.start.copy(alpha = 0.44f)
+    val paper = MaterialTheme.colorScheme.surface
+    val line = colors.content.copy(alpha = 0.44f)
     Canvas(modifier) {
         val sheet = Size(size.width * 0.52f, size.height * 0.66f)
         val origin = Offset((size.width - sheet.width) / 2, (size.height - sheet.height) / 2)
@@ -219,7 +220,8 @@ private fun CardMotif(modifier: Modifier) {
             drawRoundRect(colors.content.copy(alpha = 0.4f), offset, sheet, corner, style = Stroke(1.dp.toPx()))
         }
         rotate(-12f) {
-            drawRoundRect(colors.content, origin, sheet, corner)
+            drawRoundRect(paper, origin, sheet, corner)
+            drawRoundRect(line, origin, sheet, corner, style = Stroke(1.dp.toPx()))
             drawCircle(colors.accent, 8.dp.toPx(), origin + Offset(17.dp.toPx(), 17.dp.toPx()))
             drawLine(line, origin + Offset(sheet.width * 0.22f, sheet.height * 0.60f),
                 origin + Offset(sheet.width * 0.78f, sheet.height * 0.60f), strokeWidth = 2.dp.toPx())

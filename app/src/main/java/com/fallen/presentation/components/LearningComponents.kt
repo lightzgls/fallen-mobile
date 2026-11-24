@@ -233,9 +233,11 @@ internal fun primaryActionColors(): ButtonColors {
 @Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val brand = LocalFallenBrandColors.current
+    val content = if (remembered) brand.success else colors.onTertiaryContainer
     Button(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = if (remembered) brand.success else colors.tertiaryContainer,
-            contentColor = if (remembered) brand.onSuccess else colors.onTertiaryContainer,
+        border = BorderStroke(1.dp, if (enabled) content else Rule),
+        colors = ButtonDefaults.buttonColors(containerColor = if (remembered) brand.successSurface else colors.tertiaryContainer,
+            contentColor = content,
             disabledContainerColor = Rule, disabledContentColor = Muted), contentPadding = PaddingValues(10.dp)) {
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f) {
             FallenIcon(if (remembered) AppIcon.Check else AppIcon.Back, Modifier.size(18.dp))
@@ -263,7 +265,14 @@ internal fun primaryActionColors(): ButtonColors {
     }
 }
 
-@Composable internal fun Asset(filename: String?, modifier: Modifier = Modifier, description: String? = null, scale: ContentScale = ContentScale.Fit, tint: Color? = null) {
+@Composable internal fun Asset(
+    filename: String?,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    scale: ContentScale = ContentScale.Fit,
+    tint: Color? = null,
+    fallback: (@Composable () -> Unit)? = null,
+) {
     val symbol = when (filename?.substringAfterLast('/')) {
         "0d002.svg" -> AppIcon.Home
         "d7d4e.svg" -> AppIcon.Decks
@@ -304,5 +313,6 @@ internal fun primaryActionColors(): ButtonColors {
     }
     val image = bitmap
     if (image != null) Image(image, description, modifier, contentScale = scale, colorFilter = tint?.let { ColorFilter.tint(it) })
+    else if (fallback != null) fallback()
     else Box(modifier.background(Tint, RoundedCornerShape(8.dp)))
 }

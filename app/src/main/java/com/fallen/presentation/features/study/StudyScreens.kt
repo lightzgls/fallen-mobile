@@ -74,7 +74,7 @@ internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: Learni
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (uiState.revealedOnce) "Đánh giá mức ghi nhớ" else "Tự nhớ nghĩa", Modifier.weight(1f),
+            Text(if (uiState.flipped) "Nghĩa và ví dụ" else if (session.srs) "Tự nhớ nghĩa" else "Học từ trong ngữ cảnh", Modifier.weight(1f),
                 color = Ink, style = MaterialTheme.typography.titleSmall)
             Text("${uiState.studyIndex + 1} / ${session.words.size}", color = Muted, style = MaterialTheme.typography.labelLarge)
         }
@@ -87,10 +87,11 @@ internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: Learni
     }
 
     val motion = remember(session.id, word.id, uiState.studyIndex) { FlashcardMotionController() }
+    val cardHeight = if (LocalDensity.current.fontScale >= 1.3f) 520.dp else 432.dp
     CompositionLocalProvider(LocalFlashcardMotionController provides motion) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center) {
-            FlashcardDeck(uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight())
+            FlashcardDeck(uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = cardHeight).fillMaxHeight())
             if (uiState.busy || motion.awaitingViewModel && uiState.error == null) {
                 Surface(shape = MaterialTheme.shapes.medium, color = White, shadowElevation = 3.dp) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -121,7 +122,7 @@ private fun StudyActions(state: LearningUiState, model: LearningViewModel) {
                 state.revealedOnce -> TextButton(onClick = model::flip, enabled = canFlip, modifier = Modifier.testTag("flip_card")) {
                     Text(if (state.flipped) "Xem mặt trước" else "Lật thẻ")
                 }
-                else -> Text("Chạm thẻ để xem nghĩa", color = Muted, style = MaterialTheme.typography.bodySmall)
+                else -> Unit
             }
         }
         if (!state.revealedOnce) {
@@ -206,7 +207,10 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     val tiltDegrees = if (reduceMotion || cardSize.width == 0) 0f else (visualOffset / cardSize.width * 9f).coerceIn(-9f, 9f)
     val faceIsBack = flipAngle.value >= 90f
     val shape = MaterialTheme.shapes.extraLarge
+    val preview = ratingForSwipe(dragDistance, with(density) { 16.dp.toPx() }, isDragging && motion.isEligible && !motion.isLocked)
+        ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
     val swipeDirection = ratingForSwipe(visualOffset, swipeThreshold, motion.isEligible)
+        ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
     val colors = MaterialTheme.colorScheme
     val frame = when (swipeDirection) {
         RatingChoice.REMEMBERED -> Green
@@ -273,5 +277,28 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
             FlashcardFace(word, uiState, viewModel, faceIsBack,
                 Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f })
         }
+        if (preview != null) {
+            SwipeFeedback(preview, swipeDirection != null, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun SwipeFeedback(choice: RatingChoice, ready: Boolean, modifier: Modifier) {
+    val remembered = choice == RatingChoice.REMEMBERED
+    val colors = MaterialTheme.colorScheme
+    val label = if (remembered) "Đã nhớ" else "Chưa nhớ"
+    Surface(
+        modifier.testTag("study_swipe_feedback"),
+        shape = MaterialTheme.shapes.medium,
+        color = if (remembered) SuccessSurface else colors.tertiaryContainer,
+        contentColor = if (remembered) Green else colors.onTertiaryContainer,
+        shadowElevation = 2.dp,
+    ) {
+        Text(
+            if (ready) "Thả để chấm · $label" else label,
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
     }
 }

@@ -42,7 +42,6 @@ internal data class FallenBrandColors(
     val action: Color,
     val onAction: Color,
     val success: Color,
-    val onSuccess: Color,
     val successSurface: Color,
     val focus: FocusColors,
 )
@@ -51,15 +50,13 @@ private val lightBrandColors = FallenBrandColors(
     action = Color(0xFF304BC4),
     onAction = Color.White,
     success = Color(0xFF246649),
-    onSuccess = Color.White,
     successSurface = Color(0xFFDFF2E8),
-    focus = FocusColors(Color(0xFF1A2944), Color(0xFF27385E), Color(0xFFFFF9F0), Color(0xFFFFD382)),
+    focus = FocusColors(Color(0xFFE9EDFF), Color(0xFFDFE7FF), Color(0xFF1A2944), Color(0xFF865917)),
 )
 private val darkBrandColors = FallenBrandColors(
     action = Color(0xFF4967DE),
     onAction = Color(0xFFFFF9F0),
     success = Color(0xFF8DE0B4),
-    onSuccess = Color(0xFF183D35),
     successSurface = Color(0xFF183D35),
     focus = FocusColors(Color(0xFF1B2B45), Color(0xFF27385E), Color(0xFFF5F2EB), Color(0xFFFFD382)),
 )
@@ -78,7 +75,7 @@ private val lightColors = lightColorScheme(
     secondary = Color(0xFF53617A), onSecondary = Color.White,
     secondaryContainer = Color(0xFFE4F2FF), onSecondaryContainer = Color(0xFF1A2944),
     tertiary = Color(0xFF865917), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFD382), onTertiaryContainer = Color(0xFF1A2944),
+    tertiaryContainer = Color(0xFFFFF0D3), onTertiaryContainer = Color(0xFF865917),
     error = Color(0xFFAD3D47), onError = Color.White,
     errorContainer = Color(0xFFFFE5E0), onErrorContainer = Color(0xFF7F232E),
     inverseSurface = Color(0xFF1C2940), inverseOnSurface = Color(0xFFF5F2EB),

@@ -92,10 +92,9 @@ class FlashcardGestureTest {
     }
 
     @Test fun stackPromotesUpcomingWordsAndShrinksToTheLastCard() {
-        val cards = flashcardTestCards + listOf(
-            Word("third", 1, "third", meanings = listOf(Meaning("m3", "noun", "three"))),
-            Word("fourth", 1, "fourth", meanings = listOf(Meaning("m4", "noun", "four"))),
-        )
+        val cards = flashcardTestCards + (3..10).map { index ->
+            Word("word-$index", 1, "word $index", meanings = listOf(Meaning("m$index", "noun", "meaning $index")))
+        }
         val fixture = StudyFixture(cards = cards)
         start(fixture)
 
@@ -115,6 +114,32 @@ class FlashcardGestureTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("results_done").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("study_card_stack").assertDoesNotExist()
         assertEquals(cards.map { it.id }, fixture.requests.map { it.wordId })
+    }
+
+    @Test fun reviewShowsContextOnlyAfterReveal() {
+        val example = "The journey took three hours."
+        val translation = "Chuyến đi mất ba tiếng."
+        val word = Word(
+            "journey", 1, "journey", image = "asset://figma/418d4.png",
+            meanings = listOf(Meaning("m1", "noun", "hành trình", example, translation)),
+        )
+        val fixture = StudyFixture(cards = listOf(word, flashcardTestCards.last()))
+        start(fixture)
+
+        compose.onNodeWithText(example).assertDoesNotExist()
+        compose.onNodeWithTag("study_card_image", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("study_swipe_hint", useUnmergedTree = true).assertDoesNotExist()
+        reveal()
+        compose.onNodeWithText("hành trình").assertIsDisplayed()
+        compose.onNodeWithText(example).assertIsDisplayed()
+        compose.onNodeWithText(translation).assertIsDisplayed()
+        compose.onNodeWithTag("study_swipe_hint", useUnmergedTree = true).assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("study_card_image", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("rate_remembered").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }
+        reveal()
+        compose.onNodeWithTag("study_swipe_hint", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun swipesNeedARevealAndAFullDpThreshold() {
@@ -170,6 +195,7 @@ class FlashcardGestureTest {
         compose.mainClock.advanceTimeBy(100)
         val draggedLeft = surface.fetchSemanticsNode().boundsInRoot.left
         val ratingsBeforeRelease = fixture.entryCount.get()
+        compose.onNodeWithTag("study_swipe_feedback", useUnmergedTree = true).assertExists()
 
         compose.onNodeWithTag("study_card").performTouchInput { cancel() }
         compose.waitForIdle()
@@ -177,6 +203,7 @@ class FlashcardGestureTest {
         assertEquals(0, ratingsBeforeRelease)
         assertEquals(initialLeft, surface.fetchSemanticsNode().boundsInRoot.left, 1f)
         assertEquals(0, fixture.entryCount.get())
+        compose.onNodeWithTag("study_swipe_feedback", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("rate_remembered").assertIsEnabled()
     }
 

@@ -1,5 +1,7 @@
 package com.fallen.app
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,6 +59,26 @@ class LearningJourneyTest {
         compose.onNodeWithText("reservation").assertIsDisplayed()
         screenshot("new-library")
     }
+
+    @Test fun emptyVocabularyOffersLookupAsThePrimaryAction() {
+        val dark = mutableStateOf(false)
+        val store = object : LearningStore by DemoLearningStore() {
+            override suspend fun saved(cursor: String?) = SavedPage(emptyList())
+            override suspend fun savedCount() = 0
+        }
+        compose.setContent {
+            FallenTheme(darkTheme = dark.value) { LearningApp(store, history, speech, "empty-vocabulary") }
+        }
+        compose.onNodeWithTag("nav_vocabulary").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Lưu từ đầu tiên").assertIsDisplayed()
+        compose.onNodeWithTag("study_saved").assertDoesNotExist()
+        screenshot("saved-empty-light")
+        compose.runOnIdle { dark.value = true }
+        screenshot("saved-empty-dark")
+        compose.onNodeWithText("Tra cứu từ").performClick()
+        compose.onNodeWithTag("search_input").assertIsDisplayed()
+    }
+
     @Test fun deckGridOpensAndStartsLearning() = deckJourney(false)
     @Test fun deckLearningWorksInDarkTheme() = deckJourney(true)
 

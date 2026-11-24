@@ -2,6 +2,11 @@ package com.fallen.presentation.features.chat
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -72,6 +77,10 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
             Header(title, back, trailing = {
                 if (session != null) {
                     TextButton({ confirmEnd = true }, enabled = canLeave) { Text("Kết thúc") }
+                } else if (summary == null && !model.showHistory) {
+                    IconButton(onClick = model::openHistory, enabled = !model.busy && !model.waitingForWrite, modifier = Modifier.testTag("chat_history")) {
+                        FallenIcon(AppIcon.History, description = "Lịch sử hội thoại", tint = Primary)
+                    }
                 }
             })
             Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
@@ -115,35 +124,65 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
 
 @Composable
 private fun ChooseConversation(model: ChatViewModel) {
+    var deckMenu by rememberSaveable { mutableStateOf(false) }
+    var randomSelection by rememberSaveable { mutableStateOf(false) }
     val canChoose = !model.busy && !model.waitingForWrite
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        FallenCard(color = Tint) {
-            FallenIcon(AppIcon.Listen)
-            Text("Luyện dùng từ trong hội thoại", style = MaterialTheme.typography.headlineSmall)
-            Text("Chọn bộ từ và tình huống. Mỗi phiên tối đa 15 lượt.", color = Muted)
-        }
-        Text("Bộ từ hệ thống", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            model.decks.forEach { deck ->
-                FilterChip(model.deck?.id == deck.id, { model.selectDeck(deck) }, { Text(deck.name) }, enabled = canChoose)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Chọn cuộc trò chuyện", color = Ink, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.SemiBold)
+        Text("Luyện dùng từ trong một tình huống gần gũi.", color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+        Text("Bộ từ", Modifier.padding(top = 12.dp), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.fillMaxWidth()) {
+            Surface(onClick = { deckMenu = true }, enabled = canChoose && model.decks.isNotEmpty(), modifier = Modifier.fillMaxWidth().testTag("chat_deck_picker"),
+                shape = RoundedCornerShape(17.dp), color = White, border = BorderStroke(1.dp, Rule)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(44.dp).background(Tint, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { FallenIcon(AppIcon.Decks, tint = Primary) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(model.deck?.name ?: "Chọn bộ từ", color = Ink, fontWeight = FontWeight.SemiBold)
+                        model.deck?.topic?.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, fontSize = 12.sp) }
+                    }
+                    FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)
+                }
+            }
+            androidx.compose.material3.DropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
+                model.decks.forEach { deck -> androidx.compose.material3.DropdownMenuItem(text = { Text(deck.name) }, onClick = { model.selectDeck(deck); deckMenu = false; randomSelection = false }) }
             }
         }
-        Text("Tình huống", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            model.topics.forEach { topic ->
-                FilterChip(model.topic?.id == topic.id, { model.selectTopic(topic) }, { Text(topic.name) }, enabled = canChoose)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Tình huống", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Chọn một", color = Muted, fontSize = 12.sp)
+        }
+        model.topics.forEach { topic ->
+            val selected = model.topic?.id == topic.id
+            Surface(onClick = { model.selectTopic(topic); randomSelection = false }, enabled = canChoose,
+                modifier = Modifier.fillMaxWidth().testTag("chat_topic_${topic.id}"),
+                shape = RoundedCornerShape(17.dp), color = if (selected) Tint else White,
+                border = BorderStroke(1.dp, if (selected) Primary else Rule)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(topic.name, Modifier.weight(1f), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        if (selected) FallenIcon(AppIcon.Check, Modifier.size(20.dp), description = "Đã chọn", tint = Primary)
+                    }
+                    if (topic.context.isNotBlank()) Text(topic.context, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+                }
             }
         }
-        model.topic?.let { Text(it.context, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) {
-            Text("Chưa có bộ từ hoặc tình huống để luyện.")
+        if (model.topics.size > 1) {
+            OutlinedButton(onClick = {
+                val alternatives = model.topics.filter { it.id != model.topic?.id }
+                model.selectTopic((alternatives.ifEmpty { model.topics }).random())
+                randomSelection = true
+            }, enabled = canChoose, modifier = Modifier.testTag("chat_random_topic")) {
+                FallenIcon(AppIcon.Shuffle, Modifier.size(18.dp), tint = Primary)
+                Spacer(Modifier.width(8.dp))
+                Text("Chọn ngẫu nhiên", color = Primary)
+            }
+            if (randomSelection) Text("Đã chọn: ${model.topic?.name.orEmpty()}", color = Primary, fontSize = 12.sp)
         }
-        ActionButton("Bắt đầu hội thoại", Modifier.testTag("chat_start"),
+        if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) Text("Chưa có bộ từ hoặc tình huống để luyện.", color = Muted)
+        ActionButton("Bắt đầu hội thoại", Modifier.testTag("chat_start").padding(top = 8.dp),
             enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null, onClick = model::prepare)
-        OutlineButton("Lịch sử hội thoại", enabled = canChoose, onClick = model::openHistory)
+        Text("Mỗi phiên tối đa 15 lượt", Modifier.align(Alignment.CenterHorizontally), color = Muted, fontSize = 12.sp)
     }
 }
 

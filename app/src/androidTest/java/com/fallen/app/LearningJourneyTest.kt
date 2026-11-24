@@ -84,15 +84,17 @@ class LearningJourneyTest {
 
     private fun deckJourney(dark: Boolean) {
         start(dark)
-        compose.onNodeWithTag("nav_home").performClick()
+        val appearance = if (dark) "dark" else "light"
+        compose.onNodeWithTag("nav_home").performSemanticsAction(SemanticsActions.OnClick)
         screenshot(if (dark) "new-start-dark" else "new-start")
-        compose.onNodeWithTag("nav_decks").performClick()
+        compose.onNodeWithTag("nav_decks").performSemanticsAction(SemanticsActions.OnClick)
         awaitTag("deck_travel")
-        screenshot(if (dark) "new-decks-dark" else "new-decks")
-        compose.onNodeWithTag("deck_travel").performClick()
+        screenshot("deck-library-$appearance")
+        compose.onNodeWithTag("deck_travel").performSemanticsAction(SemanticsActions.OnClick)
         awaitTag("start_study")
-        screenshot(if (dark) "new-deck-dark" else "new-deck")
-        compose.onNodeWithTag("start_study").performClick()
+        compose.onNodeWithText("Học từ đầu").assertIsEnabled().assertIsDisplayed()
+        screenshot("deck-detail-$appearance")
+        compose.onNodeWithTag("start_study").performSemanticsAction(SemanticsActions.OnClick)
         awaitTag("study_card")
         compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
         screenshot(if (dark) "new-study-dark" else "new-study")
@@ -103,6 +105,19 @@ class LearningJourneyTest {
         compose.onNodeWithTag("confirm_stop").performClick()
         awaitTag("results_done")
         screenshot(if (dark) "new-results-dark" else "new-results")
+
+        compose.onNodeWithTag("results_done").performClick()
+        compose.onNodeWithTag("nav_decks").performSemanticsAction(SemanticsActions.OnClick)
+        awaitTag("deck_travel")
+        compose.onNodeWithTag("deck_travel").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Học tiếp").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Học tiếp").assertIsEnabled().assertIsDisplayed()
+        screenshot("deck-resume-$appearance")
+        compose.onNodeWithText("bank").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Học tiếp").assertIsDisplayed()
+        compose.onNodeWithTag("start_study").performSemanticsAction(SemanticsActions.OnClick)
+        awaitTag("study_card")
+        compose.onNodeWithText("reservation").assertIsDisplayed()
     }
     @Test fun srsRequiresFlipAndStopsWithServerShapedResult() {
         start()

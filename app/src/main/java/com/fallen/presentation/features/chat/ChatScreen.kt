@@ -23,7 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import com.fallen.presentation.components.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.presentation.theme.LocalFallenBrandColors
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -136,7 +138,7 @@ private fun ChooseConversation(model: ChatViewModel) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         FallenCard(color = Tint) {
-            FallenIcon(AppIcon.Listen)
+            FallenIcon(AppIcon.Chat, tint = Primary)
             Text("Luyện dùng từ trong hội thoại", style = MaterialTheme.typography.headlineSmall)
             Text("Chọn bộ từ và tình huống. Mỗi phiên tối đa 15 lượt.", color = Muted)
         }
@@ -198,6 +200,8 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
         Text("Đã đủ 15 lượt. Chọn Kết thúc để xem tổng kết.", Modifier.padding(vertical = 12.dp))
     } else if (!model.interrupted) {
         val canSend = !model.busy && model.retry == null
+        val colors = MaterialTheme.colorScheme
+        val brand = LocalFallenBrandColors.current
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -212,7 +216,20 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
                 maxLines = 3,
                 enabled = canSend,
             )
-            IconButton(model::send, enabled = canSend && model.draft.isNotBlank()) { FallenIcon(AppIcon.Next, description = "Gửi") }
+            FilledIconButton(
+                onClick = model::send,
+                modifier = Modifier.size(48.dp),
+                enabled = canSend && model.draft.isNotBlank(),
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = brand.action,
+                    contentColor = brand.onAction,
+                    disabledContainerColor = colors.surfaceVariant,
+                    disabledContentColor = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                ),
+            ) {
+                FallenIcon(AppIcon.Send, description = "Gửi")
+            }
         }
     }
 }

@@ -117,10 +117,22 @@ class SupportingUiJourneyTest {
         } }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Ở khách sạn").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-chat-setup")
+        compose.runOnIdle { dark.value = true }
+        screenshot("chat-icons-setup-dark")
+        compose.runOnIdle { dark.value = false }
         compose.onNodeWithTag("chat_start").performScrollTo().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("chat_input").fetchSemanticsNodes().isNotEmpty() }
+        val sendButton = compose.onNodeWithContentDescription("Gửi")
+        sendButton.assertIsNotEnabled()
         compose.onNodeWithTag("chat_input").performTextInput(message)
-        compose.onNodeWithContentDescription("Gửi").performClick()
+        sendButton.assertIsEnabled().assertIsDisplayed()
+        screenshot("chat-icons-send-light")
+        compose.runOnIdle { dark.value = true }
+        sendButton.assertIsEnabled().assertIsDisplayed()
+        screenshot("chat-icons-send-dark")
+        compose.runOnIdle { dark.value = false }
+        sendButton.performClick()
+        sendButton.assertIsNotEnabled()
         compose.onNodeWithTag("chat_waiting_reply").assertIsDisplayed()
         compose.onNodeWithText(message).assertIsDisplayed()
         compose.onNodeWithText("0/15 lượt đã xác nhận").assertIsDisplayed()
@@ -141,6 +153,7 @@ class SupportingUiJourneyTest {
         compose.onAllNodesWithText(message).assertCountEquals(1)
         compose.onNodeWithText("1/15 lượt đã xác nhận").assertIsDisplayed()
         compose.onNodeWithTag("chat_input").assertIsEnabled()
+        sendButton.assertIsNotEnabled()
         compose.runOnIdle {
             assertEquals(2, requests.size)
             assertEquals(requests[0], requests[1])

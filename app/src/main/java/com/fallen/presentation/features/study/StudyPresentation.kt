@@ -1,18 +1,28 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -78,11 +88,45 @@ private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningVi
             }
             Text("Giữ để nghe chậm", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
         }
-        val saved = word.id in state.savedWordIds
-        IconButton(onClick = { model.saveWord(word, "FLASHCARD") }, modifier = Modifier.size(48.dp).testTag("study_save")) {
-            FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark,
-                description = if (saved) "Đã lưu" else "Lưu từ", tint = Primary)
+        key(word.id) {
+            FlashcardBookmark(word.id in state.savedWordIds) { model.saveWord(word, "FLASHCARD") }
         }
+    }
+}
+
+@Composable
+private fun FlashcardBookmark(saved: Boolean, onSave: () -> Unit) {
+    val markScale = remember { Animatable(1f) }
+    var saveRequested by remember { mutableStateOf(false) }
+    LaunchedEffect(saved) {
+        markScale.snapTo(1f)
+        if (saved && saveRequested) {
+            saveRequested = false
+            markScale.animateTo(1f, keyframes {
+                durationMillis = 280
+                1.2f at 110
+            })
+        }
+    }
+    IconButton(
+        onClick = {
+            if (!saved) saveRequested = true
+            onSave()
+        },
+        modifier = Modifier.size(48.dp).testTag("study_save"),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (saved) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        ),
+    ) {
+        FallenIcon(
+            if (saved) AppIcon.Saved else AppIcon.Bookmark,
+            modifier = Modifier.size(24.dp).graphicsLayer {
+                scaleX = markScale.value
+                scaleY = markScale.value
+            },
+            description = if (saved) "Đã lưu" else "Lưu từ",
+            tint = Primary,
+        )
     }
 }
 

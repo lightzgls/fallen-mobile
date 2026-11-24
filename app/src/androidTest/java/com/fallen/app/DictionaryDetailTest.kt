@@ -1,9 +1,14 @@
 package com.fallen.app
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.domain.model.ConnectionType
@@ -63,6 +68,8 @@ class DictionaryDetailTest {
 
     @Test fun localDetailUsesNativeCardsAndCorrectPronunciationRequests() {
         val entry = complete()
+        val dark = mutableStateOf(false)
+        val largeText = mutableStateOf(false)
         val dictionary = object : LocalDictionaryReader {
             override suspend fun search(query: String, limit: Int) = listOf(entry)
             override suspend fun entry(direction: DictionaryDirection, headword: String) = entry
@@ -78,7 +85,16 @@ class DictionaryDetailTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
-        compose.setContent { FallenTheme { LearningApp(DemoLearningStore(), history, speech, "detail-design", localDictionary = dictionary) } }
+        val store = DemoLearningStore()
+        compose.setContent {
+            val density = LocalDensity.current
+            val textDensity = if (largeText.value) Density(density.density, 1.6f) else density
+            CompositionLocalProvider(LocalDensity provides textDensity) {
+                FallenTheme(darkTheme = dark.value) {
+                    LearningApp(store, history, speech, "detail-design", localDictionary = dictionary)
+                }
+            }
+        }
         compose.onNodeWithTag("search_input").performTextInput("complete")
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("local_${entry.key}").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("local_${entry.key}").performClick()
@@ -90,10 +106,7 @@ class DictionaryDetailTest {
         compose.onAllNodesWithText("complete").assertCountEquals(1)
         compose.onNodeWithText("Đang xem dữ liệu mẫu").assertDoesNotExist()
         compose.onNodeWithTag("play_pronunciation").assertIsDisplayed()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        File(context.getExternalFilesDir(null), "dictionary-detail-complete.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        screenshot("dictionary-detail-complete")
         compose.onNodeWithTag("play_pronunciation").performClick()
         compose.onNodeWithText("US").performClick()
         compose.onNodeWithTag("play_pronunciation_slow").performClick()
@@ -103,12 +116,33 @@ class DictionaryDetailTest {
         compose.onNodeWithTag("dictionary_sense_9").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("relation_SYNONYM").performScrollTo().assertIsSelected()
         compose.onNodeWithText("finished").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("relation_ANTONYM").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("relation_ANTONYM").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
         compose.onNodeWithText("unfinished").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("finished").assertDoesNotExist()
-        compose.onNodeWithTag("relation_COLLOCATION").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("relation_COLLOCATION").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
         compose.onNodeWithText("Chưa có dữ liệu cho mục này.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("relation_WORD_FAMILY").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("relation_WORD_FAMILY").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
         compose.onNodeWithText("incompleteness").performScrollTo().assertIsDisplayed()
+        screenshot("dictionary-related-light")
+        compose.runOnIdle { dark.value = true }
+        screenshot("dictionary-related-dark")
+        compose.runOnIdle { largeText.value = true }
+        compose.onNodeWithTag("relation_SYNONYM").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsSelected().assertIsDisplayed()
+        compose.onNodeWithTag("relation_ANTONYM").assertIsDisplayed()
+        compose.onNodeWithTag("relation_COLLOCATION").assertIsDisplayed()
+        compose.onNodeWithTag("relation_WORD_FAMILY").assertIsDisplayed()
+        compose.onNodeWithText("finished").performScrollTo().assertIsDisplayed()
+        screenshot("dictionary-related-large-text")
+    }
+
+    private fun screenshot(name: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.dictionary
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fallen.presentation.theme.FallenFont
@@ -91,23 +94,43 @@ internal fun DictionaryMeanings(senses: List<DictionarySense>, title: String = "
     }
 }
 
+private val relatedTabs = listOf(
+    ConnectionType.SYNONYM to "Đồng nghĩa",
+    ConnectionType.ANTONYM to "Trái nghĩa",
+    ConnectionType.COLLOCATION to "Cụm từ",
+    ConnectionType.WORD_FAMILY to "Họ từ",
+)
+
 @Composable internal fun DictionaryRelatedTabs(selected: ConnectionType, onSelect: (ConnectionType) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeading("Từ liên quan")
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            listOf(
-                ConnectionType.SYNONYM to "Đồng nghĩa",
-                ConnectionType.ANTONYM to "Trái nghĩa",
-                ConnectionType.COLLOCATION to "Cụm từ",
-                ConnectionType.WORD_FAMILY to "Họ từ",
-            ).forEach { (type, label) ->
-                val active = type == selected
-                Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(type) })
-                    .testTag("relation_${type.name}")) {
-                    Text(label, Modifier.fillMaxWidth().padding(vertical = 12.dp), textAlign = TextAlign.Center,
-                        color = if (active) Primary else Muted, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (active) Primary else Rule))
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().background(colors.surfaceContainer, shape).padding(4.dp),
+        ) {
+            val tabWidth = maxWidth / relatedTabs.size
+            val selectedIndex = relatedTabs.indexOfFirst { (type, _) -> type == selected }
+            val indicatorOffset by animateDpAsState(tabWidth * selectedIndex, tween(220), label = "Related tab")
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.offset { IntOffset(indicatorOffset.roundToPx(), 0) }
+                    .width(tabWidth).fillMaxHeight().background(colors.primaryContainer, shape))
+            }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
+                relatedTabs.forEach { (type, label) ->
+                    val active = type == selected
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 48.dp).fillMaxHeight().clip(shape)
+                            .selectable(selected = active, role = Role.Tab, onClick = { onSelect(type) })
+                            .testTag("relation_${type.name}").padding(horizontal = 4.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label, textAlign = TextAlign.Center,
+                            color = if (active) colors.primary else colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                 }
             }
         }

@@ -1,6 +1,14 @@
 package com.fallen.presentation.features.chat
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import com.fallen.presentation.components.*
@@ -40,7 +50,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.data.store.FirebaseLearningStore
@@ -75,7 +89,7 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
                 }
             })
             Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
-            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (model.busy && model.pendingMessage == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (model.error != null || model.retry != null) {
                 ErrorText(model.error ?: "Chưa hoàn tất thao tác.", model.retry)
             }
@@ -151,8 +165,10 @@ private fun ChooseConversation(model: ChatViewModel) {
 @Composable
 private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession) {
     val listState = rememberLazyListState()
-    LaunchedEffect(model.pairs.size) {
-        listState.scrollToItem(model.pairs.size * 2)
+    val pendingMessage = model.pendingMessage
+    val lastMessageIndex = 2 * (model.pairs.size + if (pendingMessage == null) 0 else 1)
+    LaunchedEffect(model.pairs.size, pendingMessage != null) {
+        listState.scrollToItem(lastMessageIndex)
     }
     Text("${model.pairs.size}/15 lượt đã xác nhận", style = MaterialTheme.typography.labelLarge)
     if (session.words.isNotEmpty()) {
@@ -173,6 +189,10 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
             item(key = "learner-${pair.turnId}") { ChatBubble("Bạn", pair.learner, true) }
             item(key = "assistant-${pair.turnId}") { ChatBubble("AI", pair.assistant, false) }
         }
+        if (pendingMessage != null) {
+            item(key = "pending-learner") { ChatBubble("Bạn", pendingMessage, true) }
+            item(key = "pending-reply") { ChatWaitingReply() }
+        }
     }
     if (model.pairs.size >= 15) {
         Text("Đã đủ 15 lượt. Chọn Kết thúc để xem tổng kết.", Modifier.padding(vertical = 12.dp))
@@ -184,7 +204,7 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
-                model.draft,
+                if (pendingMessage == null) model.draft else "",
                 model::type,
                 Modifier.weight(1f).testTag("chat_input"),
                 label = { Text("Viết câu trả lời") },
@@ -193,6 +213,42 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
                 enabled = canSend,
             )
             IconButton(model::send, enabled = canSend && model.draft.isNotBlank()) { FallenIcon(AppIcon.Next, description = "Gửi") }
+        }
+    }
+}
+
+@Composable
+private fun ChatWaitingReply() {
+    val colors = MaterialTheme.colorScheme
+    val motion = rememberInfiniteTransition(label = "Chat waiting")
+    Surface(
+        modifier = Modifier.testTag("chat_waiting_reply").semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        },
+        color = colors.surface,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Đang chuẩn bị câu trả lời", Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) { index ->
+                    val opacity by motion.animateFloat(
+                        initialValue = 0.38f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            tween(420), RepeatMode.Reverse,
+                            StartOffset(index * 150, StartOffsetType.FastForward),
+                        ),
+                        label = "Waiting dot",
+                    )
+                    Box(Modifier.size(5.dp).graphicsLayer { alpha = opacity }.background(colors.primary, CircleShape))
+                }
+            }
         }
     }
 }

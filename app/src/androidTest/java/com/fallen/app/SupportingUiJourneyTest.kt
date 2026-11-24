@@ -1,13 +1,16 @@
 package com.fallen.app
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.core.errors.LearningException
 import com.fallen.data.local.Appearance
 import com.fallen.data.local.StudyPreferences
 import com.fallen.data.remote.callable.LearningCallable
@@ -19,6 +22,7 @@ import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +85,11 @@ class SupportingUiJourneyTest {
     }
 
     @Test fun chatCanStartAndSendAReplyWithTheNewComposer() {
+        val firstReply = CompletableDeferred<Unit>()
+        val retryReply = CompletableDeferred<Unit>()
+        val requests = mutableListOf<Map<String, Any?>>()
+        val dark = mutableStateOf(false)
+        val message = "Yes, I have a reservation."
         val store = FirebaseLearningStore(LearningCallable { name, payload ->
             when (name) {
                 "getPublishedDecks" -> mapOf("items" to listOf(deck))
@@ -88,23 +97,54 @@ class SupportingUiJourneyTest {
                 "getChatWords" -> mapOf("refs" to listOf(mapOf("wordId" to "reservation", "spelling" to "reservation")), "rememberedCount" to 1, "needsSupplement" to false)
                 "startChat" -> mapOf("id" to "chat-1", "version" to 1,
                     "scenarioSnapshot" to mapOf("openingLine" to "Hello! Do you have a reservation?"), "referenceWordIds" to listOf("reservation"))
-                "sendMessage" -> mapOf("turnId" to payload["turnId"], "status" to "REPLY_READY", "chatVersion" to 2, "reply" to "Welcome. May I have your name?")
+                "sendMessage" -> {
+                    requests += payload
+                    if (requests.size == 1) {
+                        firstReply.await()
+                        throw LearningException("UNAVAILABLE")
+                    }
+                    retryReply.await()
+                    mapOf("turnId" to payload["turnId"], "status" to "REPLY_READY", "chatVersion" to 2, "reply" to "Welcome. May I have your name?")
+                }
                 "acknowledgeTurn" -> mapOf("turnId" to payload["turnId"], "chatVersion" to 3, "completedTurns" to 1)
                 else -> error("Unexpected request: $name")
             }
         }, null)
-        compose.setContent { FallenTheme(darkTheme = false) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) { ChatScreen(store) {} }
+        compose.setContent { FallenTheme(darkTheme = dark.value) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                ChatScreen(store) {}
+            }
         } }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Ở khách sạn").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-chat-setup")
         compose.onNodeWithTag("chat_start").performScrollTo().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("chat_input").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("chat_input").performTextInput("Yes, I have a reservation.")
+        compose.onNodeWithTag("chat_input").performTextInput(message)
         compose.onNodeWithContentDescription("Gửi").performClick()
+        compose.onNodeWithTag("chat_waiting_reply").assertIsDisplayed()
+        compose.onNodeWithText(message).assertIsDisplayed()
+        compose.onNodeWithText("0/15 lượt đã xác nhận").assertIsDisplayed()
+        screenshot("chat-waiting-light")
+
+        firstReply.complete(Unit)
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Thử lại").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat_waiting_reply").assertDoesNotExist()
+        compose.runOnIdle { dark.value = true }
+        compose.onNodeWithText("Thử lại").performClick()
+        compose.onNodeWithTag("chat_waiting_reply").assertIsDisplayed()
+        compose.onNodeWithText(message).assertIsDisplayed()
+        screenshot("chat-waiting-dark")
+
+        retryReply.complete(Unit)
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Welcome. May I have your name?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat_waiting_reply").assertDoesNotExist()
+        compose.onAllNodesWithText(message).assertCountEquals(1)
         compose.onNodeWithText("1/15 lượt đã xác nhận").assertIsDisplayed()
         compose.onNodeWithTag("chat_input").assertIsEnabled()
+        compose.runOnIdle {
+            assertEquals(2, requests.size)
+            assertEquals(requests[0], requests[1])
+        }
         screenshot("new-chat-conversation")
     }
 

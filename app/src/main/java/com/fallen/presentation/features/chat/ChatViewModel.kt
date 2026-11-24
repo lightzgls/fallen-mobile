@@ -26,6 +26,8 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
         private set
     var draft by mutableStateOf("")
         private set
+    var pendingMessage by mutableStateOf<String?>(null)
+        private set
     var summary by mutableStateOf<ChatSummary?>(null)
         private set
     var history by mutableStateOf<ChatHistory?>(null)
@@ -121,6 +123,7 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
         val context = pairs
         var received: ChatReply? = null
         write {
+            pendingMessage = message
             val reply = received ?: store.send(current, turnId, message, context)
             when (reply.status) {
                 "REPLY_READY" -> {
@@ -231,6 +234,7 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
                     else -> "Chưa thể kết nối hoặc hoàn tất thao tác."
                 }
             } finally {
+                pendingMessage = null
                 busy = false
             }
         }

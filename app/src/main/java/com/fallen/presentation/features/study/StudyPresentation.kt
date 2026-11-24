@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,30 +43,40 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
                 }
             }
         }
-        FlashcardTools(word, state, model)
         if (back && state.studyIndex == 0) {
             Text(
                 "← Chưa nhớ · Đã nhớ →", Modifier.fillMaxWidth().testTag("study_swipe_hint"),
                 color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             )
         }
+        FlashcardTools(word, state, model)
     }
 }
 
 @Composable
 private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningViewModel) {
-    val container = MaterialTheme.colorScheme.surfaceContainerLow
-    val slowLabel = if (LocalDensity.current.fontScale >= 1.3f) "Chậm" else "Nghe chậm"
-    FlowRow(
+    Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
-        PronounceButton("Nghe", "study_pronunciation", AppIcon.Audio, containerColor = container) {
-            model.speak(word, state.britishAccent)
-        }
-        PronounceButton(slowLabel, "study_pronunciation_slow", containerColor = container) {
-            model.speak(word, state.britishAccent, slow = true)
+        Column(
+            Modifier.weight(1f, fill = false)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .testTag("study_pronunciation")
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = "Nghe thường",
+                    onLongClickLabel = "Nghe chậm",
+                    onClick = { model.speak(word, state.britishAccent) },
+                    onLongClick = { model.speak(word, state.britishAccent, slow = true) },
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                FallenIcon(AppIcon.Audio, Modifier.size(24.dp), description = "Phát âm", tint = Primary)
+            }
+            Text("Giữ để nghe chậm", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
         }
         val saved = word.id in state.savedWordIds
         IconButton(onClick = { model.saveWord(word, "FLASHCARD") }, modifier = Modifier.size(48.dp).testTag("study_save")) {
@@ -75,17 +87,24 @@ private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningVi
 }
 
 @Composable
-private fun ColumnScope.FlashcardPrompt(word: Word, withContext: Boolean, viewportHeight: Dp) {
+private fun ColumnScope.FlashcardPrompt(
+    word: Word,
+    withContext: Boolean,
+    viewportHeight: Dp,
+) {
     val image = word.image?.takeIf { withContext && it.isNotBlank() }
     val sentence = if (withContext) {
         word.meanings.firstOrNull()?.let { it.examples.firstOrNull()?.text ?: it.example }.orEmpty()
     } else ""
-    val captionBelow = image == null || viewportHeight >= 244.dp
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     if (image != null) {
-        val imageHeight = (viewportHeight * 0.43f).coerceIn(72.dp, 152.dp)
-        FlashcardImage(image, imageHeight) {
-            if (!captionBelow) FlashcardCaption(sentence)
-        }
+        val imageFraction = if (largeText) 0.46f else 0.51f
+        FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 164.dp))
+    }
+    val wordStyle = when {
+        !withContext -> MaterialTheme.typography.displayLarge
+        largeText -> MaterialTheme.typography.displaySmall
+        else -> MaterialTheme.typography.displayMedium
     }
     Column(
         Modifier.fillMaxWidth(),
@@ -94,14 +113,14 @@ private fun ColumnScope.FlashcardPrompt(word: Word, withContext: Boolean, viewpo
     ) {
         Text(
             word.spelling, color = MaterialTheme.colorScheme.onPrimaryContainer, fontFamily = FontFamily.Serif,
-            style = if (withContext) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge,
+            style = wordStyle,
             textAlign = TextAlign.Center,
         )
         if (word.phonetic.isNotBlank()) Text(
             word.phonetic, color = Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
         )
+        FlashcardCaption(sentence)
     }
-    if (captionBelow) FlashcardCaption(sentence)
 }
 
 @Composable
@@ -135,14 +154,14 @@ private fun FlashcardAnswer(word: Word, showImage: Boolean) {
             if (index == 0) {
                 val example = meaning.examples.firstOrNull()
                 ExamplePassage(example?.text ?: meaning.example, example?.translation ?: meaning.translation)
-                if (showImage && !word.image.isNullOrBlank()) FlashcardImage(word.image, 104.dp)
+                if (showImage && !word.image.isNullOrBlank()) FlashcardImage(word.image, 120.dp)
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.FlashcardImage(image: String, height: Dp, fallback: @Composable () -> Unit = {}) {
+private fun ColumnScope.FlashcardImage(image: String, height: Dp) {
     val imageRatio = 3f / 2f
     Asset(
         image,
@@ -152,6 +171,6 @@ private fun ColumnScope.FlashcardImage(image: String, height: Dp, fallback: @Com
             .clip(MaterialTheme.shapes.medium)
             .testTag("study_card_image"),
         scale = ContentScale.Crop,
-        fallback = fallback,
+        fallback = {},
     )
 }

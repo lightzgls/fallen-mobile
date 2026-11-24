@@ -145,12 +145,14 @@ class FlashcardGestureTest {
         compose.onNodeWithTag("study_swipe_hint", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    @Test fun pronunciationButtonsPlayTheCurrentWordAtEachSpeed() {
+    @Test fun pronunciationIconPlaysTheCurrentWordAtEachSpeed() {
         val fixture = StudyFixture()
         start(fixture)
 
-        compose.onNodeWithTag("study_pronunciation").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("study_pronunciation_slow").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Giữ để nghe chậm").assertIsDisplayed()
+        val pronunciation = compose.onNodeWithTag("study_pronunciation").assertIsDisplayed()
+        pronunciation.performTouchInput { click() }
+        pronunciation.performTouchInput { longClick() }
 
         assertEquals(listOf("first" to false, "first" to true), pronunciations.toList())
         compose.onNodeWithText("Xem nghĩa").assertIsDisplayed()

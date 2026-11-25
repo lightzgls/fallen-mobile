@@ -53,6 +53,16 @@ internal class AccountStore(
         auth.signInWithCredential(googleCredential(context, clientId)).awaitResult()
     }
 
+    suspend fun sendEmailVerification() {
+        checkNotNull(auth.currentUser).sendEmailVerification().awaitResult()
+    }
+
+    suspend fun reloadEmailVerification(): Boolean {
+        val user = checkNotNull(auth.currentUser)
+        user.reload().awaitResult()
+        return user.isEmailVerified
+    }
+
     suspend fun resetPassword(email: String) {
         auth.sendPasswordResetEmail(email).awaitResult()
     }

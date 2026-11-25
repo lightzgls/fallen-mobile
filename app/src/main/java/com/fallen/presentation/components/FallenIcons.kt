@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed }
+internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff }
 
 @Composable
 internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
@@ -36,6 +36,13 @@ internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, descriptio
         fun box(x: Float, y: Float, w: Float, h: Float, radius: Float = 2f) =
             drawRoundRect(tint, point(x, y), Size(w * u, h * u), CornerRadius(radius * u), style = stroke)
         when (icon) {
+            AppIcon.Mail -> { box(3f,5f,18f,14f); path(4f,7f,12f,13f,20f,7f) }
+            AppIcon.Lock -> { box(5f,10f,14f,11f); path(8f,10f,8f,6f,10f,3f,14f,3f,16f,6f,16f,10f); line(12f,14f,12f,17f) }
+            AppIcon.Eye, AppIcon.EyeOff -> {
+                path(2f,12f,7f,7f,12f,5f,17f,7f,22f,12f,17f,17f,12f,19f,7f,17f,2f,12f)
+                drawCircle(tint, 3f*u, point(12f,12f), style = stroke)
+                if (icon == AppIcon.EyeOff) line(3f,3f,21f,21f)
+            }
             AppIcon.Home -> { path(3f,10f,12f,3f,21f,10f); path(5f,9f,5f,21f,10f,21f,10f,14f,14f,14f,14f,21f,19f,21f,19f,9f) }
             AppIcon.Decks -> { box(4f,7f,13f,14f); path(8f,3f,20f,3f,20f,17f); line(8f,11f,13f,11f); line(8f,15f,13f,15f) }
             AppIcon.Search -> { drawCircle(tint, 7f*u, point(10.5f,10.5f), style=stroke); line(16f,16f,21f,21f) }

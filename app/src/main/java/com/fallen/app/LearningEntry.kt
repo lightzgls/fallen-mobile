@@ -149,7 +149,13 @@ internal fun LearningEntry(
         return
     }
     if (auth != null && showAuth) {
-        SignInScreen(graph.account, initializing = owner != "guest", complete = { uid ->
+        val guestProgress by produceState<String?>(null) {
+            val local = graph.localLearning("guest")
+            val saved = local.savedCount()
+            val learned = local.learnedCount()
+            if (saved > 0 || learned > 0) value = "$saved từ đã lưu · $learned từ đã học"
+        }
+        SignInScreen(graph.account, initializing = owner != "guest", guestProgress = guestProgress, complete = { uid ->
             graph.offlineSync("guest").updateVocabulary()
             graph.guestTransfer.adopt(uid)
             guestClaimRevision++

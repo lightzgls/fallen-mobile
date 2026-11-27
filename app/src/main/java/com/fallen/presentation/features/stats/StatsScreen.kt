@@ -192,6 +192,7 @@ private fun DayDetails(day: LocalDate, today: LocalDate, model: StatsViewModel) 
                     Text("Không có hoạt động trong ngày này.")
                 } else {
                     Text("${activity.total} hoạt động")
+                    Text("Sinh tồn từ vựng: ${activity.survival} câu được chấm")
                     Text("Thẻ từ: ${activity.flashcards} đánh giá")
                     Text("Ôn SRS: ${activity.reviews} đánh giá")
                     Text("Nối nghĩa: ${activity.matches} câu được chấm")

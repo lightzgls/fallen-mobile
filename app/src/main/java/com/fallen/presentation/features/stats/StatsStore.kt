@@ -8,7 +8,7 @@ import java.time.format.DateTimeParseException
 
 internal data class ChartDay(val date: LocalDate, val learnedCount: Int)
 internal data class HeatmapDay(val date: LocalDate, val totalCount: Int)
-internal data class DayActivity(val total: Int, val flashcards: Int, val reviews: Int, val matches: Int, val listens: Int)
+internal data class DayActivity(val total: Int, val flashcards: Int, val reviews: Int, val matches: Int, val listens: Int, val survival: Int)
 
 internal class StatsStore(private val callable: LearningCallable) {
     suspend fun chart(to: LocalDate): List<ChartDay> =
@@ -25,6 +25,7 @@ internal class StatsStore(private val callable: LearningCallable) {
             data.number("srsCount"),
             data.number("matchCount"),
             data.number("listenCount"),
+            (data["survivalCount"] as? Number)?.toInt() ?: 0,
         )
     }
 

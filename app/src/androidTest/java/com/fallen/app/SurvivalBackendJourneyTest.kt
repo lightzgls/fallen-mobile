@@ -1,0 +1,111 @@
+package com.fallen.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.LearningGraph
+import com.fallen.domain.model.StudySource
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.model.Word
+import com.fallen.presentation.features.games.GameScreen
+import com.fallen.presentation.features.games.SurvivalScreen
+import com.fallen.presentation.theme.FallenTheme
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class SurvivalBackendJourneyTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun startsFromGamesAndCanWinOrLoseWithTheTravelDeck() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val words = runBlocking {
+            val deck = store.decks().first { it.id == "travel" }
+            store.source(StudySource(deck.id, deck.revisionId)).words
+        }
+        assertEquals(12, words.size)
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        var survival by mutableStateOf(false)
+        val speech = object : SpeechPlayer {
+            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {}
+            override fun stop() {}
+            override fun close() {}
+        }
+
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                    if (survival) SurvivalScreen(store) { survival = false }
+                    else GameScreen(store, speech, onSurvival = { survival = true }) {}
+                }
+            }
+        }
+        click("Sinh tồn từ vựng")
+        await("Có 0 từ phù hợp, cần ít nhất 12.")
+        compose.onNodeWithText("Vào ải").assertIsNotEnabled()
+        click("Kho cá nhân")
+        click("Đi đây, đi đó", scroll = false)
+        await("12 từ phù hợp")
+        click("Vào ải")
+
+        repeat(15) { index ->
+            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14)
+        }
+        await("Đã hạ Boss Rồng Rêu")
+        await("12 / 15 câu đúng", substring = true)
+        await("Từ cần luyện lại")
+        click("Chọn nguồn từ")
+        await("12 từ phù hợp")
+        click("Vào ải")
+        repeat(3) { index -> answer(false, spellings, meanings, finished = index == 2) }
+        await("Đã hết tim")
+        await("0 / 3 câu đúng", substring = true)
+    }
+
+    private fun answer(correct: Boolean, spellings: Map<String, String>, meanings: Map<String, String>, finished: Boolean) {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("survival_prompt").fetchSemanticsNodes().isNotEmpty()
+        }
+        val prompt = compose.onNodeWithTag("survival_prompt").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single().text
+        val right = spellings[prompt] ?: meanings.getValue(prompt)
+        val choices = (0..3).map {
+            compose.onNodeWithTag("survival_choice_$it").fetchSemanticsNode()
+                .config[SemanticsProperties.Text].single().text
+        }
+        val index = if (correct) choices.indexOf(right) else choices.indexOfFirst { it != right }
+        require(index >= 0)
+        compose.onNodeWithTag("survival_choice_$index").performScrollTo().performClick()
+        if (!correct) await("Đáp án đúng là $right.")
+        click(if (finished) "Xem kết quả" else "Tiếp tục")
+    }
+
+    private fun click(label: String, scroll: Boolean = true) {
+        await(label)
+        val node = compose.onNodeWithText(label)
+        if (scroll) node.performScrollTo()
+        node.performClick()
+    }
+
+    private fun await(label: String, substring: Boolean = false) {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(label, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+}

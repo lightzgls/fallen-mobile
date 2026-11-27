@@ -1,0 +1,103 @@
+package com.fallen.presentation.features.games
+
+import com.fallen.core.errors.LearningException
+import com.fallen.data.remote.callable.CommandReceipts
+import com.fallen.data.remote.callable.asMap
+import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.domain.model.Deck
+
+internal data class SurvivalEligibility(val count: Int, val required: Int)
+internal data class SurvivalQuestion(val id: String, val direction: String, val prompt: String, val options: List<String>)
+internal data class SurvivalWord(val id: String, val spelling: String, val meaning: String)
+internal enum class SurvivalStatus { ACTIVE, WON, LOST, STOPPED }
+internal data class SurvivalSession(
+    val id: String,
+    val version: Int,
+    val status: SurvivalStatus,
+    val health: Int,
+    val round: Int,
+    val xp: Int,
+    val streak: Int,
+    val correct: Int,
+    val incorrect: Int,
+    val bestStreak: Int,
+    val practiced: Int,
+    val enemyHealth: Int,
+    val question: SurvivalQuestion?,
+    val missed: List<SurvivalWord>,
+)
+internal data class SurvivalFeedback(
+    val selected: Int,
+    val correct: Boolean,
+    val correctIndex: Int,
+    val healed: Boolean,
+    val answer: String,
+)
+internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
+
+internal class SurvivalStore(private val learning: FirebaseLearningStore) {
+    private val callable = learning.callable
+    private val receipts = CommandReceipts(callable)
+
+    suspend fun decks(): List<Deck> = learning.decks()
+
+    suspend fun eligibility(deck: Deck?): SurvivalEligibility {
+        val data = callable.call("getEligibleSurvivalSource", source(deck))
+        return SurvivalEligibility(data.number("count"), data.number("required"))
+    }
+
+    suspend fun start(id: String, deck: Deck?): SurvivalSession =
+        session(receipts.submit("startSurvival", id, source(deck), "commandId"))
+
+    suspend fun get(id: String): SurvivalSession =
+        session(callable.call("getSurvival", mapOf("sessionId" to id)))
+
+    suspend fun answer(id: String, game: SurvivalSession, question: SurvivalQuestion, choice: Int): SurvivalAnswer {
+        val data = receipts.submit(
+            "answerSurvival", id, version(game) + mapOf("questionId" to question.id, "choice" to choice), "commandId",
+        )
+        val feedback = data["feedback"].asMap()
+        return SurvivalAnswer(session(data["game"].asMap()), SurvivalFeedback(
+            choice, feedback.boolean("correct"), feedback.number("correctIndex"),
+            feedback.boolean("healed"), feedback.text("answer"),
+        ))
+    }
+
+    suspend fun stop(id: String, game: SurvivalSession): SurvivalSession =
+        session(receipts.submit("stopSurvival", id, version(game), "commandId"))
+
+    private fun version(game: SurvivalSession) = mapOf("sessionId" to game.id, "expectedVersion" to game.version)
+
+    private fun source(deck: Deck?): Map<String, Any?> {
+        val details = if (deck == null) {
+            mapOf("sourceType" to "PERSONAL_VOCABULARY")
+        } else {
+            mapOf("sourceType" to "SYSTEM_DECK", "wordSetId" to deck.id, "revisionId" to deck.revisionId)
+        }
+        return mapOf("source" to details)
+    }
+
+    private fun session(data: Map<String, Any?>): SurvivalSession {
+        val status = SurvivalStatus.entries.find { it.name == data["status"] }
+            ?: throw LearningException("INVALID_RESPONSE")
+        val question = data["question"]?.asMap()?.let { row ->
+            val options = (row["options"] as? List<*>)?.filterIsInstance<String>()
+            if (options?.size != 4) throw LearningException("INVALID_RESPONSE")
+            SurvivalQuestion(row.text("id"), row.text("direction"), row.text("prompt"), options)
+        }
+        if ((status == SurvivalStatus.ACTIVE) != (question != null)) throw LearningException("INVALID_RESPONSE")
+        val missed = (data["missed"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")).map { value ->
+            val row = value.asMap()
+            SurvivalWord(row.text("id"), row.text("spelling"), row.text("meaning"))
+        }
+        return SurvivalSession(
+            data.text("id"), data.number("version"), status, data.number("health"), data.number("round"),
+            data.number("xp"), data.number("streak"), data.number("correct"), data.number("incorrect"),
+            data.number("bestStreak"), data.number("practiced"), data.number("enemyHealth"), question, missed,
+        )
+    }
+
+    private fun Map<String, Any?>.text(key: String) = this[key] as? String ?: throw LearningException("INVALID_RESPONSE")
+    private fun Map<String, Any?>.number(key: String) = (this[key] as? Number)?.toInt() ?: throw LearningException("INVALID_RESPONSE")
+    private fun Map<String, Any?>.boolean(key: String) = this[key] as? Boolean ?: throw LearningException("INVALID_RESPONSE")
+}

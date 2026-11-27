@@ -1,0 +1,148 @@
+package com.fallen.presentation.features.games
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.fallen.core.errors.LearningException
+import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.domain.model.Deck
+import java.util.UUID
+import kotlinx.coroutines.launch
+
+internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel() {
+    var decks by mutableStateOf<List<Deck>>(emptyList())
+        private set
+    var deck by mutableStateOf<Deck?>(null)
+        private set
+    var eligibility by mutableStateOf<SurvivalEligibility?>(null)
+        private set
+    var game by mutableStateOf<SurvivalSession?>(null)
+        private set
+    var answered by mutableStateOf<SurvivalSession?>(null)
+        private set
+    var feedback by mutableStateOf<SurvivalFeedback?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var retry by mutableStateOf<(() -> Unit)?>(null)
+        private set
+    var pendingWrite by mutableStateOf(false)
+        private set
+
+    val ready: Boolean get() = eligibility?.let { it.count >= it.required } == true
+
+    init {
+        load()
+    }
+
+    private fun load() = read {
+        decks = store.decks()
+        eligibility = store.eligibility(deck)
+    }
+
+    fun selectSource(selected: Deck?) {
+        if (busy || pendingWrite || selected?.id == deck?.id) return
+        deck = selected
+        eligibility = null
+        read { eligibility = store.eligibility(selected) }
+    }
+
+    fun start() {
+        if (!ready || busy || pendingWrite || game != null) return
+        val selected = deck
+        write { id -> game = store.start(id, selected) }
+    }
+
+    fun answer(choice: Int) {
+        val current = game ?: return
+        val question = current.question ?: return
+        if (feedback != null || busy || pendingWrite) return
+        write(current.id) { id ->
+            val result = store.answer(id, current, question, choice)
+            answered = current
+            game = result.game
+            feedback = result.feedback
+        }
+    }
+
+    fun advance() {
+        answered = null
+        feedback = null
+    }
+
+    fun stop() {
+        val current = game ?: return
+        if (busy || pendingWrite || current.status != SurvivalStatus.ACTIVE) return
+        write(current.id) { id ->
+            game = store.stop(id, current)
+            advance()
+        }
+    }
+
+    fun reset() {
+        if (busy || pendingWrite) return
+        game = null
+        advance()
+        error = null
+        retry = null
+        eligibility = null
+        load()
+    }
+
+    private fun read(action: suspend () -> Unit): Unit =
+        run(action, { retry = { read(action) } })
+
+    private fun write(sessionId: String? = null, action: suspend (String) -> Unit) {
+        val id = UUID.randomUUID().toString()
+        submit(id, sessionId, action)
+    }
+
+    private fun submit(id: String, sessionId: String?, action: suspend (String) -> Unit) {
+        run({
+            pendingWrite = true
+            action(id)
+            pendingWrite = false
+        }, { code ->
+            pendingWrite = code in uncertainCallableWrites
+            when {
+                pendingWrite -> retry = { submit(id, sessionId, action) }
+                code == "CONFLICT" && sessionId != null -> retry = {
+                    read {
+                        game = store.get(sessionId)
+                        advance()
+                    }
+                }
+                code == "INSUFFICIENT_GAME_SOURCE" -> {
+                    eligibility = null
+                    retry = { read { eligibility = store.eligibility(deck) } }
+                }
+            }
+        })
+    }
+
+    private fun run(action: suspend () -> Unit, failed: (String) -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        retry = null
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (failure: LearningException) {
+                error = when (failure.code) {
+                    "INSUFFICIENT_GAME_SOURCE", "EMPTY_SOURCE" -> "Nguồn này chưa đủ từ để chơi Sinh tồn."
+                    "CONFLICT" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
+                    "PAYLOAD_LIMIT" -> "Nguồn từ quá lớn. Hãy chọn một bộ từ nhỏ hơn."
+                    else -> "Chưa kết nối được. Hãy thử lại."
+                }
+                failed(failure.code)
+            } finally {
+                busy = false
+            }
+        }
+    }
+}

@@ -39,10 +39,11 @@ import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.SectionHeading
 
 @Composable
-internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean, modifier: Modifier) {
+internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean, modifier: Modifier, onSurvival: (() -> Unit)? = null) {
     var british by rememberSaveable { mutableStateOf(false) }
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     val listen = model.mode == GameMode.LISTEN_AND_TYPE
@@ -60,6 +61,9 @@ internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
                         if (model.mode != mode) model.selectSource(mode, model.deck)
                     }
                 }
+            }
+            if (onSurvival != null) {
+                OutlineButton("Sinh tồn từ vựng", enabled = canAct, onClick = onSurvival)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeading("Nguồn từ")
@@ -192,7 +196,7 @@ private fun GameSetupActions(model: GameViewModel, listen: Boolean, canAct: Bool
 }
 
 @Composable
-private fun GameSourceDialog(decks: List<Deck>, selected: Deck?, onDismiss: () -> Unit, onSelect: (Deck?) -> Unit) {
+internal fun GameSourceDialog(decks: List<Deck>, selected: Deck?, onDismiss: () -> Unit, onSelect: (Deck?) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Chọn nguồn từ") },

@@ -42,6 +42,7 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.GameMode
+import com.fallen.presentation.features.games.SurvivalScreen
 import com.fallen.presentation.theme.FallenTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,7 +67,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class ConnectedFeature { GAMES, LISTEN, CHAT }
+enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL }
 
 @Composable
 internal fun LearningApp(
@@ -170,9 +171,10 @@ internal fun LearningApp(
     } else if (feature != null && firebaseStore != null && owner != "guest") {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
             when (feature) {
-                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech) { feature = null }
+                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, onSurvival = { feature = ConnectedFeature.SURVIVAL }) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
                 ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE) { feature = null }
+                ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore) { feature = ConnectedFeature.GAMES }
                 null -> Unit
             }
         }

@@ -78,6 +78,12 @@ internal fun LearningEntry(
     })
     val speech = hostState.speech
     DisposableEffect(speech) { onDispose { speech.stop() } }
+    LaunchedEffect(speech) {
+        // The frame clock resumes before rendering. Start the service on the following frame.
+        withFrameNanos { }
+        withFrameNanos { }
+        speech.prepare()
+    }
 
     if (mode == "choose") {
         Surface(Modifier.fillMaxSize()) {

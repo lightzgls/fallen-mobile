@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
@@ -47,6 +48,8 @@ data class LearningUiState(
     val savedWordIds: Set<String> = emptySet(),
     val savedLoaded: Boolean = false,
     val decksLoaded: Boolean = false,
+    val decksLoading: Boolean = false,
+    val decksError: String? = null,
     val due: DuePage? = null,
     val session: StudySession? = null,
     val studyIndex: Int = 0,
@@ -95,7 +98,7 @@ class LearningViewModel(
     private val saveCommands = mutableMapOf<String, SaveCommand>()
     private var detailGeneration = 0
     private var savedGeneration = 0
-    private var decksGeneration = 0
+    private var deckLoadJob: Job? = null
     private var localMembershipGeneration = 0
     private var vocabularyJob: Job? = null
     private val detailBackStack = mutableListOf<Word>()
@@ -139,21 +142,18 @@ class LearningViewModel(
         refreshHistory()
         refreshLocalMembership()
         if (usesSampleVocabulary) syncVocabulary()
-        if (!initialQuery.isNullOrBlank()) setQuery(initialQuery) else if (!quick) refreshSaved()
+        if (!initialQuery.isNullOrBlank()) setQuery(initialQuery)
+        else if (!quick && localLearningStore == null) refreshSaved()
     }
 
     private fun refreshLocalMembership() = viewModelScope.launch {
         val local = localLearningStore ?: return@launch
         val generation = ++localMembershipGeneration
         try {
-            var cursor: String? = null
-            val ids = mutableSetOf<String>()
-            do {
-                val page = local.saved(cursor)
-                ids += page.items.map { it.wordId }
-                cursor = page.cursor
-            } while (cursor != null)
-            if (generation == localMembershipGeneration) mutable.update { it.copy(savedWordIds = ids) }
+            val ids = local.savedWordIds()
+            if (generation == localMembershipGeneration) mutable.update {
+                it.copy(savedWordIds = ids, savedCount = ids.size)
+            }
         } catch (e: Exception) { if (e is CancellationException) throw e }
     }
 
@@ -395,23 +395,36 @@ class LearningViewModel(
         }
     }
 
-    fun loadDecks() = viewModelScope.launch {
-        val generation = ++decksGeneration
-        mutable.update { it.copy(busy = true, error = null) }
-        try {
-            val decks = store.decks()
-            if (generation != decksGeneration) return@launch
-            mutable.update { it.copy(decks = decks, decksLoaded = true, deckProgress = emptyMap()) }
+    fun loadDecks() {
+        if (deckLoadJob?.isActive == true) return
+        deckLoadJob = viewModelScope.launch {
+            mutable.update { it.copy(decksLoading = true, decksError = null) }
+            val decks = try {
+                if (!state.value.decksLoaded) {
+                    store.cachedDecks()?.let { cached ->
+                        mutable.update { it.copy(decks = cached, decksLoaded = true) }
+                    }
+                }
+                val refreshed = withTimeoutOrNull(12_000) { store.decks() }
+                    ?: throw LearningException("DEADLINE_EXCEEDED")
+                mutable.update { it.copy(decks = refreshed, decksLoaded = true, deckProgress = emptyMap()) }
+                refreshed
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                mutable.update { it.copy(decksError = userMessage(e), authRequired = it.authRequired || isAuth(e)) }
+                return@launch
+            } finally {
+                mutable.update { it.copy(decksLoading = false) }
+            }
             decks.forEach { deck ->
                 launch {
                     try {
                         val progress = store.deckProgress(deck)
-                        if (generation == decksGeneration) mutable.update { it.copy(deckProgress = it.deckProgress + (deck.id to progress)) }
+                        mutable.update { it.copy(deckProgress = it.deckProgress + (deck.id to progress)) }
                     } catch (e: Exception) { if (e is CancellationException) throw e }
                 }
             }
-        } catch (e: Exception) { fail(e) }
-        finally { mutable.update { it.copy(busy = false) } }
+        }
     }
     fun openDeck(deck: Deck) {
         speech.stop()

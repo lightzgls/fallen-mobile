@@ -35,17 +35,15 @@ class SQLiteLocalLearningStore(
         }
     }
 
-    internal suspend fun hasDeck(source: StudySource): Boolean = database.transaction(owner, persist = false) {
-        positionKey(source) in it.deckSources
-    }
+    internal suspend fun hasDeck(source: StudySource): Boolean = database.contains(owner, "deckSources", positionKey(source))
 
-    internal suspend fun deckPosition(source: StudySource): Pair<Boolean, String?> = database.transaction(owner, persist = false) {
+    internal suspend fun deckPosition(source: StudySource): Pair<Boolean, String?> = database.read(owner, "places") {
         val key = positionKey(source)
         (key in it.places) to it.places[key]
     }
 
-    internal suspend fun learnedCount(): Int = database.transaction(owner, persist = false) { it.rememberedDays.size }
-    internal suspend fun rememberedHistory(): Map<String, String> = database.transaction(owner, persist = false) { it.rememberedDays.toMap() }
+    internal suspend fun learnedCount(): Int = database.read(owner, "rememberedDays") { it.rememberedDays.size }
+    internal suspend fun rememberedHistory(): Map<String, String> = database.read(owner, "rememberedDays") { it.rememberedDays.toMap() }
 
     internal suspend fun guestProgress(): JSONObject = database.transaction(owner, persist = false) { state ->
         JSONObject().put("remembered", JSONArray().apply {
@@ -177,7 +175,7 @@ class SQLiteLocalLearningStore(
         }
     }
 
-    override suspend fun pendingVocabulary() = database.transaction(owner, persist = false) { it.pendingVocabulary.values.toList() }
+    override suspend fun pendingVocabulary() = database.read(owner, "pendingVocabulary") { it.pendingVocabulary.values.toList() }
 
     override suspend fun acknowledge(change: VocabularyChange, remoteVersion: Int?) {
         database.transaction(owner) { state ->
@@ -262,7 +260,7 @@ class SQLiteLocalLearningStore(
         content(state, source)
     }
 
-    override suspend fun saved(cursor: String?): SavedPage = database.transaction(owner, persist = false) { state ->
+    override suspend fun saved(cursor: String?): SavedPage = database.read(owner, "memberships", "words") { state ->
         val ids = state.memberships.filterValues { it.active }.keys.sorted()
         val offset = pageOffset(cursor)
         val items = ids.drop(offset).take(30).map { id ->
@@ -272,8 +270,12 @@ class SQLiteLocalLearningStore(
         SavedPage(items, nextCursor)
     }
 
-    override suspend fun savedCount(): Int = database.transaction(owner, persist = false) { state ->
+    override suspend fun savedCount(): Int = database.read(owner, "memberships") { state ->
         state.memberships.values.count { it.active }
+    }
+
+    override suspend fun savedWordIds(): Set<String> = database.read(owner, "memberships") { state ->
+        state.memberships.filterValues { it.active }.keys
     }
 
     internal suspend fun widgetWord(slot: Long): Word? = database.transaction(owner, persist = false) { state ->
@@ -337,7 +339,7 @@ class SQLiteLocalLearningStore(
         }
     }
 
-    override suspend fun due(): DuePage = database.transaction(owner, persist = false) { state -> due(state) }
+    override suspend fun due(): DuePage = database.read(owner, "memberships", "plans", "words", action = ::due)
 
     override suspend fun start(
         source: StudySource,

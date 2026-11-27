@@ -17,6 +17,16 @@ internal class LocalLearningDatabase(context: Context) {
         inTransaction { db -> db.delete("learning_item", "owner = ?", arrayOf(owner)) }
     }
 
+    suspend fun <T> read(owner: String, vararg collections: String, action: (LocalLearningState) -> T): T =
+        inTransaction { db -> action(LocalLearningCodec.decode(assemble(db.records(owner, *collections)))) }
+
+    suspend fun contains(owner: String, collection: String, key: String): Boolean = inTransaction { db ->
+        db.rawQuery(
+            "SELECT 1 FROM learning_item WHERE owner = ? AND collection = ? AND item_key = ?",
+            arrayOf(owner, collection, key),
+        ).use { it.moveToFirst() }
+    }
+
     suspend fun <T> transaction(
         owner: String,
         persist: Boolean = true,
@@ -54,8 +64,9 @@ internal class LocalLearningDatabase(context: Context) {
         }
     }
 
-    private fun SQLiteDatabase.records(owner: String): Map<Pair<String, String>, String> = buildMap {
-        rawQuery("SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?", arrayOf(owner)).use { cursor ->
+    private fun SQLiteDatabase.records(owner: String, vararg collections: String): Map<Pair<String, String>, String> = buildMap {
+        val filter = if (collections.isEmpty()) "" else " AND collection IN (${collections.joinToString { "?" }})"
+        rawQuery("SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?$filter", arrayOf(owner, *collections)).use { cursor ->
             while (cursor.moveToNext()) put(cursor.getString(0) to cursor.getString(1), cursor.getString(2))
         }
     }

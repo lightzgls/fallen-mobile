@@ -139,7 +139,11 @@ class LocalLearningJourneyTest {
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Ôn từ đến hạn").performClick()
+        val review = compose.onNodeWithText("Ôn tập")
+        compose.waitUntil(15_000) {
+            try { review.assertIsEnabled(); true } catch (_: AssertionError) { false }
+        }
+        review.performClick()
         awaitTag("review_start")
         compose.onNodeWithTag("review_start").performClick()
         awaitTag("study_card")

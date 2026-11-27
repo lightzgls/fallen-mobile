@@ -4,7 +4,10 @@ import android.content.Context
 import com.fallen.domain.model.*
 import com.fallen.domain.store.LearningStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Public content comes from the catalog; every guest learning mutation stays on this device. */
@@ -18,19 +21,29 @@ internal class GuestLearningStore(
     override suspend fun word(id: String, releaseId: String?) = if (id.startsWith("local:")) device.word(id) else catalog.word(id, releaseId)
     override suspend fun connections(word: Word, type: ConnectionType) = if (word.id.startsWith("local:")) emptyList() else catalog.connections(word, type)
 
+    override suspend fun cachedDecks(): List<Deck>? = withContext(Dispatchers.IO) {
+        val cached = prefs.getString("decks", null) ?: return@withContext null
+        try {
+            val rows = JSONArray(cached)
+            (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
+                Deck(it.getString("id"), it.getString("revision"), it.getString("name"), it.optString("description"), it.optString("topic"), it.optString("image").takeUnless { value -> value == "null" || value.isBlank() }, it.optInt("count"))
+            } }
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
     override suspend fun decks(): List<Deck> = try {
-        catalog.decks().also { decks ->
+        val decks = catalog.decks()
+        withContext(Dispatchers.IO) {
             prefs.edit().putString("decks", JSONArray().apply { decks.forEach { deck ->
                 put(JSONObject().put("id", deck.id).put("revision", deck.revisionId).put("name", deck.name).put("topic", deck.topic).put("description", deck.description).put("image", deck.image ?: JSONObject.NULL).put("count", deck.count))
             } }.toString()).apply()
         }
+        decks
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (error: Exception) {
-        val cached = prefs.getString("decks", null) ?: throw error
-        val rows = JSONArray(cached)
-        (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
-            Deck(it.getString("id"), it.getString("revision"), it.getString("name"), it.optString("description"), it.optString("topic"), it.optString("image").takeUnless { value -> value == "null" || value.isBlank() }, it.optInt("count"))
-        } }
+        cachedDecks() ?: throw error
     }
 
     override suspend fun source(source: StudySource): SourceContent {

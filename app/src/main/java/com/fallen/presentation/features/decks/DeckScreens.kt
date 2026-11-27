@@ -53,9 +53,11 @@ import com.fallen.presentation.components.*
         items(uiState.decks.filter { it.id != featured?.id }, key = { it.id }) { deck ->
             DeckShelfCard(deck, uiState.deckProgress[deck.id], onClick = { viewModel.openDeck(deck) })
         }
-        if (uiState.busy) item { CenterLoading() }
-        if (uiState.decks.isEmpty() && uiState.decksLoaded && uiState.error == null) item { EmptyState("Chưa có bộ từ", "Vui lòng thử lại sau.") }
-        uiState.error?.let { item { ErrorText(it, viewModel::loadDecks) } }
+        if (uiState.decksLoading && uiState.decks.isEmpty()) item { CenterLoading() }
+        if (uiState.decks.isEmpty() && uiState.decksLoaded && !uiState.decksLoading && uiState.decksError == null) {
+            item { EmptyState("Chưa có bộ từ", "Vui lòng thử lại sau.") }
+        }
+        uiState.decksError?.let { item { ErrorText(it, viewModel::loadDecks) } }
     }
 }
 

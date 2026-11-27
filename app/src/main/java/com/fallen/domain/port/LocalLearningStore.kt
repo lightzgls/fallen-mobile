@@ -5,6 +5,7 @@ import com.fallen.domain.store.LearningStore
 
 /** Persistent vocabulary and learning data for the active owner. */
 interface LocalLearningStore : LearningStore {
+    suspend fun savedWordIds(): Set<String>
     suspend fun importEntry(entry: LocalDictionaryEntry): Word
     suspend fun originalEntry(wordId: String): LocalDictionaryEntry?
     suspend fun legacySavedEntries(): List<Pair<String, LocalDictionaryEntry>> = emptyList()

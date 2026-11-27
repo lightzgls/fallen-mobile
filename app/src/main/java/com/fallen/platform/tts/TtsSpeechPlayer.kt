@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Device speech with explicit UK/US voices and cancellation of stale card requests. */
 class TtsSpeechPlayer(context: Context) : SpeechPlayer {
-    private enum class State { INITIALIZING, READY, FAILED, CLOSED }
+    private enum class State { IDLE, INITIALIZING, READY, FAILED, CLOSED }
 
     private val generation = AtomicLong(0)
     private val appContext = context.applicationContext
@@ -26,13 +26,13 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
     private var pendingSpeech: (() -> Unit)? = null
     private var initAttempt = 0
     private var enginePackage: String? = null
-    @Volatile private var state = State.INITIALIZING
+    @Volatile private var state = State.IDLE
     @Volatile private var engine: TextToSpeech? = null
     private val missingVoice = "Chưa có giọng tiếng Anh. Hãy tải giọng đọc trong cài đặt Chuyển văn bản thành giọng nói của Android."
     private val errors = mutableMapOf<String, (String) -> Unit>()
 
-    init {
-        connect()
+    internal fun prepare() {
+        if (state == State.IDLE) connect()
     }
 
     private fun connect() {
@@ -92,6 +92,7 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
     }
 
     override fun configuration(british: Boolean, slow: Boolean): SpeechConfiguration? {
+        prepare()
         val tts = engine ?: return null
         if (state != State.READY) return null
         val locale = if (british) Locale.UK else Locale.US
@@ -101,6 +102,7 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
     }
 
     override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+        prepare()
         if (state == State.FAILED) connect()
         if (state == State.INITIALIZING) {
             pendingSpeech = {

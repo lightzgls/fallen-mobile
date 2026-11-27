@@ -10,6 +10,7 @@ interface DictionaryReader {
 
 interface DeckReader {
     suspend fun decks(): List<Deck>
+    suspend fun cachedDecks(): List<Deck>? = null
     suspend fun source(source: StudySource): SourceContent
     suspend fun deckProgress(deck: Deck): DeckProgress {
         val content = source(StudySource(deck.id, deck.revisionId))

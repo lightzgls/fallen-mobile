@@ -3,7 +3,6 @@ package com.fallen.presentation.features.games
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,11 +16,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,6 +38,10 @@ import com.fallen.presentation.components.SectionHeading
 internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
     val model: SurvivalViewModel = viewModel { SurvivalViewModel(SurvivalStore(learning)) }
     val game = model.game
+    val question = model.answered?.question ?: game?.question
+    val scroll = rememberScrollState()
+    val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
+    LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
     var confirmStop by rememberSaveable { mutableStateOf(false) }
     val back: () -> Unit = {
         if (!model.busy && !model.pendingWrite) {
@@ -52,14 +57,14 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
         Header("Sinh tồn từ vựng", back)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             model.error?.let { ErrorText(it, model.retry) }
             when {
                 game == null -> SurvivalSetup(model)
                 game.status == SurvivalStatus.ACTIVE || model.feedback != null ->
-                    SurvivalBattle(game, model.answered?.question ?: game.question, model)
+                    SurvivalBattle(game, question, model)
                 else -> SurvivalResult(game, model::reset, back)
             }
         }
@@ -110,18 +115,9 @@ private fun SurvivalSetup(model: SurvivalViewModel) {
 @Composable
 private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, model: SurvivalViewModel) {
     if (question == null) return
-    val shownRound = model.answered?.round ?: game.round
     val feedback = model.feedback
     val colors = MaterialTheme.colorScheme
-    FallenCard(color = colors.primaryContainer) {
-        Text(if (shownRound == 3) "Boss Rồng Rêu" else "Vòng $shownRound / 3", style = MaterialTheme.typography.titleLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${game.health} / 3 tim")
-            Text("${game.xp} XP")
-        }
-        if (shownRound == 3) Text("${game.enemyHealth} / 80 HP", style = MaterialTheme.typography.bodyMedium)
-        Text("${game.correct} / 12 câu đúng · Combo ${game.streak}", style = MaterialTheme.typography.bodyMedium)
-    }
+    SurvivalArena(game, model.answered ?: game, feedback)
     Text(
         if (question.direction == "MEANING") "Chọn nghĩa tiếng Việt" else "Chọn từ tiếng Anh",
         style = MaterialTheme.typography.titleMedium,
@@ -149,6 +145,7 @@ private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, m
         Text(
             when {
                 feedback.healed -> "Đúng rồi. Hồi 1 tim khi vào Boss."
+                feedback.correct && game.streak % 3 == 0 -> "Combo ${game.streak}! Thưởng 50 XP."
                 feedback.correct -> "Đúng rồi."
                 else -> "Đáp án đúng là ${feedback.answer}."
             },

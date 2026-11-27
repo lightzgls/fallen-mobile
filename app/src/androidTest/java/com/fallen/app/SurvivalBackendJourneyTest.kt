@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,6 +23,7 @@ import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.SurvivalScreen
 import com.fallen.presentation.theme.FallenTheme
 import com.google.android.gms.tasks.Tasks
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,6 +45,7 @@ class SurvivalBackendJourneyTest {
         val spellings = words.associate { it.spelling to it.meanings.first().text }
         val meanings = spellings.entries.associate { it.value to it.key }
         var survival by mutableStateOf(false)
+        var dark by mutableStateOf(false)
         val speech = object : SpeechPlayer {
             override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {}
             override fun stop() {}
@@ -49,7 +53,7 @@ class SurvivalBackendJourneyTest {
         }
 
         compose.setContent {
-            FallenTheme(darkTheme = false) {
+            FallenTheme(darkTheme = dark) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
                     if (survival) SurvivalScreen(store) { survival = false }
                     else GameScreen(store, speech, onSurvival = { survival = true }) {}
@@ -65,6 +69,16 @@ class SurvivalBackendJourneyTest {
         click("Vào ải")
 
         repeat(15) { index ->
+            if (index == 0) {
+                awaitTag("survival_explorer")
+                capture("survival-start")
+            }
+            if (index == 10) {
+                await("Vòng 3 / 3 · Boss Rồng Rêu")
+                capture("survival-boss-light")
+                compose.runOnIdle { dark = true }
+                capture("survival-boss-dark")
+            }
             answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14)
         }
         await("Đã hạ Boss Rồng Rêu")
@@ -79,9 +93,7 @@ class SurvivalBackendJourneyTest {
     }
 
     private fun answer(correct: Boolean, spellings: Map<String, String>, meanings: Map<String, String>, finished: Boolean) {
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag("survival_prompt").fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitTag("survival_prompt")
         val prompt = compose.onNodeWithTag("survival_prompt").fetchSemanticsNode()
             .config[SemanticsProperties.Text].single().text
         val right = spellings[prompt] ?: meanings.getValue(prompt)
@@ -106,6 +118,19 @@ class SurvivalBackendJourneyTest {
     private fun await(label: String, substring: Boolean = false) {
         compose.waitUntil(20_000) {
             compose.onAllNodesWithText(label, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun awaitTag(tag: String) {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun capture(name: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 }

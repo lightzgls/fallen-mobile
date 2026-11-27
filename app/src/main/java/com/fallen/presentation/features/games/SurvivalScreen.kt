@@ -58,7 +58,12 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
     BackHandler(onBack = back)
 
     Column(Modifier.fillMaxSize()) {
-        Header(if ((game?.reviewSize ?: 0) > 0) "Luyện lại từ sai" else "Sinh tồn từ vựng", back)
+        val title = when {
+            game == null -> "Sinh tồn từ vựng"
+            game.reviewSize > 0 -> "Luyện lại từ sai"
+            else -> "Sinh tồn · Ải ${game.stage}"
+        }
+        Header(title, back)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
             Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -81,7 +86,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("Dừng ải này?") },
+            title = { Text(if ((game?.reviewSize ?: 0) > 0) "Dừng luyện lại?" else "Dừng ải này?") },
             text = { Text("Bạn sẽ xem kết quả các câu đã trả lời.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -219,24 +224,37 @@ private fun SurvivalResult(game: SurvivalSession, model: SurvivalViewModel, onBa
         Text(if (game.reviewSize > 0) score else "$score · ${game.xp} XP")
         val practice = "${game.practiced} từ đã luyện"
         Text(if (game.reviewSize > 0) practice else "$practice · Combo cao nhất ${game.bestStreak}")
-        Text(if (game.remainingWords > 0) "Còn ${game.remainingWords} từ chưa gặp." else "Bạn đã gặp hết từ trong nguồn này.")
-    }
-    if (game.missed.isNotEmpty()) {
-        SectionHeading("Từ cần luyện lại")
-        game.missed.forEach {
-            FallenCard {
-                Text(it.spelling, style = MaterialTheme.typography.titleMedium)
-                Text(it.meaning)
-            }
+        if (game.sourceSize > 0) Text("Đã gặp ${game.seenCount} / ${game.sourceSize} từ trong nguồn này.")
+        if (game.reviewSize > 0) {
+            Text(if (game.missed.isEmpty()) "Bạn đã luyện đúng tất cả từ sai."
+                else "Còn ${game.missed.size} từ cần luyện lại.")
+        } else {
+            Text(when (game.remainingWords) {
+                0 -> "Bạn đã gặp hết từ trong nguồn này."
+                in 1..11 -> "Ải sau có ${game.remainingWords} từ mới, xen với từ đã gặp."
+                else -> "Còn ${game.remainingWords} từ chưa gặp."
+            })
         }
     }
     val canAct = !model.busy && model.retry == null
     if (game.remainingWords > 0) {
-        ActionButton("Chơi tiếp", enabled = canAct) { model.continueGame(review = false) }
+        ActionButton("Chơi tiếp · Ải ${game.stage + 1}", enabled = canAct) { model.continueGame(review = false) }
     }
     if (game.missed.isNotEmpty()) {
-        ActionButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
+        if (game.remainingWords == 0) {
+            ActionButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
+        } else {
+            OutlineButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
+        }
     }
     OutlineButton("Đổi bộ từ", enabled = canAct, onClick = model::reset)
+    if (game.missed.isNotEmpty()) {
+        SectionHeading("Từ cần luyện lại")
+        FallenCard {
+            game.missed.forEach { word ->
+                Text("${word.spelling} · ${word.meaning}", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
     OutlineButton("Về trò chơi", enabled = canAct, onClick = onBack)
 }

@@ -27,6 +27,9 @@ internal data class SurvivalSession(
     val missed: List<SurvivalWord>,
     val remainingWords: Int,
     val reviewSize: Int,
+    val stage: Int,
+    val sourceSize: Int,
+    val seenCount: Int,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -100,6 +103,9 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             data.number("xp"), data.number("streak"), data.number("correct"), data.number("incorrect"),
             data.number("bestStreak"), data.number("practiced"), data.number("enemyHealth"), question, missed,
             (data["remainingWords"] as? Number)?.toInt() ?: 0, (data["reviewSize"] as? Number)?.toInt() ?: 0,
+            (data["stage"] as? Number)?.toInt() ?: 1,
+            (data["sourceSize"] as? Number)?.toInt() ?: 0,
+            (data["seenCount"] as? Number)?.toInt() ?: 0,
         )
     }
 

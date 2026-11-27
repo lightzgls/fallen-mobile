@@ -102,10 +102,18 @@ class SurvivalBackendJourneyTest {
         await("0 / 3 câu đúng", substring = true)
         click("Luyện lại từ sai")
         await("Từ 1 / 3")
-        repeat(3) { index -> answer(true, spellings, meanings, finished = index == 2) }
+        repeat(3) { index -> answer(index != 0, spellings, meanings, finished = index == 2) }
         await("Đã luyện lại các từ sai")
-        await("3 / 3 câu đúng")
-        click("Chơi tiếp")
+        await("2 / 3 câu đúng")
+        await("Còn 1 từ cần luyện lại.")
+        capture("survival-review-result")
+        click("Luyện lại từ sai")
+        await("Từ 1 / 1")
+        await("journey")
+        answer(true, spellings, meanings, finished = true)
+        await("Bạn đã luyện đúng tất cả từ sai.")
+        click("Chơi tiếp · Ải 2")
+        await("Sinh tồn · Ải 2")
         await("Vòng 1 / 3 · Quái Rêu")
         await("station")
     }

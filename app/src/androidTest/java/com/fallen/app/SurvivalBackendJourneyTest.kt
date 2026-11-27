@@ -75,6 +75,8 @@ class SurvivalBackendJourneyTest {
             }
             if (index == 10) {
                 await("Vòng 3 / 3 · Boss Rồng Rêu")
+                compose.onNodeWithText("Vòng 3 / 3 · Boss Rồng Rêu").assertIsDisplayed()
+                compose.onNodeWithTag("survival_choice_3").assertIsDisplayed()
                 capture("survival-boss-light")
                 compose.runOnIdle { dark = true }
                 capture("survival-boss-dark")
@@ -84,12 +86,20 @@ class SurvivalBackendJourneyTest {
         await("Đã hạ Boss Rồng Rêu")
         await("12 / 15 câu đúng", substring = true)
         await("Từ cần luyện lại")
-        click("Chọn nguồn từ")
+        click("Đổi bộ từ")
         await("12 từ phù hợp")
         click("Vào ải")
         repeat(3) { index -> answer(false, spellings, meanings, finished = index == 2) }
         await("Đã hết tim")
         await("0 / 3 câu đúng", substring = true)
+        click("Luyện lại từ sai")
+        await("Từ 1 / 3")
+        repeat(3) { index -> answer(true, spellings, meanings, finished = index == 2) }
+        await("Đã luyện lại các từ sai")
+        await("3 / 3 câu đúng")
+        click("Chơi tiếp")
+        await("Vòng 1 / 3 · Quái Rêu")
+        await("station")
     }
 
     private fun answer(correct: Boolean, spellings: Map<String, String>, meanings: Map<String, String>, finished: Boolean) {
@@ -109,8 +119,9 @@ class SurvivalBackendJourneyTest {
     }
 
     private fun click(label: String, scroll: Boolean = true) {
-        await(label)
-        val node = compose.onNodeWithText(label)
+        val action = hasText(label) and isEnabled() and hasClickAction()
+        compose.waitUntil(20_000) { compose.onAllNodes(action).fetchSemanticsNodes().size == 1 }
+        val node = compose.onNode(action)
         if (scroll) node.performScrollTo()
         node.performClick()
     }

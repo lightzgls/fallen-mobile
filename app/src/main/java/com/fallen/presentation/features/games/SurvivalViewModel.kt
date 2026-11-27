@@ -83,6 +83,15 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         }
     }
 
+    fun continueGame(review: Boolean) {
+        val current = game ?: return
+        if (busy || pendingWrite || current.status == SurvivalStatus.ACTIVE) return
+        write(current.id) { id ->
+            game = store.continueGame(id, current, review)
+            advance()
+        }
+    }
+
     fun reset() {
         if (busy || pendingWrite) return
         game = null
@@ -137,6 +146,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
                     "INSUFFICIENT_GAME_SOURCE", "EMPTY_SOURCE" -> "Nguồn này chưa đủ từ để chơi Sinh tồn."
                     "CONFLICT" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
                     "PAYLOAD_LIMIT" -> "Nguồn từ quá lớn. Hãy chọn một bộ từ nhỏ hơn."
+                    "SOURCE_EXHAUSTED" -> "Bạn đã gặp hết các từ trong nguồn này."
                     else -> "Chưa kết nối được. Hãy thử lại."
                 }
                 failed(failure.code)

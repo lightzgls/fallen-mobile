@@ -9,7 +9,7 @@ import com.fallen.domain.model.Deck
 internal data class SurvivalEligibility(val count: Int, val required: Int)
 internal data class SurvivalQuestion(val id: String, val direction: String, val prompt: String, val options: List<String>)
 internal data class SurvivalWord(val id: String, val spelling: String, val meaning: String)
-internal enum class SurvivalStatus { ACTIVE, WON, LOST, STOPPED }
+internal enum class SurvivalStatus { ACTIVE, WON, LOST, STOPPED, REVIEWED }
 internal data class SurvivalSession(
     val id: String,
     val version: Int,
@@ -25,6 +25,8 @@ internal data class SurvivalSession(
     val enemyHealth: Int,
     val question: SurvivalQuestion?,
     val missed: List<SurvivalWord>,
+    val remainingWords: Int,
+    val reviewSize: Int,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -66,6 +68,9 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
     suspend fun stop(id: String, game: SurvivalSession): SurvivalSession =
         session(receipts.submit("stopSurvival", id, version(game), "commandId"))
 
+    suspend fun continueGame(id: String, game: SurvivalSession, review: Boolean): SurvivalSession =
+        session(receipts.submit("continueSurvival", id, version(game) + ("review" to review), "commandId"))
+
     private fun version(game: SurvivalSession) = mapOf("sessionId" to game.id, "expectedVersion" to game.version)
 
     private fun source(deck: Deck?): Map<String, Any?> {
@@ -94,6 +99,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             data.text("id"), data.number("version"), status, data.number("health"), data.number("round"),
             data.number("xp"), data.number("streak"), data.number("correct"), data.number("incorrect"),
             data.number("bestStreak"), data.number("practiced"), data.number("enemyHealth"), question, missed,
+            (data["remainingWords"] as? Number)?.toInt() ?: 0, (data["reviewSize"] as? Number)?.toInt() ?: 0,
         )
     }
 

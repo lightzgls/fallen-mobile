@@ -54,7 +54,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
     BackHandler(onBack = back)
 
     Column(Modifier.fillMaxSize()) {
-        Header("Sinh tồn từ vựng", back)
+        Header(if ((game?.reviewSize ?: 0) > 0) "Luyện lại từ sai" else "Sinh tồn từ vựng", back)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
             Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -65,7 +65,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
                 game == null -> SurvivalSetup(model)
                 game.status == SurvivalStatus.ACTIVE || model.feedback != null ->
                     SurvivalBattle(game, question, model)
-                else -> SurvivalResult(game, model::reset, back)
+                else -> SurvivalResult(game, model, back)
             }
         }
     }
@@ -117,7 +117,12 @@ private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, m
     if (question == null) return
     val feedback = model.feedback
     val colors = MaterialTheme.colorScheme
-    SurvivalArena(game, model.answered ?: game, feedback)
+    if (game.reviewSize > 0) {
+        val attempts = (model.answered ?: game).let { it.correct + it.incorrect }
+        Text("Từ ${attempts + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
+    } else {
+        SurvivalArena(game, model.answered ?: game, feedback)
+    }
     Text(
         if (question.direction == "MEANING") "Chọn nghĩa tiếng Việt" else "Chọn từ tiếng Anh",
         style = MaterialTheme.typography.titleMedium,
@@ -145,7 +150,7 @@ private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, m
         Text(
             when {
                 feedback.healed -> "Đúng rồi. Hồi 1 tim khi vào Boss."
-                feedback.correct && game.streak % 3 == 0 -> "Combo ${game.streak}! Thưởng 50 XP."
+                feedback.correct && game.reviewSize == 0 && game.streak % 3 == 0 -> "Combo ${game.streak}! Thưởng 50 XP."
                 feedback.correct -> "Đúng rồi."
                 else -> "Đáp án đúng là ${feedback.answer}."
             },
@@ -159,18 +164,22 @@ private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, m
 }
 
 @Composable
-private fun SurvivalResult(game: SurvivalSession, restart: () -> Unit, onBack: () -> Unit) {
+private fun SurvivalResult(game: SurvivalSession, model: SurvivalViewModel, onBack: () -> Unit) {
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text(
             when (game.status) {
                 SurvivalStatus.WON -> "Đã hạ Boss Rồng Rêu"
                 SurvivalStatus.LOST -> "Đã hết tim"
+                SurvivalStatus.REVIEWED -> "Đã luyện lại các từ sai"
                 else -> "Đã dừng ải"
             },
             style = MaterialTheme.typography.headlineSmall,
         )
-        Text("${game.correct} / ${game.correct + game.incorrect} câu đúng · ${game.xp} XP")
-        Text("${game.practiced} từ đã luyện · Combo cao nhất ${game.bestStreak}")
+        val score = "${game.correct} / ${game.correct + game.incorrect} câu đúng"
+        Text(if (game.reviewSize > 0) score else "$score · ${game.xp} XP")
+        val practice = "${game.practiced} từ đã luyện"
+        Text(if (game.reviewSize > 0) practice else "$practice · Combo cao nhất ${game.bestStreak}")
+        Text(if (game.remainingWords > 0) "Còn ${game.remainingWords} từ chưa gặp." else "Bạn đã gặp hết từ trong nguồn này.")
     }
     if (game.missed.isNotEmpty()) {
         SectionHeading("Từ cần luyện lại")
@@ -181,6 +190,13 @@ private fun SurvivalResult(game: SurvivalSession, restart: () -> Unit, onBack: (
             }
         }
     }
-    ActionButton("Chọn nguồn từ", onClick = restart)
-    OutlineButton("Về trò chơi", onClick = onBack)
+    val canAct = !model.busy && model.retry == null
+    if (game.remainingWords > 0) {
+        ActionButton("Chơi tiếp", enabled = canAct) { model.continueGame(review = false) }
+    }
+    if (game.missed.isNotEmpty()) {
+        ActionButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
+    }
+    OutlineButton("Đổi bộ từ", enabled = canAct, onClick = model::reset)
+    OutlineButton("Về trò chơi", enabled = canAct, onClick = onBack)
 }

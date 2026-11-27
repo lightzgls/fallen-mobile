@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.data.store.FirebaseLearningStore
@@ -41,7 +45,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
     val question = model.answered?.question ?: game?.question
     val scroll = rememberScrollState()
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
-    LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
+    LaunchedEffect(question?.id, game?.id, model.feedback != null) { scroll.scrollTo(0) }
     var confirmStop by rememberSaveable { mutableStateOf(false) }
     val back: () -> Unit = {
         if (!model.busy && !model.pendingWrite) {
@@ -67,6 +71,11 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
                     SurvivalBattle(game, question, model)
                 else -> SurvivalResult(game, model, back)
             }
+        }
+        val feedback = model.feedback
+        val before = model.answered
+        if (game != null && feedback != null && before != null) {
+            BattleFeedback(game, before, feedback, onNext = model::advance)
         }
     }
     if (confirmStop) {
@@ -146,20 +155,51 @@ private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, m
             }
         }
     }
-    if (feedback != null) {
-        Text(
-            when {
-                feedback.healed -> "Đúng rồi. Hồi 1 tim khi vào Boss."
-                feedback.correct && game.reviewSize == 0 && game.streak % 3 == 0 -> "Combo ${game.streak}! Thưởng 50 XP."
-                feedback.correct -> "Đúng rồi."
-                else -> "Đáp án đúng là ${feedback.answer}."
-            },
-            color = if (feedback.correct) colors.onSurface else colors.error,
-        )
-        ActionButton(
-            if (game.status == SurvivalStatus.ACTIVE) "Tiếp tục" else "Xem kết quả",
-            enabled = !model.busy, onClick = model::advance,
-        )
+}
+
+@Composable
+private fun BattleFeedback(
+    game: SurvivalSession,
+    before: SurvivalSession,
+    feedback: SurvivalFeedback,
+    onNext: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val caption = when {
+        game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
+        !feedback.correct -> "Mất 1 tim"
+        game.status == SurvivalStatus.WON -> "Đòn kết liễu"
+        game.round == 3 && before.round == 2 -> "Sắp gặp Boss Rồng Rêu"
+        game.round != before.round -> "Đã qua vòng ${before.round}"
+        else -> "Gây 20 sát thương"
+    }
+    val detail = when {
+        !feedback.correct -> "Đáp án đúng là ${feedback.answer}."
+        feedback.healed -> "Hồi 1 tim khi vào Boss."
+        game.reviewSize == 0 && game.streak % 3 == 0 -> "Combo ${game.streak} · Thưởng 50 XP"
+        else -> null
+    }
+    Surface(color = colors.surface) {
+        Column {
+            HorizontalDivider(color = colors.outlineVariant)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(
+                        caption,
+                        color = if (feedback.correct) colors.onSurface else colors.error,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+                ActionButton(
+                    if (game.status == SurvivalStatus.ACTIVE) "Tiếp tục" else "Xem kết quả",
+                    onClick = onNext,
+                )
+            }
+        }
     }
 }
 

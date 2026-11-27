@@ -1,7 +1,8 @@
 package com.fallen.presentation.features.games
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,11 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,19 +45,15 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val boss = shown.round == 3
     val enemy = if (boss) "Boss Rồng Rêu" else "Quái Rêu"
+    val health = if (shown.round == game.round) game.enemyHealth else 0
+    val damage = (shown.enemyHealth - health).coerceAtLeast(0)
+    val heartsLost = (shown.health - game.health).coerceAtLeast(0)
     val motion = remember { Animatable(0f) }
-    LaunchedEffect(feedback) {
+    LaunchedEffect(shown.question?.id, feedback) {
         motion.snapTo(0f)
-        if (feedback != null) {
-            motion.animateTo(1f, tween(120))
-            motion.animateTo(0f, tween(220))
-        }
+        if (feedback != null) motion.animateTo(1f, tween(440, easing = LinearEasing))
     }
 
-    val health = if (shown.round == game.round) game.enemyHealth else 0
-    val enemyProgress = key(shown.round) {
-        animateFloatAsState(health / 80f, tween(240), label = "Máu đối thủ").value
-    }
     Column(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceContainerLow),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -95,7 +92,13 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
                         painterResource(R.drawable.survival_explorer), null,
                         Modifier.weight(.42f).fillMaxHeight()
                             .graphicsLayer {
-                                translationX = motion.value * if (feedback?.correct == true) 22.dp.toPx() else -12.dp.toPx()
+                                if (feedback != null) {
+                                    translationX = if (feedback.correct) {
+                                        28.dp.toPx() * strike(motion.value)
+                                    } else {
+                                        -15.dp.toPx() * recoil(motion.value)
+                                    }
+                                }
                             }
                             .testTag("survival_explorer"),
                         alignment = Alignment.BottomCenter,
@@ -105,12 +108,35 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
                         painterResource(if (boss) R.drawable.survival_dragon else R.drawable.survival_moss), null,
                         Modifier.weight(.58f).fillMaxHeight(if (boss) .94f else .68f)
                             .graphicsLayer {
-                                translationX = motion.value * if (feedback?.correct == true) 13.dp.toPx() else -20.dp.toPx()
+                                if (feedback != null) {
+                                    translationX = if (feedback.correct) {
+                                        18.dp.toPx() * recoil(motion.value)
+                                    } else {
+                                        -25.dp.toPx() * strike(motion.value)
+                                    }
+                                }
                             }
                             .testTag("survival_enemy"),
                         alignment = Alignment.BottomCenter,
                         contentScale = ContentScale.Fit,
                     )
+                }
+                if (damage > 0 || heartsLost > 0) {
+                    val hitEnemy = damage > 0
+                    Surface(
+                        color = if (hitEnemy) colors.tertiaryContainer else colors.errorContainer,
+                        contentColor = if (hitEnemy) colors.onTertiaryContainer else colors.onErrorContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.align(if (hitEnemy) Alignment.TopEnd else Alignment.TopStart)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                            .clearAndSetSemantics { },
+                    ) {
+                        Text(
+                            if (hitEnemy) "−$damage HP" else "−$heartsLost tim",
+                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
@@ -124,7 +150,10 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
                 color = colors.error, style = MaterialTheme.typography.titleLarge,
             )
             LinearProgressIndicator(
-                progress = { enemyProgress },
+                progress = {
+                    val impact = if (feedback == null) 1f else segment(motion.value, .27f, .75f)
+                    (shown.enemyHealth - damage * impact) / 80f
+                },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
                     .clearAndSetSemantics { contentDescription = "$enemy còn $health trên 80 HP" },
                 color = colors.primary,
@@ -137,3 +166,10 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
         }
     }
 }
+
+private fun segment(time: Float, from: Float, to: Float): Float =
+    FastOutSlowInEasing.transform(((time - from) / (to - from)).coerceIn(0f, 1f))
+
+private fun strike(time: Float): Float = segment(time, 0f, .27f) - segment(time, .30f, .9f)
+
+private fun recoil(time: Float): Float = segment(time, .27f, .43f) - segment(time, .46f, 1f)

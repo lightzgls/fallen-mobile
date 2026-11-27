@@ -81,7 +81,15 @@ class SurvivalBackendJourneyTest {
                 compose.runOnIdle { dark = true }
                 capture("survival-boss-dark")
             }
-            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14)
+            val expectedFeedback = when (index) {
+                0 -> "Mất 1 tim"
+                1 -> "Gây 20 sát thương"
+                3 -> "Combo 3 · Thưởng 50 XP"
+                9 -> "Sắp gặp Boss Rồng Rêu"
+                14 -> "Đòn kết liễu"
+                else -> null
+            }
+            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14, expectedFeedback)
         }
         await("Đã hạ Boss Rồng Rêu")
         await("12 / 15 câu đúng", substring = true)
@@ -102,7 +110,13 @@ class SurvivalBackendJourneyTest {
         await("station")
     }
 
-    private fun answer(correct: Boolean, spellings: Map<String, String>, meanings: Map<String, String>, finished: Boolean) {
+    private fun answer(
+        correct: Boolean,
+        spellings: Map<String, String>,
+        meanings: Map<String, String>,
+        finished: Boolean,
+        expectedFeedback: String? = null,
+    ) {
         awaitTag("survival_prompt")
         val prompt = compose.onNodeWithTag("survival_prompt").fetchSemanticsNode()
             .config[SemanticsProperties.Text].single().text
@@ -115,7 +129,15 @@ class SurvivalBackendJourneyTest {
         require(index >= 0)
         compose.onNodeWithTag("survival_choice_$index").performScrollTo().performClick()
         if (!correct) await("Đáp án đúng là $right.")
-        click(if (finished) "Xem kết quả" else "Tiếp tục")
+        if (expectedFeedback != null) {
+            await(expectedFeedback)
+            compose.onNodeWithText(expectedFeedback).assertIsDisplayed()
+        }
+        if (expectedFeedback == "Sắp gặp Boss Rồng Rêu") {
+            compose.onNodeWithText("Hồi 1 tim khi vào Boss.").assertIsDisplayed()
+            capture("survival-boss-entry")
+        }
+        click(if (finished) "Xem kết quả" else "Tiếp tục", scroll = false)
     }
 
     private fun click(label: String, scroll: Boolean = true) {

@@ -41,6 +41,7 @@ import com.fallen.R
 @Composable
 internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedback: SurvivalFeedback?) {
     val colors = MaterialTheme.colorScheme
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     val boss = shown.round == 3
     val enemy = if (boss) "Boss Rồng Rêu" else "Quái Rêu"
     val motion = remember { Animatable(0f) }
@@ -64,7 +65,8 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
             Modifier.fillMaxWidth().padding(start = 14.dp, top = 12.dp, end = 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("Vòng ${shown.round} / 3 · $enemy", color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
+            val stage = if (boss && largeText) enemy else "Vòng ${shown.round} / 3 · $enemy"
+            Text(stage, color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
             Text(
                 "${game.correct} / 12 câu đúng · ${game.xp} XP",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
@@ -74,8 +76,11 @@ internal fun SurvivalArena(game: SurvivalSession, shown: SurvivalSession, feedba
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                 .background(Brush.verticalGradient(listOf(colors.primaryContainer, colors.surfaceContainer))),
         ) {
-            val compact = maxWidth <= 300.dp || LocalDensity.current.fontScale >= 1.3f
-            val arenaHeight = if (compact) 96.dp else (maxWidth * 0.39f).coerceIn(105.dp, 158.dp)
+            val arenaHeight = when {
+                largeText -> 78.dp
+                maxWidth <= 300.dp -> 96.dp
+                else -> (maxWidth * 0.39f).coerceIn(105.dp, 158.dp)
+            }
             Box(Modifier.fillMaxWidth().height(arenaHeight)) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp)

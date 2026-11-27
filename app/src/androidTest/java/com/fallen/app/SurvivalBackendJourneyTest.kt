@@ -74,8 +74,8 @@ class SurvivalBackendJourneyTest {
                 capture("survival-start")
             }
             if (index == 10) {
-                await("Vòng 3 / 3 · Boss Rồng Rêu")
-                compose.onNodeWithText("Vòng 3 / 3 · Boss Rồng Rêu").assertIsDisplayed()
+                await("Boss Rồng Rêu", substring = true)
+                compose.onNodeWithText("Boss Rồng Rêu", substring = true).assertIsDisplayed()
                 compose.onNodeWithTag("survival_choice_3").assertIsDisplayed()
                 capture("survival-boss-light")
                 compose.runOnIdle { dark = true }

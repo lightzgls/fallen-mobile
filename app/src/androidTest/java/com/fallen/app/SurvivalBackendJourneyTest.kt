@@ -94,6 +94,14 @@ class SurvivalBackendJourneyTest {
         await("Đã hạ Boss Rồng Rêu")
         await("12 / 15 câu đúng", substring = true)
         await("Từ cần luyện lại")
+        click("Xem hoạt động ngày chơi")
+        await("Sinh tồn từ vựng: ", substring = true)
+        compose.onNodeWithText("Sinh tồn từ vựng: ", substring = true).assertIsDisplayed()
+        capture("survival-day-stats", compose.onNodeWithTag("statistics_screen"))
+        compose.onNode(
+            hasContentDescription("Quay lại") and hasAnyAncestor(hasTestTag("statistics_screen")),
+        ).performClick()
+        await("Đã hạ Boss Rồng Rêu")
         click("Đổi bộ từ")
         await("12 từ phù hợp")
         click("Vào ải")
@@ -168,10 +176,10 @@ class SurvivalBackendJourneyTest {
         }
     }
 
-    private fun capture(name: String) {
+    private fun capture(name: String, node: SemanticsNodeInteraction = compose.onRoot()) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+            node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 }

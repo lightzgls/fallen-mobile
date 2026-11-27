@@ -50,26 +50,28 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun StatsScreen(store: StatsStore, day: LocalDate, onBack: () -> Unit) {
+internal fun StatsScreen(
+    store: StatsStore,
+    day: LocalDate,
+    showDayFirst: Boolean = false,
+    onBack: () -> Unit,
+) {
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().testTag("statistics_screen")) {
-                Header("Thống kê", onBack)
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    TodayStats(store, day)
-                }
+        val model: StatsViewModel = viewModel(key = "today-stats") { StatsViewModel(store) }
+        LaunchedEffect(day) { model.show(day) }
+        Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().testTag("statistics_screen")) {
+            Header("Thống kê", onBack)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (showDayFirst) model.selectedDay?.let { DayDetails(it, day, model) }
+                StatsOverview(model, day)
+                if (!showDayFirst) model.selectedDay?.let { DayDetails(it, day, model) }
             }
+        }
     }
 }
 
 @Composable
-internal fun TodayStats(store: StatsStore, day: LocalDate) {
-    val model: StatsViewModel = viewModel(key = "today-stats") { StatsViewModel(store) }
-    LaunchedEffect(day) { model.show(day) }
-    StatsDetails(model, day)
-}
-
-@Composable
-private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
+private fun StatsOverview(model: StatsViewModel, today: LocalDate) {
     FallenCard {
     Text("Từ từng ghi nhớ · 7 ngày", style = MaterialTheme.typography.titleMedium)
     StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
@@ -89,7 +91,6 @@ private fun StatsDetails(model: StatsViewModel, today: LocalDate) {
         else ActivityHeatmap(days, model.selectedDay, model::selectDay)
     }
     }
-    model.selectedDay?.let { day -> DayDetails(day, today, model) }
 }
 
 @Composable

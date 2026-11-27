@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,6 +38,8 @@ import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.features.stats.StatsScreen
+import com.fallen.presentation.features.stats.StatsStore
 
 @Composable
 internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
@@ -47,6 +50,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
     LaunchedEffect(question?.id, game?.id, model.feedback != null) { scroll.scrollTo(0) }
     var confirmStop by rememberSaveable { mutableStateOf(false) }
+    var showActivity by rememberSaveable { mutableStateOf(false) }
     val back: () -> Unit = {
         if (!model.busy && !model.pendingWrite) {
             if (game?.status == SurvivalStatus.ACTIVE) confirmStop = true else {
@@ -74,7 +78,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
                 game == null -> SurvivalSetup(model)
                 game.status == SurvivalStatus.ACTIVE || model.feedback != null ->
                     SurvivalBattle(game, question, model)
-                else -> SurvivalResult(game, model, back)
+                else -> SurvivalResult(game, model, { showActivity = true }, back)
             }
         }
         val feedback = model.feedback
@@ -96,6 +100,10 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
             },
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Chơi tiếp") } },
         )
+    }
+    if (showActivity && game?.activityDay != null) {
+        val stats = remember(learning) { StatsStore(learning.callable) }
+        StatsScreen(stats, game.activityDay, showDayFirst = true) { showActivity = false }
     }
 }
 
@@ -209,7 +217,12 @@ private fun BattleFeedback(
 }
 
 @Composable
-private fun SurvivalResult(game: SurvivalSession, model: SurvivalViewModel, onBack: () -> Unit) {
+private fun SurvivalResult(
+    game: SurvivalSession,
+    model: SurvivalViewModel,
+    onActivity: () -> Unit,
+    onBack: () -> Unit,
+) {
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text(
             when (game.status) {
@@ -246,6 +259,9 @@ private fun SurvivalResult(game: SurvivalSession, model: SurvivalViewModel, onBa
         } else {
             OutlineButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
         }
+    }
+    if (game.activityDay != null) {
+        OutlineButton("Xem hoạt động ngày chơi", enabled = canAct, onClick = onActivity)
     }
     OutlineButton("Đổi bộ từ", enabled = canAct, onClick = model::reset)
     if (game.missed.isNotEmpty()) {

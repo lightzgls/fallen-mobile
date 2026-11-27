@@ -26,10 +26,11 @@ internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
     var selectedDay by mutableStateOf<LocalDate?>(null)
         private set
     private var dayJob: Job? = null
+    private var chartJob: Job? = null
+    private var heatmapJob: Job? = null
     private var endDay: LocalDate? = null
 
     fun show(day: LocalDate) {
-        if (endDay == day) return
         endDay = day
         loadChart()
         loadHeatmap()
@@ -38,14 +39,16 @@ internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
 
     fun loadChart() {
         val to = endDay ?: return
+        chartJob?.cancel()
         chart = StatsLoad.Loading
-        viewModelScope.launch { chart = load { store.chart(to) } }
+        chartJob = viewModelScope.launch { chart = load { store.chart(to) } }
     }
 
     fun loadHeatmap() {
         val to = endDay ?: return
+        heatmapJob?.cancel()
         heatmap = StatsLoad.Loading
-        viewModelScope.launch { heatmap = load { store.heatmap(to) } }
+        heatmapJob = viewModelScope.launch { heatmap = load { store.heatmap(to) } }
     }
 
     fun selectDay(date: LocalDate) {

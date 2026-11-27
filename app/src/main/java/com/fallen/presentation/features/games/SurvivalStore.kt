@@ -5,6 +5,8 @@ import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.asMap
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Deck
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 internal data class SurvivalEligibility(val count: Int, val required: Int)
 internal data class SurvivalQuestion(val id: String, val direction: String, val prompt: String, val options: List<String>)
@@ -30,6 +32,7 @@ internal data class SurvivalSession(
     val stage: Int,
     val sourceSize: Int,
     val seenCount: Int,
+    val activityDay: LocalDate?,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -106,7 +109,18 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             (data["stage"] as? Number)?.toInt() ?: 1,
             (data["sourceSize"] as? Number)?.toInt() ?: 0,
             (data["seenCount"] as? Number)?.toInt() ?: 0,
+            activityDay(data["activityDay"]),
         )
+    }
+
+    private fun activityDay(value: Any?): LocalDate? {
+        if (value == null) return null
+        val day = value as? String ?: throw LearningException("INVALID_RESPONSE")
+        return try {
+            LocalDate.parse(day)
+        } catch (_: DateTimeParseException) {
+            throw LearningException("INVALID_RESPONSE")
+        }
     }
 
     private fun Map<String, Any?>.text(key: String) = this[key] as? String ?: throw LearningException("INVALID_RESPONSE")

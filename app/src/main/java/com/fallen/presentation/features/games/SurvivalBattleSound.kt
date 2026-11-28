@@ -70,13 +70,15 @@ internal fun SurvivalBattleSound(
     val charging by remember(turn, clock) {
         derivedStateOf { turn != null && clock() in (turn.windupMs * .55f)..turn.windupMs }
     }
-    LaunchedEffect(turn, active, phase, charging) {
+    LaunchedEffect(turn, active, phase, charging, preferences.reduceMotion) {
         if (turn == null || !active || lifecycle.currentState != Lifecycle.State.RESUMED || turn.before.reviewSize > 0) return@LaunchedEffect
+        val ended = turn.victorious || turn.playerDefeated
+        val reducedTurnFinished = preferences.reduceMotion && phase == SurvivalPhase.COMPLETE && !ended
+        if ((phase == SurvivalPhase.WINDUP || reducedTurnFinished) && turn.takeCue(SurvivalCue.ANSWER)) {
+            bank?.play(if (turn.feedback.correct) R.raw.survival_correct else R.raw.survival_wrong)
+        }
         when (phase) {
             SurvivalPhase.WINDUP -> {
-                if (turn.takeCue(SurvivalCue.ANSWER)) {
-                    bank?.play(if (turn.feedback.correct) R.raw.survival_correct else R.raw.survival_wrong)
-                }
                 if (charging && turn.feedback.correct && turn.takeCue(SurvivalCue.CAST)) bank?.play(R.raw.survival_cast)
             }
             SurvivalPhase.STRIKE -> if (turn.takeCue(SurvivalCue.RELEASE)) {
@@ -89,13 +91,14 @@ internal fun SurvivalBattleSound(
             else -> Unit
         }
         if (phase >= SurvivalPhase.IMPACT && turn.takeCue(SurvivalCue.CONTACT)) {
-            if (phase != SurvivalPhase.COMPLETE || (!turn.victorious && !turn.playerDefeated)) {
+            if (phase != SurvivalPhase.COMPLETE || !ended) {
                 val sound = when {
                     turn.guarded || turn.feedback.enemyShield || turn.strike == SurvivalStrike.WARD -> R.raw.survival_shield
+                    reducedTurnFinished -> null
                     turn.feedback.correct -> R.raw.survival_strike
                     else -> R.raw.survival_counter
                 }
-                bank?.play(sound)
+                sound?.let { bank?.play(it) }
             }
             if (preferences.haptics && preferences.survivalHaptics) {
                 haptic.performHapticFeedback(
@@ -103,11 +106,11 @@ internal fun SurvivalBattleSound(
                 )
             }
         }
-        if (phase == SurvivalPhase.RECOVERY) {
+        if (phase == SurvivalPhase.RECOVERY || reducedTurnFinished) {
             if (turn.feedback.energyLost > 0 && turn.takeCue(SurvivalCue.DRAIN)) bank?.play(R.raw.survival_drain)
             if (turn.energyGained > 0 && turn.takeCue(SurvivalCue.CHARGE)) bank?.play(R.raw.survival_energy)
         }
-        if (phase == SurvivalPhase.COMPLETE && (turn.victorious || turn.playerDefeated) && turn.takeCue(SurvivalCue.RESULT)) {
+        if (phase == SurvivalPhase.COMPLETE && ended && turn.takeCue(SurvivalCue.RESULT)) {
             bank?.play(if (turn.victorious) R.raw.survival_victory else R.raw.survival_defeat)
         }
     }

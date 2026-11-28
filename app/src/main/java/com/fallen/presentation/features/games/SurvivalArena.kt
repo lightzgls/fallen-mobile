@@ -58,6 +58,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -425,6 +427,9 @@ private fun FighterStage(
             }
             if (turn != null && !reducedMotion) {
                 StrikeEffects(Modifier.fillMaxSize(), turn, time, color)
+                if (turn.strike == SurvivalStrike.SPELL) {
+                    LetterBurst(turn, phase, time, color)
+                }
                 if (turn.enemyDefeated && phase >= SurvivalPhase.DEFEAT) {
                     DefeatParticles(Modifier.fillMaxSize(), turn, time, if (boss) combatViolet else combatMint)
                 }
@@ -568,7 +573,9 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
             drawCircle(color.copy(alpha = charge * .80f), radius, start, style = Stroke(2.dp.toPx()))
             drawCircle(Color(0xFFFFF6DE).copy(alpha = .8f * charge), (2.dp.toPx() + radius * .23f), start)
         }
-        if (!ward && turn.strike != SurvivalStrike.CHARGE && time in turn.windupMs..turn.impactMs.toFloat()) {
+        if (!ward && turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.SPELL &&
+            time in turn.windupMs..turn.impactMs.toFloat()
+        ) {
             val travel = (time - turn.windupMs) / (turn.impactMs - turn.windupMs)
             drawProjectile(turn.strike, start, target, travel, color)
         }
@@ -598,6 +605,35 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
                 val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
                 drawLine(color.copy(alpha = fade), target + dir * radius, target + dir * (radius + (if (index % 2 == 0) 15.dp else 8.dp).toPx()), 2.dp.toPx(), StrokeCap.Round)
             }
+        }
+    }
+}
+
+@Composable
+private fun LetterBurst(turn: SurvivalTurn, phase: SurvivalPhase, clock: () -> Float, color: Color) {
+    val word = turn.castWord ?: turn.feedback.answer
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleMedium
+    val letters = remember(word, measurer, style) {
+        word.map { measurer.measure(it.uppercase(), style = style, maxLines = 1) }
+    }
+    val widest = remember(letters) { letters.maxOfOrNull { it.size.width } ?: 0 }
+    val shadow = remember { Shadow(Color(0xFF151322), Offset(1f, 2f), 6f) }
+    if (phase != SurvivalPhase.STRIKE) return
+    Canvas(Modifier.fillMaxSize().testTag("survival_letter_burst")) {
+        val travel = ((clock() - turn.windupMs) / (turn.impactMs - turn.windupMs)).coerceIn(0f, 1f)
+        val spread = sin(PI.toFloat() * travel).coerceAtLeast(0f)
+        val center = Offset(size.width * (.39f + .33f * travel), size.height * (.52f + .09f * travel))
+        drawCircle(color.copy(alpha = .55f), (5.dp.toPx() + 3.dp.toPx() * spread), center)
+        val room = 2f * minOf(center.x, size.width - center.x) - widest
+        val spacing = (maxOf(13.dp.toPx(), widest + 2.dp.toPx()) * spread)
+            .coerceAtMost(room.coerceAtLeast(0f) / letters.lastIndex.coerceAtLeast(1))
+        val alpha = (spread * 2f).coerceAtMost(1f)
+        letters.forEachIndexed { index, glyph ->
+            val x = (index - letters.lastIndex / 2f) * spacing
+            val y = (-13.dp.toPx() + sin(index * 1.7f) * 8.dp.toPx()) * spread
+            val topLeft = center + Offset(x - glyph.size.width / 2f, y - glyph.size.height / 2f)
+            drawText(glyph, color, topLeft = topLeft, alpha = alpha, shadow = shadow)
         }
     }
 }
@@ -661,13 +697,6 @@ private fun DrawScope.drawProjectile(
                     topLeft = tip - Offset(diameter * (.5f + .34f * echo), diameter * .5f),
                     size = Size(diameter, diameter), style = Stroke(thickness, cap = StrokeCap.Round),
                 )
-            }
-        }
-        SurvivalStrike.SPELL -> {
-            for (index in 0..3) {
-                val offset = (travel - index * .065f).coerceAtLeast(0f)
-                val point = start + path * offset + Offset(0f, sin(index.toFloat() * 1.6f) * 8.dp.toPx() * bend)
-                drawCircle(color.copy(alpha = 1f - .19f * index), (4.8f - index * .7f).dp.toPx(), point)
             }
         }
         else -> {

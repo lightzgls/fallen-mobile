@@ -2,6 +2,7 @@ package com.fallen.app
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,9 +17,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.StudyPreferences
+import com.fallen.presentation.features.games.SurvivalAnswerState
 import com.fallen.presentation.features.games.SurvivalArena
+import com.fallen.presentation.features.games.SurvivalBattleSound
 import com.fallen.presentation.features.games.SurvivalBossPhase
 import com.fallen.presentation.features.games.SurvivalCombat
+import com.fallen.presentation.features.games.SurvivalChallenge
+import com.fallen.presentation.features.games.SurvivalCue
 import com.fallen.presentation.features.games.SurvivalFeedback
 import com.fallen.presentation.features.games.SurvivalFighter
 import com.fallen.presentation.features.games.SurvivalIntent
@@ -32,6 +39,7 @@ import com.fallen.presentation.theme.FallenTheme
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -121,6 +129,44 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         compose.runOnIdle { time = turn.impactMs.toFloat() }
         compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+    }
+
+    @Test fun spellingLaunchesLettersBeforeTheContactFrame() {
+        val initial = session()
+        val before = initial.copy(question = requireNotNull(initial.question).copy(challenge = SurvivalChallenge.SPELLING))
+        val after = before.copy(version = 2, enemyHealth = 60)
+        val feedback = SurvivalFeedback(-1, true, -1, false, "journey", damage = 20, castWord = "journey")
+        val turn = SurvivalTurn(before, after, feedback)
+        var time by mutableFloatStateOf(turn.windupMs - 1f)
+        compose.setContent {
+            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithTag("survival_letter_burst").assertDoesNotExist()
+        compose.runOnIdle { time = (turn.windupMs + turn.impactMs) / 2 }
+        compose.onNodeWithTag("survival_letter_burst").assertExists()
+        compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+        capture("survival-letter-burst")
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
+        compose.onNodeWithTag("survival_letter_burst").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+    }
+
+    @Test fun reducedMotionStillSchedulesAnswerAndEnergyFeedback() {
+        val combat = SurvivalCombat(0, 5, 0, 1, 3, SurvivalIntent.CHARGE, 0, rulesVersion = 2)
+        val before = session().copy(combat = combat)
+        val after = before.copy(enemyHealth = 60, combat = combat.copy(energy = 1))
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20))
+        val preferences = StudyPreferences(reduceMotion = true, survivalSounds = false)
+        compose.setContent {
+            CompositionLocalProvider(LocalStudyPreferences provides preferences) {
+                SurvivalBattleSound(after, SurvivalAnswerState.Playing(turn), { turn.durationMs.toFloat() }, introduced = true)
+            }
+        }
+        compose.runOnIdle {
+            assertFalse(turn.takeCue(SurvivalCue.ANSWER))
+            assertFalse(turn.takeCue(SurvivalCue.CHARGE))
+            assertTrue(turn.takeCue(SurvivalCue.RELEASE))
+        }
     }
 
     @Test fun dragonIntroFinishesBeforeOpeningTheEncounter() {

@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -184,7 +185,7 @@ private fun SurvivalSetup(model: SurvivalViewModel, skill: SurvivalSkill, choose
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text("Khu rừng từ vựng", style = MaterialTheme.typography.headlineSmall)
         if (LocalStudyPreferences.current.survivalRelaxed) Text("Chế độ thư giãn giữ ít nhất 1 tim để bạn luyện tiếp.")
-        else Text("Bắt đầu với 3 tim. Vượt qua hai vòng để gặp Boss.")
+        else Text("Bạn có 3 tim. Mỗi vòng có một đối thủ. Rồng Rêu chờ ở vòng 3.")
     }
     model.pausedGame?.let { previous ->
         val title = if (previous.status == SurvivalStatus.ACTIVE) "Tiếp tục ải ${previous.stage} · Vòng ${previous.round}"
@@ -270,19 +271,17 @@ private fun SurvivalBattle(
                 Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (feedback != null && phase == SurvivalPhase.COMPLETE) {
-            BattleFeedback(game, before, feedback, onNext = model::advance)
+        if (turn != null && phase == SurvivalPhase.COMPLETE) {
+            BattleFeedback(turn, onNext = model::advance)
         }
     }
 }
 
 @Composable
-private fun BattleFeedback(
-    game: SurvivalSession,
-    before: SurvivalSession,
-    feedback: SurvivalFeedback,
-    onNext: () -> Unit,
-) {
+private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
+    val game = turn.after
+    val feedback = turn.feedback
+    val nextRound = turn.nextRound
     val colors = MaterialTheme.colorScheme
     val caption = when {
         game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
@@ -292,8 +291,8 @@ private fun BattleFeedback(
         !feedback.correct && feedback.intent == SurvivalIntent.WARD -> "Quái tinh anh dựng khiên"
         !feedback.correct -> "Mất 1 tim"
         game.status == SurvivalStatus.WON -> "Đòn kết liễu"
-        game.round == 3 && before.round == 2 -> "Sắp gặp Boss Rồng Rêu"
-        game.round != before.round -> "Đã qua vòng ${before.round}"
+        nextRound == 3 -> "Sắp gặp Boss Rồng Rêu"
+        nextRound != null -> "Đã qua vòng ${turn.before.round}"
         else -> "Gây ${feedback.damage} sát thương"
     }
     val detail = when {
@@ -315,7 +314,13 @@ private fun BattleFeedback(
         if (feedback.skillTriggered == SurvivalSkill.MEND) Text("Hồi sức · +1 tim", color = colors.primary)
     }
     ActionButton(
-        if (game.status == SurvivalStatus.ACTIVE) "Tiếp tục" else "Xem kết quả",
+        when {
+            game.status != SurvivalStatus.ACTIVE -> "Xem kết quả"
+            nextRound == 3 -> "Đấu Boss Rồng Rêu"
+            nextRound != null -> "Sang vòng $nextRound"
+            else -> "Tiếp tục"
+        },
+        modifier = Modifier.testTag("survival_after_turn"),
         onClick = onNext,
     )
 }

@@ -22,6 +22,7 @@ internal class SurvivalTurn(
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
     val damage = before.enemyHealth - enemyHp
     val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0
+    val nextRound = after.round.takeIf { enemyDefeated && it == before.round + 1 && after.status == SurvivalStatus.ACTIVE }
     val playerDefeated = after.status == SurvivalStatus.LOST
     val victorious = after.status == SurvivalStatus.WON
     val strike = when {

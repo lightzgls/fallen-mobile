@@ -86,11 +86,20 @@ class SurvivalBackendJourneyTest {
         repeat(15) { index ->
             if (index == 0) {
                 awaitTag("survival_explorer")
+                compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
+                compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
                 capture("survival-start")
+            }
+            if (index == 5) {
+                await("Vòng 2 / 3 · Quái Rêu tinh anh")
+                compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
+                compose.onNodeWithContentDescription("Quái Rêu tinh anh còn 80 trên 80 HP").assertExists()
             }
             if (index == 10) {
                 await("Boss Rồng Rêu", substring = true)
                 compose.onNodeWithText("Boss Rồng Rêu", substring = true).assertIsDisplayed()
+                compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
+                compose.onNodeWithContentDescription("Boss Rồng Rêu còn 80 trên 80 HP").assertExists()
                 capture("survival-boss-light")
                 compose.runOnIdle { dark = true }
                 capture("survival-boss-dark")
@@ -104,7 +113,12 @@ class SurvivalBackendJourneyTest {
                 14 -> "Đòn kết liễu"
                 else -> null
             }
-            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14, expectedFeedback)
+            val nextOpponent = when (index) {
+                4 -> "Sang vòng 2" to "Quái Rêu"
+                9 -> "Đấu Boss Rồng Rêu" to "Quái Rêu tinh anh"
+                else -> null
+            }
+            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14, expectedFeedback, nextOpponent)
         }
         await("Đã hạ Boss Rồng Rêu")
         capture("survival-victory")
@@ -394,6 +408,7 @@ class SurvivalBackendJourneyTest {
         meanings: Map<String, String>,
         finished: Boolean,
         expectedFeedback: String? = null,
+        nextOpponent: Pair<String, String>? = null,
     ) {
         awaitTag("survival_instruction")
         val instruction = textAt("survival_instruction")
@@ -439,7 +454,15 @@ class SurvivalBackendJourneyTest {
             compose.onNodeWithText("Hồi 1 tim khi vào Boss.").performScrollTo().assertIsDisplayed()
             capture("survival-boss-entry")
         }
-        click(if (finished) "Xem kết quả" else "Tiếp tục")
+        awaitTag("survival_after_turn")
+        val next = textAt("survival_after_turn")
+        if (finished) assertEquals("Xem kết quả", next)
+        nextOpponent?.let { (label, defeated) ->
+            assertEquals(label, next)
+            compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
+            compose.onNodeWithContentDescription("$defeated còn 0 trên 80 HP").assertExists()
+        }
+        click(next)
     }
 
     private fun textAt(tag: String): String =

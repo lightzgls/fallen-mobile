@@ -138,7 +138,20 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: () 
                     else -> if (largeText) "Chuẩn bị húc" else "Quái chuẩn bị húc"
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text(intentLabel, color = combatGold, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+                    val compactIntent = if (largeText) when (intentLabel) {
+                        "Cuồng nộ · Hút năng lượng" -> "Hút năng lượng"
+                        "Chuẩn bị dựng khiên" -> "Dựng khiên"
+                        "Chuẩn bị phun rêu" -> "Phun rêu"
+                        "Chuẩn bị ném lá" -> "Ném lá"
+                        "Chuẩn bị húc", "Quái chuẩn bị húc" -> "Húc"
+                        else -> intentLabel
+                    } else intentLabel
+                    val intentSemantics = if (compactIntent == intentLabel) Modifier
+                        else Modifier.clearAndSetSemantics { contentDescription = intentLabel }
+                    Text(
+                        compactIntent, intentSemantics,
+                        color = combatGold, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End,
+                    )
                     if (energy != null) EnergyMeter(energy)
                 }
             }
@@ -177,12 +190,20 @@ private fun ArenaHud(round: Int, enemy: String, health: Int, hp: Int, bossCombo:
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(.38f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (largeText) "Bạn" else "Nhà thám hiểm", color = combatInk, style = MaterialTheme.typography.labelMedium)
+            val player = when {
+                largeText && round == 3 -> "Bạn · 3/3"
+                largeText -> "Bạn"
+                else -> "Nhà thám hiểm"
+            }
+            Text(player, color = combatInk, style = MaterialTheme.typography.labelMedium)
             Text(
                 "${"♥".repeat(health)}${"♡".repeat(3 - health)}",
                 Modifier.clearAndSetSemantics { contentDescription = "$health trên 3 tim" },
                 color = combatRed, style = MaterialTheme.typography.titleMedium,
             )
+            if (largeText && round == 3 && bossCombo != null) {
+                Text("Chuỗi ${bossCombo.coerceAtMost(3)}/3", color = combatGold, style = MaterialTheme.typography.labelSmall)
+            }
         }
         Column(Modifier.weight(.62f), verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
             val title = if (round == 3 && largeText) enemy else "Vòng $round / 3 · $enemy"
@@ -195,7 +216,7 @@ private fun ArenaHud(round: Int, enemy: String, health: Int, hp: Int, bossCombo:
                 color = if (enraged) combatViolet else combatGold, trackColor = Color(0xFF263C31),
             )
             Text("$hp / 80 HP", color = combatInk, style = MaterialTheme.typography.labelMedium)
-            if (round == 3 && bossCombo != null) {
+            if (!largeText && round == 3 && bossCombo != null) {
                 Text("Chuỗi Boss ${bossCombo.coerceAtMost(3)} / 3", color = combatGold, style = MaterialTheme.typography.labelMedium)
             }
         }

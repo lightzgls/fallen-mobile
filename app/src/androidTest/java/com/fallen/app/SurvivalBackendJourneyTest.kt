@@ -104,6 +104,7 @@ class SurvivalBackendJourneyTest {
                 compose.runOnIdle { dark = true }
                 capture("survival-boss-dark")
                 compose.onNodeWithTag("survival_choice_3").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("survival_battlefield").assertIsDisplayed()
             }
             val expectedFeedback = when (index) {
                 0 -> "Mất 1 tim"
@@ -258,7 +259,7 @@ class SurvivalBackendJourneyTest {
             answer(true, spellings, meanings, finished = false)
         }
         await("Vòng 2 / 3 · Quái Rêu tinh anh")
-        compose.onNodeWithTag("survival_battlefield").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("survival_battlefield").assertIsDisplayed()
     }
 
     @Test fun choosesDefenseAndCastsFireUsingServerEnergy() {
@@ -427,6 +428,7 @@ class SurvivalBackendJourneyTest {
                 spellings[prompt] ?: meanings.getValue(prompt)
             }
         }
+        val answeredTag: String
         if (instruction == "Ghép chữ thành từ") {
             val available = right.indices.toMutableList()
             val answer = if (correct) right else right.reversed()
@@ -436,11 +438,13 @@ class SurvivalBackendJourneyTest {
                 available.remove(index)
             }
             click("Ra đòn")
+            answeredTag = "survival_spelled"
         } else {
             val choices = (0..3).map { textAt("survival_choice_$it") }
             val index = if (correct) choices.indexOf(right) else choices.indexOfFirst { it != right }
             require(index >= 0)
-            compose.onNodeWithTag("survival_choice_$index").performScrollTo().performClick()
+            answeredTag = "survival_choice_$index"
+            compose.onNodeWithTag(answeredTag).performScrollTo().performClick()
         }
         if (!correct) {
             await("Đáp án đúng là $right.")
@@ -455,6 +459,9 @@ class SurvivalBackendJourneyTest {
             capture("survival-boss-entry")
         }
         awaitTag("survival_after_turn")
+        compose.onNodeWithTag(answeredTag).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, if (correct) "Đáp án đúng" else "Đáp án sai"),
+        )
         val next = textAt("survival_after_turn")
         if (finished) assertEquals("Xem kết quả", next)
         nextOpponent?.let { (label, defeated) ->

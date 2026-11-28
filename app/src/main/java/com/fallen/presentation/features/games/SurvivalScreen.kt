@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -125,23 +129,26 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
         Header(title, back)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         BoxWithConstraints(Modifier.weight(1f)) {
-            val arenaHeight = (maxHeight * .43f).coerceAtLeast(170.dp)
-            Column(
-                Modifier.fillMaxSize().verticalScroll(scroll)
-                    .padding(horizontal = if (inBattle) 0.dp else 20.dp, vertical = if (inBattle) 0.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(spacing),
-            ) {
-                model.error?.let { Column(Modifier.padding(horizontal = if (inBattle) 16.dp else 0.dp)) { ErrorText(it, model.retry) } }
-                when {
-                    game == null -> SurvivalSetup(model, skill, chooseSkill) {
-                        val listening = speech.configuration(false, false) != null || speech.configuration(true, false) != null
-                        model.start(listening, skill, preferences.survivalRelaxed)
+            val arenaHeight = maxHeight * if (spacing == 10.dp) .45f else .44f
+            if (inBattle && game != null && question != null) {
+                SurvivalBattle(
+                    game, question, model, speech, arenaHeight, turnTime, scroll,
+                    if (guideSeen) null else dismissGuide,
+                )
+            } else {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    model.error?.let { ErrorText(it, model.retry) }
+                    if (game == null) {
+                        SurvivalSetup(model, skill, chooseSkill) {
+                            val listening = speech.configuration(false, false) != null || speech.configuration(true, false) != null
+                            model.start(listening, skill, preferences.survivalRelaxed)
+                        }
+                    } else {
+                        SurvivalResult(game, model, skill, chooseSkill, { showActivity = true }, back)
                     }
-                    inBattle && question != null -> SurvivalBattle(
-                        game, question, model, speech, arenaHeight, turnTime,
-                        if (guideSeen) null else dismissGuide,
-                    )
-                    else -> SurvivalResult(game, model, skill, chooseSkill, { showActivity = true }, back)
                 }
             }
         }
@@ -231,6 +238,7 @@ private fun SurvivalBattle(
     speech: SpeechPlayer,
     arenaHeight: Dp,
     turnTime: () -> Float,
+    scroll: ScrollState,
     dismissGuide: (() -> Unit)?,
 ) {
     val turn = model.turn
@@ -242,43 +250,52 @@ private fun SurvivalBattle(
     val canAnswer = model.canAnswer
     val selected = turn?.feedback?.selected ?: (model.answerState as? SurvivalAnswerState.Submitting)?.choice
     var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
-    if (game.reviewSize == 0) {
-        SurvivalArena(game, turn, turnTime, arenaHeight)
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (game.reviewSize > 0) {
-            Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
-        } else {
-            if (dismissGuide != null && canAnswer && before.stage == 1 && before.correct + before.incorrect == 0) {
-                SurvivalFirstTurn(dismissGuide)
+    Column(Modifier.fillMaxSize()) {
+        if (game.reviewSize == 0) SurvivalArena(game, turn, turnTime, arenaHeight)
+        Column(
+            Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface)
+                .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp).testTag("survival_controls"),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            model.error?.let { ErrorText(it, model.retry) }
+            if (game.reviewSize > 0) {
+                Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
+            } else {
+                if (dismissGuide != null && canAnswer && before.stage == 1 && before.correct + before.incorrect == 0) {
+                    SurvivalFirstTurn(dismissGuide)
+                }
+                SurvivalCommands(if (feedback == null) before else game, action, canAnswer) { action = it }
             }
-            SurvivalCommands(if (feedback == null) before else game, action, canAnswer) { action = it }
-        }
-        SurvivalQuestionInput(
-            question = question,
-            roundKey = "${before.id}:${question.id}",
-            feedback = feedback,
-            selected = selected,
-            enabled = canAnswer,
-            speech = speech,
-            select = {
-                dismissGuide?.invoke()
-                model.answer(choice = it, action = action)
-            },
-            spell = {
-                dismissGuide?.invoke()
-                model.answer(spelled = it, action = action)
-            },
-        )
-        if (game.reviewSize == 0 && turn == null) {
-            SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
-            if (before.correct + before.incorrect == 0) game.journey?.objective?.let {
-                val objective = if (it == "CAST_SKILL") "Thắng sau khi chủ động dùng kỹ năng" else "Thắng mà không mất tim"
-                Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
+            SurvivalQuestionInput(
+                question = question,
+                roundKey = "${before.id}:${question.id}",
+                feedback = feedback,
+                selected = selected,
+                enabled = canAnswer,
+                speech = speech,
+                select = {
+                    dismissGuide?.invoke()
+                    model.answer(choice = it, action = action)
+                },
+                spell = {
+                    dismissGuide?.invoke()
+                    model.answer(spelled = it, action = action)
+                },
+            )
+            if (game.reviewSize == 0 && turn == null) {
+                SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
+                if (before.correct + before.incorrect == 0) game.journey?.objective?.let {
+                    val objective = if (it == "CAST_SKILL") "Thắng sau khi chủ động dùng kỹ năng" else "Thắng mà không mất tim"
+                    Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
+                }
             }
-        }
-        if (turn != null && phase == SurvivalPhase.COMPLETE) {
-            BattleFeedback(turn, onNext = { model.advance(turn) })
+            if (turn != null && phase == SurvivalPhase.COMPLETE) {
+                val feedbackPosition = remember { BringIntoViewRequester() }
+                LaunchedEffect(turn) { feedbackPosition.bringIntoView() }
+                Column(Modifier.bringIntoViewRequester(feedbackPosition), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BattleFeedback(turn, onNext = { model.advance(turn) })
+                }
+            }
         }
     }
 }

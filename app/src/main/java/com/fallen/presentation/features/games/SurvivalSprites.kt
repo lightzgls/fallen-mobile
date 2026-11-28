@@ -48,28 +48,35 @@ internal fun SurvivalSprite(
 @Composable
 internal fun SurvivalFighter.loadAtlas(): ImageBitmap = ImageBitmap.imageResource(atlas)
 
+private const val mossTopPoseBoundary = 1000
+
 private class FighterFrame(
     private val bitmap: ImageBitmap,
     fighter: SurvivalFighter,
     frame: Int,
 ) : Painter() {
     private val width = bitmap.width / 3
+    private val column = frame % 3 * width
+    private val columnLeft = if (fighter == SurvivalFighter.MOSS && frame == 2) mossTopPoseBoundary else column
+    private val columnRight = if (fighter == SurvivalFighter.MOSS && frame == 1) mossTopPoseBoundary else column + width
     private val height = fighter.frameHeight
     private val baseline = if (frame < 3) fighter.firstRow else fighter.secondRow
     private val top = (baseline - height).coerceAtLeast(0)
     private val sourceHeight = baseline - top
-    private val source = IntOffset(frame % 3 * width, frame / 3 * (bitmap.height / 2) + top)
+    private val source = IntOffset(columnLeft, frame / 3 * (bitmap.height / 2) + top)
     override val intrinsicSize = Size(width.toFloat(), height.toFloat())
 
     override fun DrawScope.onDraw() {
+        val horizontalScale = size.width / width
+        val sourceWidth = columnRight - columnLeft
         val drawnHeight = (size.height * sourceHeight / height).roundToInt()
-        val drawnWidth = size.width.roundToInt()
+        val drawnWidth = (sourceWidth * horizontalScale).roundToInt()
         if (drawnWidth == 0 || drawnHeight == 0) return
         drawImage(
             bitmap,
             srcOffset = source,
-            srcSize = IntSize(width, sourceHeight),
-            dstOffset = IntOffset(0, size.height.roundToInt() - drawnHeight),
+            srcSize = IntSize(sourceWidth, sourceHeight),
+            dstOffset = IntOffset(((columnLeft - column) * horizontalScale).roundToInt(), size.height.roundToInt() - drawnHeight),
             dstSize = IntSize(drawnWidth, drawnHeight),
             filterQuality = FilterQuality.Medium,
         )

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -32,6 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.domain.port.SpeechPlayer
@@ -45,8 +51,11 @@ import com.fallen.presentation.features.stats.StatsScreen
 import com.fallen.presentation.features.stats.StatsStore
 
 @Composable
-internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, onBack: () -> Unit) {
-    val model: SurvivalViewModel = viewModel { SurvivalViewModel(SurvivalStore(learning)) }
+internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, owner: String? = null, onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val model: SurvivalViewModel = viewModel(key = "survival:$owner") {
+        SurvivalViewModel(SurvivalStore(learning, owner?.let { SurvivalWriteJournal(context, it) }))
+    }
     val game = model.game
     val turn = model.turn
     val question = turn?.before?.question ?: game?.question
@@ -56,10 +65,22 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val inBattle = game != null && (game.status == SurvivalStatus.ACTIVE || turn != null)
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val elapsed = remember(turn) { Animatable(0f) }
-    LaunchedEffect(turn, reduceMotion) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, speech) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) speech.stop() }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            speech.stop()
+        }
+    }
+    LaunchedEffect(turn, reduceMotion, lifecycle) {
         if (turn != null) {
             if (reduceMotion || turn.before.reviewSize > 0) elapsed.snapTo(turn.durationMs.toFloat())
-            else elapsed.animateTo(turn.durationMs.toFloat(), tween(turn.durationMs, easing = LinearEasing))
+            else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val remaining = turn.durationMs - elapsed.value.toInt()
+                if (remaining > 0) elapsed.animateTo(turn.durationMs.toFloat(), tween(remaining, easing = LinearEasing))
+            }
         }
     }
     var confirmStop by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +135,16 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
         AlertDialog(
             onDismissRequest = { confirmStop = false },
             title = { Text(if ((game?.reviewSize ?: 0) > 0) "Dừng luyện lại?" else "Dừng ải này?") },
-            text = { Text("Bạn sẽ xem kết quả các câu đã trả lời.") },
+            text = {
+                Column {
+                    Text("Bạn có thể rời trận và quay lại đúng lượt đang chơi.")
+                    TextButton(onClick = {
+                        confirmStop = false
+                        model.pause()
+                        onBack()
+                    }) { Text("Tạm dừng và rời") }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmStop = false
@@ -136,6 +166,11 @@ private fun SurvivalSetup(model: SurvivalViewModel, skill: SurvivalSkill, choose
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text("Khu rừng từ vựng", style = MaterialTheme.typography.headlineSmall)
         Text("Bắt đầu với 3 tim. Vượt qua hai vòng để gặp Boss.")
+    }
+    model.pausedGame?.let { previous ->
+        val title = if (previous.status == SurvivalStatus.ACTIVE) "Tiếp tục ải ${previous.stage} · Vòng ${previous.round}"
+            else "Xem kết quả ải ${previous.stage}"
+        ActionButton(title, enabled = !model.busy && model.retry == null, onClick = model::resume)
     }
     SectionHeading("Nguồn từ")
     OutlineButton(

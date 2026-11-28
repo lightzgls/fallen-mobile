@@ -23,6 +23,8 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         private set
     var game by mutableStateOf<SurvivalSession?>(null)
         private set
+    var pausedGame by mutableStateOf<SurvivalSession?>(null)
+        private set
     var turn by mutableStateOf<SurvivalTurn?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -37,10 +39,14 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     val ready: Boolean get() = eligibility?.let { it.count >= it.required } == true
 
     init {
-        load()
+        read {
+            if (game == null) game = store.recoverPending()
+            if (game == null) pausedGame = store.latest()
+            loadSources()
+        }
     }
 
-    private fun load() = read {
+    private suspend fun loadSources() {
         decks = store.decks()
         eligibility = store.eligibility(deck)
     }
@@ -63,7 +69,10 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         val selected = deck
         val stage = stage.takeIf { eligibility?.journey != null }
         val challengeMode = if (listening) "MIXED_WITH_AUDIO" else "MIXED"
-        write { id -> game = store.start(id, selected, challengeMode, skill, stage) }
+        write { id ->
+            game = store.start(id, selected, challengeMode, skill, stage)
+            pausedGame = null
+        }
     }
 
     fun answer(choice: Int? = null, spelled: String? = null, action: SurvivalCommand = SurvivalCommand.ATTACK) {
@@ -79,6 +88,21 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
 
     fun advance() {
         turn = null
+    }
+
+    fun pause() {
+        if (busy || pendingWrite) return
+        pausedGame = game
+        game = null
+        advance()
+    }
+
+    fun resume() {
+        val previous = pausedGame ?: return
+        read {
+            game = store.get(previous.id)
+            pausedGame = null
+        }
     }
 
     fun stop() {
@@ -110,12 +134,13 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun reset() {
         if (busy || pendingWrite) return
         game = null
+        pausedGame = null
         stage = 1
         advance()
         error = null
         retry = null
         eligibility = null
-        load()
+        read { loadSources() }
     }
 
     private fun read(action: suspend () -> Unit): Unit =
@@ -164,6 +189,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
                     "PAYLOAD_LIMIT" -> "Nguồn từ quá lớn. Hãy chọn một bộ từ nhỏ hơn."
                     "SOURCE_EXHAUSTED" -> "Bạn đã gặp hết các từ trong nguồn này."
                     "LEAF_UNAVAILABLE" -> "Chưa thể dùng Lá hồi sức. Hãy tải lại trận đấu."
+                    "LOCAL_WRITE_FAILED" -> "Chưa lưu được lượt trên thiết bị. Hãy thử lại."
                     else -> "Chưa kết nối được. Hãy thử lại."
                 }
                 failed(failure.code)

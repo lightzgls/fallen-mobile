@@ -3,6 +3,7 @@ package com.fallen.presentation.features.games
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.asMap
+import com.fallen.data.remote.callable.uncertainCallableWrites
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Deck
 import java.time.LocalDate
@@ -99,7 +100,7 @@ internal data class SurvivalFeedback(
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
-internal class SurvivalStore(private val learning: FirebaseLearningStore) {
+internal class SurvivalStore(private val learning: FirebaseLearningStore, private val journal: SurvivalWriteJournal? = null) {
     private val callable = learning.callable
     private val receipts = CommandReceipts(callable)
 
@@ -123,11 +124,26 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
         if (skill != null) request["skill"] = skill.name
         if (stage != null) request["stage"] = stage
         request["tactical"] = true
-        return session(receipts.submit("startSurvival", id, request, "commandId"))
+        return write("startSurvival", id, request, ::session)
     }
 
     suspend fun get(id: String): SurvivalSession =
         session(callable.call("getSurvival", mapOf("sessionId" to id)))
+
+    suspend fun latest(): SurvivalSession? = callable.call("getLatestSurvival", emptyMap())["game"]
+        ?.let { session(it.asMap()) }
+
+    suspend fun recoverPending(): SurvivalSession? {
+        val pending = journal?.pending() ?: return null
+        return try {
+            write(pending.name, pending.id, pending.request) { data ->
+                session(if (pending.name == "answerSurvival") data["game"].asMap() else data)
+            }
+        } catch (failure: LearningException) {
+            if (failure.code in setOf("CONFLICT", "LEAF_UNAVAILABLE", "COMMAND_REUSED")) latest()
+            else throw failure
+        }
+    }
 
     suspend fun answer(
         id: String,
@@ -140,34 +156,47 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
         val answer = if (choice == null) mapOf("typedAnswer" to requireNotNull(spelled)) else mapOf("choice" to choice)
         val request = version(game) + ("questionId" to question.id) + answer
         val command = if (game.combat == null) request else request + ("action" to action.name)
-        val data = receipts.submit("answerSurvival", id, command, "commandId")
-        val feedback = data["feedback"].asMap()
-        val correct = feedback.boolean("correct")
-        return SurvivalAnswer(session(data["game"].asMap()), SurvivalFeedback(
-            choice ?: -1, correct, feedback.number("correctIndex"),
-            feedback.boolean("healed"), feedback.text("answer"),
-            (feedback["bossBonus"] as? Number)?.toInt() ?: 0,
-            (feedback["damage"] as? Number)?.toInt() ?: if (correct) 20 else 0,
-            feedback["skillTriggered"]?.let(::skill),
-            feedback["intent"]?.let(::intent), feedback["blocked"] == true,
-            (feedback["healthLost"] as? Number)?.toInt(),
-            (feedback["energyLost"] as? Number)?.toInt() ?: 0,
-            feedback["explanation"]?.let(::word),
-        ))
+        return write("answerSurvival", id, command) { data ->
+            val feedback = data["feedback"].asMap()
+            val correct = feedback.boolean("correct")
+            SurvivalAnswer(session(data["game"].asMap()), SurvivalFeedback(
+                choice ?: -1, correct, feedback.number("correctIndex"),
+                feedback.boolean("healed"), feedback.text("answer"),
+                (feedback["bossBonus"] as? Number)?.toInt() ?: 0,
+                (feedback["damage"] as? Number)?.toInt() ?: if (correct) 20 else 0,
+                feedback["skillTriggered"]?.let(::skill),
+                feedback["intent"]?.let(::intent), feedback["blocked"] == true,
+                (feedback["healthLost"] as? Number)?.toInt(),
+                (feedback["energyLost"] as? Number)?.toInt() ?: 0,
+                feedback["explanation"]?.let(::word),
+            ))
+        }
     }
 
     suspend fun stop(id: String, game: SurvivalSession): SurvivalSession =
-        session(receipts.submit("stopSurvival", id, version(game), "commandId"))
+        write("stopSurvival", id, version(game), ::session)
 
     suspend fun continueGame(id: String, game: SurvivalSession, review: Boolean, skill: SurvivalSkill?, replay: SurvivalReplay?): SurvivalSession {
         val request = (version(game) + ("review" to review)).toMutableMap()
         if (skill != null) request["skill"] = skill.name
         if (replay != null) request["replay"] = replay.name
-        return session(receipts.submit("continueSurvival", id, request, "commandId"))
+        return write("continueSurvival", id, request, ::session)
     }
 
     suspend fun useLeaf(id: String, game: SurvivalSession): SurvivalSession =
-        session(receipts.submit("useSurvivalLeaf", id, version(game), "commandId"))
+        write("useSurvivalLeaf", id, version(game), ::session)
+
+    private suspend fun <T> write(name: String, id: String, request: Map<String, Any?>, decode: (Map<String, Any?>) -> T): T {
+        journal?.save(SurvivalWrite(name, id, request))
+        return try {
+            val response = decode(receipts.submit(name, id, request, "commandId"))
+            journal?.clear(id)
+            response
+        } catch (failure: LearningException) {
+            if (failure.code !in uncertainCallableWrites) journal?.clear(id)
+            throw failure
+        }
+    }
 
     private fun version(game: SurvivalSession) = mapOf("sessionId" to game.id, "expectedVersion" to game.version)
 

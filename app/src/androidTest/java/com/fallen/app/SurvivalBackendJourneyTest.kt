@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,12 +26,15 @@ import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.SurvivalScreen
 import com.fallen.presentation.features.games.SurvivalSkill
 import com.fallen.presentation.features.games.SurvivalStore
+import com.fallen.presentation.features.games.SurvivalWrite
+import com.fallen.presentation.features.games.SurvivalWriteJournal
 import com.fallen.presentation.theme.FallenTheme
 import com.google.android.gms.tasks.Tasks
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -277,6 +282,70 @@ class SurvivalBackendJourneyTest {
         await("Ấn lửa · 2 lượt")
         compose.onNodeWithTag("survival_command_skill").assertIsNotEnabled()
         capture("survival-tactics")
+    }
+
+    @Test fun pausesAndLoadsTheSameQuestionIntoAFreshScreen() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val words = runBlocking {
+            val deck = store.decks().first { it.id == "travel" }
+            store.source(StudySource(deck.id, deck.revisionId)).words
+        }
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        var opening by mutableStateOf(1)
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                    if (opening > 0) SurvivalScreen(store, speech, "journey-resume-$opening") { opening = 0 }
+                    else TextButton(onClick = { opening = 2 }) { Text("Mở lại trận") }
+                }
+            }
+        }
+        click("Kho cá nhân")
+        click("Đi đây, đi đó", scroll = false)
+        await("12 từ phù hợp")
+        click("Vào ải")
+        answer(true, spellings, meanings, finished = false)
+        val prompt = textAt("survival_prompt")
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        click("Tạm dừng và rời", scroll = false)
+        click("Mở lại trận", scroll = false)
+        click("Tiếp tục ải 1 · Vòng 1")
+        awaitTag("survival_prompt")
+        assertEquals(prompt, textAt("survival_prompt"))
+        await("60 / 80 HP")
+        await("Năng lượng 1/5")
+    }
+
+    @Test fun recoversACommittedAnswerFromTheJournalWithoutApplyingDamageAgain() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val survival = SurvivalStore(store)
+        val deck = store.decks().first { it.id == "travel" }
+        val words = store.source(StudySource(deck.id, deck.revisionId)).words
+        val ready = survival.start(UUID.randomUUID().toString(), deck, skill = SurvivalSkill.BASIC, stage = 1)
+        val question = requireNotNull(ready.question)
+        val choice = question.options.indexOf(words.first { it.spelling == question.prompt }.meanings.first().text)
+        val id = UUID.randomUUID().toString()
+        val owner = "journal-test-$id"
+        val write = SurvivalWrite("answerSurvival", id, mapOf(
+            "sessionId" to ready.id, "expectedVersion" to ready.version,
+            "questionId" to question.id, "choice" to choice, "action" to "ATTACK",
+        ))
+        SurvivalWriteJournal(context, owner).save(write)
+        val accepted = survival.answer(id, ready, question, choice).game
+        val journal = SurvivalWriteJournal(context, owner)
+        assertEquals(write, journal.pending())
+        val recovered = SurvivalStore(store, journal).recoverPending()
+        assertEquals(accepted, recovered)
+        assertEquals(ready.version + 1, survival.get(ready.id).version)
+        assertEquals(60, recovered?.enemyHealth)
+        assertNull(journal.pending())
     }
 
     private fun answer(

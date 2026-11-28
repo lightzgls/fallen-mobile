@@ -1,7 +1,7 @@
 package com.fallen.presentation.features.games
 
 internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, ENRAGE, DEFEAT, COMPLETE }
-internal enum class SurvivalCue { ANSWER, CAST, RELEASE, CONTACT, DRAIN, SCENE, RESULT }
+internal enum class SurvivalCue { ANSWER, CAST, RELEASE, CONTACT, CHARGE, DRAIN, SCENE, RESULT }
 
 internal sealed interface SurvivalAnswerState {
     data object Ready : SurvivalAnswerState
@@ -28,6 +28,11 @@ internal class SurvivalTurn(
     val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && !feedback.relaxedSave && before.reviewSize == 0) 1 else 0
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
     val damage = feedback.damage
+    val energyGained = if (before.combat != null && after.combat != null) {
+        (after.combat.energy - before.combat.energy).coerceAtLeast(0)
+    } else 0
+    val comboMilestone = feedback.correct && after.streak > before.streak &&
+        (after.streak % 3 == 0 || feedback.comboShield)
     val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0
     val nextRound = after.round.takeIf { enemyDefeated && it == before.round + 1 && after.status == SurvivalStatus.ACTIVE }
     val playerDefeated = after.status == SurvivalStatus.LOST

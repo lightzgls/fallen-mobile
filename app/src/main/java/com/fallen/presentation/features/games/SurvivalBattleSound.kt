@@ -54,7 +54,7 @@ internal fun SurvivalBattleSound(
     var lastSelection by rememberSaveable { mutableStateOf<String?>(null) }
     var lastRoar by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(active, submitted, encounter) {
-        if (!active) return@LaunchedEffect
+        if (!active || lifecycle.currentState != Lifecycle.State.RESUMED) return@LaunchedEffect
         if (submitted != null && submitted != lastSelection) {
             lastSelection = submitted
             bank?.play(R.raw.survival_select)
@@ -71,7 +71,7 @@ internal fun SurvivalBattleSound(
         derivedStateOf { turn != null && clock() in (turn.windupMs * .55f)..turn.windupMs }
     }
     LaunchedEffect(turn, active, phase, charging) {
-        if (turn == null || !active || turn.before.reviewSize > 0) return@LaunchedEffect
+        if (turn == null || !active || lifecycle.currentState != Lifecycle.State.RESUMED || turn.before.reviewSize > 0) return@LaunchedEffect
         when (phase) {
             SurvivalPhase.WINDUP -> {
                 if (turn.takeCue(SurvivalCue.ANSWER)) {
@@ -103,8 +103,9 @@ internal fun SurvivalBattleSound(
                 )
             }
         }
-        if (phase == SurvivalPhase.RECOVERY && turn.feedback.energyLost > 0 && turn.takeCue(SurvivalCue.DRAIN)) {
-            bank?.play(R.raw.survival_drain)
+        if (phase == SurvivalPhase.RECOVERY) {
+            if (turn.feedback.energyLost > 0 && turn.takeCue(SurvivalCue.DRAIN)) bank?.play(R.raw.survival_drain)
+            if (turn.energyGained > 0 && turn.takeCue(SurvivalCue.CHARGE)) bank?.play(R.raw.survival_energy)
         }
         if (phase == SurvivalPhase.COMPLETE && (turn.victorious || turn.playerDefeated) && turn.takeCue(SurvivalCue.RESULT)) {
             bank?.play(if (turn.victorious) R.raw.survival_victory else R.raw.survival_defeat)
@@ -127,7 +128,7 @@ private class SurvivalSoundBank(context: Context) {
         samples = listOf(
             R.raw.survival_select, R.raw.survival_correct, R.raw.survival_wrong, R.raw.survival_cast,
             R.raw.survival_projectile, R.raw.survival_strike, R.raw.survival_counter, R.raw.survival_shield,
-            R.raw.survival_drain, R.raw.survival_roar, R.raw.survival_enrage, R.raw.survival_vanish,
+            R.raw.survival_drain, R.raw.survival_energy, R.raw.survival_roar, R.raw.survival_enrage, R.raw.survival_vanish,
             R.raw.survival_victory, R.raw.survival_defeat,
         ).associateWith { pool.load(context, it, 1) }
     }

@@ -1,11 +1,14 @@
 package com.fallen.app
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,13 +20,18 @@ import com.fallen.presentation.features.games.SurvivalArena
 import com.fallen.presentation.features.games.SurvivalBossPhase
 import com.fallen.presentation.features.games.SurvivalCombat
 import com.fallen.presentation.features.games.SurvivalFeedback
+import com.fallen.presentation.features.games.SurvivalFighter
 import com.fallen.presentation.features.games.SurvivalIntent
 import com.fallen.presentation.features.games.SurvivalQuestion
 import com.fallen.presentation.features.games.SurvivalSession
 import com.fallen.presentation.features.games.SurvivalStatus
+import com.fallen.presentation.features.games.SurvivalSprite
 import com.fallen.presentation.features.games.SurvivalTurn
+import com.fallen.presentation.features.games.loadAtlas
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -149,6 +157,50 @@ class SurvivalArenaRenderTest {
         capture("survival-energy-drain")
         compose.runOnIdle { time = turn.durationMs.toFloat() }
         compose.onNodeWithText("Năng lượng 2/5").assertExists()
+    }
+
+    @Test fun idleMovesTheClothAndHairWhileTheFeetStayPlanted() {
+        val breath = mutableFloatStateOf(0f)
+        compose.setContent {
+            val explorer = SurvivalFighter.EXPLORER
+            SurvivalSprite(
+                explorer, explorer.loadAtlas(), 0, Modifier.size(220.dp).testTag("idle_test_sprite"),
+                colorFilter = null, breath = breath,
+            )
+        }
+        val sprite = compose.onNodeWithTag("idle_test_sprite")
+        val before = sprite.captureToImage().asAndroidBitmap()
+        compose.runOnIdle { breath.floatValue = 1f }
+        val after = sprite.captureToImage().asAndroidBitmap()
+        var upperChanges = 0
+        var feetChanges = 0
+        for (y in 0 until before.height step 4) {
+            for (x in 0 until before.width step 4) {
+                if (before.getPixel(x, y) != after.getPixel(x, y)) {
+                    if (y < before.height * .7f) upperChanges++
+                    if (y >= before.height * .88f) feetChanges++
+                }
+            }
+        }
+        assertTrue(upperChanges > 30)
+        assertEquals(0, feetChanges)
+    }
+
+    @Test fun comboAndGainedEnergyAppearOnlyAtImpact() {
+        val combat = SurvivalCombat(2, 5, 0, 1, 3, SurvivalIntent.CHARGE, 0, rulesVersion = 2)
+        val before = session().copy(streak = 2, combat = combat)
+        val after = before.copy(streak = 3, enemyHealth = 60, combat = combat.copy(energy = 4))
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20))
+        var time by mutableFloatStateOf(turn.impactMs - 1f)
+        compose.setContent {
+            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithText("Combo 3 · +2 NL").assertDoesNotExist()
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
+        compose.onNodeWithText("Combo 3 · +2 NL").assertExists()
+        compose.onNodeWithText("Năng lượng 4/5").assertExists()
+        compose.runOnIdle { time = turn.durationMs.toFloat() }
+        compose.onNodeWithText("Combo 3 · +2 NL").assertDoesNotExist()
     }
 
     private fun session() = SurvivalSession(

@@ -1,6 +1,7 @@
 package com.fallen.app
 
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.data.local.LocalStudyPreferences
@@ -42,7 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class SurvivalBackendJourneyTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var playedWord: String? = null
     private val speech = object : SpeechPlayer {
         override fun configuration(british: Boolean, slow: Boolean) = SpeechConfiguration("en-US", "test", "test", 1f)
@@ -367,6 +369,60 @@ class SurvivalBackendJourneyTest {
         assertEquals(ready.version + 1, survival.get(ready.id).version)
         assertEquals(60, recovered?.enemyHealth)
         assertNull(journal.pending())
+    }
+
+    @Test fun backgroundingDuringACastFreezesTheTurnAndDoubleTapDoesNotWriteAgain() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val survival = SurvivalStore(store)
+        val words = runBlocking {
+            val deck = store.decks().first { it.id == "travel" }
+            store.source(StudySource(deck.id, deck.revisionId)).words
+        }
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) { SurvivalScreen(store, speech) {} }
+            }
+        }
+        click("Kho cá nhân")
+        click("Đi đây, đi đó", scroll = false)
+        await("12 từ phù hợp")
+        click("Vào ải")
+        awaitTag("survival_prompt")
+        val game = requireNotNull(runBlocking { survival.latest() })
+        val meaning = words.first { it.spelling == textAt("survival_prompt") }.meanings.first().text
+        val choice = (0..3).single { textAt("survival_choice_$it") == meaning }
+        val answer = compose.onNodeWithTag("survival_choice_$choice").performScrollTo()
+        val scenario = compose.activityRule.scenario
+        compose.mainClock.autoAdvance = false
+        try {
+            answer.performTouchInput {
+                click()
+                click()
+            }
+            compose.waitUntil(12_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodesWithTag("survival_cast_word").fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+            scenario.moveToState(Lifecycle.State.CREATED)
+            compose.mainClock.advanceTimeBy(2_000)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+            compose.onNodeWithTag("survival_after_turn").assertDoesNotExist()
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+            compose.onNodeWithTag("survival_after_turn").assertIsEnabled()
+            val persisted = runBlocking { survival.get(game.id) }
+            assertEquals(game.version + 1, persisted.version)
+            assertEquals(100, persisted.xp)
+            assertEquals(60, persisted.enemyHealth)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun playsPastTheFinalHeartInRelaxedModeAfterReadingTheGuide() {

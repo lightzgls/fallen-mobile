@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -304,14 +305,14 @@ private fun FighterStage(
     enraged: Boolean,
     art: SurvivalArt,
 ) {
-    val idle = if (reducedMotion || phase != SurvivalPhase.READY) null else {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val idle = if (reducedMotion || phase != SurvivalPhase.READY || lifecycleState != Lifecycle.State.RESUMED) null else {
         rememberInfiniteTransition(label = "battle idle").animateFloat(
             initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(if (round == 2) 960 else 1250, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "fighter breathing",
         )
     }
-    val exhale by remember(idle) { derivedStateOf { (idle?.value ?: 0f) > .85f } }
     val heroAttacks = turn?.feedback?.correct == true
     val hit = phase == SurvivalPhase.IMPACT
     val color = strikeColor(turn)
@@ -327,7 +328,6 @@ private fun FighterStage(
         heroAttacks && phase in SurvivalPhase.STRIKE..SurvivalPhase.IMPACT -> 3
         heroAttacks && phase == SurvivalPhase.RECOVERY -> 2
         !heroAttacks && turn?.guarded == true && phase in SurvivalPhase.WINDUP..SurvivalPhase.IMPACT -> 2
-        exhale -> 1
         else -> 0
     }
     val enemyFrame = when {
@@ -340,7 +340,6 @@ private fun FighterStage(
             turn?.strike == SurvivalStrike.WARD -> 1
             else -> 2
         }
-        boss && exhale -> 1
         intent == SurvivalIntent.WARD && phase == SurvivalPhase.READY -> 1
         round == 2 && phase == SurvivalPhase.READY -> 3
         else -> 0
@@ -381,16 +380,16 @@ private fun FighterStage(
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(.50f, .98f)
                         val (swing, windup, recoil, heroDown) = motion
-                        val breath = idle?.value ?: 0f
                         val knocked = if ((turn?.healthLost ?: 0) > 0) recoil else 0f
                         translationX = if (heroAttacks) width.toPx() * (.14f * swing - .022f * windup) else -16.dp.toPx() * knocked
                         translationY = if (reducedMotion) 0f else 32.dp.toPx() * heroDown - 19.dp.toPx() * motion.victoryLift
                         val attackTilt = if (heroAttacks) 10f * (swing - windup) else 0f
-                        rotationZ = if (reducedMotion) 0f else attackTilt + 1.5f * breath - 9f * knocked - 39f * heroDown
-                        scaleY = 1f + .028f * breath - .12f * knocked
+                        rotationZ = if (reducedMotion) 0f else attackTilt - 9f * knocked - 39f * heroDown
+                        scaleY = 1f - .12f * knocked
                         alpha = 1f - .62f * heroDown
                     }.testTag("survival_explorer"),
                 colorFilter = flash?.takeIf { (turn?.healthLost ?: 0) > 0 },
+                breath = idle,
             )
             SurvivalSprite(
                 if (boss) SurvivalFighter.DRAGON else SurvivalFighter.MOSS,
@@ -402,19 +401,19 @@ private fun FighterStage(
                         transformOrigin = TransformOrigin(.50f, .98f)
                         val (swing, windup, recoil, _, enemyDown) = motion
                         val entered = arrival()
-                        val breath = idle?.value ?: 0f
                         val enter = if (reducedMotion) 0f else 44.dp.toPx() * (1f - entered)
                         translationX = enter + if (heroAttacks) 20.dp.toPx() * recoil
                             else -enemyMovement.toPx() * swing + 10.dp.toPx() * windup
                         translationY = if (reducedMotion) 0f else 8.dp.toPx() * enemyDown
                         rotationZ = if (reducedMotion) 0f else
                             if (heroAttacks) 14f * recoil else -12f * swing + 8f * windup
-                        scaleX = if (round == 2) 1.06f + .025f * breath else 1f + .012f * breath
+                        scaleX = if (round == 2) 1.06f else 1f
                         val squeeze = if (heroAttacks) recoil else .65f * windup
-                        scaleY = 1f + .035f * breath - .13f * squeeze
+                        scaleY = 1f - .13f * squeeze
                         alpha = entered * (1f - (if (boss) 1f else .84f) * enemyDown)
                     }.testTag("survival_enemy"),
                 colorFilter = flash?.takeIf { heroAttacks },
+                breath = idle,
             )
             if (shielded) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -450,6 +449,7 @@ private fun FighterStage(
             if (turn != null && phase >= SurvivalPhase.IMPACT) {
                 Text(
                     when {
+                        heroAttacks && turn.damage > turn.before.baseDamage -> "Đòn mạnh · −${turn.damage} HP"
                         heroAttacks -> "−${turn.damage} HP"
                         turn.guarded -> "Chặn đòn"
                         turn.feedback.relaxedSave -> "Giữ 1 tim"
@@ -469,6 +469,27 @@ private fun FighterStage(
                         .clearAndSetSemantics {},
                     color = color, style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF17281D), Offset(1.5f, 2.5f), 4f)),
                 )
+                if (phase < SurvivalPhase.ENRAGE && (turn.comboMilestone || turn.energyGained > 0)) {
+                    val reward = when {
+                        turn.comboMilestone && turn.energyGained > 0 -> "Combo ${turn.after.streak} · +${turn.energyGained} NL"
+                        turn.comboMilestone -> "Combo ${turn.after.streak}"
+                        else -> "+${turn.energyGained} NL"
+                    }
+                    Text(
+                        reward,
+                        Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp)
+                            .graphicsLayer {
+                                if (!reducedMotion) {
+                                    val elapsed = time()
+                                    translationY = -18.dp.toPx() * segment(elapsed, turn.impactMs.toFloat(), turn.settleMs.toFloat())
+                                    alpha = 1f - segment(elapsed, turn.recoverMs + 45f, turn.settleMs.toFloat())
+                                }
+                            }.background(Color(0xDC15251E), MaterialTheme.shapes.small)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        color = if (turn.comboMilestone) combatGold else combatIce,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
     }

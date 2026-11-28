@@ -53,6 +53,9 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val inBattle = game != null && (game.status == SurvivalStatus.ACTIVE || model.feedback != null)
     var confirmStop by rememberSaveable { mutableStateOf(false) }
     var showActivity by rememberSaveable { mutableStateOf(false) }
+    var pickingSkill by rememberSaveable { mutableStateOf(false) }
+    var skill by rememberSaveable { mutableStateOf(SurvivalSkill.BASIC) }
+    val chooseSkill = { pickingSkill = true }
     val back: () -> Unit = {
         if (!model.busy && !model.pendingWrite) {
             if (game?.status == SurvivalStatus.ACTIVE) confirmStop = true else {
@@ -78,13 +81,19 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
         ) {
             model.error?.let { Column(Modifier.padding(horizontal = if (inBattle) 16.dp else 0.dp)) { ErrorText(it, model.retry) } }
             when {
-                game == null -> SurvivalSetup(model) {
+                game == null -> SurvivalSetup(model, skill, chooseSkill) {
                     val listening = speech.configuration(false, false) != null || speech.configuration(true, false) != null
-                    model.start(listening)
+                    model.start(listening, skill)
                 }
                 inBattle && question != null -> SurvivalBattle(game, question, model, speech)
-                else -> SurvivalResult(game, model, { showActivity = true }, back)
+                else -> SurvivalResult(game, model, skill, chooseSkill, { showActivity = true }, back)
             }
+        }
+    }
+    if (pickingSkill) {
+        SurvivalSkillPicker(skill, { pickingSkill = false }) {
+            skill = it
+            pickingSkill = false
         }
     }
     if (confirmStop) {
@@ -108,7 +117,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
 }
 
 @Composable
-private fun SurvivalSetup(model: SurvivalViewModel, start: () -> Unit) {
+private fun SurvivalSetup(model: SurvivalViewModel, skill: SurvivalSkill, chooseSkill: () -> Unit, start: () -> Unit) {
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text("Khu rừng từ vựng", style = MaterialTheme.typography.headlineSmall)
@@ -124,6 +133,12 @@ private fun SurvivalSetup(model: SurvivalViewModel, start: () -> Unit) {
             if (model.ready) "${it.count} từ phù hợp" else "Có ${it.count} từ phù hợp, cần ít nhất ${it.required}.",
             color = if (model.ready) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
+    }
+    OutlineButton("Kỹ năng · ${skill.title}", enabled = !model.busy && model.retry == null, onClick = chooseSkill)
+    model.eligibility?.let {
+        val loot = if (it.leaves > 0) "Túi có ${it.leaves} Lá hồi sức. Dùng tối đa một lá mỗi ải."
+            else "Hạ Boss để nhận Lá hồi sức."
+        Text(loot, style = MaterialTheme.typography.bodySmall)
     }
     ActionButton("Vào ải", enabled = model.ready && !model.busy && model.retry == null, onClick = start)
     if (choosingSource) {
@@ -161,6 +176,9 @@ private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion, mo
             select = { model.answer(choice = it) },
             spell = { model.answer(spelled = it) },
         )
+        if (game.reviewSize == 0 && feedback == null) {
+            SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
+        }
         if (feedback != null && motion.value >= 1f) {
             BattleFeedback(game, before, feedback, onNext = model::advance)
         }
@@ -177,11 +195,12 @@ private fun BattleFeedback(
     val colors = MaterialTheme.colorScheme
     val caption = when {
         game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
+        feedback.skillTriggered == SurvivalSkill.GUARD -> "Khiên rêu đã chặn đòn"
         !feedback.correct -> "Mất 1 tim"
         game.status == SurvivalStatus.WON -> "Đòn kết liễu"
         game.round == 3 && before.round == 2 -> "Sắp gặp Boss Rồng Rêu"
         game.round != before.round -> "Đã qua vòng ${before.round}"
-        else -> "Gây 20 sát thương"
+        else -> "Gây ${feedback.damage} sát thương"
     }
     val detail = when {
         !feedback.correct -> "Đáp án đúng là ${feedback.answer}."
@@ -191,8 +210,11 @@ private fun BattleFeedback(
         else -> null
     }
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Text(caption, color = if (feedback.correct) colors.onSurface else colors.error, style = MaterialTheme.typography.labelLarge)
+        val color = if (feedback.correct || feedback.skillTriggered == SurvivalSkill.GUARD) colors.onSurface else colors.error
+        Text(caption, color = color, style = MaterialTheme.typography.labelLarge)
         if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        if (feedback.skillTriggered == SurvivalSkill.FIRE) Text("Ấn lửa · 40 sát thương", color = colors.primary)
+        if (feedback.skillTriggered == SurvivalSkill.MEND) Text("Hồi sức · +1 tim", color = colors.primary)
     }
     ActionButton(
         if (game.status == SurvivalStatus.ACTIVE) "Tiếp tục" else "Xem kết quả",
@@ -204,6 +226,8 @@ private fun BattleFeedback(
 private fun SurvivalResult(
     game: SurvivalSession,
     model: SurvivalViewModel,
+    skill: SurvivalSkill,
+    chooseSkill: () -> Unit,
     onActivity: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -233,9 +257,11 @@ private fun SurvivalResult(
             })
         }
     }
+    if (game.reviewSize == 0) game.kit?.let { SurvivalLoot(it) }
     val canAct = !model.busy && model.retry == null
     if (game.remainingWords > 0) {
-        ActionButton("Chơi tiếp · Ải ${game.stage + 1}", enabled = canAct) { model.continueGame(review = false) }
+        ActionButton("Chơi tiếp · Ải ${game.stage + 1}", enabled = canAct) { model.continueGame(review = false, skill = skill) }
+        OutlineButton("Kỹ năng ải sau · ${skill.title}", enabled = canAct, onClick = chooseSkill)
     }
     if (game.missed.isNotEmpty()) {
         if (game.remainingWords == 0) {

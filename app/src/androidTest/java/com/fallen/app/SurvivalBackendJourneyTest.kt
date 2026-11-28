@@ -22,9 +22,12 @@ import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.model.Word
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.SurvivalScreen
+import com.fallen.presentation.features.games.SurvivalSkill
+import com.fallen.presentation.features.games.SurvivalStore
 import com.fallen.presentation.theme.FallenTheme
 import com.google.android.gms.tasks.Tasks
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -97,6 +100,9 @@ class SurvivalBackendJourneyTest {
         }
         await("Đã hạ Boss Rồng Rêu")
         await("12 / 15 câu đúng", substring = true)
+        await("+2 Lá hồi sức")
+        compose.onNodeWithText("Chiến lợi phẩm").performScrollTo().assertIsDisplayed()
+        capture("survival-loot-result")
         await("Từ cần luyện lại")
         click("Xem hoạt động ngày chơi")
         await("Sinh tồn từ vựng: ", substring = true)
@@ -128,6 +134,62 @@ class SurvivalBackendJourneyTest {
         await("Sinh tồn · Ải 2")
         await("Vòng 1 / 3 · Quái Rêu")
         await("station")
+    }
+
+    @Test fun equipsShieldAndSpendsBossLootExactlyOnceInAnStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val survivalStore = SurvivalStore(store)
+        val deck = runBlocking { store.decks().first { it.id == "travel" } }
+        val words = runBlocking { store.source(StudySource(deck.id, deck.revisionId)).words }
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        val balance = runBlocking {
+            var game = survivalStore.start(UUID.randomUUID().toString(), deck, skill = SurvivalSkill.BASIC)
+            while (game.question != null) {
+                val question = requireNotNull(game.question)
+                val right = if (question.direction == "MEANING") spellings.getValue(question.prompt)
+                    else meanings.getValue(question.prompt)
+                game = survivalStore.answer(
+                    UUID.randomUUID().toString(), game, question, question.options.indexOf(right),
+                ).game
+            }
+            requireNotNull(game.kit).leaves
+        }
+        compose.setContent {
+            FallenTheme(darkTheme = true) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                    SurvivalScreen(store, speech) {}
+                }
+            }
+        }
+        click("Kho cá nhân")
+        click("Đi đây, đi đó", scroll = false)
+        await("12 từ phù hợp")
+        click("Kỹ năng · Đòn thường")
+        await("Chọn kỹ năng")
+        capture("survival-skill-picker", compose.onNode(isDialog()))
+        click("Khiên rêu")
+        click("Vào ải")
+        await("Khiên rêu · Sẵn sàng")
+        answer(false, spellings, meanings, finished = false, expectedFeedback = "Khiên rêu đã chặn đòn")
+        compose.onNodeWithContentDescription("3 trên 3 tim").assertExists()
+        answer(false, spellings, meanings, finished = false, expectedFeedback = "Mất 1 tim")
+        compose.onNodeWithContentDescription("2 trên 3 tim").assertExists()
+        click("Dùng lá +1 tim ($balance)")
+        await("Đã dùng lá")
+        compose.onNodeWithContentDescription("3 trên 3 tim").assertExists()
+        compose.onNodeWithText("Dùng lá +1 tim", substring = true).assertDoesNotExist()
+        assertEquals(balance - 1, runBlocking { survivalStore.eligibility(deck).leaves })
+
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        click("Dừng và xem kết quả", scroll = false)
+        click("Kỹ năng ải sau · Khiên rêu")
+        click("Hồi sức")
+        click("Chơi tiếp · Ải 2")
+        await("Hồi sức · Sẵn sàng")
     }
 
     @Test fun switchesBetweenSixChallengesInTheSameBattle() {

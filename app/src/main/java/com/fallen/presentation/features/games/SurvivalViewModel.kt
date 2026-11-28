@@ -51,11 +51,11 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         read { eligibility = store.eligibility(selected) }
     }
 
-    fun start(listening: Boolean) {
+    fun start(listening: Boolean, skill: SurvivalSkill) {
         if (!ready || busy || pendingWrite || game != null) return
         val selected = deck
         val challengeMode = if (listening) "MIXED_WITH_AUDIO" else "MIXED"
-        write { id -> game = store.start(id, selected, challengeMode) }
+        write { id -> game = store.start(id, selected, challengeMode, skill) }
     }
 
     fun answer(choice: Int? = null, spelled: String? = null) {
@@ -84,13 +84,21 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         }
     }
 
-    fun continueGame(review: Boolean) {
+    fun continueGame(review: Boolean, skill: SurvivalSkill? = null) {
         val current = game ?: return
         if (busy || pendingWrite || current.status == SurvivalStatus.ACTIVE) return
         write(current.id) { id ->
-            game = store.continueGame(id, current, review)
+            game = store.continueGame(id, current, review, skill)
             advance()
         }
+    }
+
+    fun useLeaf() {
+        val current = game ?: return
+        val kit = current.kit ?: return
+        if (busy || pendingWrite || feedback != null || current.status != SurvivalStatus.ACTIVE) return
+        if (current.reviewSize > 0 || kit.leafUsed || kit.leaves < 1 || current.health >= 3) return
+        write(current.id) { id -> game = store.useLeaf(id, current) }
     }
 
     fun reset() {
@@ -120,7 +128,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
             pendingWrite = code in uncertainCallableWrites
             when {
                 pendingWrite -> retry = { submit(id, sessionId, action) }
-                code == "CONFLICT" && sessionId != null -> retry = {
+                code in setOf("CONFLICT", "LEAF_UNAVAILABLE") && sessionId != null -> retry = {
                     read {
                         game = store.get(sessionId)
                         advance()
@@ -148,6 +156,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
                     "CONFLICT" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
                     "PAYLOAD_LIMIT" -> "Nguồn từ quá lớn. Hãy chọn một bộ từ nhỏ hơn."
                     "SOURCE_EXHAUSTED" -> "Bạn đã gặp hết các từ trong nguồn này."
+                    "LEAF_UNAVAILABLE" -> "Chưa thể dùng Lá hồi sức. Hãy tải lại trận đấu."
                     else -> "Chưa kết nối được. Hãy thử lại."
                 }
                 failed(failure.code)

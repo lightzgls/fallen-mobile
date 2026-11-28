@@ -55,6 +55,7 @@ private const val impactAt = .38f
 private val combatInk = Color(0xFFFFF6E3)
 private val combatGold = Color(0xFFFFD17A)
 private val combatRed = Color(0xFFFF897C)
+private val combatEmber = Color(0xFFFFA65B)
 
 @Composable
 internal fun SurvivalArena(game: SurvivalSession, before: SurvivalSession, feedback: SurvivalFeedback?, time: Float) {
@@ -64,6 +65,13 @@ internal fun SurvivalArena(game: SurvivalSession, before: SurvivalSession, feedb
     val damage = before.enemyHealth - enemyHealth
     val enemyDown = feedback?.correct == true && enemyHealth == 0
     val playerDown = feedback?.correct == false && game.health == 0
+    val guarded = feedback?.skillTriggered == SurvivalSkill.GUARD
+    val damagedEnemy = feedback?.correct == true
+    val impactColor = when {
+        feedback?.skillTriggered == SurvivalSkill.FIRE -> combatEmber
+        damagedEnemy || guarded -> combatGold
+        else -> combatRed
+    }
     val hit = feedback != null && time >= impactAt
     val impact = if (feedback == null) 0f else segment(time, impactAt, .62f)
     val visibleHealth = if (hit) game.health - if (feedback?.healed == true) 1 else 0 else before.health
@@ -130,8 +138,8 @@ internal fun SurvivalArena(game: SurvivalSession, before: SurvivalSession, feedb
                         painterResource(R.drawable.survival_explorer), null,
                         Modifier.align(Alignment.BottomStart).width(width * .42f).fillMaxHeight()
                             .graphicsLayer {
-                                translationX = if (feedback?.correct == true) lunge.toPx() * travel else -16.dp.toPx() * recoil
-                                rotationZ = if (feedback?.correct == true) 12f * travel else -11f * recoil
+                                translationX = if (damagedEnemy) lunge.toPx() * travel else if (guarded) 0f else -16.dp.toPx() * recoil
+                                rotationZ = if (damagedEnemy) 12f * travel else if (guarded) -4f * recoil else -11f * recoil
                                 translationY = -3.dp.toPx() * (idle?.value ?: 0f)
                                 if (playerDown) {
                                     alpha = 1f - defeat
@@ -157,15 +165,18 @@ internal fun SurvivalArena(game: SurvivalSession, before: SurvivalSession, feedb
                         alignment = Alignment.BottomCenter, contentScale = ContentScale.Fit,
                     )
                     if (hit && !reducedMotion && time < .68f) {
-                        ImpactBurst(Modifier.fillMaxSize(), feedback?.correct == true, time)
+                        ImpactBurst(Modifier.fillMaxSize(), damagedEnemy, impactColor, time)
                     }
                     if (hit) {
-                        val damagedEnemy = feedback?.correct == true
                         Text(
-                            if (damagedEnemy) "−$damage HP" else "−1 tim",
+                            when {
+                                damagedEnemy -> "−$damage HP"
+                                guarded -> "Chặn đòn"
+                                else -> "−1 tim"
+                            },
                             Modifier.align(if (damagedEnemy) Alignment.CenterEnd else Alignment.CenterStart)
                                 .padding(horizontal = 26.dp),
-                            color = if (damagedEnemy) combatGold else combatRed,
+                            color = impactColor,
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
@@ -200,11 +211,11 @@ private fun idleMotion(): State<Float> =
     )
 
 @Composable
-private fun ImpactBurst(modifier: Modifier, enemy: Boolean, time: Float) {
+private fun ImpactBurst(modifier: Modifier, enemy: Boolean, color: Color, time: Float) {
     Canvas(modifier) {
         val fade = 1f - segment(time, impactAt, .68f)
         val origin = Offset(size.width * if (enemy) .61f else .39f, size.height * .67f)
-        val ink = (if (enemy) combatGold else combatRed).copy(alpha = fade)
+        val ink = color.copy(alpha = fade)
         drawCircle(ink.copy(alpha = fade * .42f), radius = 16.dp.toPx() * (1f - fade * .3f), center = origin)
         for (index in 0..5) {
             val angle = index * Math.PI / 3.0

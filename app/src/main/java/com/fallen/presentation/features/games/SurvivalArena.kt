@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,7 +85,11 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
 
     Box(Modifier.fillMaxWidth().height(height).clipToBounds().testTag("survival_battlefield")) {
         Image(
-            painterResource(R.drawable.survival_forest), null, Modifier.fillMaxSize(),
+            painterResource(R.drawable.survival_forest), null, Modifier.fillMaxSize().graphicsLayer {
+                scaleX = 1.025f
+                scaleY = 1.025f
+                translationX = 2.dp.toPx() * impactShake(turn, time, reducedMotion)
+            },
             contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -163,11 +169,17 @@ private fun FighterStage(
     arrival: Float,
     reducedMotion: Boolean,
 ) {
-    val idle = rememberInfiniteTransition(label = "battle idle").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "fighter breathing",
-    )
+    val idle = if (reducedMotion || phase != SurvivalPhase.READY) null else {
+        rememberInfiniteTransition(label = "battle idle").animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "fighter breathing",
+        )
+    }
+    val exhale by remember(idle) { derivedStateOf { (idle?.value ?: 0f) > .85f } }
+    val explorerAtlas = SurvivalFighter.EXPLORER.loadAtlas()
+    val mossAtlas = SurvivalFighter.MOSS.loadAtlas()
+    val dragonAtlas = SurvivalFighter.DRAGON.loadAtlas()
     val heroAttacks = turn?.feedback?.correct == true
     val hit = phase == SurvivalPhase.IMPACT
     val color = strikeColor(turn)
@@ -186,11 +198,28 @@ private fun FighterStage(
     val heroDown = if (turn?.playerDefeated == true) collapse else 0f
     val enemyDown = if (turn?.enemyDefeated == true) collapse else 0f
     val victoryLift = if (turn?.victorious == true && !reducedMotion) sin(PI.toFloat() * collapse) else 0f
-    val shake = if (reducedMotion || turn == null) 0f else {
-        val offset = time - turn.impactMs
-        if (offset in 0f..106f) (1f - offset / 106f) * sin(offset / 11f) else 0f
-    }
+    val shake = impactShake(turn, time, reducedMotion)
     val flash = if (hit && !reducedMotion) ColorFilter.tint(color.copy(alpha = .55f), BlendMode.SrcAtop) else null
+    val explorerFrame = when {
+        phase >= SurvivalPhase.DEFEAT && turn?.victorious == true -> 5
+        phase >= SurvivalPhase.IMPACT && !heroAttacks && turn?.guarded == false &&
+            (phase < SurvivalPhase.DEFEAT || turn.playerDefeated) -> 4
+        heroAttacks && phase == SurvivalPhase.WINDUP -> 2
+        heroAttacks && phase in SurvivalPhase.STRIKE..SurvivalPhase.IMPACT -> 3
+        exhale -> 1
+        else -> 0
+    }
+    val enemyFrame = when {
+        phase >= SurvivalPhase.DEFEAT && turn?.enemyDefeated == true -> 5
+        heroAttacks && phase in SurvivalPhase.IMPACT..SurvivalPhase.RECOVERY -> 4
+        !heroAttacks && phase == SurvivalPhase.WINDUP -> if (boss) 2 else 1
+        !heroAttacks && phase in SurvivalPhase.STRIKE..SurvivalPhase.IMPACT -> when {
+            boss || turn?.strike == SurvivalStrike.LEAF -> 3
+            else -> 2
+        }
+        boss && exhale -> 1
+        else -> 0
+    }
 
     BoxWithConstraints(modifier.clipToBounds()) {
         val width = maxWidth
@@ -200,43 +229,47 @@ private fun FighterStage(
             else -> width * .045f
         }
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = 6.dp.toPx() * shake }) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp).background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0x4D405748), Color(0x2915251F))),
+            ))
             FighterShadow(Modifier.align(Alignment.BottomStart).padding(start = 15.dp), width * .38f, 1f - heroDown)
             FighterShadow(Modifier.align(Alignment.BottomEnd).padding(end = 11.dp), width * .41f, arrival * (1f - enemyDown))
-            Image(
-                painterResource(R.drawable.survival_explorer), null,
-                Modifier.align(Alignment.BottomStart).width(width * .45f).fillMaxHeight()
+            SurvivalSprite(
+                SurvivalFighter.EXPLORER, explorerAtlas, explorerFrame,
+                Modifier.align(Alignment.BottomStart).width(width * .47f).fillMaxHeight()
                     .graphicsLayer {
-                        transformOrigin = TransformOrigin(.50f, .92f)
-                        val breath = if (phase == SurvivalPhase.READY && !reducedMotion) idle.value else 0f
+                        transformOrigin = TransformOrigin(.50f, .98f)
+                        val breath = idle?.value ?: 0f
                         val knocked = if (heroAttacks || turn?.guarded == true) 0f else recoil
                         translationX = if (heroAttacks) width.toPx() * (.14f * swing - .022f * windup) else -16.dp.toPx() * knocked
                         translationY = if (reducedMotion) 0f else 32.dp.toPx() * heroDown - 19.dp.toPx() * victoryLift
                         val attackTilt = if (heroAttacks) 10f * (swing - windup) else 0f
                         rotationZ = if (reducedMotion) 0f else attackTilt + 1.5f * breath - 9f * knocked - 39f * heroDown
                         scaleY = 1f + .028f * breath - .12f * knocked
-                        alpha = 1f - heroDown
+                        alpha = 1f - .62f * heroDown
                     }.testTag("survival_explorer"),
-                contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter,
                 colorFilter = flash?.takeIf { !heroAttacks && turn?.guarded == false },
             )
-            Image(
-                painterResource(if (boss) R.drawable.survival_dragon else R.drawable.survival_moss), null,
-                Modifier.align(Alignment.BottomEnd).width(width * .54f).fillMaxHeight(if (boss) 1f else .88f)
+            SurvivalSprite(
+                if (boss) SurvivalFighter.DRAGON else SurvivalFighter.MOSS,
+                if (boss) dragonAtlas else mossAtlas,
+                enemyFrame,
+                Modifier.align(Alignment.BottomEnd).width(width * if (boss) .54f else .49f)
+                    .fillMaxHeight(if (boss) 1f else .91f)
                     .graphicsLayer {
-                        transformOrigin = TransformOrigin(.50f, .94f)
-                        val breath = if (phase == SurvivalPhase.READY && !reducedMotion) idle.value else 0f
+                        transformOrigin = TransformOrigin(.50f, .98f)
+                        val breath = idle?.value ?: 0f
                         val enter = if (reducedMotion) 0f else 44.dp.toPx() * (1f - arrival)
                         translationX = enter + if (heroAttacks) 20.dp.toPx() * recoil
                             else -enemyMovement.toPx() * swing + 10.dp.toPx() * windup
-                        translationY = if (reducedMotion) 0f else 30.dp.toPx() * enemyDown
+                        translationY = if (reducedMotion) 0f else 8.dp.toPx() * enemyDown
                         rotationZ = if (reducedMotion) 0f else
-                            (if (heroAttacks) 14f * recoil else -12f * swing + 8f * windup) + 33f * enemyDown
+                            if (heroAttacks) 14f * recoil else -12f * swing + 8f * windup
                         scaleX = if (round == 2) 1.06f + .025f * breath else 1f + .012f * breath
                         val squeeze = if (heroAttacks) recoil else .65f * windup
                         scaleY = 1f + .035f * breath - .13f * squeeze
-                        alpha = arrival * (1f - enemyDown)
+                        alpha = arrival * (1f - .72f * enemyDown)
                     }.testTag("survival_enemy"),
-                contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter,
                 colorFilter = flash?.takeIf { heroAttacks },
             )
             if (turn != null && !reducedMotion) StrikeEffects(Modifier.fillMaxSize(), turn, time, color)
@@ -310,3 +343,10 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, time: Float, c
 
 private fun segment(time: Float, from: Float, to: Float) =
     FastOutSlowInEasing.transform(((time - from) / (to - from)).coerceIn(0f, 1f))
+
+private fun impactShake(turn: SurvivalTurn?, time: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion || turn == null) return 0f
+    val offset = time - turn.impactMs
+    if (offset !in 0f..106f) return 0f
+    return (1f - offset / 106f) * sin(offset / 11f)
+}

@@ -37,6 +37,7 @@ internal fun SurvivalQuestionInput(
     question: SurvivalQuestion,
     roundKey: String,
     feedback: SurvivalFeedback?,
+    selected: Int?,
     enabled: Boolean,
     speech: SpeechPlayer,
     select: (Int) -> Unit,
@@ -71,11 +72,13 @@ internal fun SurvivalQuestionInput(
                     val color = when (index) {
                         feedback?.correctIndex -> colors.tertiaryContainer
                         feedback?.selected -> colors.errorContainer
+                        selected -> colors.primaryContainer
                         else -> colors.surfaceContainerLow
                     }
                     val ink = when (index) {
                         feedback?.correctIndex -> colors.onTertiaryContainer
                         feedback?.selected -> colors.onErrorContainer
+                        selected -> colors.onPrimaryContainer
                         else -> colors.onSurface
                     }
                     Surface(
@@ -86,7 +89,8 @@ internal fun SurvivalQuestionInput(
                         enabled = enabled,
                         modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 54.dp).testTag("survival_choice_$index"),
                         shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, colors.outlineVariant),
+                        border = if (index == selected && feedback == null) BorderStroke(2.dp, colors.primary)
+                            else BorderStroke(1.dp, colors.outlineVariant),
                         color = color,
                         contentColor = ink,
                     ) {

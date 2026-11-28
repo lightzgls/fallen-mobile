@@ -2,6 +2,12 @@ package com.fallen.presentation.features.games
 
 internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, DEFEAT, COMPLETE }
 
+internal sealed interface SurvivalAnswerState {
+    data object Ready : SurvivalAnswerState
+    data class Submitting(val choice: Int?) : SurvivalAnswerState
+    data class Playing(val turn: SurvivalTurn) : SurvivalAnswerState
+}
+
 internal enum class SurvivalStrike(val impactMs: Int) {
     GLYPH(390), TRANSLATE(415), GAP(445), RECALL(460), SPELL(480), SYNONYM(510),
     LEAF(460), CHARGE(360), BREATH(530), WARD(360), FRENZY(430),
@@ -20,7 +26,7 @@ internal class SurvivalTurn(
     val guarded = feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD
     val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && !feedback.relaxedSave && before.reviewSize == 0) 1 else 0
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
-    val damage = before.enemyHealth - enemyHp
+    val damage = feedback.damage
     val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0
     val nextRound = after.round.takeIf { enemyDefeated && it == before.round + 1 && after.status == SurvivalStatus.ACTIVE }
     val playerDefeated = after.status == SurvivalStatus.LOST
@@ -47,6 +53,7 @@ internal class SurvivalTurn(
     val recoverMs = impactMs + 52
     val settleMs = impactMs + 310
     val durationMs = if (enemyDefeated || playerDefeated) settleMs + 430 else settleMs + 100
+    val isComplete: Boolean get() = elapsedMs >= durationMs
 
     fun playerHpAt(phase: SurvivalPhase) =
         if (phase < SurvivalPhase.IMPACT) before.health else after.health - if (feedback.healed) 1 else 0

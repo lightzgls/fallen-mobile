@@ -26,18 +26,12 @@ class SurvivalArenaRenderTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun enemyHpChangesOnTheContactFrame() {
-        val before = SurvivalSession(
-            id = "arena", version = 1, status = SurvivalStatus.ACTIVE, health = 3, round = 1,
-            xp = 0, streak = 0, correct = 0, incorrect = 0, bestStreak = 0, practiced = 0,
-            enemyHealth = 80, question = SurvivalQuestion("q1", "MEANING", "journey", emptyList()),
-            missed = emptyList(), remainingWords = 12, reviewSize = 0, stage = 1, sourceSize = 12,
-            seenCount = 0, activityDay = null,
-        )
+        val before = session()
         val after = before.copy(version = 2, enemyHealth = 60, xp = 100, streak = 1)
         val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20))
         var time by mutableFloatStateOf(turn.impactMs - 50f)
         compose.setContent {
-            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, time, 300.dp) }
+            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp) }
         }
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         capture("survival-before-impact")
@@ -45,6 +39,31 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
         capture("survival-impact")
     }
+
+    @Test fun mossCounterChangesOnlyHeroHealthAtContact() {
+        val before = session().copy(xp = 100, streak = 1)
+        val after = before.copy(version = 2, health = 2, streak = 0)
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, false, 1, false, "hành trình", healthLost = 1))
+        var time by mutableFloatStateOf(turn.impactMs - 1f)
+        compose.setContent {
+            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp) }
+        }
+        compose.onNodeWithContentDescription("3 trên 3 tim").assertExists()
+        capture("survival-counter-windup")
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
+        compose.onNodeWithContentDescription("2 trên 3 tim").assertExists()
+        compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+        compose.onNodeWithContentDescription("100 XP, combo 0").assertExists()
+        capture("survival-counter-impact")
+    }
+
+    private fun session() = SurvivalSession(
+        id = "arena", version = 1, status = SurvivalStatus.ACTIVE, health = 3, round = 1,
+        xp = 0, streak = 0, correct = 0, incorrect = 0, bestStreak = 0, practiced = 0,
+        enemyHealth = 80, question = SurvivalQuestion("q1", "MEANING", "journey", emptyList()),
+        missed = emptyList(), remainingWords = 12, reviewSize = 0, stage = 1, sourceSize = 12,
+        seenCount = 0, activityDay = null,
+    )
 
     private fun capture(name: String) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

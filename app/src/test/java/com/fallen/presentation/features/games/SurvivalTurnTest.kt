@@ -23,6 +23,10 @@ class SurvivalTurnTest {
         assertEquals(SurvivalPhase.RECOVERY, turn.phase(turn.recoverMs.toFloat()))
         assertEquals(SurvivalPhase.DEFEAT, turn.phase(turn.durationMs - 1f))
         assertEquals(SurvivalPhase.COMPLETE, turn.phase(turn.durationMs.toFloat()))
+        turn.elapsedMs = turn.durationMs - 1f
+        assertFalse(turn.isComplete)
+        turn.elapsedMs = turn.durationMs.toFloat()
+        assertTrue(turn.isComplete)
     }
 
     @Test fun shieldAndDefeatUseServerHeartsAtTheirOwnImpact() {
@@ -74,5 +78,6 @@ class SurvivalTurnTest {
 
     private fun feedback(correct: Boolean, skill: SurvivalSkill? = null) = SurvivalFeedback(
         selected = 0, correct = correct, correctIndex = 0, healed = false, answer = "từ", skillTriggered = skill,
+        damage = if (correct) 20 else 0,
     )
 }

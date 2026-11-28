@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
         guides.edit().putBoolean(guideKey, true).apply()
     }
     val elapsed = remember(turn) { Animatable(turn?.elapsedMs ?: 0f) }
+    val turnTime = remember(elapsed) { { elapsed.value } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, speech) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) speech.stop() }
@@ -105,7 +107,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     var skill by rememberSaveable { mutableStateOf(SurvivalSkill.BASIC) }
     val chooseSkill = { pickingSkill = true }
     val back: () -> Unit = {
-        if (!model.busy && !model.pendingWrite && (turn == null || turn.phase(elapsed.value) == SurvivalPhase.COMPLETE)) {
+        if (!model.busy && !model.pendingWrite && (turn == null || turn.isComplete)) {
             if (game?.status == SurvivalStatus.ACTIVE) confirmStop = true else {
                 model.reset()
                 onBack()
@@ -136,7 +138,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
                         model.start(listening, skill, preferences.survivalRelaxed)
                     }
                     inBattle && question != null -> SurvivalBattle(
-                        game, question, model, speech, arenaHeight, elapsed.value,
+                        game, question, model, speech, arenaHeight, turnTime,
                         if (guideSeen) null else dismissGuide,
                     )
                     else -> SurvivalResult(game, model, skill, chooseSkill, { showActivity = true }, back)
@@ -228,17 +230,20 @@ private fun SurvivalBattle(
     model: SurvivalViewModel,
     speech: SpeechPlayer,
     arenaHeight: Dp,
-    elapsedMs: Float,
+    turnTime: () -> Float,
     dismissGuide: (() -> Unit)?,
 ) {
     val turn = model.turn
     val before = turn?.before ?: game
-    val phase = turn?.phase(elapsedMs) ?: SurvivalPhase.READY
+    val phase by remember(turn, turnTime) {
+        derivedStateOf { turn?.phase(turnTime()) ?: SurvivalPhase.READY }
+    }
     val feedback = turn?.feedback?.takeIf { phase >= SurvivalPhase.IMPACT }
-    val canAnswer = turn == null && !model.busy && model.retry == null
+    val canAnswer = model.canAnswer
+    val selected = turn?.feedback?.selected ?: (model.answerState as? SurvivalAnswerState.Submitting)?.choice
     var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
     if (game.reviewSize == 0) {
-        SurvivalArena(game, turn, elapsedMs, arenaHeight)
+        SurvivalArena(game, turn, turnTime, arenaHeight)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (game.reviewSize > 0) {
@@ -253,6 +258,7 @@ private fun SurvivalBattle(
             question = question,
             roundKey = "${before.id}:${question.id}",
             feedback = feedback,
+            selected = selected,
             enabled = canAnswer,
             speech = speech,
             select = {
@@ -272,7 +278,7 @@ private fun SurvivalBattle(
             }
         }
         if (turn != null && phase == SurvivalPhase.COMPLETE) {
-            BattleFeedback(turn, onNext = model::advance)
+            BattleFeedback(turn, onNext = { model.advance(turn) })
         }
     }
 }

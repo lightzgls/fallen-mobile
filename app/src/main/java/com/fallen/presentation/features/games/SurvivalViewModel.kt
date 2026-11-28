@@ -25,8 +25,9 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         private set
     var pausedGame by mutableStateOf<SurvivalSession?>(null)
         private set
-    var turn by mutableStateOf<SurvivalTurn?>(null)
+    var answerState by mutableStateOf<SurvivalAnswerState>(SurvivalAnswerState.Ready)
         private set
+    val turn: SurvivalTurn? get() = (answerState as? SurvivalAnswerState.Playing)?.turn
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -37,6 +38,8 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         private set
 
     val ready: Boolean get() = eligibility?.let { it.count >= it.required } == true
+    val canAnswer: Boolean get() = game?.status == SurvivalStatus.ACTIVE &&
+        answerState == SurvivalAnswerState.Ready && !busy && !pendingWrite && retry == null
 
     init {
         read {
@@ -78,23 +81,33 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun answer(choice: Int? = null, spelled: String? = null, action: SurvivalCommand = SurvivalCommand.ATTACK) {
         val current = game ?: return
         val question = current.question ?: return
-        if (turn != null || busy || pendingWrite) return
+        if (!canAnswer) return
         write(current.id) { id ->
-            val result = store.answer(id, current, question, choice, spelled, action)
-            turn = SurvivalTurn(current, result.game, result.feedback)
-            game = result.game
+            answerState = SurvivalAnswerState.Submitting(choice)
+            try {
+                val result = store.answer(id, current, question, choice, spelled, action)
+                answerState = SurvivalAnswerState.Playing(SurvivalTurn(current, result.game, result.feedback))
+                game = result.game
+            } catch (failure: LearningException) {
+                if (failure.code !in uncertainCallableWrites) clearTurn()
+                throw failure
+            }
         }
     }
 
-    fun advance() {
-        turn = null
+    fun advance(completed: SurvivalTurn) {
+        if (turn === completed && completed.isComplete) clearTurn()
+    }
+
+    private fun clearTurn() {
+        answerState = SurvivalAnswerState.Ready
     }
 
     fun pause() {
         if (busy || pendingWrite) return
         pausedGame = game
         game = null
-        advance()
+        clearTurn()
     }
 
     fun resume() {
@@ -110,7 +123,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         if (busy || pendingWrite || current.status != SurvivalStatus.ACTIVE) return
         write(current.id) { id ->
             game = store.stop(id, current)
-            advance()
+            clearTurn()
         }
     }
 
@@ -119,7 +132,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         if (busy || pendingWrite || current.status == SurvivalStatus.ACTIVE) return
         write(current.id) { id ->
             game = store.continueGame(id, current, review, skill, replay)
-            advance()
+            clearTurn()
         }
     }
 
@@ -136,7 +149,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         game = null
         pausedGame = null
         stage = 1
-        advance()
+        clearTurn()
         error = null
         retry = null
         eligibility = null
@@ -163,7 +176,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
                 code in setOf("CONFLICT", "LEAF_UNAVAILABLE") && sessionId != null -> retry = {
                     read {
                         game = store.get(sessionId)
-                        advance()
+                        clearTurn()
                     }
                 }
                 code == "INSUFFICIENT_GAME_SOURCE" -> {

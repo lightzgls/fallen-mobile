@@ -3,7 +3,7 @@ package com.fallen.presentation.features.games
 internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, DEFEAT, COMPLETE }
 
 internal enum class SurvivalStrike(val impactMs: Int) {
-    GLYPH(390), RECALL(440), SPELL(480), LEAF(460), CHARGE(360), BREATH(530),
+    GLYPH(390), RECALL(440), SPELL(480), LEAF(460), CHARGE(360), BREATH(530), WARD(360), FRENZY(430),
 }
 
 internal class SurvivalTurn(
@@ -11,13 +11,21 @@ internal class SurvivalTurn(
     val after: SurvivalSession,
     val feedback: SurvivalFeedback,
 ) {
-    val guarded = feedback.skillTriggered == SurvivalSkill.GUARD
+    val guarded = feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD
+    val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && before.reviewSize == 0) 1 else 0
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
     val damage = before.enemyHealth - enemyHp
     val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0
     val playerDefeated = after.status == SurvivalStatus.LOST
     val victorious = after.status == SurvivalStatus.WON
     val strike = when {
+        !feedback.correct && feedback.intent != null -> when (feedback.intent) {
+            SurvivalIntent.CHARGE -> SurvivalStrike.CHARGE
+            SurvivalIntent.LEAF -> SurvivalStrike.LEAF
+            SurvivalIntent.WARD -> SurvivalStrike.WARD
+            SurvivalIntent.BREATH -> SurvivalStrike.BREATH
+            SurvivalIntent.FRENZY -> SurvivalStrike.FRENZY
+        }
         !feedback.correct && before.round == 3 -> SurvivalStrike.BREATH
         !feedback.correct && before.round == 2 -> SurvivalStrike.LEAF
         !feedback.correct -> SurvivalStrike.CHARGE

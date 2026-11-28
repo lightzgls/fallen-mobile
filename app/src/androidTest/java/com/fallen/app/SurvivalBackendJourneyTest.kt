@@ -83,10 +83,10 @@ class SurvivalBackendJourneyTest {
             if (index == 10) {
                 await("Boss Rồng Rêu", substring = true)
                 compose.onNodeWithText("Boss Rồng Rêu", substring = true).assertIsDisplayed()
-                compose.onNodeWithTag("survival_choice_3").assertIsDisplayed()
                 capture("survival-boss-light")
                 compose.runOnIdle { dark = true }
                 capture("survival-boss-dark")
+                compose.onNodeWithTag("survival_choice_3").performScrollTo().assertIsDisplayed()
             }
             val expectedFeedback = when (index) {
                 0 -> "Mất 1 tim"
@@ -229,8 +229,50 @@ class SurvivalBackendJourneyTest {
             if (index == 5) capture("survival-combat-synonym")
             answer(true, spellings, meanings, finished = false)
         }
-        await("Vòng 2 / 3 · Quái Rêu")
+        await("Vòng 2 / 3 · Quái Rêu tinh anh")
         compose.onNodeWithTag("survival_battlefield").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun choosesDefenseAndCastsFireUsingServerEnergy() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val words = runBlocking {
+            val deck = store.decks().first { it.id == "travel" }
+            store.source(StudySource(deck.id, deck.revisionId)).words
+        }
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                    SurvivalScreen(store, speech) {}
+                }
+            }
+        }
+        click("Kho cá nhân")
+        click("Đi đây, đi đó", scroll = false)
+        await("12 từ phù hợp")
+        click("Kỹ năng · Đòn thường")
+        click("Ấn lửa")
+        click("Vào ải")
+        await("Năng lượng 0/5")
+        compose.onNodeWithTag("survival_command_guard").assertIsNotEnabled()
+        answer(true, spellings, meanings, finished = false)
+        await("Năng lượng 1/5")
+        compose.onNodeWithTag("survival_command_guard").performScrollTo().performClick().assertIsSelected()
+        answer(false, spellings, meanings, finished = false, expectedFeedback = "Đã đỡ đòn")
+        await("Năng lượng 0/5")
+        compose.onNodeWithContentDescription("3 trên 3 tim").assertExists()
+        repeat(3) { answer(true, spellings, meanings, finished = false) }
+        await("Năng lượng 4/5")
+        compose.onNodeWithTag("survival_command_skill").performScrollTo().performClick().assertIsSelected()
+        answer(true, spellings, meanings, finished = false, expectedFeedback = "Ấn lửa · 40 sát thương")
+        await("Năng lượng 1/5")
+        await("Ấn lửa · 2 lượt")
+        compose.onNodeWithTag("survival_command_skill").assertIsNotEnabled()
+        capture("survival-tactics")
     }
 
     private fun answer(

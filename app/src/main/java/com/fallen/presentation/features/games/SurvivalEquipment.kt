@@ -3,6 +3,7 @@ package com.fallen.presentation.features.games
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.components.FallenCard
@@ -57,7 +60,7 @@ internal fun SurvivalSkillPicker(
                 Modifier.heightIn(max = contentHeight).verticalScroll(rememberScrollState()).selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Kỹ năng tự kích hoạt một lần mỗi ải khi đủ điều kiện.")
+                Text("Kỹ năng tự kích hoạt một lần mỗi ải. Bạn cũng có thể tung kỹ năng bằng năng lượng.")
                 SurvivalSkill.entries.forEach { skill ->
                     val active = skill == selected
                     Surface(
@@ -84,6 +87,36 @@ internal fun SurvivalSkillPicker(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Đóng") } },
     )
+}
+
+@Composable
+internal fun SurvivalCommands(
+    game: SurvivalSession,
+    selected: SurvivalCommand,
+    enabled: Boolean,
+    onSelect: (SurvivalCommand) -> Unit,
+) {
+    val combat = game.combat ?: return
+    val kit = game.kit
+    val controls = buildList {
+        add(SurvivalCommand.ATTACK to "Tấn công")
+        add(SurvivalCommand.GUARD to "Đỡ đòn · ${combat.guardCost}")
+        if (kit != null && kit.skill != SurvivalSkill.BASIC) {
+            val cost = if (combat.cooldown > 0) "${combat.cooldown} lượt" else "${combat.skillCost}"
+            add(SurvivalCommand.SKILL to "${kit.skill.title} · $cost")
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        controls.forEach { (command, label) ->
+            FilterChip(
+                selected = command == selected,
+                onClick = { onSelect(command) },
+                label = { Text(label) },
+                enabled = enabled && combat.allows(command, kit),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("survival_command_${command.name.lowercase()}"),
+            )
+        }
+    }
 }
 
 @Composable

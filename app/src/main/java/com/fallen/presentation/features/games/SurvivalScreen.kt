@@ -176,21 +176,25 @@ private fun SurvivalBattle(
     val before = turn?.before ?: game
     val phase = turn?.phase(elapsedMs) ?: SurvivalPhase.READY
     val feedback = turn?.feedback?.takeIf { phase >= SurvivalPhase.IMPACT }
+    val canAnswer = turn == null && !model.busy && model.retry == null
+    var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
     if (game.reviewSize == 0) {
         SurvivalArena(game, turn, elapsedMs, arenaHeight)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (game.reviewSize > 0) {
             Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
+        } else {
+            SurvivalCommands(if (feedback == null) before else game, action, canAnswer) { action = it }
         }
         SurvivalQuestionInput(
             question = question,
             roundKey = "${before.id}:${question.id}",
             feedback = feedback,
-            enabled = turn == null && !model.busy && model.retry == null,
+            enabled = canAnswer,
             speech = speech,
-            select = { model.answer(choice = it) },
-            spell = { model.answer(spelled = it) },
+            select = { model.answer(choice = it, action = action) },
+            spell = { model.answer(spelled = it, action = action) },
         )
         if (game.reviewSize == 0 && turn == null) {
             SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
@@ -212,6 +216,8 @@ private fun BattleFeedback(
     val caption = when {
         game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
         feedback.skillTriggered == SurvivalSkill.GUARD -> "Khiên rêu đã chặn đòn"
+        feedback.blocked -> "Đã đỡ đòn"
+        !feedback.correct && feedback.intent == SurvivalIntent.WARD -> "Quái tinh anh dựng khiên"
         !feedback.correct -> "Mất 1 tim"
         game.status == SurvivalStatus.WON -> "Đòn kết liễu"
         game.round == 3 && before.round == 2 -> "Sắp gặp Boss Rồng Rêu"
@@ -226,10 +232,10 @@ private fun BattleFeedback(
         else -> null
     }
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        val color = if (feedback.correct || feedback.skillTriggered == SurvivalSkill.GUARD) colors.onSurface else colors.error
+        val color = if (feedback.correct || feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD) colors.onSurface else colors.error
         Text(caption, color = color, style = MaterialTheme.typography.labelLarge)
         if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        if (feedback.skillTriggered == SurvivalSkill.FIRE) Text("Ấn lửa · 40 sát thương", color = colors.primary)
+        if (feedback.skillTriggered == SurvivalSkill.FIRE) Text("Ấn lửa · ${feedback.damage} sát thương", color = colors.primary)
         if (feedback.skillTriggered == SurvivalSkill.MEND) Text("Hồi sức · +1 tim", color = colors.primary)
     }
     ActionButton(

@@ -56,12 +56,12 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         write { id -> game = store.start(id, selected, challengeMode, skill) }
     }
 
-    fun answer(choice: Int? = null, spelled: String? = null) {
+    fun answer(choice: Int? = null, spelled: String? = null, action: SurvivalCommand = SurvivalCommand.ATTACK) {
         val current = game ?: return
         val question = current.question ?: return
         if (turn != null || busy || pendingWrite) return
         write(current.id) { id ->
-            val result = store.answer(id, current, question, choice, spelled)
+            val result = store.answer(id, current, question, choice, spelled, action)
             turn = SurvivalTurn(current, result.game, result.feedback)
             game = result.game
         }

@@ -1,6 +1,6 @@
 package com.fallen.presentation.features.games
 
-internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, DEFEAT, COMPLETE }
+internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, ENRAGE, DEFEAT, COMPLETE }
 
 internal sealed interface SurvivalAnswerState {
     data object Ready : SurvivalAnswerState
@@ -31,6 +31,7 @@ internal class SurvivalTurn(
     val nextRound = after.round.takeIf { enemyDefeated && it == before.round + 1 && after.status == SurvivalStatus.ACTIVE }
     val playerDefeated = after.status == SurvivalStatus.LOST
     val victorious = after.status == SurvivalStatus.WON
+    val bossEnraged = feedback.bossEnraged && !victorious && !playerDefeated
     val strike = when {
         !feedback.correct && feedback.intent != null -> when (feedback.intent) {
             SurvivalIntent.CHARGE -> SurvivalStrike.CHARGE
@@ -53,7 +54,11 @@ internal class SurvivalTurn(
     val impactMs = strike.impactMs
     val recoverMs = impactMs + 52
     val settleMs = impactMs + 310
-    val durationMs = if (enemyDefeated || playerDefeated) settleMs + 430 else settleMs + 100
+    val durationMs = settleMs + when {
+        bossEnraged -> 900
+        enemyDefeated || playerDefeated -> 430
+        else -> 100
+    }
     val isComplete: Boolean get() = elapsedMs >= durationMs
 
     fun playerHpAt(phase: SurvivalPhase) =
@@ -65,6 +70,7 @@ internal class SurvivalTurn(
     fun phase(elapsedMs: Float): SurvivalPhase = when {
         elapsedMs >= durationMs -> SurvivalPhase.COMPLETE
         elapsedMs >= settleMs && (enemyDefeated || playerDefeated) -> SurvivalPhase.DEFEAT
+        elapsedMs >= settleMs && bossEnraged -> SurvivalPhase.ENRAGE
         elapsedMs >= recoverMs -> SurvivalPhase.RECOVERY
         elapsedMs >= impactMs -> SurvivalPhase.IMPACT
         elapsedMs >= windupMs -> SurvivalPhase.STRIKE

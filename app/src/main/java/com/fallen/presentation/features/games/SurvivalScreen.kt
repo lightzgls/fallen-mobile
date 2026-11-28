@@ -251,13 +251,14 @@ private fun SurvivalBattle(
     val selected = turn?.feedback?.selected ?: (model.answerState as? SurvivalAnswerState.Submitting)?.choice
     var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
     Column(Modifier.fillMaxSize()) {
-        if (game.reviewSize == 0) SurvivalArena(game, turn, turnTime, arenaHeight)
+        if (game.reviewSize == 0) SurvivalArena(game, turn, turnTime, arenaHeight, model.hasIntroduced(before), model::finishIntro)
         Column(
             Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp).testTag("survival_controls"),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             model.error?.let { ErrorText(it, model.retry) }
+            if (turn == null && !model.hasIntroduced(before)) return@Column
             if (game.reviewSize > 0) {
                 Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
             } else {
@@ -311,9 +312,10 @@ private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
         feedback.skillTriggered == SurvivalSkill.GUARD -> "Khiên rêu đã chặn đòn"
         feedback.blocked -> "Đã đỡ đòn"
         feedback.relaxedSave -> "Giữ 1 tim · Chế độ thư giãn"
-        !feedback.correct && feedback.intent == SurvivalIntent.WARD -> "Quái tinh anh dựng khiên"
+        !feedback.correct && feedback.intent == SurvivalIntent.WARD -> "Quái dựng khiên"
         !feedback.correct -> "Mất 1 tim"
         game.status == SurvivalStatus.WON -> "Đòn kết liễu"
+        feedback.bossEnraged -> "Rồng Rêu đã Cuồng nộ"
         nextRound == 3 -> "Sắp gặp Boss Rồng Rêu"
         nextRound != null -> "Đã qua vòng ${turn.before.round}"
         else -> "Gây ${feedback.damage} sát thương"

@@ -66,6 +66,7 @@ internal data class SurvivalQuestion(
 )
 internal data class SurvivalWord(val id: String, val spelling: String, val meaning: String, val example: String? = null)
 internal enum class SurvivalStatus { ACTIVE, WON, LOST, STOPPED, REVIEWED }
+internal enum class SurvivalBossPhase { NORMAL, ENRAGED }
 internal data class SurvivalSession(
     val id: String,
     val version: Int,
@@ -95,6 +96,7 @@ internal data class SurvivalSession(
     val maxHealth: Int = defaultHearts,
     val enemyMaxHealth: Int = defaultEnemyHp,
     val baseDamage: Int = defaultAttack,
+    val bossPhase: SurvivalBossPhase? = null,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -114,6 +116,7 @@ internal data class SurvivalFeedback(
     val shieldRaised: Boolean = false,
     val comboShield: Boolean = false,
     val enemyShield: Boolean = false,
+    val bossEnraged: Boolean = false,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -192,6 +195,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
                 feedback["explanation"]?.let(::word),
                 feedback["relaxedSave"] == true,
                 feedback["shieldRaised"] == true, feedback["comboShield"] == true, feedback["enemyShield"] == true,
+                feedback["bossEnraged"] == true,
             ))
         }
     }
@@ -288,6 +292,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
             (data["correctWords"] as? List<*>)?.map(::word).orEmpty(),
             data["journey"]?.let(::journey),
             maxHealth, enemyMaxHealth, data.optionalNumber("baseDamage") ?: defaultAttack,
+            SurvivalBossPhase.entries.firstOrNull { it.name == data["bossPhase"] },
         )
     }
 

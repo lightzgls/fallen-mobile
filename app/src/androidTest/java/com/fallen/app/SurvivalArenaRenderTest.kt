@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.presentation.features.games.SurvivalArena
+import com.fallen.presentation.features.games.SurvivalBossPhase
 import com.fallen.presentation.features.games.SurvivalCombat
 import com.fallen.presentation.features.games.SurvivalFeedback
 import com.fallen.presentation.features.games.SurvivalIntent
@@ -74,6 +75,24 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithText("Khiên · 1 lượt").assertExists()
         compose.runOnIdle { time = turn.durationMs.toFloat() }
         compose.onNodeWithText("Khiên · 1 lượt").assertExists()
+    }
+
+    @Test fun dragonEnrageAppearsOnlyAfterItsHealthCrossesHalf() {
+        val before = session().copy(round = 3, enemyHealth = 60, bossPhase = SurvivalBossPhase.NORMAL)
+        val after = before.copy(version = 2, enemyHealth = 40, bossPhase = SurvivalBossPhase.ENRAGED)
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20, bossEnraged = true))
+        var time by mutableFloatStateOf(turn.impactMs.toFloat())
+        compose.setContent {
+            FallenTheme(darkTheme = true) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithContentDescription("Boss Rồng Rêu còn 40 trên 80 HP").assertExists()
+        compose.onNodeWithText("CUỒNG NỘ").assertDoesNotExist()
+        compose.runOnIdle { time = turn.settleMs + 350f }
+        compose.onNodeWithText("CUỒNG NỘ").assertExists()
+        capture("survival-dragon-enrage")
+        compose.runOnIdle { time = turn.durationMs.toFloat() }
+        compose.onNodeWithText("CUỒNG NỘ").assertDoesNotExist()
+        compose.onNodeWithText("40 / 80 HP · Cuồng nộ").assertExists()
     }
 
     private fun session() = SurvivalSession(

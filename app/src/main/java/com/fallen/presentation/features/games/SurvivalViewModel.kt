@@ -36,15 +36,18 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         private set
     var pendingWrite by mutableStateOf(false)
         private set
+    private var introducedEncounter by mutableStateOf<Pair<String, Int>?>(null)
 
     val ready: Boolean get() = eligibility?.let { it.count >= it.required } == true
     val canAnswer: Boolean get() = game?.status == SurvivalStatus.ACTIVE &&
-        answerState == SurvivalAnswerState.Ready && !busy && !pendingWrite && retry == null
+        answerState == SurvivalAnswerState.Ready && !busy && !pendingWrite && retry == null &&
+        game?.let(::hasIntroduced) == true
 
     init {
         read {
             if (game == null) game = store.recoverPending()
             if (game == null) pausedGame = store.latest()
+            game?.let { finishIntro(it.id, it.round) }
             loadSources()
         }
     }
@@ -99,6 +102,16 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         if (turn === completed && completed.isComplete) clearTurn()
     }
 
+    fun hasIntroduced(encounter: SurvivalSession): Boolean = encounter.reviewSize > 0 ||
+        introducedEncounter == (encounter.id to encounter.round)
+
+    fun finishIntro(sessionId: String, round: Int) {
+        val current = game ?: return
+        if (turn == null && current.status == SurvivalStatus.ACTIVE && current.id == sessionId && current.round == round) {
+            introducedEncounter = sessionId to round
+        }
+    }
+
     private fun clearTurn() {
         answerState = SurvivalAnswerState.Ready
     }
@@ -113,7 +126,9 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun resume() {
         val previous = pausedGame ?: return
         read {
-            game = store.get(previous.id)
+            val resumed = store.get(previous.id)
+            game = resumed
+            finishIntro(resumed.id, resumed.round)
             pausedGame = null
         }
     }
@@ -147,6 +162,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun reset() {
         if (busy || pendingWrite) return
         game = null
+        introducedEncounter = null
         pausedGame = null
         stage = 1
         clearTurn()

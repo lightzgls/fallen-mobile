@@ -56,6 +56,23 @@ class SurvivalTurnTest {
         assertTrue(strikes.zipWithNext().all { (first, second) -> first.impactMs < second.impactMs })
     }
 
+    @Test fun bossEnrageOccursAfterImpactAndBeforeTheNextQuestion() {
+        val before = session(round = 3, enemyHealth = 60).copy(bossPhase = SurvivalBossPhase.NORMAL)
+        val after = before.copy(enemyHealth = 40, bossPhase = SurvivalBossPhase.ENRAGED)
+        val turn = SurvivalTurn(before, after, feedback(true).copy(bossEnraged = true))
+
+        assertEquals(60, turn.enemyHpAt(SurvivalPhase.STRIKE))
+        assertEquals(40, turn.enemyHpAt(SurvivalPhase.IMPACT))
+        assertEquals(SurvivalPhase.RECOVERY, turn.phase(turn.settleMs - 1f))
+        assertEquals(SurvivalPhase.ENRAGE, turn.phase(turn.settleMs.toFloat()))
+        turn.elapsedMs = turn.durationMs - 1f
+        assertFalse(turn.isComplete)
+        assertEquals(SurvivalPhase.ENRAGE, turn.phase(turn.elapsedMs))
+        turn.elapsedMs = turn.durationMs.toFloat()
+        assertTrue(turn.isComplete)
+        assertEquals(SurvivalPhase.COMPLETE, turn.phase(turn.elapsedMs))
+    }
+
     @Test fun eachQuestionFormatCastsADifferentAttackOnTheSameServerDamage() {
         val base = session()
         val question = requireNotNull(base.question)

@@ -9,6 +9,11 @@ import com.fallen.domain.model.Deck
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
+private const val currentCombatRules = 2
+private const val defaultHearts = 3
+private const val defaultEnemyHp = 80
+private const val defaultAttack = 20
+
 internal data class SurvivalEligibility(val count: Int, val required: Int, val leaves: Int, val journey: SurvivalJourney?)
 internal enum class SurvivalReplay { WAVE, STAGE }
 internal data class SurvivalJourney(
@@ -30,6 +35,11 @@ internal data class SurvivalCombat(
     val skillCost: Int,
     val intent: SurvivalIntent,
     val skillUses: Int,
+    val rulesVersion: Int? = null,
+    val shieldTurns: Int = 0,
+    val heartThreat: Int = 0,
+    val energyThreat: Int = 0,
+    val absorbsBonus: Boolean = false,
 ) {
     fun allows(command: SurvivalCommand, kit: SurvivalKit?) = when (command) {
         SurvivalCommand.ATTACK -> true
@@ -82,6 +92,9 @@ internal data class SurvivalSession(
     val combat: SurvivalCombat? = null,
     val correctWords: List<SurvivalWord> = emptyList(),
     val journey: SurvivalJourney? = null,
+    val maxHealth: Int = defaultHearts,
+    val enemyMaxHealth: Int = defaultEnemyHp,
+    val baseDamage: Int = defaultAttack,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -98,6 +111,9 @@ internal data class SurvivalFeedback(
     val energyLost: Int = 0,
     val explanation: SurvivalWord? = null,
     val relaxedSave: Boolean = false,
+    val shieldRaised: Boolean = false,
+    val comboShield: Boolean = false,
+    val enemyShield: Boolean = false,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -127,6 +143,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
         if (stage != null) request["stage"] = stage
         if (relaxed) request["relaxed"] = true
         request["tactical"] = true
+        request["combatRules"] = currentCombatRules
         return write("startSurvival", id, request, ::session)
     }
 
@@ -162,17 +179,19 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
         return write("answerSurvival", id, command) { data ->
             val feedback = data["feedback"].asMap()
             val correct = feedback.boolean("correct")
-            SurvivalAnswer(session(data["game"].asMap()), SurvivalFeedback(
+            val updated = session(data["game"].asMap())
+            SurvivalAnswer(updated, SurvivalFeedback(
                 choice ?: -1, correct, feedback.number("correctIndex"),
                 feedback.boolean("healed"), feedback.text("answer"),
                 (feedback["bossBonus"] as? Number)?.toInt() ?: 0,
-                (feedback["damage"] as? Number)?.toInt() ?: if (correct) 20 else 0,
+                feedback.optionalNumber("damage") ?: if (correct && updated.reviewSize == 0) updated.baseDamage else 0,
                 feedback["skillTriggered"]?.let(::skill),
                 feedback["intent"]?.let(::intent), feedback["blocked"] == true,
                 (feedback["healthLost"] as? Number)?.toInt(),
                 (feedback["energyLost"] as? Number)?.toInt() ?: 0,
                 feedback["explanation"]?.let(::word),
                 feedback["relaxedSave"] == true,
+                feedback["shieldRaised"] == true, feedback["comboShield"] == true, feedback["enemyShield"] == true,
             ))
         }
     }
@@ -237,15 +256,27 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
             SurvivalKit(skill(it["skill"]), it.boolean("skillUsed"), it.boolean("leafUsed"), it.number("leaves"), it.number("earnedLeaves"))
         }
         val combat = data["combat"]?.asMap()?.let {
+            val capacity = it.number("maxEnergy")
+            val energy = it.number("energy")
+            if (capacity <= 0 || energy !in 0..capacity) throw LearningException("INVALID_RESPONSE")
             SurvivalCombat(
-                it.number("energy"), it.number("maxEnergy"), it.number("cooldown"), it.number("guardCost"),
+                energy, capacity, it.number("cooldown"), it.number("guardCost"),
                 it.number("skillCost"), intent(it["intent"]), (it["skillUses"] as? Number)?.toInt() ?: 0,
+                it.optionalNumber("rulesVersion"), it.optionalNumber("shieldTurns") ?: 0,
+                it.optionalNumber("heartLoss") ?: 0, it.optionalNumber("energyLoss") ?: 0, it["absorbsBonus"] == true,
             )
         }
+        val health = data.number("health")
+        val maxHealth = data.optionalNumber("maxHealth") ?: defaultHearts
+        val enemyHealth = data.number("enemyHealth")
+        val enemyMaxHealth = data.optionalNumber("enemyMaxHealth") ?: defaultEnemyHp
+        if (maxHealth <= 0 || health !in 0..maxHealth || enemyMaxHealth <= 0 || enemyHealth !in 0..enemyMaxHealth) {
+            throw LearningException("INVALID_RESPONSE")
+        }
         return SurvivalSession(
-            data.text("id"), data.number("version"), status, data.number("health"), data.number("round"),
+            data.text("id"), data.number("version"), status, health, data.number("round"),
             data.number("xp"), data.number("streak"), data.number("correct"), data.number("incorrect"),
-            data.number("bestStreak"), data.number("practiced"), data.number("enemyHealth"), question, missed,
+            data.number("bestStreak"), data.number("practiced"), enemyHealth, question, missed,
             (data["remainingWords"] as? Number)?.toInt() ?: 0, (data["reviewSize"] as? Number)?.toInt() ?: 0,
             (data["stage"] as? Number)?.toInt() ?: 1,
             (data["sourceSize"] as? Number)?.toInt() ?: 0,
@@ -256,6 +287,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
             combat,
             (data["correctWords"] as? List<*>)?.map(::word).orEmpty(),
             data["journey"]?.let(::journey),
+            maxHealth, enemyMaxHealth, data.optionalNumber("baseDamage") ?: defaultAttack,
         )
     }
 
@@ -291,5 +323,6 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
 
     private fun Map<String, Any?>.text(key: String) = this[key] as? String ?: throw LearningException("INVALID_RESPONSE")
     private fun Map<String, Any?>.number(key: String) = (this[key] as? Number)?.toInt() ?: throw LearningException("INVALID_RESPONSE")
+    private fun Map<String, Any?>.optionalNumber(key: String) = (this[key] as? Number)?.toInt()
     private fun Map<String, Any?>.boolean(key: String) = this[key] as? Boolean ?: throw LearningException("INVALID_RESPONSE")
 }

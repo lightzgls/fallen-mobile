@@ -335,6 +335,11 @@ private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
         }
         if (feedback.skillTriggered == SurvivalSkill.FIRE) Text("Ấn lửa · ${feedback.damage} sát thương", color = colors.primary)
         if (feedback.skillTriggered == SurvivalSkill.MEND) Text("Hồi sức · +1 tim", color = colors.primary)
+        if (feedback.enemyShield) Text("Khiên rêu đã chặn sát thương cộng thêm.", color = colors.onSurfaceVariant)
+        if (feedback.shieldRaised) Text(
+            if (feedback.comboShield) "Combo 5 · Khiên bảo vệ lượt sau" else "Dựng khiên cho lượt sau",
+            color = colors.primary,
+        )
     }
     ActionButton(
         when {

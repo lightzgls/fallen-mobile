@@ -9,10 +9,13 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.presentation.features.games.SurvivalArena
+import com.fallen.presentation.features.games.SurvivalCombat
 import com.fallen.presentation.features.games.SurvivalFeedback
+import com.fallen.presentation.features.games.SurvivalIntent
 import com.fallen.presentation.features.games.SurvivalQuestion
 import com.fallen.presentation.features.games.SurvivalSession
 import com.fallen.presentation.features.games.SurvivalStatus
@@ -55,6 +58,22 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         compose.onNodeWithContentDescription("100 XP, combo 0").assertExists()
         capture("survival-counter-impact")
+    }
+
+    @Test fun guardShieldAppearsAtImpactAndRemainsForTheNextQuestion() {
+        val combat = SurvivalCombat(1, 5, 0, 1, 3, SurvivalIntent.CHARGE, 0, rulesVersion = 2)
+        val before = session().copy(combat = combat)
+        val after = before.copy(version = 2, enemyHealth = 60, combat = combat.copy(energy = 0, shieldTurns = 1))
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20, shieldRaised = true))
+        var time by mutableFloatStateOf(turn.impactMs - 1f)
+        compose.setContent {
+            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp) }
+        }
+        compose.onNodeWithText("Khiên · 1 lượt").assertDoesNotExist()
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
+        compose.onNodeWithText("Khiên · 1 lượt").assertExists()
+        compose.runOnIdle { time = turn.durationMs.toFloat() }
+        compose.onNodeWithText("Khiên · 1 lượt").assertExists()
     }
 
     private fun session() = SurvivalSession(

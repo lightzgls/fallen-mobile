@@ -11,6 +11,7 @@ class SurvivalTurnTest {
         val after = before.copy(version = 2, round = 2, enemyHealth = 80)
         val turn = SurvivalTurn(before, after, feedback(correct = true, skill = SurvivalSkill.FIRE))
 
+        assertEquals(SurvivalStrike.FIRE, turn.strike)
         assertEquals(SurvivalPhase.WINDUP, turn.phase(0f))
         assertEquals(SurvivalPhase.STRIKE, turn.phase(turn.impactMs - 1f))
         assertEquals(40, turn.enemyHpAt(SurvivalPhase.STRIKE))

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,6 +58,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fallen.R
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.FallenIcon
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -110,23 +113,25 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: () 
             listOf(Color(0xF016221D), Color(0x0014221A), Color(0x2214221A), Color(0xCA101C16)),
         )))
         Column(Modifier.fillMaxSize()) {
-            ArenaHud(shown.round, enemy, health, hp, visualSession.bossCombo, largeText, shownIntent == SurvivalIntent.FRENZY)
+            ArenaHud(shown, enemy, health, hp, visualSession.bossCombo, largeText, shownIntent == SurvivalIntent.FRENZY)
             FighterStage(
                 Modifier.fillMaxWidth().weight(1f), boss, shown.round, turn, phase, time,
-                arrivalProgress, reducedMotion, strongEffects,
+                arrivalProgress, reducedMotion, strongEffects, shownIntent, (energy?.shieldTurns ?: 0) > 0,
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val combo = if (largeText) "×${visualSession.streak}" else "Combo ${visualSession.streak}"
-                Text(
-                    "${visualSession.xp} XP · $combo",
-                    Modifier.weight(1f).clearAndSetSemantics {
-                        contentDescription = "${visualSession.xp} XP, combo ${visualSession.streak}"
-                    },
-                    color = combatInk, style = MaterialTheme.typography.labelMedium,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "${visualSession.xp} XP · $combo",
+                        Modifier.clearAndSetSemantics { contentDescription = "${visualSession.xp} XP, combo ${visualSession.streak}" },
+                        color = combatInk, style = MaterialTheme.typography.labelMedium,
+                    )
+                    val shield = energy?.shieldTurns ?: 0
+                    if (shield > 0) Text("Khiên · $shield lượt", color = combatIce, style = MaterialTheme.typography.labelMedium)
+                }
                 val intentLabel = when {
                     phase >= SurvivalPhase.DEFEAT && turn?.enemyDefeated == true -> if (boss) "Boss đã gục" else "Quái đã gục"
                     phase >= SurvivalPhase.DEFEAT && turn?.playerDefeated == true -> "Đã hết tim"
@@ -148,10 +153,22 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: () 
                     } else intentLabel
                     val intentSemantics = if (compactIntent == intentLabel) Modifier
                         else Modifier.clearAndSetSemantics { contentDescription = intentLabel }
-                    Text(
-                        compactIntent, intentSemantics,
-                        color = combatGold, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (shownIntent != null && intentLabel != "Boss đã gục" && intentLabel != "Quái đã gục" && intentLabel != "Đã hết tim") {
+                            val icon = when (shownIntent) {
+                                SurvivalIntent.CHARGE -> AppIcon.Back
+                                SurvivalIntent.LEAF -> AppIcon.Send
+                                SurvivalIntent.WARD -> AppIcon.Saved
+                                SurvivalIntent.BREATH -> AppIcon.Listen
+                                SurvivalIntent.FRENZY -> AppIcon.Play
+                            }
+                            FallenIcon(icon, Modifier.size(15.dp), tint = combatGold)
+                        }
+                        Text(
+                            compactIntent, intentSemantics,
+                            color = combatGold, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End,
+                        )
+                    }
                     if (energy != null) EnergyMeter(energy)
                 }
             }
@@ -184,7 +201,8 @@ private fun EnergyMeter(combat: SurvivalCombat) {
 }
 
 @Composable
-private fun ArenaHud(round: Int, enemy: String, health: Int, hp: Int, bossCombo: Int?, largeText: Boolean, enraged: Boolean) {
+private fun ArenaHud(game: SurvivalSession, enemy: String, health: Int, hp: Int, bossCombo: Int?, largeText: Boolean, enraged: Boolean) {
+    val round = game.round
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,8 +215,8 @@ private fun ArenaHud(round: Int, enemy: String, health: Int, hp: Int, bossCombo:
             }
             Text(player, color = combatInk, style = MaterialTheme.typography.labelMedium)
             Text(
-                "${"♥".repeat(health)}${"♡".repeat(3 - health)}",
-                Modifier.clearAndSetSemantics { contentDescription = "$health trên 3 tim" },
+                "${"♥".repeat(health)}${"♡".repeat(game.maxHealth - health)}",
+                Modifier.clearAndSetSemantics { contentDescription = "$health trên ${game.maxHealth} tim" },
                 color = combatRed, style = MaterialTheme.typography.titleMedium,
             )
             if (largeText && round == 3 && bossCombo != null) {
@@ -210,12 +228,12 @@ private fun ArenaHud(round: Int, enemy: String, health: Int, hp: Int, bossCombo:
             val labelStyle = if (largeText) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
             Text(title, color = combatInk, style = labelStyle, textAlign = TextAlign.End)
             LinearProgressIndicator(
-                progress = { hp / 80f },
+                progress = { hp.toFloat() / game.enemyMaxHealth },
                 modifier = Modifier.fillMaxWidth().height(7.dp)
-                    .clearAndSetSemantics { contentDescription = "$enemy còn $hp trên 80 HP" },
+                    .clearAndSetSemantics { contentDescription = "$enemy còn $hp trên ${game.enemyMaxHealth} HP" },
                 color = if (enraged) combatViolet else combatGold, trackColor = Color(0xFF263C31),
             )
-            Text("$hp / 80 HP", color = combatInk, style = MaterialTheme.typography.labelMedium)
+            Text("$hp / ${game.enemyMaxHealth} HP", color = combatInk, style = MaterialTheme.typography.labelMedium)
             if (!largeText && round == 3 && bossCombo != null) {
                 Text("Chuỗi Boss ${bossCombo.coerceAtMost(3)} / 3", color = combatGold, style = MaterialTheme.typography.labelMedium)
             }
@@ -234,6 +252,8 @@ private fun FighterStage(
     arrival: () -> Float,
     reducedMotion: Boolean,
     strongEffects: Boolean,
+    intent: SurvivalIntent?,
+    shielded: Boolean,
 ) {
     val idle = if (reducedMotion || phase != SurvivalPhase.READY) null else {
         rememberInfiniteTransition(label = "battle idle").animateFloat(
@@ -260,6 +280,7 @@ private fun FighterStage(
         heroAttacks && phase == SurvivalPhase.WINDUP -> 2
         heroAttacks && phase in SurvivalPhase.STRIKE..SurvivalPhase.IMPACT -> 3
         heroAttacks && phase == SurvivalPhase.RECOVERY -> 2
+        !heroAttacks && turn?.guarded == true && phase in SurvivalPhase.WINDUP..SurvivalPhase.IMPACT -> 2
         exhale -> 1
         else -> 0
     }
@@ -273,6 +294,7 @@ private fun FighterStage(
             else -> 2
         }
         boss && exhale -> 1
+        intent == SurvivalIntent.WARD && phase == SurvivalPhase.READY -> 1
         round == 2 && phase == SurvivalPhase.READY -> 3
         else -> 0
     }
@@ -280,7 +302,7 @@ private fun FighterStage(
     BoxWithConstraints(modifier.clipToBounds()) {
         val width = maxWidth
         val enemyMovement = when (turn?.strike) {
-            SurvivalStrike.CHARGE -> width * .31f
+            SurvivalStrike.CHARGE -> width * if (round == 2) .36f else .31f
             SurvivalStrike.WARD -> 0.dp
             SurvivalStrike.LEAF -> width * .07f
             else -> width * .045f
@@ -332,6 +354,14 @@ private fun FighterStage(
                     }.testTag("survival_enemy"),
                 colorFilter = flash?.takeIf { heroAttacks },
             )
+            if (shielded) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val center = Offset(size.width * .23f, size.height * .60f)
+                    val radius = size.height * .28f
+                    drawCircle(combatIce.copy(alpha = .13f), radius, center)
+                    drawCircle(combatIce.copy(alpha = .82f), radius, center, style = Stroke(2.dp.toPx()))
+                }
+            }
             if (turn != null && !reducedMotion) StrikeEffects(Modifier.fillMaxSize(), turn, time, color)
             if (turn != null && phase >= SurvivalPhase.IMPACT) {
                 Text(
@@ -428,7 +458,7 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
             val radius = 12.dp.toPx() + 19.dp.toPx() * (1f - fade)
             drawCircle(color.copy(alpha = fade * .33f), radius, target)
             drawCircle(Color(0xFFFFF8DF).copy(alpha = fade * fade * .9f), 5.dp.toPx() + 6.dp.toPx() * fade, target)
-            if (ward || turn.guarded || turn.feedback.relaxedSave) {
+            if (ward || turn.guarded || turn.feedback.relaxedSave || turn.feedback.enemyShield) {
                 drawCircle(color.copy(alpha = fade), radius + 5.dp.toPx(), target, style = Stroke(2.dp.toPx()))
                 return@Canvas
             }
@@ -454,6 +484,18 @@ private fun DrawScope.drawProjectile(
     val bend = sin(PI.toFloat() * travel)
     val thickness = 2.dp.toPx()
     when (strike) {
+        SurvivalStrike.FIRE -> {
+            val ember = Color(0xFFFF7846)
+            val plume = Path().apply {
+                moveTo(tail.x, tail.y + 5.dp.toPx())
+                quadraticTo(tip.x - 23.dp.toPx(), tip.y - 26.dp.toPx(), tip.x + 9.dp.toPx(), tip.y)
+                quadraticTo(tip.x - 6.dp.toPx(), tip.y + 21.dp.toPx(), tail.x, tail.y + 5.dp.toPx())
+                close()
+            }
+            drawPath(plume, ember.copy(alpha = .76f))
+            drawLine(color, tail + path * .07f, tip, 8.dp.toPx(), StrokeCap.Round)
+            drawCircle(Color(0xFFFFEDB7), 5.dp.toPx(), tip)
+        }
         SurvivalStrike.TRANSLATE -> {
             val rise = Offset(0f, 16.dp.toPx() * bend)
             val arc = Path().apply {

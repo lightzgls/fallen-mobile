@@ -9,7 +9,7 @@ internal sealed interface SurvivalAnswerState {
 }
 
 internal enum class SurvivalStrike(val impactMs: Int) {
-    GLYPH(390), TRANSLATE(415), GAP(445), RECALL(460), SPELL(480), SYNONYM(510),
+    GLYPH(390), TRANSLATE(415), GAP(445), RECALL(460), SPELL(480), SYNONYM(510), FIRE(475),
     LEAF(460), CHARGE(360), BREATH(530), WARD(360), FRENZY(430),
 }
 
@@ -42,6 +42,7 @@ internal class SurvivalTurn(
         !feedback.correct && before.round == 3 -> SurvivalStrike.BREATH
         !feedback.correct && before.round == 2 -> SurvivalStrike.LEAF
         !feedback.correct -> SurvivalStrike.CHARGE
+        feedback.skillTriggered == SurvivalSkill.FIRE -> SurvivalStrike.FIRE
         before.question?.challenge == SurvivalChallenge.SPELLING -> SurvivalStrike.SPELL
         before.question?.challenge == SurvivalChallenge.LISTEN -> SurvivalStrike.RECALL
         before.question?.challenge == SurvivalChallenge.BLANK -> SurvivalStrike.GAP

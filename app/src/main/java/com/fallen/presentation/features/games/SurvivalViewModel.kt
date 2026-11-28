@@ -140,7 +140,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         val current = game ?: return
         val kit = current.kit ?: return
         if (busy || pendingWrite || turn != null || current.status != SurvivalStatus.ACTIVE) return
-        if (current.reviewSize > 0 || kit.leafUsed || kit.leaves < 1 || current.health >= 3) return
+        if (current.reviewSize > 0 || kit.leafUsed || kit.leaves < 1 || current.health >= current.maxHealth) return
         write(current.id) { id -> game = store.useLeaf(id, current) }
     }
 

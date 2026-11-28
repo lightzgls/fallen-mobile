@@ -117,6 +117,29 @@ internal fun SurvivalCommands(
             )
         }
     }
+    if (combat.rulesVersion != null) {
+        val raisesShield = selected == SurvivalCommand.GUARD
+        val blocks = raisesShield || combat.shieldTurns > 0 || selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.GUARD
+        val onSuccess = when {
+            raisesShield -> "Gây ${game.baseDamage} HP và dựng khiên cho lượt sau."
+            selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.FIRE -> if (combat.absorbsBonus) {
+                "Gây ${game.baseDamage} HP. Khiên rêu chặn phần sát thương cộng thêm."
+            } else "Gây tối đa ${game.baseDamage * 2} HP."
+            selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.MEND -> "Gây ${game.baseDamage} HP và hồi 1 tim nếu đang thiếu."
+            selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.GUARD -> "Gây ${game.baseDamage} HP."
+            else -> "Gây ${game.baseDamage} HP và nạp năng lượng."
+        }
+        val onMiss = when {
+            combat.heartThreat == 0 -> "Quái giữ khiên."
+            blocks -> "Khiên chặn phản công."
+            combat.energyThreat > 0 -> "Quái có thể trừ ${combat.heartThreat} tim và ${combat.energyThreat} năng lượng."
+            else -> "Quái phản công, trừ ${combat.heartThreat} tim."
+        }
+        Text(
+            "Đúng · $onSuccess\nSai · $onMiss",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+        )
+    }
 }
 
 @Composable
@@ -145,7 +168,7 @@ internal fun SurvivalCombatKit(game: SurvivalSession, enabled: Boolean, useLeaf:
         if (kit.leafUsed) {
             Text("Đã dùng lá", style = MaterialTheme.typography.labelMedium)
         } else if (kit.leaves > 0) {
-            TextButton(onClick = useLeaf, enabled = enabled && game.health < 3, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = useLeaf, enabled = enabled && game.health < game.maxHealth, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Dùng lá +1 tim (${kit.leaves})")
             }
         }

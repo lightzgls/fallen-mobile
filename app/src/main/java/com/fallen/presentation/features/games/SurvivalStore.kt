@@ -45,7 +45,7 @@ internal data class SurvivalQuestion(
     val audioText: String? = null,
     val clue: String? = null,
 )
-internal data class SurvivalWord(val id: String, val spelling: String, val meaning: String)
+internal data class SurvivalWord(val id: String, val spelling: String, val meaning: String, val example: String? = null)
 internal enum class SurvivalStatus { ACTIVE, WON, LOST, STOPPED, REVIEWED }
 internal data class SurvivalSession(
     val id: String,
@@ -71,6 +71,7 @@ internal data class SurvivalSession(
     val bossCombo: Int? = null,
     val kit: SurvivalKit? = null,
     val combat: SurvivalCombat? = null,
+    val correctWords: List<SurvivalWord> = emptyList(),
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -85,6 +86,7 @@ internal data class SurvivalFeedback(
     val blocked: Boolean = false,
     val healthLost: Int? = null,
     val energyLost: Int = 0,
+    val explanation: SurvivalWord? = null,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -138,6 +140,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             feedback["intent"]?.let(::intent), feedback["blocked"] == true,
             (feedback["healthLost"] as? Number)?.toInt(),
             (feedback["energyLost"] as? Number)?.toInt() ?: 0,
+            feedback["explanation"]?.let(::word),
         ))
     }
 
@@ -183,10 +186,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             )
         }
         if ((status == SurvivalStatus.ACTIVE) != (question != null)) throw LearningException("INVALID_RESPONSE")
-        val missed = (data["missed"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")).map { value ->
-            val row = value.asMap()
-            SurvivalWord(row.text("id"), row.text("spelling"), row.text("meaning"))
-        }
+        val missed = (data["missed"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")).map(::word)
         val kit = data["kit"]?.asMap()?.let {
             SurvivalKit(skill(it["skill"]), it.boolean("skillUsed"), it.boolean("leafUsed"), it.number("leaves"), it.number("earnedLeaves"))
         }
@@ -208,7 +208,13 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             (data["bossCombo"] as? Number)?.toInt(),
             kit,
             combat,
+            (data["correctWords"] as? List<*>)?.map(::word).orEmpty(),
         )
+    }
+
+    private fun word(value: Any?): SurvivalWord {
+        val row = value.asMap()
+        return SurvivalWord(row.text("id"), row.text("spelling"), row.text("meaning"), row["example"] as? String)
     }
 
     private fun skill(value: Any?) = SurvivalSkill.entries.firstOrNull { it.name == value }

@@ -49,6 +49,19 @@ class SurvivalTurnTest {
         assertTrue(strikes.zipWithNext().all { (first, second) -> first.impactMs < second.impactMs })
     }
 
+    @Test fun eachQuestionFormatCastsADifferentAttackOnTheSameServerDamage() {
+        val base = session()
+        val question = requireNotNull(base.question)
+        val formats = listOf(question, question.copy(direction = "WORD")) +
+            SurvivalChallenge.entries.map { question.copy(challenge = it) }
+        val attacks = formats.map { format ->
+            val turn = SurvivalTurn(base.copy(question = format), base.copy(enemyHealth = 60), feedback(true))
+            assertEquals(20, turn.damage)
+            turn.strike
+        }
+        assertEquals(formats.size, attacks.toSet().size)
+    }
+
     private fun session(round: Int = 1, health: Int = 3, enemyHealth: Int = 80) = SurvivalSession(
         id = "session", version = 1, status = SurvivalStatus.ACTIVE, health = health, round = round,
         xp = 0, streak = 0, correct = 0, incorrect = 0, bestStreak = 0, practiced = 0,

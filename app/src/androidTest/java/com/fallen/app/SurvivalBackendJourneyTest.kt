@@ -104,6 +104,7 @@ class SurvivalBackendJourneyTest {
         compose.onNodeWithText("Chiến lợi phẩm").performScrollTo().assertIsDisplayed()
         capture("survival-loot-result")
         await("Từ cần luyện lại")
+        await("Từ đã trả lời đúng")
         click("Xem hoạt động ngày chơi")
         await("Sinh tồn từ vựng: ", substring = true)
         compose.onNodeWithText("Sinh tồn từ vựng: ", substring = true).assertIsDisplayed()
@@ -314,7 +315,10 @@ class SurvivalBackendJourneyTest {
             require(index >= 0)
             compose.onNodeWithTag("survival_choice_$index").performScrollTo().performClick()
         }
-        if (!correct) await("Đáp án đúng là $right.")
+        if (!correct) {
+            await("Đáp án đúng là $right.")
+            if (instruction == "Chọn nghĩa tiếng Việt") await("${meanings.getValue(right)} · $right")
+        }
         if (expectedFeedback != null) {
             await(expectedFeedback)
             compose.onNodeWithText(expectedFeedback).performScrollTo().assertIsDisplayed()

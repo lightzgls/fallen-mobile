@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -273,7 +275,7 @@ private fun FighterStage(
                 if (boss) SurvivalFighter.DRAGON else SurvivalFighter.MOSS,
                 if (boss) dragonAtlas else mossAtlas,
                 enemyFrame,
-                Modifier.align(Alignment.BottomEnd).width(width * if (boss) .54f else .49f)
+                Modifier.align(Alignment.BottomEnd).width(width * if (boss) .61f else .49f)
                     .fillMaxHeight(if (boss) 1f else .91f)
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(.50f, .98f)
@@ -326,6 +328,9 @@ private fun strikeColor(turn: SurvivalTurn?): Color = when {
     turn?.strike == SurvivalStrike.FRENZY -> combatViolet
     turn?.strike == SurvivalStrike.LEAF || turn?.strike == SurvivalStrike.BREATH -> combatMint
     turn?.strike == SurvivalStrike.RECALL -> combatIce
+    turn?.strike == SurvivalStrike.SPELL || turn?.strike == SurvivalStrike.SYNONYM -> combatViolet
+    turn?.strike == SurvivalStrike.GAP -> combatMint
+    turn?.strike == SurvivalStrike.TRANSLATE -> combatEmber
     turn?.feedback?.correct == true -> combatGold
     else -> combatRed
 }
@@ -339,18 +344,7 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, time: Float, c
         val target = Offset(size.width * if (hero || ward) .72f else .25f, size.height * .61f)
         if (!ward && turn.strike != SurvivalStrike.CHARGE && time in SurvivalTurn.windupMs..turn.impactMs.toFloat()) {
             val travel = ((time - SurvivalTurn.windupMs) / (turn.impactMs - SurvivalTurn.windupMs)).coerceIn(0f, 1f)
-            val tip = start + (target - start) * travel
-            val tail = start + (target - start) * (travel - .28f).coerceAtLeast(0f)
-            val width = if (turn.strike == SurvivalStrike.BREATH) 14.dp.toPx() else 6.dp.toPx()
-            drawLine(color.copy(alpha = .44f), tail, tip, width, StrokeCap.Round)
-            val core = Path().apply {
-                moveTo(tip.x, tip.y - 7.dp.toPx())
-                lineTo(tip.x + 12.dp.toPx(), tip.y)
-                lineTo(tip.x, tip.y + 7.dp.toPx())
-                lineTo(tip.x - 12.dp.toPx(), tip.y)
-                close()
-            }
-            drawPath(core, color)
+            drawProjectile(turn.strike, start, target, travel, color)
         }
         val fade = 1f - segment(time, turn.impactMs.toFloat(), turn.impactMs + 220f)
         if (time >= turn.impactMs && fade > 0f) {
@@ -365,6 +359,68 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, time: Float, c
                 val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
                 drawLine(color.copy(alpha = fade), target + dir * radius, target + dir * (radius + 10.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
             }
+        }
+    }
+}
+
+private fun DrawScope.drawProjectile(
+    strike: SurvivalStrike,
+    start: Offset,
+    target: Offset,
+    travel: Float,
+    color: Color,
+) {
+    val path = target - start
+    val tip = start + path * travel
+    val tail = start + path * (travel - .28f).coerceAtLeast(0f)
+    val bend = sin(PI.toFloat() * travel)
+    val thickness = 2.dp.toPx()
+    when (strike) {
+        SurvivalStrike.TRANSLATE -> {
+            val rise = Offset(0f, 16.dp.toPx() * bend)
+            val arc = Path().apply {
+                moveTo(tail.x, tail.y)
+                quadraticTo(tip.x - 12.dp.toPx(), tip.y - 2f * rise.y, tip.x, tip.y - rise.y)
+            }
+            drawPath(arc, color, style = Stroke(2f * thickness, cap = StrokeCap.Round))
+        }
+        SurvivalStrike.GAP, SurvivalStrike.SYNONYM -> {
+            val distance = if (strike == SurvivalStrike.GAP) 12.dp.toPx() * (1f - travel) else 17.dp.toPx() * bend
+            val offset = Offset(0f, distance)
+            for (side in -1..1 step 2) {
+                val point = tip + offset * side.toFloat()
+                drawLine(color.copy(alpha = .44f), tail, point, 2f * thickness, StrokeCap.Round)
+                drawCircle(color, 2f * thickness, point)
+            }
+        }
+        SurvivalStrike.RECALL -> {
+            val diameter = 18.dp.toPx()
+            for (echo in 0..2) {
+                drawArc(
+                    color.copy(alpha = 1f - echo * .25f), -58f, 116f, false,
+                    topLeft = tip - Offset(diameter * (.5f + .34f * echo), diameter * .5f),
+                    size = Size(diameter, diameter), style = Stroke(thickness, cap = StrokeCap.Round),
+                )
+            }
+        }
+        SurvivalStrike.SPELL -> {
+            for (index in 0..3) {
+                val offset = (travel - index * .065f).coerceAtLeast(0f)
+                val point = start + path * offset + Offset(0f, sin(index.toFloat() * 1.6f) * 8.dp.toPx() * bend)
+                drawCircle(color.copy(alpha = 1f - .19f * index), (4.8f - index * .7f).dp.toPx(), point)
+            }
+        }
+        else -> {
+            val width = if (strike == SurvivalStrike.BREATH || strike == SurvivalStrike.FRENZY) 14.dp.toPx() else 6.dp.toPx()
+            drawLine(color.copy(alpha = .44f), tail, tip, width, StrokeCap.Round)
+            val core = Path().apply {
+                moveTo(tip.x, tip.y - 7.dp.toPx())
+                lineTo(tip.x + 12.dp.toPx(), tip.y)
+                lineTo(tip.x, tip.y + 7.dp.toPx())
+                lineTo(tip.x - 12.dp.toPx(), tip.y)
+                close()
+            }
+            drawPath(core, color)
         }
     }
 }

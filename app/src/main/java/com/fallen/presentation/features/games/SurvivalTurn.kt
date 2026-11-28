@@ -3,7 +3,8 @@ package com.fallen.presentation.features.games
 internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, DEFEAT, COMPLETE }
 
 internal enum class SurvivalStrike(val impactMs: Int) {
-    GLYPH(390), RECALL(440), SPELL(480), LEAF(460), CHARGE(360), BREATH(530), WARD(360), FRENZY(430),
+    GLYPH(390), TRANSLATE(415), GAP(445), RECALL(460), SPELL(480), SYNONYM(510),
+    LEAF(460), CHARGE(360), BREATH(530), WARD(360), FRENZY(430),
 }
 
 internal class SurvivalTurn(
@@ -31,6 +32,9 @@ internal class SurvivalTurn(
         !feedback.correct -> SurvivalStrike.CHARGE
         before.question?.challenge == SurvivalChallenge.SPELLING -> SurvivalStrike.SPELL
         before.question?.challenge == SurvivalChallenge.LISTEN -> SurvivalStrike.RECALL
+        before.question?.challenge == SurvivalChallenge.BLANK -> SurvivalStrike.GAP
+        before.question?.challenge == SurvivalChallenge.SYNONYM -> SurvivalStrike.SYNONYM
+        before.question?.direction == "WORD" -> SurvivalStrike.TRANSLATE
         else -> SurvivalStrike.GLYPH
     }
     val impactMs = strike.impactMs

@@ -235,6 +235,10 @@ private fun BattleFeedback(
         val color = if (feedback.correct || feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD) colors.onSurface else colors.error
         Text(caption, color = color, style = MaterialTheme.typography.labelLarge)
         if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        feedback.explanation?.let { word ->
+            Text("${word.spelling} · ${word.meaning}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            word.example?.let { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+        }
         if (feedback.skillTriggered == SurvivalSkill.FIRE) Text("Ấn lửa · ${feedback.damage} sát thương", color = colors.primary)
         if (feedback.skillTriggered == SurvivalSkill.MEND) Text("Hồi sức · +1 tim", color = colors.primary)
     }
@@ -267,6 +271,10 @@ private fun SurvivalResult(
         Text(if (game.reviewSize > 0) score else "$score · ${game.xp} XP")
         val practice = "${game.practiced} từ đã luyện"
         Text(if (game.reviewSize > 0) practice else "$practice · Combo cao nhất ${game.bestStreak}")
+        if (game.reviewSize == 0) game.kit?.takeIf { it.skill != SurvivalSkill.BASIC }?.let { kit ->
+            val uses = (game.combat?.skillUses ?: 0) + if (kit.skillUsed) 1 else 0
+            Text("${kit.skill.title} · Đã dùng $uses lần")
+        }
         if (game.sourceSize > 0) Text("Đã gặp ${game.seenCount} / ${game.sourceSize} từ trong nguồn này.")
         if (game.reviewSize > 0) {
             Text(if (game.missed.isEmpty()) "Bạn đã luyện đúng tất cả từ sai."
@@ -296,13 +304,18 @@ private fun SurvivalResult(
         OutlineButton("Xem hoạt động ngày chơi", enabled = canAct, onClick = onActivity)
     }
     OutlineButton("Đổi bộ từ", enabled = canAct, onClick = model::reset)
-    if (game.missed.isNotEmpty()) {
-        SectionHeading("Từ cần luyện lại")
-        FallenCard {
-            game.missed.forEach { word ->
-                Text("${word.spelling} · ${word.meaning}", style = MaterialTheme.typography.bodyMedium)
-            }
+    SurvivalResultWords("Từ cần luyện lại", game.missed)
+    SurvivalResultWords("Từ đã trả lời đúng", game.correctWords)
+    OutlineButton("Về trò chơi", enabled = canAct, onClick = onBack)
+}
+
+@Composable
+private fun SurvivalResultWords(title: String, words: List<SurvivalWord>) {
+    if (words.isEmpty()) return
+    SectionHeading(title)
+    FallenCard {
+        words.forEach { word ->
+            Text("${word.spelling} · ${word.meaning}", style = MaterialTheme.typography.bodyMedium)
         }
     }
-    OutlineButton("Về trò chơi", enabled = canAct, onClick = onBack)
 }

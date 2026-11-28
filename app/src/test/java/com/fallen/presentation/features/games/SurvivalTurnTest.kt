@@ -16,6 +16,8 @@ class SurvivalTurnTest {
         assertEquals(40, turn.enemyHpAt(SurvivalPhase.STRIKE))
         assertEquals(SurvivalPhase.IMPACT, turn.phase(turn.impactMs.toFloat()))
         assertEquals(SurvivalPhase.IMPACT, turn.phase(turn.recoverMs - 1f))
+        assertTrue(turn.takeCue(SurvivalPhase.IMPACT))
+        assertFalse(turn.takeCue(SurvivalPhase.IMPACT))
         assertEquals(0, turn.enemyHpAt(SurvivalPhase.IMPACT))
         assertTrue(turn.enemyDefeated)
         assertEquals(SurvivalPhase.RECOVERY, turn.phase(turn.recoverMs.toFloat()))

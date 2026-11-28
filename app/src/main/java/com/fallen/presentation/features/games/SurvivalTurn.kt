@@ -12,8 +12,13 @@ internal class SurvivalTurn(
     val after: SurvivalSession,
     val feedback: SurvivalFeedback,
 ) {
+    var elapsedMs = 0f
+    private val playedCues = mutableSetOf<SurvivalPhase>()
+
+    fun takeCue(phase: SurvivalPhase) = playedCues.add(phase)
+
     val guarded = feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD
-    val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && before.reviewSize == 0) 1 else 0
+    val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && !feedback.relaxedSave && before.reviewSize == 0) 1 else 0
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
     val damage = before.enemyHealth - enemyHp
     val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0

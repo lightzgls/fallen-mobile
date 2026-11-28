@@ -6,10 +6,7 @@ import android.media.SoundPool
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -29,26 +26,26 @@ internal fun SurvivalBattleSound(turn: SurvivalTurn?, phase: SurvivalPhase) {
         if (preferences.survivalSounds) SurvivalSoundBank(context) else null
     }
     DisposableEffect(bank) { onDispose { bank?.release() } }
-    var lastImpact by remember { mutableStateOf<SurvivalTurn?>(null) }
-    var lastResult by remember { mutableStateOf<SurvivalTurn?>(null) }
     val contacted = phase >= SurvivalPhase.IMPACT
     val complete = phase == SurvivalPhase.COMPLETE
-    LaunchedEffect(turn, contacted, complete) {
+    val striking = phase == SurvivalPhase.STRIKE
+    LaunchedEffect(turn, striking, contacted, complete) {
         if (turn == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
         val ended = turn.victorious || turn.playerDefeated
-        if (contacted && lastImpact !== turn) {
-            lastImpact = turn
+        if (striking && turn.takeCue(SurvivalPhase.STRIKE)) {
+            bank?.play(R.raw.survival_cast)
+        }
+        if (contacted && turn.takeCue(SurvivalPhase.IMPACT)) {
             if (!ended || !complete) {
                 bank?.play(if (turn.feedback.correct) R.raw.survival_strike else R.raw.survival_counter)
             }
-            if (preferences.haptics) {
+            if (preferences.haptics && preferences.survivalHaptics) {
                 haptic.performHapticFeedback(
                     if (turn.feedback.correct || turn.guarded) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
                 )
             }
         }
-        if (complete && ended && lastResult !== turn) {
-            lastResult = turn
+        if (complete && ended && turn.takeCue(SurvivalPhase.COMPLETE)) {
             bank?.play(if (turn.victorious) R.raw.survival_victory else R.raw.survival_defeat)
         }
     }
@@ -65,7 +62,7 @@ private class SurvivalSoundBank(context: Context) {
 
     init {
         pool.setOnLoadCompleteListener { _, sample, status -> if (status == 0) ready.add(sample) }
-        samples = listOf(R.raw.survival_strike, R.raw.survival_counter, R.raw.survival_victory, R.raw.survival_defeat)
+        samples = listOf(R.raw.survival_cast, R.raw.survival_strike, R.raw.survival_counter, R.raw.survival_victory, R.raw.survival_defeat)
             .associateWith { pool.load(context, it, 1) }
     }
 

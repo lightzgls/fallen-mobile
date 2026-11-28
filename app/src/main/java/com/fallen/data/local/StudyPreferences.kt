@@ -13,6 +13,9 @@ internal data class StudyPreferences(
     val haptics: Boolean = true,
     val reduceMotion: Boolean = false,
     val survivalSounds: Boolean = true,
+    val survivalHaptics: Boolean = true,
+    val survivalEffects: Boolean = true,
+    val survivalRelaxed: Boolean = false,
     val widgetMinutes: Int = 60,
     val reminderMinutes: Int = 19 * 60,
     val reminderOwner: String? = null,
@@ -33,6 +36,9 @@ internal class StudyPreferencesStore(context: Context) {
             .putBoolean("haptics", value.haptics)
             .putBoolean("reduce_motion", value.reduceMotion)
             .putBoolean("survival_sounds", value.survivalSounds)
+            .putBoolean("survival_haptics", value.survivalHaptics)
+            .putBoolean("survival_effects", value.survivalEffects)
+            .putBoolean("survival_relaxed", value.survivalRelaxed)
             .putInt("widget_minutes", value.widgetMinutes)
             .putInt("reminder_minutes", value.reminderMinutes)
             .putString("reminder_owner", value.reminderOwner)
@@ -46,6 +52,9 @@ internal class StudyPreferencesStore(context: Context) {
         haptics = prefs.getBoolean("haptics", true),
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         survivalSounds = prefs.getBoolean("survival_sounds", true),
+        survivalHaptics = prefs.getBoolean("survival_haptics", true),
+        survivalEffects = prefs.getBoolean("survival_effects", true),
+        survivalRelaxed = prefs.getBoolean("survival_relaxed", false),
         widgetMinutes = prefs.getInt("widget_minutes", 60),
         reminderMinutes = prefs.getInt("reminder_minutes", 19 * 60),
         reminderOwner = prefs.getString("reminder_owner", null),

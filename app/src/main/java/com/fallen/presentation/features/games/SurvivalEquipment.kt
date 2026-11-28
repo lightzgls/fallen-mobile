@@ -120,6 +120,18 @@ internal fun SurvivalCommands(
 }
 
 @Composable
+internal fun SurvivalFirstTurn(dismiss: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Chọn đáp án để ra đòn. Đòn thường đúng sẽ nạp năng lượng.",
+            Modifier.weight(1f), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đã hiểu") }
+    }
+}
+
+@Composable
 internal fun SurvivalCombatKit(game: SurvivalSession, enabled: Boolean, useLeaf: () -> Unit) {
     val kit = game.kit ?: return
     Row(

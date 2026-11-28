@@ -64,13 +64,13 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         if (!busy && !pendingWrite && selected in 1..minOf(journey.unlocked, journey.stages)) stage = selected
     }
 
-    fun start(listening: Boolean, skill: SurvivalSkill) {
+    fun start(listening: Boolean, skill: SurvivalSkill, relaxed: Boolean) {
         if (!ready || busy || pendingWrite || game != null) return
         val selected = deck
         val stage = stage.takeIf { eligibility?.journey != null }
         val challengeMode = if (listening) "MIXED_WITH_AUDIO" else "MIXED"
         write { id ->
-            game = store.start(id, selected, challengeMode, skill, stage)
+            game = store.start(id, selected, challengeMode, skill, stage, relaxed)
             pausedGame = null
         }
     }

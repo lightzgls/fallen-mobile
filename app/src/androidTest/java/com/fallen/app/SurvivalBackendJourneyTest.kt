@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.StudyPreferences
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
@@ -104,6 +107,7 @@ class SurvivalBackendJourneyTest {
             answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14, expectedFeedback)
         }
         await("Đã hạ Boss Rồng Rêu")
+        capture("survival-victory")
         await("12 / 15 câu đúng", substring = true)
         await("+2 Lá hồi sức")
         compose.onNodeWithText("Chiến lợi phẩm").performScrollTo().assertIsDisplayed()
@@ -125,6 +129,7 @@ class SurvivalBackendJourneyTest {
         click("Vào ải")
         repeat(3) { index -> answer(false, spellings, meanings, finished = index == 2) }
         await("Đã hết tim")
+        capture("survival-defeat")
         await("0 / 3 câu đúng", substring = true)
         await("Thử lại vòng 1")
         click("Luyện lại từ sai")
@@ -346,6 +351,41 @@ class SurvivalBackendJourneyTest {
         assertEquals(ready.version + 1, survival.get(ready.id).version)
         assertEquals(60, recovered?.enemyHealth)
         assertNull(journal.pending())
+    }
+
+    @Test fun playsPastTheFinalHeartInRelaxedModeAfterReadingTheGuide() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val words = runBlocking {
+            val deck = store.decks().first { it.id == "travel" }
+            store.source(StudySource(deck.id, deck.revisionId)).words
+        }
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        val owner = "guide-${UUID.randomUUID()}"
+        compose.setContent {
+            FallenTheme(darkTheme = true) {
+                val preferences = StudyPreferences(reduceMotion = true, survivalEffects = false, survivalRelaxed = true)
+                CompositionLocalProvider(LocalStudyPreferences provides preferences) {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                        SurvivalScreen(store, speech, owner) {}
+                    }
+                }
+            }
+        }
+        await("Chế độ thư giãn giữ ít nhất 1 tim để bạn luyện tiếp.")
+        click("Kho cá nhân")
+        click("Đi đây, đi đó", scroll = false)
+        await("12 từ phù hợp")
+        click("Vào ải")
+        await("Chọn đáp án để ra đòn. Đòn thường đúng sẽ nạp năng lượng.")
+        click("Đã hiểu")
+        repeat(2) { answer(false, spellings, meanings, finished = false) }
+        answer(false, spellings, meanings, finished = false, expectedFeedback = "Giữ 1 tim · Chế độ thư giãn")
+        compose.onNodeWithContentDescription("1 trên 3 tim").assertExists()
+        compose.onNodeWithText("Chọn đáp án để ra đòn. Đòn thường đúng sẽ nạp năng lượng.").assertDoesNotExist()
     }
 
     private fun answer(

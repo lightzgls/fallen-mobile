@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.games
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -63,8 +64,16 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
     LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
     val inBattle = game != null && (game.status == SurvivalStatus.ACTIVE || turn != null)
-    val reduceMotion = LocalStudyPreferences.current.reduceMotion
-    val elapsed = remember(turn) { Animatable(0f) }
+    val preferences = LocalStudyPreferences.current
+    val reduceMotion = preferences.reduceMotion
+    val guideKey = owner ?: "device"
+    val guides = remember(context) { context.getSharedPreferences("survival_guides", Context.MODE_PRIVATE) }
+    var guideSeen by rememberSaveable(guideKey) { mutableStateOf(guides.getBoolean(guideKey, false)) }
+    val dismissGuide = {
+        guideSeen = true
+        guides.edit().putBoolean(guideKey, true).apply()
+    }
+    val elapsed = remember(turn) { Animatable(turn?.elapsedMs ?: 0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, speech) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) speech.stop() }
@@ -76,10 +85,16 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     }
     LaunchedEffect(turn, reduceMotion, lifecycle) {
         if (turn != null) {
-            if (reduceMotion || turn.before.reviewSize > 0) elapsed.snapTo(turn.durationMs.toFloat())
-            else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (reduceMotion || turn.before.reviewSize > 0) {
+                elapsed.snapTo(turn.durationMs.toFloat())
+                turn.elapsedMs = elapsed.value
+            } else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 val remaining = turn.durationMs - elapsed.value.toInt()
-                if (remaining > 0) elapsed.animateTo(turn.durationMs.toFloat(), tween(remaining, easing = LinearEasing))
+                if (remaining > 0) {
+                    elapsed.animateTo(turn.durationMs.toFloat(), tween(remaining, easing = LinearEasing)) {
+                        turn.elapsedMs = value
+                    }
+                }
             }
         }
     }
@@ -117,9 +132,12 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
                 when {
                     game == null -> SurvivalSetup(model, skill, chooseSkill) {
                         val listening = speech.configuration(false, false) != null || speech.configuration(true, false) != null
-                        model.start(listening, skill)
+                        model.start(listening, skill, preferences.survivalRelaxed)
                     }
-                    inBattle && question != null -> SurvivalBattle(game, question, model, speech, arenaHeight, elapsed.value)
+                    inBattle && question != null -> SurvivalBattle(
+                        game, question, model, speech, arenaHeight, elapsed.value,
+                        if (guideSeen) null else dismissGuide,
+                    )
                     else -> SurvivalResult(game, model, skill, chooseSkill, { showActivity = true }, back)
                 }
             }
@@ -165,7 +183,8 @@ private fun SurvivalSetup(model: SurvivalViewModel, skill: SurvivalSkill, choose
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text("Khu rừng từ vựng", style = MaterialTheme.typography.headlineSmall)
-        Text("Bắt đầu với 3 tim. Vượt qua hai vòng để gặp Boss.")
+        if (LocalStudyPreferences.current.survivalRelaxed) Text("Chế độ thư giãn giữ ít nhất 1 tim để bạn luyện tiếp.")
+        else Text("Bắt đầu với 3 tim. Vượt qua hai vòng để gặp Boss.")
     }
     model.pausedGame?.let { previous ->
         val title = if (previous.status == SurvivalStatus.ACTIVE) "Tiếp tục ải ${previous.stage} · Vòng ${previous.round}"
@@ -209,6 +228,7 @@ private fun SurvivalBattle(
     speech: SpeechPlayer,
     arenaHeight: Dp,
     elapsedMs: Float,
+    dismissGuide: (() -> Unit)?,
 ) {
     val turn = model.turn
     val before = turn?.before ?: game
@@ -223,6 +243,9 @@ private fun SurvivalBattle(
         if (game.reviewSize > 0) {
             Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
         } else {
+            if (dismissGuide != null && canAnswer && before.stage == 1 && before.correct + before.incorrect == 0) {
+                SurvivalFirstTurn(dismissGuide)
+            }
             SurvivalCommands(if (feedback == null) before else game, action, canAnswer) { action = it }
         }
         SurvivalQuestionInput(
@@ -231,8 +254,14 @@ private fun SurvivalBattle(
             feedback = feedback,
             enabled = canAnswer,
             speech = speech,
-            select = { model.answer(choice = it, action = action) },
-            spell = { model.answer(spelled = it, action = action) },
+            select = {
+                dismissGuide?.invoke()
+                model.answer(choice = it, action = action)
+            },
+            spell = {
+                dismissGuide?.invoke()
+                model.answer(spelled = it, action = action)
+            },
         )
         if (game.reviewSize == 0 && turn == null) {
             SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
@@ -259,6 +288,7 @@ private fun BattleFeedback(
         game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
         feedback.skillTriggered == SurvivalSkill.GUARD -> "Khiên rêu đã chặn đòn"
         feedback.blocked -> "Đã đỡ đòn"
+        feedback.relaxedSave -> "Giữ 1 tim · Chế độ thư giãn"
         !feedback.correct && feedback.intent == SurvivalIntent.WARD -> "Quái tinh anh dựng khiên"
         !feedback.correct -> "Mất 1 tim"
         game.status == SurvivalStatus.WON -> "Đòn kết liễu"
@@ -300,16 +330,14 @@ private fun SurvivalResult(
     onBack: () -> Unit,
 ) {
     val canContinue = game.journey?.let { game.stage < minOf(it.stages, it.unlocked) } ?: (game.remainingWords > 0)
+    SurvivalOutcome(game)
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
-        Text(
-            when (game.status) {
-                SurvivalStatus.WON -> "Đã hạ Boss Rồng Rêu"
-                SurvivalStatus.LOST -> "Đã hết tim"
-                SurvivalStatus.REVIEWED -> "Đã luyện lại các từ sai"
-                else -> "Đã dừng ải"
-            },
-            style = MaterialTheme.typography.headlineSmall,
-        )
+        if (game.status == SurvivalStatus.REVIEWED || game.status == SurvivalStatus.STOPPED) {
+            Text(
+                if (game.status == SurvivalStatus.REVIEWED) "Đã luyện lại các từ sai" else "Đã dừng ải",
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
         val score = "${game.correct} / ${game.correct + game.incorrect} câu đúng"
         Text(if (game.reviewSize > 0) score else "$score · ${game.xp} XP")
         val practice = "${game.practiced} từ đã luyện"

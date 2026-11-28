@@ -81,7 +81,9 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
     }
     val hp = turn?.enemyHpAt(phase) ?: shown.enemyHealth
     val health = turn?.playerHpAt(phase) ?: shown.health
-    val reducedMotion = LocalStudyPreferences.current.reduceMotion
+    val preferences = LocalStudyPreferences.current
+    val reducedMotion = preferences.reduceMotion
+    val strongEffects = preferences.survivalEffects && !reducedMotion
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val visualSession = if (impact) game else shown
     val shownIntent = shown.combat?.intent
@@ -98,7 +100,7 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
             painterResource(R.drawable.survival_forest), null, Modifier.fillMaxSize().graphicsLayer {
                 scaleX = 1.025f
                 scaleY = 1.025f
-                translationX = 2.dp.toPx() * impactShake(turn, time, reducedMotion)
+                translationX = 2.dp.toPx() * impactShake(turn, time, strongEffects)
             },
             contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
         )
@@ -109,7 +111,7 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
             ArenaHud(shown.round, enemy, health, hp, visualSession.bossCombo, largeText, shownIntent == SurvivalIntent.FRENZY)
             FighterStage(
                 Modifier.fillMaxWidth().weight(1f), boss, shown.round, turn, phase, time,
-                arrival.value, reducedMotion,
+                arrival.value, reducedMotion, strongEffects,
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
@@ -135,10 +137,7 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(intentLabel, color = combatGold, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-                    if (energy != null) Text(
-                        "Năng lượng ${energy.energy}/${energy.maxEnergy}",
-                        color = combatIce, style = MaterialTheme.typography.labelMedium,
-                    )
+                    if (energy != null) EnergyMeter(energy)
                 }
             }
         }
@@ -151,6 +150,20 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
             ) {
                 Text(if (boss) "RỒNG RÊU XUẤT HIỆN" else "VÒNG TINH ANH", color = combatGold, style = MaterialTheme.typography.titleMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun EnergyMeter(combat: SurvivalCombat) {
+    Text("Năng lượng ${combat.energy}/${combat.maxEnergy}", color = combatIce, style = MaterialTheme.typography.labelMedium)
+    Row(
+        Modifier.width(80.dp).padding(top = 2.dp).clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        repeat(combat.maxEnergy) { point ->
+            val fill = if (point < combat.energy) combatIce else Color(0xFF43534C)
+            Box(Modifier.weight(1f).height(4.dp).background(fill, CircleShape))
         }
     }
 }
@@ -197,6 +210,7 @@ private fun FighterStage(
     time: Float,
     arrival: Float,
     reducedMotion: Boolean,
+    strongEffects: Boolean,
 ) {
     val idle = if (reducedMotion || phase != SurvivalPhase.READY) null else {
         rememberInfiniteTransition(label = "battle idle").animateFloat(
@@ -227,8 +241,8 @@ private fun FighterStage(
     val heroDown = if (turn?.playerDefeated == true) collapse else 0f
     val enemyDown = if (turn?.enemyDefeated == true) collapse else 0f
     val victoryLift = if (turn?.victorious == true && !reducedMotion) sin(PI.toFloat() * collapse) else 0f
-    val shake = impactShake(turn, time, reducedMotion)
-    val flash = if (hit && !reducedMotion) ColorFilter.tint(color.copy(alpha = .55f), BlendMode.SrcAtop) else null
+    val shake = impactShake(turn, time, strongEffects)
+    val flash = if (hit && strongEffects) ColorFilter.tint(color.copy(alpha = .55f), BlendMode.SrcAtop) else null
     val explorerFrame = when {
         phase >= SurvivalPhase.DEFEAT && turn?.victorious == true -> 5
         phase >= SurvivalPhase.IMPACT && turn != null && turn.healthLost > 0 &&
@@ -248,6 +262,7 @@ private fun FighterStage(
             else -> 2
         }
         boss && exhale -> 1
+        round == 2 && phase == SurvivalPhase.READY -> 3
         else -> 0
     }
 
@@ -311,6 +326,7 @@ private fun FighterStage(
                     when {
                         heroAttacks -> "−${turn.damage} HP"
                         turn.guarded -> "Chặn đòn"
+                        turn.feedback.relaxedSave -> "Giữ 1 tim"
                         turn.strike == SurvivalStrike.WARD -> "Dựng khiên"
                         turn.feedback.energyLost > 0 -> "−1 tim · −${turn.feedback.energyLost} NL"
                         else -> "−1 tim"
@@ -360,7 +376,7 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, time: Float, c
         if (time >= turn.impactMs && fade > 0f) {
             val radius = 12.dp.toPx() + 19.dp.toPx() * (1f - fade)
             drawCircle(color.copy(alpha = fade * .32f), radius, target)
-            if (ward || turn.guarded) {
+            if (ward || turn.guarded || turn.feedback.relaxedSave) {
                 drawCircle(color.copy(alpha = fade), radius + 5.dp.toPx(), target, style = Stroke(2.dp.toPx()))
                 return@Canvas
             }
@@ -438,8 +454,8 @@ private fun DrawScope.drawProjectile(
 private fun segment(time: Float, from: Float, to: Float) =
     FastOutSlowInEasing.transform(((time - from) / (to - from)).coerceIn(0f, 1f))
 
-private fun impactShake(turn: SurvivalTurn?, time: Float, reducedMotion: Boolean): Float {
-    if (reducedMotion || turn == null) return 0f
+private fun impactShake(turn: SurvivalTurn?, time: Float, enabled: Boolean): Float {
+    if (!enabled || turn == null) return 0f
     val offset = time - turn.impactMs
     if (offset !in 0f..106f) return 0f
     return (1f - offset / 106f) * sin(offset / 11f)

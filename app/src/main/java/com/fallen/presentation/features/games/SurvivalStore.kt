@@ -97,6 +97,7 @@ internal data class SurvivalFeedback(
     val healthLost: Int? = null,
     val energyLost: Int = 0,
     val explanation: SurvivalWord? = null,
+    val relaxedSave: Boolean = false,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -118,11 +119,13 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
         challengeMode: String? = null,
         skill: SurvivalSkill? = null,
         stage: Int? = null,
+        relaxed: Boolean = false,
     ): SurvivalSession {
         val request = source(deck).toMutableMap()
         if (challengeMode != null) request["challengeMode"] = challengeMode
         if (skill != null) request["skill"] = skill.name
         if (stage != null) request["stage"] = stage
+        if (relaxed) request["relaxed"] = true
         request["tactical"] = true
         return write("startSurvival", id, request, ::session)
     }
@@ -169,6 +172,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
                 (feedback["healthLost"] as? Number)?.toInt(),
                 (feedback["energyLost"] as? Number)?.toInt() ?: 0,
                 feedback["explanation"]?.let(::word),
+                feedback["relaxedSave"] == true,
             ))
         }
     }

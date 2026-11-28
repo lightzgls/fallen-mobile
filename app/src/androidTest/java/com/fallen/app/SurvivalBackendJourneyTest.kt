@@ -115,10 +115,13 @@ class SurvivalBackendJourneyTest {
         await("Đã hạ Boss Rồng Rêu")
         click("Đổi bộ từ")
         await("12 từ phù hợp")
+        compose.onNodeWithTag("survival_stage_2").performScrollTo().assertIsEnabled()
+        capture("survival-journey")
         click("Vào ải")
         repeat(3) { index -> answer(false, spellings, meanings, finished = index == 2) }
         await("Đã hết tim")
         await("0 / 3 câu đúng", substring = true)
+        await("Thử lại vòng 1")
         click("Luyện lại từ sai")
         await("Từ 1 / 3")
         repeat(3) { index -> answer(index != 0, spellings, meanings, finished = index == 2) }
@@ -148,7 +151,7 @@ class SurvivalBackendJourneyTest {
         val spellings = words.associate { it.spelling to it.meanings.first().text }
         val meanings = spellings.entries.associate { it.value to it.key }
         val balance = runBlocking {
-            var game = survivalStore.start(UUID.randomUUID().toString(), deck, skill = SurvivalSkill.BASIC)
+            var game = survivalStore.start(UUID.randomUUID().toString(), deck, skill = SurvivalSkill.BASIC, stage = 1)
             while (game.question != null) {
                 val question = requireNotNull(game.question)
                 val right = if (question.direction == "MEANING") spellings.getValue(question.prompt)

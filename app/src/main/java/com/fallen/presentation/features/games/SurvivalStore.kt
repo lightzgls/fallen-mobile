@@ -8,7 +8,15 @@ import com.fallen.domain.model.Deck
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-internal data class SurvivalEligibility(val count: Int, val required: Int, val leaves: Int)
+internal data class SurvivalEligibility(val count: Int, val required: Int, val leaves: Int, val journey: SurvivalJourney?)
+internal enum class SurvivalReplay { WAVE, STAGE }
+internal data class SurvivalJourney(
+    val unlocked: Int,
+    val stages: Int,
+    val retryWave: Int? = null,
+    val objective: String? = null,
+    val goalMet: Boolean = false,
+)
 internal enum class SurvivalChallenge { BLANK, LISTEN, SPELLING, SYNONYM }
 internal enum class SurvivalSkill { BASIC, FIRE, GUARD, MEND }
 internal enum class SurvivalCommand { ATTACK, GUARD, SKILL }
@@ -72,6 +80,7 @@ internal data class SurvivalSession(
     val kit: SurvivalKit? = null,
     val combat: SurvivalCombat? = null,
     val correctWords: List<SurvivalWord> = emptyList(),
+    val journey: SurvivalJourney? = null,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -97,8 +106,9 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
     suspend fun decks(): List<Deck> = learning.decks()
 
     suspend fun eligibility(deck: Deck?): SurvivalEligibility {
-        val data = callable.call("getEligibleSurvivalSource", source(deck) + ("includeLoot" to true))
-        return SurvivalEligibility(data.number("count"), data.number("required"), (data["leaves"] as? Number)?.toInt() ?: 0)
+        val request = source(deck) + mapOf("includeLoot" to true, "includeJourney" to true)
+        val data = callable.call("getEligibleSurvivalSource", request)
+        return SurvivalEligibility(data.number("count"), data.number("required"), (data["leaves"] as? Number)?.toInt() ?: 0, data["journey"]?.let(::journey))
     }
 
     suspend fun start(
@@ -106,10 +116,12 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
         deck: Deck?,
         challengeMode: String? = null,
         skill: SurvivalSkill? = null,
+        stage: Int? = null,
     ): SurvivalSession {
         val request = source(deck).toMutableMap()
         if (challengeMode != null) request["challengeMode"] = challengeMode
         if (skill != null) request["skill"] = skill.name
+        if (stage != null) request["stage"] = stage
         request["tactical"] = true
         return session(receipts.submit("startSurvival", id, request, "commandId"))
     }
@@ -147,9 +159,10 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
     suspend fun stop(id: String, game: SurvivalSession): SurvivalSession =
         session(receipts.submit("stopSurvival", id, version(game), "commandId"))
 
-    suspend fun continueGame(id: String, game: SurvivalSession, review: Boolean, skill: SurvivalSkill?): SurvivalSession {
+    suspend fun continueGame(id: String, game: SurvivalSession, review: Boolean, skill: SurvivalSkill?, replay: SurvivalReplay?): SurvivalSession {
         val request = (version(game) + ("review" to review)).toMutableMap()
         if (skill != null) request["skill"] = skill.name
+        if (replay != null) request["replay"] = replay.name
         return session(receipts.submit("continueSurvival", id, request, "commandId"))
     }
 
@@ -209,12 +222,21 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             kit,
             combat,
             (data["correctWords"] as? List<*>)?.map(::word).orEmpty(),
+            data["journey"]?.let(::journey),
         )
     }
 
     private fun word(value: Any?): SurvivalWord {
         val row = value.asMap()
         return SurvivalWord(row.text("id"), row.text("spelling"), row.text("meaning"), row["example"] as? String)
+    }
+
+    private fun journey(value: Any?): SurvivalJourney {
+        val row = value.asMap()
+        return SurvivalJourney(
+            row.number("unlocked"), row.number("stages"), (row["retryWave"] as? Number)?.toInt(),
+            row["objective"] as? String, row["goalMet"] == true,
+        )
     }
 
     private fun skill(value: Any?) = SurvivalSkill.entries.firstOrNull { it.name == value }

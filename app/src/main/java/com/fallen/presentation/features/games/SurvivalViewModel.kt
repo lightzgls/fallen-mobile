@@ -1,6 +1,7 @@
 package com.fallen.presentation.features.games
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,8 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     var deck by mutableStateOf<Deck?>(null)
         private set
     var eligibility by mutableStateOf<SurvivalEligibility?>(null)
+        private set
+    var stage by mutableIntStateOf(1)
         private set
     var game by mutableStateOf<SurvivalSession?>(null)
         private set
@@ -45,15 +48,22 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun selectSource(selected: Deck?) {
         if (busy || pendingWrite || selected?.id == deck?.id) return
         deck = selected
+        stage = 1
         eligibility = null
         read { eligibility = store.eligibility(selected) }
+    }
+
+    fun selectStage(selected: Int) {
+        val journey = eligibility?.journey ?: return
+        if (!busy && !pendingWrite && selected in 1..minOf(journey.unlocked, journey.stages)) stage = selected
     }
 
     fun start(listening: Boolean, skill: SurvivalSkill) {
         if (!ready || busy || pendingWrite || game != null) return
         val selected = deck
+        val stage = stage.takeIf { eligibility?.journey != null }
         val challengeMode = if (listening) "MIXED_WITH_AUDIO" else "MIXED"
-        write { id -> game = store.start(id, selected, challengeMode, skill) }
+        write { id -> game = store.start(id, selected, challengeMode, skill, stage) }
     }
 
     fun answer(choice: Int? = null, spelled: String? = null, action: SurvivalCommand = SurvivalCommand.ATTACK) {
@@ -80,11 +90,11 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         }
     }
 
-    fun continueGame(review: Boolean, skill: SurvivalSkill? = null) {
+    fun continueGame(review: Boolean, skill: SurvivalSkill? = null, replay: SurvivalReplay? = null) {
         val current = game ?: return
         if (busy || pendingWrite || current.status == SurvivalStatus.ACTIVE) return
         write(current.id) { id ->
-            game = store.continueGame(id, current, review, skill)
+            game = store.continueGame(id, current, review, skill, replay)
             advance()
         }
     }
@@ -100,6 +110,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun reset() {
         if (busy || pendingWrite) return
         game = null
+        stage = 1
         advance()
         error = null
         retry = null

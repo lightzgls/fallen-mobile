@@ -142,6 +142,16 @@ internal fun SurvivalArena(game: SurvivalSession, turn: SurvivalTurn?, time: Flo
                 }
             }
         }
+        if (shown.round > 1 && phase == SurvivalPhase.READY && !reducedMotion && arrival.value < .98f) {
+            val alpha = (1f - arrival.value).coerceAtMost(.85f) / .85f
+            Box(
+                Modifier.align(Alignment.Center).graphicsLayer { this.alpha = alpha }
+                    .background(Color(0xEE14251C), MaterialTheme.shapes.medium)
+                    .padding(horizontal = 17.dp, vertical = 9.dp).clearAndSetSemantics {},
+            ) {
+                Text(if (boss) "RỒNG RÊU XUẤT HIỆN" else "VÒNG TINH ANH", color = combatGold, style = MaterialTheme.typography.titleMedium)
+            }
+        }
     }
 }
 

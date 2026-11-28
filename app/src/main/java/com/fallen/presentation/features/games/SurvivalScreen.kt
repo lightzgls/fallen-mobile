@@ -148,6 +148,9 @@ private fun SurvivalSetup(model: SurvivalViewModel, skill: SurvivalSkill, choose
             color = if (model.ready) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
     }
+    if (model.ready) model.eligibility?.journey?.let {
+        SurvivalJourneyMap(it, model.stage, !model.busy && !model.pendingWrite, model::selectStage)
+    }
     OutlineButton("Kỹ năng · ${skill.title}", enabled = !model.busy && model.retry == null, onClick = chooseSkill)
     model.eligibility?.let {
         val loot = if (it.leaves > 0) "Túi có ${it.leaves} Lá hồi sức. Dùng tối đa một lá mỗi ải."
@@ -198,6 +201,10 @@ private fun SurvivalBattle(
         )
         if (game.reviewSize == 0 && turn == null) {
             SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
+            if (before.correct + before.incorrect == 0) game.journey?.objective?.let {
+                val objective = if (it == "CAST_SKILL") "Thắng sau khi chủ động dùng kỹ năng" else "Thắng mà không mất tim"
+                Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
+            }
         }
         if (feedback != null && phase == SurvivalPhase.COMPLETE) {
             BattleFeedback(game, before, feedback, onNext = model::advance)
@@ -257,6 +264,7 @@ private fun SurvivalResult(
     onActivity: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val canContinue = game.journey?.let { game.stage < minOf(it.stages, it.unlocked) } ?: (game.remainingWords > 0)
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text(
             when (game.status) {
@@ -276,6 +284,7 @@ private fun SurvivalResult(
             Text("${kit.skill.title} · Đã dùng $uses lần")
         }
         if (game.sourceSize > 0) Text("Đã gặp ${game.seenCount} / ${game.sourceSize} từ trong nguồn này.")
+        if (game.journey?.goalMet == true) Text("Đạt mục tiêu phụ · Thêm 100 XP")
         if (game.reviewSize > 0) {
             Text(if (game.missed.isEmpty()) "Bạn đã luyện đúng tất cả từ sai."
                 else "Còn ${game.missed.size} từ cần luyện lại.")
@@ -289,15 +298,25 @@ private fun SurvivalResult(
     }
     if (game.reviewSize == 0) game.kit?.let { SurvivalLoot(it) }
     val canAct = !model.busy && model.retry == null
-    if (game.remainingWords > 0) {
+    if (canContinue) {
         ActionButton("Chơi tiếp · Ải ${game.stage + 1}", enabled = canAct) { model.continueGame(review = false, skill = skill) }
         OutlineButton("Kỹ năng ải sau · ${skill.title}", enabled = canAct, onClick = chooseSkill)
     }
     if (game.missed.isNotEmpty()) {
-        if (game.remainingWords == 0) {
+        if (!canContinue) {
             ActionButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
         } else {
             OutlineButton("Luyện lại từ sai", enabled = canAct) { model.continueGame(review = true) }
+        }
+    }
+    game.journey?.retryWave?.let { wave ->
+        OutlineButton("Thử lại vòng $wave", enabled = canAct) {
+            model.continueGame(review = false, skill = skill, replay = SurvivalReplay.WAVE)
+        }
+    }
+    if (game.journey != null) {
+        OutlineButton("Chơi lại ải ${game.stage}", enabled = canAct) {
+            model.continueGame(review = false, skill = skill, replay = SurvivalReplay.STAGE)
         }
     }
     if (game.activityDay != null) {

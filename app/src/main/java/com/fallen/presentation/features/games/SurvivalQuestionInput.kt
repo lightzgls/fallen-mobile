@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -49,7 +52,7 @@ internal fun SurvivalQuestionInput(
     }
     Text(instruction, Modifier.testTag("survival_instruction"), color = colors.primary, style = MaterialTheme.typography.labelLarge)
     if (question.challenge == SurvivalChallenge.LISTEN) {
-        ListeningPrompt(question, roundKey, speech)
+        ListeningPrompt(question, roundKey, enabled, speech)
     } else {
         Text(question.prompt, Modifier.testTag("survival_prompt"), style = MaterialTheme.typography.headlineSmall)
         question.clue?.let {
@@ -62,13 +65,13 @@ internal fun SurvivalQuestionInput(
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         question.options.chunked(2).forEachIndexed { row, options ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEachIndexed { column, option ->
                     val index = row * 2 + column
                     val color = when (index) {
                         feedback?.correctIndex -> colors.tertiaryContainer
                         feedback?.selected -> colors.errorContainer
-                        else -> colors.surface
+                        else -> colors.surfaceContainerLow
                     }
                     val ink = when (index) {
                         feedback?.correctIndex -> colors.onTertiaryContainer
@@ -81,7 +84,7 @@ internal fun SurvivalQuestionInput(
                             select(index)
                         },
                         enabled = enabled,
-                        modifier = Modifier.weight(1f).heightIn(min = 54.dp).testTag("survival_choice_$index"),
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 54.dp).testTag("survival_choice_$index"),
                         shape = MaterialTheme.shapes.medium,
                         border = BorderStroke(1.dp, colors.outlineVariant),
                         color = color,
@@ -98,11 +101,11 @@ internal fun SurvivalQuestionInput(
 }
 
 @Composable
-private fun ListeningPrompt(question: SurvivalQuestion, roundKey: String, speech: SpeechPlayer) {
+private fun ListeningPrompt(question: SurvivalQuestion, roundKey: String, enabled: Boolean, speech: SpeechPlayer) {
     val text = question.audioText ?: return
     var unavailable by remember(roundKey) { mutableStateOf(false) }
     DisposableEffect(roundKey, speech) { onDispose { speech.stop() } }
-    OutlineButton("Nghe từ") {
+    OutlineButton("Nghe từ", enabled = enabled) {
         val voice = speech.configuration(false, false) ?: speech.configuration(true, false)
         if (voice == null) unavailable = true
         else speech.speak(Word(question.id, 1, text), voice.locale == "en-GB") { unavailable = true }

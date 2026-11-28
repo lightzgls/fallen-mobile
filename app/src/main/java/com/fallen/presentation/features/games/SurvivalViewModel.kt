@@ -20,9 +20,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         private set
     var game by mutableStateOf<SurvivalSession?>(null)
         private set
-    var answered by mutableStateOf<SurvivalSession?>(null)
-        private set
-    var feedback by mutableStateOf<SurvivalFeedback?>(null)
+    var turn by mutableStateOf<SurvivalTurn?>(null)
         private set
     var busy by mutableStateOf(false)
         private set
@@ -61,18 +59,16 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun answer(choice: Int? = null, spelled: String? = null) {
         val current = game ?: return
         val question = current.question ?: return
-        if (feedback != null || busy || pendingWrite) return
+        if (turn != null || busy || pendingWrite) return
         write(current.id) { id ->
             val result = store.answer(id, current, question, choice, spelled)
-            answered = current
+            turn = SurvivalTurn(current, result.game, result.feedback)
             game = result.game
-            feedback = result.feedback
         }
     }
 
     fun advance() {
-        answered = null
-        feedback = null
+        turn = null
     }
 
     fun stop() {
@@ -96,7 +92,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     fun useLeaf() {
         val current = game ?: return
         val kit = current.kit ?: return
-        if (busy || pendingWrite || feedback != null || current.status != SurvivalStatus.ACTIVE) return
+        if (busy || pendingWrite || turn != null || current.status != SurvivalStatus.ACTIVE) return
         if (current.reviewSize > 0 || kit.leafUsed || kit.leaves < 1 || current.health >= 3) return
         write(current.id) { id -> game = store.useLeaf(id, current) }
     }

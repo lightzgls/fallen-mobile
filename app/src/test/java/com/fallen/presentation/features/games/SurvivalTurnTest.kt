@@ -1,0 +1,63 @@
+package com.fallen.presentation.features.games
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SurvivalTurnTest {
+    @Test fun fireHitsBeforeEnemyDefeatAndAllowsAdvanceOnlyAfterSettling() {
+        val before = session(enemyHealth = 40)
+        val after = before.copy(version = 2, round = 2, enemyHealth = 80)
+        val turn = SurvivalTurn(before, after, feedback(correct = true, skill = SurvivalSkill.FIRE))
+
+        assertEquals(SurvivalPhase.WINDUP, turn.phase(0f))
+        assertEquals(SurvivalPhase.STRIKE, turn.phase(turn.impactMs - 1f))
+        assertEquals(40, turn.enemyHpAt(SurvivalPhase.STRIKE))
+        assertEquals(SurvivalPhase.IMPACT, turn.phase(turn.impactMs.toFloat()))
+        assertEquals(SurvivalPhase.IMPACT, turn.phase(turn.recoverMs - 1f))
+        assertEquals(0, turn.enemyHpAt(SurvivalPhase.IMPACT))
+        assertTrue(turn.enemyDefeated)
+        assertEquals(SurvivalPhase.RECOVERY, turn.phase(turn.recoverMs.toFloat()))
+        assertEquals(SurvivalPhase.DEFEAT, turn.phase(turn.durationMs - 1f))
+        assertEquals(SurvivalPhase.COMPLETE, turn.phase(turn.durationMs.toFloat()))
+    }
+
+    @Test fun shieldAndDefeatUseServerHeartsAtTheirOwnImpact() {
+        val before = session(round = 3, health = 1)
+        val blocked = SurvivalTurn(before, before.copy(version = 2), feedback(false, SurvivalSkill.GUARD))
+        val lost = SurvivalTurn(
+            before, before.copy(version = 2, health = 0, status = SurvivalStatus.LOST), feedback(false),
+        )
+
+        assertEquals(SurvivalStrike.BREATH, blocked.strike)
+        assertTrue(blocked.guarded)
+        assertEquals(1, blocked.playerHpAt(SurvivalPhase.IMPACT))
+        assertFalse(blocked.playerDefeated)
+        assertEquals(1, lost.playerHpAt(SurvivalPhase.STRIKE))
+        assertEquals(0, lost.playerHpAt(SurvivalPhase.IMPACT))
+        assertTrue(lost.playerDefeated)
+        assertEquals(SurvivalPhase.DEFEAT, lost.phase(lost.settleMs.toFloat()))
+    }
+
+    @Test fun regularEliteAndBossCounterWithDistinctTiming() {
+        val strikes = (1..3).map { wave ->
+            val before = session(round = wave)
+            SurvivalTurn(before, before.copy(health = 2), feedback(false)).strike
+        }
+        assertEquals(listOf(SurvivalStrike.CHARGE, SurvivalStrike.LEAF, SurvivalStrike.BREATH), strikes)
+        assertTrue(strikes.zipWithNext().all { (first, second) -> first.impactMs < second.impactMs })
+    }
+
+    private fun session(round: Int = 1, health: Int = 3, enemyHealth: Int = 80) = SurvivalSession(
+        id = "session", version = 1, status = SurvivalStatus.ACTIVE, health = health, round = round,
+        xp = 0, streak = 0, correct = 0, incorrect = 0, bestStreak = 0, practiced = 0,
+        enemyHealth = enemyHealth, question = SurvivalQuestion("q1", "MEANING", "word", emptyList()),
+        missed = emptyList(), remainingWords = 12, reviewSize = 0, stage = 1, sourceSize = 12,
+        seenCount = 0, activityDay = null,
+    )
+
+    private fun feedback(correct: Boolean, skill: SurvivalSkill? = null) = SurvivalFeedback(
+        selected = 0, correct = correct, correctIndex = 0, healed = false, answer = "từ", skillTriggered = skill,
+    )
+}

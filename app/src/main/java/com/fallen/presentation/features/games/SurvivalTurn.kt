@@ -1,0 +1,51 @@
+package com.fallen.presentation.features.games
+
+internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, DEFEAT, COMPLETE }
+
+internal enum class SurvivalStrike(val impactMs: Int) {
+    GLYPH(390), RECALL(440), SPELL(480), LEAF(460), CHARGE(360), BREATH(530),
+}
+
+internal class SurvivalTurn(
+    val before: SurvivalSession,
+    val after: SurvivalSession,
+    val feedback: SurvivalFeedback,
+) {
+    val guarded = feedback.skillTriggered == SurvivalSkill.GUARD
+    val enemyHp = if (before.round == after.round) after.enemyHealth else 0
+    val damage = before.enemyHealth - enemyHp
+    val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0
+    val playerDefeated = after.status == SurvivalStatus.LOST
+    val victorious = after.status == SurvivalStatus.WON
+    val strike = when {
+        !feedback.correct && before.round == 3 -> SurvivalStrike.BREATH
+        !feedback.correct && before.round == 2 -> SurvivalStrike.LEAF
+        !feedback.correct -> SurvivalStrike.CHARGE
+        before.question?.challenge == SurvivalChallenge.SPELLING -> SurvivalStrike.SPELL
+        before.question?.challenge == SurvivalChallenge.LISTEN -> SurvivalStrike.RECALL
+        else -> SurvivalStrike.GLYPH
+    }
+    val impactMs = strike.impactMs
+    val recoverMs = impactMs + 52
+    val settleMs = impactMs + 310
+    val durationMs = if (enemyDefeated || playerDefeated) settleMs + 430 else settleMs + 100
+
+    fun playerHpAt(phase: SurvivalPhase) =
+        if (phase < SurvivalPhase.IMPACT) before.health else after.health - if (feedback.healed) 1 else 0
+
+    fun enemyHpAt(phase: SurvivalPhase) =
+        if (phase < SurvivalPhase.IMPACT) before.enemyHealth else enemyHp
+
+    fun phase(elapsedMs: Float): SurvivalPhase = when {
+        elapsedMs >= durationMs -> SurvivalPhase.COMPLETE
+        elapsedMs >= settleMs && (enemyDefeated || playerDefeated) -> SurvivalPhase.DEFEAT
+        elapsedMs >= recoverMs -> SurvivalPhase.RECOVERY
+        elapsedMs >= impactMs -> SurvivalPhase.IMPACT
+        elapsedMs >= windupMs -> SurvivalPhase.STRIKE
+        else -> SurvivalPhase.WINDUP
+    }
+
+    companion object {
+        const val windupMs = 145f
+    }
+}

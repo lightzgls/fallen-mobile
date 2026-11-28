@@ -12,6 +12,7 @@ internal data class StudyPreferences(
     val autoRead: Boolean = false,
     val haptics: Boolean = true,
     val reduceMotion: Boolean = false,
+    val survivalSounds: Boolean = true,
     val widgetMinutes: Int = 60,
     val reminderMinutes: Int = 19 * 60,
     val reminderOwner: String? = null,
@@ -31,6 +32,7 @@ internal class StudyPreferencesStore(context: Context) {
             .putBoolean("auto_read", value.autoRead)
             .putBoolean("haptics", value.haptics)
             .putBoolean("reduce_motion", value.reduceMotion)
+            .putBoolean("survival_sounds", value.survivalSounds)
             .putInt("widget_minutes", value.widgetMinutes)
             .putInt("reminder_minutes", value.reminderMinutes)
             .putString("reminder_owner", value.reminderOwner)
@@ -43,6 +45,7 @@ internal class StudyPreferencesStore(context: Context) {
         autoRead = prefs.getBoolean("auto_read", false),
         haptics = prefs.getBoolean("haptics", true),
         reduceMotion = prefs.getBoolean("reduce_motion", false),
+        survivalSounds = prefs.getBoolean("survival_sounds", true),
         widgetMinutes = prefs.getInt("widget_minutes", 60),
         reminderMinutes = prefs.getInt("reminder_minutes", 19 * 60),
         reminderOwner = prefs.getString("reminder_owner", null),

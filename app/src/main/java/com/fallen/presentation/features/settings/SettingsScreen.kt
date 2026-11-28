@@ -66,6 +66,7 @@ internal fun SettingsScreen(
             SettingsSwitch("Tự động đọc khi mở thẻ", prefs.autoRead) { value -> update { it.copy(autoRead = value) } }
             SettingsSwitch("Phản hồi rung", prefs.haptics) { value -> update { it.copy(haptics = value) } }
             SettingsSwitch("Giảm chuyển động", prefs.reduceMotion) { value -> update { it.copy(reduceMotion = value) } }
+            SettingsSwitch("Âm thanh Sinh tồn", prefs.survivalSounds) { value -> update { it.copy(survivalSounds = value) } }
         }
         FallenCard {
             SectionHeading("Giao diện")

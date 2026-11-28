@@ -52,8 +52,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -85,6 +88,7 @@ internal fun SurvivalArena(
     height: Dp,
     introduced: Boolean = false,
     onIntroduced: (String, Int) -> Unit = { _, _ -> },
+    art: SurvivalArt = rememberSurvivalArt(),
 ) {
     val shown = turn?.before ?: game
     val phase by remember(turn, time) { derivedStateOf { turn?.phase(time()) ?: SurvivalPhase.READY } }
@@ -124,7 +128,6 @@ internal fun SurvivalArena(
             }
         }
     }
-    SurvivalBattleSound(turn, phase)
 
     Box(Modifier.fillMaxWidth().height(height).clipToBounds().testTag("survival_battlefield")) {
         Image(
@@ -144,7 +147,7 @@ internal fun SurvivalArena(
             ArenaHud(shown, enemy, health, hp, visualSession.bossCombo, largeText, enraged)
             FighterStage(
                 Modifier.fillMaxWidth().weight(1f), boss, shown.round, turn, phase, time,
-                arrivalProgress, reducedMotion, strongEffects, shownIntent, (energy?.shieldTurns ?: 0) > 0, enraged,
+                arrivalProgress, reducedMotion, strongEffects, shownIntent, (energy?.shieldTurns ?: 0) > 0, enraged, art,
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
@@ -216,7 +219,8 @@ internal fun SurvivalArena(
                     if (!reducedMotion && phase == SurvivalPhase.READY) alpha = 1f - segment(arrival.value, .76f, 1f)
                 }
                     .background(Color(0xEE14251C), MaterialTheme.shapes.medium)
-                    .padding(horizontal = 17.dp, vertical = 9.dp),
+                    .padding(horizontal = 17.dp, vertical = 9.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Text(sceneLabel, color = if (phase == SurvivalPhase.ENRAGE) combatViolet else combatGold,
                     style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -298,6 +302,7 @@ private fun FighterStage(
     intent: SurvivalIntent?,
     shielded: Boolean,
     enraged: Boolean,
+    art: SurvivalArt,
 ) {
     val idle = if (reducedMotion || phase != SurvivalPhase.READY) null else {
         rememberInfiniteTransition(label = "battle idle").animateFloat(
@@ -307,9 +312,6 @@ private fun FighterStage(
         )
     }
     val exhale by remember(idle) { derivedStateOf { (idle?.value ?: 0f) > .85f } }
-    val explorerAtlas = SurvivalFighter.EXPLORER.loadAtlas()
-    val mossAtlas = SurvivalFighter.MOSS.loadAtlas()
-    val dragonAtlas = SurvivalFighter.DRAGON.loadAtlas()
     val heroAttacks = turn?.feedback?.correct == true
     val hit = phase == SurvivalPhase.IMPACT
     val color = strikeColor(turn)
@@ -368,11 +370,13 @@ private fun FighterStage(
                     drawCircle(Brush.radialGradient(
                         listOf(combatViolet.copy(alpha = .38f + .42f * pulse), Color.Transparent), center, radius,
                     ), radius, center)
-                    if (pulse > 0f) drawCircle(combatViolet.copy(alpha = .55f * pulse), radius, center, style = Stroke(3.dp.toPx()))
+                    if (strongEffects && pulse > 0f) {
+                        drawCircle(combatViolet.copy(alpha = .55f * pulse), radius, center, style = Stroke(3.dp.toPx()))
+                    }
                 }
             }
             SurvivalSprite(
-                SurvivalFighter.EXPLORER, explorerAtlas, explorerFrame,
+                SurvivalFighter.EXPLORER, art.explorer, explorerFrame,
                 Modifier.align(Alignment.BottomStart).padding(bottom = 6.dp).width(width * .47f).fillMaxHeight()
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(.50f, .98f)
@@ -390,7 +394,7 @@ private fun FighterStage(
             )
             SurvivalSprite(
                 if (boss) SurvivalFighter.DRAGON else SurvivalFighter.MOSS,
-                if (boss) dragonAtlas else mossAtlas,
+                if (boss) art.dragon else art.moss,
                 enemyFrame,
                 Modifier.align(Alignment.BottomEnd).padding(bottom = 6.dp).width(width * if (boss) .61f else .49f)
                     .fillMaxHeight(if (boss) 1f else .91f)
@@ -551,7 +555,7 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
         if (turn.feedback.energyLost > 0 && turn.strike == SurvivalStrike.FRENZY) {
             repeat(turn.feedback.energyLost.coerceAtMost(3)) { index ->
                 val travel = segment(time, turn.impactMs + 32f + index * 66f, turn.settleMs.toFloat())
-                if (travel in .01f.. .99f) {
+                if (travel in .01f..0.99f) {
                     val lift = Offset(0f, -37.dp.toPx() * sin(PI.toFloat() * travel))
                     val orb = target + (start - target) * travel + lift
                     drawLine(combatIce.copy(alpha = .52f), orb - Offset(13.dp.toPx(), 0f), orb, 3.dp.toPx(), StrokeCap.Round)

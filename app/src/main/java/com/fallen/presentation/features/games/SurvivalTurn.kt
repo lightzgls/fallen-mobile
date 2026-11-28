@@ -1,10 +1,11 @@
 package com.fallen.presentation.features.games
 
 internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, ENRAGE, DEFEAT, COMPLETE }
+internal enum class SurvivalCue { ANSWER, CAST, RELEASE, CONTACT, DRAIN, SCENE, RESULT }
 
 internal sealed interface SurvivalAnswerState {
     data object Ready : SurvivalAnswerState
-    data class Submitting(val choice: Int?) : SurvivalAnswerState
+    data class Submitting(val choice: Int?, val commandId: String) : SurvivalAnswerState
     data class Playing(val turn: SurvivalTurn) : SurvivalAnswerState
 }
 
@@ -19,9 +20,9 @@ internal class SurvivalTurn(
     val feedback: SurvivalFeedback,
 ) {
     var elapsedMs = 0f
-    private val playedCues = mutableSetOf<SurvivalPhase>()
+    private val playedCues = mutableSetOf<SurvivalCue>()
 
-    fun takeCue(phase: SurvivalPhase) = playedCues.add(phase)
+    fun takeCue(cue: SurvivalCue) = playedCues.add(cue)
 
     val guarded = feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD
     val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && !feedback.relaxedSave && before.reviewSize == 0) 1 else 0

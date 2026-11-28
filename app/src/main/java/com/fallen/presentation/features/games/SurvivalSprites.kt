@@ -23,6 +23,16 @@ internal enum class SurvivalFighter(val atlas: Int, val frameHeight: Int, val fi
     DRAGON(R.drawable.survival_dragon_poses, 376, 440, 424),
 }
 
+internal data class SurvivalArt(val explorer: ImageBitmap, val moss: ImageBitmap, val dragon: ImageBitmap)
+
+@Composable
+internal fun rememberSurvivalArt(): SurvivalArt {
+    val explorer = SurvivalFighter.EXPLORER.loadAtlas()
+    val moss = SurvivalFighter.MOSS.loadAtlas()
+    val dragon = SurvivalFighter.DRAGON.loadAtlas()
+    return remember(explorer, moss, dragon) { SurvivalArt(explorer, moss, dragon) }
+}
+
 @Composable
 internal fun SurvivalSprite(
     fighter: SurvivalFighter,

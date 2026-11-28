@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +68,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val turn = model.turn
     val question = turn?.before?.question ?: game?.question
     val scroll = rememberScrollState()
+    val art = rememberSurvivalArt()
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
     LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
     val preferences = LocalStudyPreferences.current
@@ -104,6 +106,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
             }
         }
     }
+    SurvivalBattleSound(game, model.answerState, turnTime, game?.let(model::hasIntroduced) == true)
     var confirmStop by rememberSaveable { mutableStateOf(false) }
     var showActivity by rememberSaveable { mutableStateOf(false) }
     var pickingSkill by rememberSaveable { mutableStateOf(false) }
@@ -131,7 +134,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
             val arenaHeight = maxHeight * if (spacing == 10.dp) .45f else .44f
             if (game != null && question != null && (game.status == SurvivalStatus.ACTIVE || turn != null)) {
                 SurvivalBattle(
-                    game, question, model, speech, arenaHeight, turnTime, scroll,
+                    game, question, model, speech, arenaHeight, turnTime, scroll, art,
                     if (guideSeen) null else dismissGuide,
                 )
             } else {
@@ -146,7 +149,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
                             model.start(listening, skill, preferences.survivalRelaxed)
                         }
                     } else {
-                        SurvivalResult(game, model, skill, chooseSkill, { showActivity = true }, back)
+                        SurvivalResult(game, model, art.explorer, skill, chooseSkill, { showActivity = true }, back)
                     }
                 }
             }
@@ -238,6 +241,7 @@ private fun SurvivalBattle(
     arenaHeight: Dp,
     turnTime: () -> Float,
     scroll: ScrollState,
+    art: SurvivalArt,
     dismissGuide: (() -> Unit)?,
 ) {
     val turn = model.turn
@@ -253,7 +257,9 @@ private fun SurvivalBattle(
     val selected = turn?.feedback?.selected ?: (model.answerState as? SurvivalAnswerState.Submitting)?.choice
     var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
     Column(Modifier.fillMaxSize()) {
-        if (game.reviewSize == 0) SurvivalArena(game, turn, turnTime, arenaHeight, model.hasIntroduced(before), model::finishIntro)
+        if (game.reviewSize == 0) {
+            SurvivalArena(game, turn, turnTime, arenaHeight, model.hasIntroduced(before), model::finishIntro, art)
+        }
         Column(
             Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp).testTag("survival_controls"),
@@ -361,13 +367,14 @@ private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
 private fun SurvivalResult(
     game: SurvivalSession,
     model: SurvivalViewModel,
+    explorer: ImageBitmap,
     skill: SurvivalSkill,
     chooseSkill: () -> Unit,
     onActivity: () -> Unit,
     onBack: () -> Unit,
 ) {
     val canContinue = game.journey?.let { game.stage < minOf(it.stages, it.unlocked) } ?: (game.remainingWords > 0)
-    SurvivalOutcome(game)
+    SurvivalOutcome(game, explorer)
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         if (game.status == SurvivalStatus.REVIEWED || game.status == SurvivalStatus.STOPPED) {
             Text(

@@ -3,6 +3,7 @@ package com.fallen.app
 import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -112,6 +113,42 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         compose.runOnIdle { time = turn.impactMs.toFloat() }
         compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+    }
+
+    @Test fun dragonIntroFinishesBeforeOpeningTheEncounter() {
+        val boss = session().copy(round = 3)
+        var introduced by mutableStateOf(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                SurvivalArena(boss, null, { 0f }, 300.dp, introduced, onIntroduced = { _, _ -> introduced = true })
+            }
+        }
+        compose.mainClock.advanceTimeBy(280)
+        compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertExists()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Boss Rồng Rêu còn 80 trên 80 HP").assertExists()
+    }
+
+    @Test fun dragonEnergyDrainUpdatesTheMeterAtImpact() {
+        val combat = SurvivalCombat(4, 5, 0, 1, 3, SurvivalIntent.FRENZY, 2, rulesVersion = 2)
+        val before = session().copy(round = 3, enemyHealth = 40, combat = combat, bossPhase = SurvivalBossPhase.ENRAGED)
+        val after = before.copy(version = 2, health = 2, combat = combat.copy(energy = 2))
+        val feedback = SurvivalFeedback(1, false, 0, false, "hành trình", intent = SurvivalIntent.FRENZY, healthLost = 1, energyLost = 2)
+        val turn = SurvivalTurn(before, after, feedback)
+        var time by mutableFloatStateOf(turn.impactMs - 1f)
+        compose.setContent {
+            FallenTheme(darkTheme = true) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithText("Năng lượng 4/5").assertExists()
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
+        compose.onNodeWithText("Năng lượng 2/5").assertExists()
+        compose.onNodeWithContentDescription("2 trên 3 tim").assertExists()
+        compose.runOnIdle { time = turn.impactMs + 125f }
+        capture("survival-energy-drain")
+        compose.runOnIdle { time = turn.durationMs.toFloat() }
+        compose.onNodeWithText("Năng lượng 2/5").assertExists()
     }
 
     private fun session() = SurvivalSession(

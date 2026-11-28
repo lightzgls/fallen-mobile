@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -34,7 +35,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-internal fun SurvivalOutcome(game: SurvivalSession) {
+internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap) {
     val won = game.status == SurvivalStatus.WON
     if (!won && game.status != SurvivalStatus.LOST) return
     val preferences = LocalStudyPreferences.current
@@ -48,9 +49,9 @@ internal fun SurvivalOutcome(game: SurvivalSession) {
         Image(painterResource(R.drawable.survival_forest), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         val shadow = if (won) Color(0xF01E2A1A) else Color(0xF02C2227)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(shadow, shadow.copy(alpha = .55f)))))
-        if (won && !reduced && preferences.survivalEffects) OutcomeSparks(Modifier.matchParentSize(), entrance.value, accent)
+        if (won && !reduced && preferences.survivalEffects) OutcomeSparks(Modifier.matchParentSize(), { entrance.value }, accent)
         SurvivalSprite(
-            SurvivalFighter.EXPLORER, SurvivalFighter.EXPLORER.loadAtlas(), if (won) 5 else 4,
+            SurvivalFighter.EXPLORER, explorer, if (won) 5 else 4,
             Modifier.align(Alignment.BottomEnd).fillMaxWidth(.43f).height(166.dp).graphicsLayer {
                 alpha = if (won) entrance.value else .72f * entrance.value
                 translationY = if (reduced) 0f else 18.dp.toPx() * (1f - entrance.value)
@@ -73,8 +74,9 @@ internal fun SurvivalOutcome(game: SurvivalSession) {
 }
 
 @Composable
-private fun OutcomeSparks(modifier: Modifier, progress: Float, color: Color) {
+private fun OutcomeSparks(modifier: Modifier, time: () -> Float, color: Color) {
     Canvas(modifier) {
+        val progress = time()
         val origin = Offset(size.width * .77f, size.height * .39f)
         for (index in 0..8) {
             val angle = -index * .45f

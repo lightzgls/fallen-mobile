@@ -6,38 +6,96 @@ import android.media.SoundPool
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.R
 import com.fallen.data.local.LocalStudyPreferences
 import java.util.concurrent.ConcurrentHashMap
 
 @Composable
-internal fun SurvivalBattleSound(turn: SurvivalTurn?, phase: SurvivalPhase) {
+internal fun SurvivalBattleSound(
+    game: SurvivalSession?,
+    answerState: SurvivalAnswerState,
+    clock: () -> Float,
+    introduced: Boolean,
+) {
     val preferences = LocalStudyPreferences.current
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val bank = remember(context, preferences.survivalSounds) {
         if (preferences.survivalSounds) SurvivalSoundBank(context) else null
     }
-    DisposableEffect(bank) { onDispose { bank?.release() } }
-    val contacted = phase >= SurvivalPhase.IMPACT
-    val complete = phase == SurvivalPhase.COMPLETE
-    val striking = phase == SurvivalPhase.STRIKE
-    LaunchedEffect(turn, striking, contacted, complete) {
-        if (turn == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
-        val ended = turn.victorious || turn.playerDefeated
-        if (striking && turn.takeCue(SurvivalPhase.STRIKE)) {
-            bank?.play(R.raw.survival_cast)
+    DisposableEffect(bank, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) bank?.silence() }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            bank?.release()
         }
-        if (contacted && turn.takeCue(SurvivalPhase.IMPACT)) {
-            if (!ended || !complete) {
-                bank?.play(if (turn.feedback.correct) R.raw.survival_strike else R.raw.survival_counter)
+    }
+
+    val active = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val inCombat = game != null && game.reviewSize == 0
+    val encounter = game?.id?.takeIf { inCombat && game.round == 3 && !introduced && answerState == SurvivalAnswerState.Ready }
+    val submitted = (answerState as? SurvivalAnswerState.Submitting)?.commandId?.takeIf { inCombat }
+    var lastSelection by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastRoar by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(active, submitted, encounter) {
+        if (!active) return@LaunchedEffect
+        if (submitted != null && submitted != lastSelection) {
+            lastSelection = submitted
+            bank?.play(R.raw.survival_select)
+        }
+        if (encounter != null && encounter != lastRoar) {
+            lastRoar = encounter
+            bank?.play(R.raw.survival_roar)
+        }
+    }
+
+    val turn = (answerState as? SurvivalAnswerState.Playing)?.turn
+    val phase by remember(turn, clock) { derivedStateOf { turn?.phase(clock()) ?: SurvivalPhase.READY } }
+    val charging by remember(turn, clock) {
+        derivedStateOf { turn != null && clock() in (turn.windupMs * .55f)..turn.windupMs }
+    }
+    LaunchedEffect(turn, active, phase, charging) {
+        if (turn == null || !active || turn.before.reviewSize > 0) return@LaunchedEffect
+        when (phase) {
+            SurvivalPhase.WINDUP -> {
+                if (turn.takeCue(SurvivalCue.ANSWER)) {
+                    bank?.play(if (turn.feedback.correct) R.raw.survival_correct else R.raw.survival_wrong)
+                }
+                if (charging && turn.feedback.correct && turn.takeCue(SurvivalCue.CAST)) bank?.play(R.raw.survival_cast)
+            }
+            SurvivalPhase.STRIKE -> if (turn.takeCue(SurvivalCue.RELEASE)) {
+                if (turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.WARD) {
+                    bank?.play(R.raw.survival_projectile)
+                }
+            }
+            SurvivalPhase.ENRAGE -> if (turn.takeCue(SurvivalCue.SCENE)) bank?.play(R.raw.survival_enrage)
+            SurvivalPhase.DEFEAT -> if (turn.enemyDefeated && turn.takeCue(SurvivalCue.SCENE)) bank?.play(R.raw.survival_vanish)
+            else -> Unit
+        }
+        if (phase >= SurvivalPhase.IMPACT && turn.takeCue(SurvivalCue.CONTACT)) {
+            if (phase != SurvivalPhase.COMPLETE || (!turn.victorious && !turn.playerDefeated)) {
+                val sound = when {
+                    turn.guarded || turn.feedback.enemyShield || turn.strike == SurvivalStrike.WARD -> R.raw.survival_shield
+                    turn.feedback.correct -> R.raw.survival_strike
+                    else -> R.raw.survival_counter
+                }
+                bank?.play(sound)
             }
             if (preferences.haptics && preferences.survivalHaptics) {
                 haptic.performHapticFeedback(
@@ -45,7 +103,10 @@ internal fun SurvivalBattleSound(turn: SurvivalTurn?, phase: SurvivalPhase) {
                 )
             }
         }
-        if (complete && ended && turn.takeCue(SurvivalPhase.COMPLETE)) {
+        if (phase == SurvivalPhase.RECOVERY && turn.feedback.energyLost > 0 && turn.takeCue(SurvivalCue.DRAIN)) {
+            bank?.play(R.raw.survival_drain)
+        }
+        if (phase == SurvivalPhase.COMPLETE && (turn.victorious || turn.playerDefeated) && turn.takeCue(SurvivalCue.RESULT)) {
             bank?.play(if (turn.victorious) R.raw.survival_victory else R.raw.survival_defeat)
         }
     }
@@ -53,7 +114,8 @@ internal fun SurvivalBattleSound(turn: SurvivalTurn?, phase: SurvivalPhase) {
 
 private class SurvivalSoundBank(context: Context) {
     private val ready = ConcurrentHashMap.newKeySet<Int>()
-    private val pool = SoundPool.Builder().setMaxStreams(2)
+    private val streams = ArrayDeque<Int>()
+    private val pool = SoundPool.Builder().setMaxStreams(3)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
@@ -62,13 +124,25 @@ private class SurvivalSoundBank(context: Context) {
 
     init {
         pool.setOnLoadCompleteListener { _, sample, status -> if (status == 0) ready.add(sample) }
-        samples = listOf(R.raw.survival_cast, R.raw.survival_strike, R.raw.survival_counter, R.raw.survival_victory, R.raw.survival_defeat)
-            .associateWith { pool.load(context, it, 1) }
+        samples = listOf(
+            R.raw.survival_select, R.raw.survival_correct, R.raw.survival_wrong, R.raw.survival_cast,
+            R.raw.survival_projectile, R.raw.survival_strike, R.raw.survival_counter, R.raw.survival_shield,
+            R.raw.survival_drain, R.raw.survival_roar, R.raw.survival_enrage, R.raw.survival_vanish,
+            R.raw.survival_victory, R.raw.survival_defeat,
+        ).associateWith { pool.load(context, it, 1) }
     }
 
     fun play(resource: Int) {
         val sample = samples.getValue(resource)
-        if (sample in ready) pool.play(sample, .42f, .42f, 1, 0, 1f)
+        if (sample !in ready) return
+        if (streams.size == 3) pool.stop(streams.removeFirst())
+        val stream = pool.play(sample, .42f, .42f, 1, 0, 1f)
+        if (stream != 0) streams.addLast(stream)
+    }
+
+    fun silence() {
+        streams.forEach(pool::stop)
+        streams.clear()
     }
 
     fun release() = pool.release()

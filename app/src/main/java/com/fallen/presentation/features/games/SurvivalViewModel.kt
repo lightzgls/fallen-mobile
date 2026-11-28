@@ -93,7 +93,7 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         } else null
         visibleQuestion = null
         write(current.id) { id ->
-            answerState = SurvivalAnswerState.Submitting(choice)
+            answerState = SurvivalAnswerState.Submitting(choice, id)
             try {
                 val result = store.answer(id, current, question, choice, spelled, action, responseMs)
                 answerState = SurvivalAnswerState.Playing(SurvivalTurn(current, result.game, result.feedback))

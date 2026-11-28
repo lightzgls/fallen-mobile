@@ -51,7 +51,9 @@ internal class SurvivalTurn(
         before.question?.direction == "WORD" -> SurvivalStrike.TRANSLATE
         else -> SurvivalStrike.GLYPH
     }
-    val impactMs = strike.impactMs
+    val castWord = feedback.castWord?.takeIf { feedback.correct && before.reviewSize == 0 }
+    val windupMs = if (castWord != null) 390f else 145f
+    val impactMs = strike.impactMs + if (castWord != null) 245 else 0
     val recoverMs = impactMs + 52
     val settleMs = impactMs + 310
     val durationMs = settleMs + when {
@@ -77,7 +79,4 @@ internal class SurvivalTurn(
         else -> SurvivalPhase.WINDUP
     }
 
-    companion object {
-        const val windupMs = 145f
-    }
 }

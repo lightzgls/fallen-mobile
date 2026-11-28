@@ -69,7 +69,6 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val scroll = rememberScrollState()
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
     LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
-    val inBattle = game != null && (game.status == SurvivalStatus.ACTIVE || turn != null)
     val preferences = LocalStudyPreferences.current
     val reduceMotion = preferences.reduceMotion
     val guideKey = owner ?: "device"
@@ -130,7 +129,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         BoxWithConstraints(Modifier.weight(1f)) {
             val arenaHeight = maxHeight * if (spacing == 10.dp) .45f else .44f
-            if (inBattle && game != null && question != null) {
+            if (game != null && question != null && (game.status == SurvivalStatus.ACTIVE || turn != null)) {
                 SurvivalBattle(
                     game, question, model, speech, arenaHeight, turnTime, scroll,
                     if (guideSeen) null else dismissGuide,
@@ -248,6 +247,9 @@ private fun SurvivalBattle(
     }
     val feedback = turn?.feedback?.takeIf { phase >= SurvivalPhase.IMPACT }
     val canAnswer = model.canAnswer
+    LaunchedEffect(canAnswer, before.id, question.id) {
+        if (canAnswer) model.questionVisible(before.id, question.id)
+    }
     val selected = turn?.feedback?.selected ?: (model.answerState as? SurvivalAnswerState.Submitting)?.choice
     var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
     Column(Modifier.fillMaxSize()) {

@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.games
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,8 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
     var pendingWrite by mutableStateOf(false)
         private set
     private var introducedEncounter by mutableStateOf<Pair<String, Int>?>(null)
+    private var visibleQuestion: Pair<String, String>? = null
+    private var questionShownAt = 0L
 
     val ready: Boolean get() = eligibility?.let { it.count >= it.required } == true
     val canAnswer: Boolean get() = game?.status == SurvivalStatus.ACTIVE &&
@@ -85,10 +88,14 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         val current = game ?: return
         val question = current.question ?: return
         if (!canAnswer) return
+        val responseMs = if (visibleQuestion == (current.id to question.id)) {
+            (SystemClock.elapsedRealtime() - questionShownAt).takeIf { it in 0L..86_400_000L }
+        } else null
+        visibleQuestion = null
         write(current.id) { id ->
             answerState = SurvivalAnswerState.Submitting(choice)
             try {
-                val result = store.answer(id, current, question, choice, spelled, action)
+                val result = store.answer(id, current, question, choice, spelled, action, responseMs)
                 answerState = SurvivalAnswerState.Playing(SurvivalTurn(current, result.game, result.feedback))
                 game = result.game
             } catch (failure: LearningException) {
@@ -104,6 +111,15 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
 
     fun hasIntroduced(encounter: SurvivalSession): Boolean = encounter.reviewSize > 0 ||
         introducedEncounter == (encounter.id to encounter.round)
+
+    fun questionVisible(sessionId: String, questionId: String) {
+        val current = game ?: return
+        val question = sessionId to questionId
+        if (canAnswer && current.id == sessionId && current.question?.id == questionId && visibleQuestion != question) {
+            visibleQuestion = question
+            questionShownAt = SystemClock.elapsedRealtime()
+        }
+    }
 
     fun finishIntro(sessionId: String, round: Int) {
         val current = game ?: return

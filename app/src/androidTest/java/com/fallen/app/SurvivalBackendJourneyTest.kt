@@ -355,14 +355,15 @@ class SurvivalBackendJourneyTest {
         val owner = "journal-test-$id"
         val write = SurvivalWrite("answerSurvival", id, mapOf(
             "sessionId" to ready.id, "expectedVersion" to ready.version,
-            "questionId" to question.id, "choice" to choice, "action" to "ATTACK",
+            "questionId" to question.id, "choice" to choice, "action" to "ATTACK", "responseMs" to 1250,
         ))
         SurvivalWriteJournal(context, owner).save(write)
-        val accepted = survival.answer(id, ready, question, choice).game
+        val accepted = survival.answer(id, ready, question, choice, responseMs = 1250)
+        assertEquals(question.prompt, accepted.feedback.castWord)
         val journal = SurvivalWriteJournal(context, owner)
         assertEquals(write, journal.pending())
         val recovered = SurvivalStore(store, journal).recoverPending()
-        assertEquals(accepted, recovered)
+        assertEquals(accepted.game, recovered)
         assertEquals(ready.version + 1, survival.get(ready.id).version)
         assertEquals(60, recovered?.enemyHealth)
         assertNull(journal.pending())

@@ -117,6 +117,7 @@ internal data class SurvivalFeedback(
     val comboShield: Boolean = false,
     val enemyShield: Boolean = false,
     val bossEnraged: Boolean = false,
+    val castWord: String? = null,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -175,11 +176,13 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
         choice: Int? = null,
         spelled: String? = null,
         action: SurvivalCommand = SurvivalCommand.ATTACK,
+        responseMs: Long? = null,
     ): SurvivalAnswer {
         val answer = if (choice == null) mapOf("typedAnswer" to requireNotNull(spelled)) else mapOf("choice" to choice)
-        val request = version(game) + ("questionId" to question.id) + answer
-        val command = if (game.combat == null) request else request + ("action" to action.name)
-        return write("answerSurvival", id, command) { data ->
+        val request = (version(game) + ("questionId" to question.id) + answer).toMutableMap()
+        if (game.combat != null) request["action"] = action.name
+        if (responseMs != null) request["responseMs"] = responseMs
+        return write("answerSurvival", id, request) { data ->
             val feedback = data["feedback"].asMap()
             val correct = feedback.boolean("correct")
             val updated = session(data["game"].asMap())
@@ -196,6 +199,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
                 feedback["relaxedSave"] == true,
                 feedback["shieldRaised"] == true, feedback["comboShield"] == true, feedback["enemyShield"] == true,
                 feedback["bossEnraged"] == true,
+                (feedback["castWord"] as? String)?.takeIf(String::isNotBlank),
             ))
         }
     }

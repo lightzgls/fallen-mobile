@@ -95,6 +95,25 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithText("40 / 80 HP · Cuồng nộ").assertExists()
     }
 
+    @Test fun canonicalWordIsVisibleBeforeLaunchAndHpChangesOnlyOnContact() {
+        val before = session()
+        val after = before.copy(version = 2, enemyHealth = 60)
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20, castWord = "journey"))
+        var time by mutableFloatStateOf(145f)
+        compose.setContent {
+            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithTag("survival_cast_word").assertExists()
+        compose.onNodeWithText("journey").assertExists()
+        compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+        capture("survival-word-gather")
+        compose.runOnIdle { time = turn.windupMs }
+        compose.onNodeWithTag("survival_cast_word").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
+        compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+    }
+
     private fun session() = SurvivalSession(
         id = "arena", version = 1, status = SurvivalStatus.ACTIVE, health = 3, round = 1,
         xp = 0, streak = 0, correct = 0, incorrect = 0, bestStreak = 0, practiced = 0,

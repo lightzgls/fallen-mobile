@@ -55,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -425,6 +426,23 @@ private fun FighterStage(
                     DefeatParticles(Modifier.fillMaxSize(), turn, time, if (boss) combatViolet else combatMint)
                 }
             }
+            if (turn?.castWord != null && phase == SurvivalPhase.WINDUP && !reducedMotion) {
+                Text(
+                    turn.castWord,
+                    Modifier.align(Alignment.Center).fillMaxWidth(.5f).graphicsLayer {
+                        val elapsed = time()
+                        val gather = segment(elapsed, 55f, turn.windupMs)
+                        translationX = (width.toPx() * (.26f - .37f * gather))
+                        translationY = size.height * (.85f * (1f - gather)) - 11.dp.toPx() * sin(PI.toFloat() * gather)
+                        scaleX = 1f - .66f * gather
+                        scaleY = scaleX
+                        alpha = segment(elapsed, 0f, 65f) * (1f - segment(elapsed, turn.windupMs - 60f, turn.windupMs))
+                    }.testTag("survival_cast_word"),
+                    color = color,
+                    style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF101C16), Offset(1f, 2f), 7f)),
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (turn != null && phase >= SurvivalPhase.IMPACT) {
                 Text(
                     when {
@@ -484,11 +502,11 @@ private val stillFighters = FighterMotion()
 
 private fun fighterMotion(turn: SurvivalTurn, time: Float, reduced: Boolean): FighterMotion {
     val collapse = segment(time, turn.settleMs.toFloat(), turn.durationMs.toFloat())
-    val release = if (reduced) 0f else segment(time, SurvivalTurn.windupMs, turn.impactMs.toFloat())
+    val release = if (reduced) 0f else segment(time, turn.windupMs, turn.impactMs.toFloat())
     val returnToIdle = if (reduced) 1f else segment(time, turn.recoverMs.toFloat(), turn.settleMs.toFloat())
     return FighterMotion(
         swing = minOf(release, 1f - returnToIdle),
-        windup = if (reduced) 0f else segment(time, 0f, SurvivalTurn.windupMs) - release,
+        windup = if (reduced) 0f else segment(time, 0f, turn.windupMs) - release,
         recoil = if (time >= turn.impactMs) 1f - returnToIdle else 0f,
         heroDown = if (turn.playerDefeated) collapse else 0f,
         enemyDown = if (turn.enemyDefeated) collapse else 0f,
@@ -518,15 +536,15 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
         val start = Offset(size.width * if (hero) .39f else .70f, size.height * .52f)
         val ward = turn.strike == SurvivalStrike.WARD
         val target = Offset(size.width * if (hero || ward) .72f else .25f, size.height * .61f)
-        if (time < SurvivalTurn.windupMs) {
-            val charge = segment(time, 0f, SurvivalTurn.windupMs)
+        if (time < turn.windupMs) {
+            val charge = segment(time, 0f, turn.windupMs)
             val radius = (if (hero) 17.dp else 23.dp).toPx() * (1f - .45f * charge)
             drawCircle(color.copy(alpha = charge * .25f), radius, start)
             drawCircle(color.copy(alpha = charge * .80f), radius, start, style = Stroke(2.dp.toPx()))
             drawCircle(Color(0xFFFFF6DE).copy(alpha = .8f * charge), (2.dp.toPx() + radius * .23f), start)
         }
-        if (!ward && turn.strike != SurvivalStrike.CHARGE && time in SurvivalTurn.windupMs..turn.impactMs.toFloat()) {
-            val travel = ((time - SurvivalTurn.windupMs) / (turn.impactMs - SurvivalTurn.windupMs)).coerceIn(0f, 1f)
+        if (!ward && turn.strike != SurvivalStrike.CHARGE && time in turn.windupMs..turn.impactMs.toFloat()) {
+            val travel = (time - turn.windupMs) / (turn.impactMs - turn.windupMs)
             drawProjectile(turn.strike, start, target, travel, color)
         }
         val fade = 1f - segment(time, turn.impactMs.toFloat(), turn.impactMs + 220f)
@@ -572,6 +590,15 @@ private fun DrawScope.drawProjectile(
     val bend = sin(PI.toFloat() * travel)
     val thickness = 2.dp.toPx()
     when (strike) {
+        SurvivalStrike.GLYPH -> {
+            val cut = Path().apply {
+                moveTo(tail.x, tail.y + 16.dp.toPx())
+                quadraticTo(tip.x + 12.dp.toPx(), tip.y + 10.dp.toPx(), tip.x, tip.y - 16.dp.toPx())
+                quadraticTo(tip.x - 9.dp.toPx(), tip.y + 3.dp.toPx(), tail.x, tail.y + 16.dp.toPx())
+                close()
+            }
+            drawPath(cut, color)
+        }
         SurvivalStrike.FIRE -> {
             val ember = Color(0xFFFF7846)
             val plume = Path().apply {

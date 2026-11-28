@@ -51,18 +51,19 @@ internal class SurvivalViewModel(private val store: SurvivalStore) : ViewModel()
         read { eligibility = store.eligibility(selected) }
     }
 
-    fun start() {
+    fun start(listening: Boolean) {
         if (!ready || busy || pendingWrite || game != null) return
         val selected = deck
-        write { id -> game = store.start(id, selected) }
+        val challengeMode = if (listening) "MIXED_WITH_AUDIO" else "MIXED"
+        write { id -> game = store.start(id, selected, challengeMode) }
     }
 
-    fun answer(choice: Int) {
+    fun answer(choice: Int? = null, spelled: String? = null) {
         val current = game ?: return
         val question = current.question ?: return
         if (feedback != null || busy || pendingWrite) return
         write(current.id) { id ->
-            val result = store.answer(id, current, question, choice)
+            val result = store.answer(id, current, question, choice, spelled)
             answered = current
             game = result.game
             feedback = result.feedback

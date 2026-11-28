@@ -9,7 +9,17 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 internal data class SurvivalEligibility(val count: Int, val required: Int)
-internal data class SurvivalQuestion(val id: String, val direction: String, val prompt: String, val options: List<String>)
+internal enum class SurvivalChallenge { BLANK, LISTEN, SPELLING, SYNONYM }
+internal data class SurvivalQuestion(
+    val id: String,
+    val direction: String,
+    val prompt: String,
+    val options: List<String>,
+    val challenge: SurvivalChallenge? = null,
+    val letters: List<String> = emptyList(),
+    val audioText: String? = null,
+    val clue: String? = null,
+)
 internal data class SurvivalWord(val id: String, val spelling: String, val meaning: String)
 internal enum class SurvivalStatus { ACTIVE, WON, LOST, STOPPED, REVIEWED }
 internal data class SurvivalSession(
@@ -33,6 +43,7 @@ internal data class SurvivalSession(
     val sourceSize: Int,
     val seenCount: Int,
     val activityDay: LocalDate?,
+    val bossCombo: Int? = null,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -40,6 +51,7 @@ internal data class SurvivalFeedback(
     val correctIndex: Int,
     val healed: Boolean,
     val answer: String,
+    val bossBonus: Int = 0,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -54,20 +66,30 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
         return SurvivalEligibility(data.number("count"), data.number("required"))
     }
 
-    suspend fun start(id: String, deck: Deck?): SurvivalSession =
-        session(receipts.submit("startSurvival", id, source(deck), "commandId"))
+    suspend fun start(id: String, deck: Deck?, challengeMode: String? = null): SurvivalSession {
+        val request = source(deck) + if (challengeMode == null) emptyMap() else mapOf("challengeMode" to challengeMode)
+        return session(receipts.submit("startSurvival", id, request, "commandId"))
+    }
 
     suspend fun get(id: String): SurvivalSession =
         session(callable.call("getSurvival", mapOf("sessionId" to id)))
 
-    suspend fun answer(id: String, game: SurvivalSession, question: SurvivalQuestion, choice: Int): SurvivalAnswer {
+    suspend fun answer(
+        id: String,
+        game: SurvivalSession,
+        question: SurvivalQuestion,
+        choice: Int? = null,
+        spelled: String? = null,
+    ): SurvivalAnswer {
+        val answer = if (choice == null) mapOf("typedAnswer" to requireNotNull(spelled)) else mapOf("choice" to choice)
         val data = receipts.submit(
-            "answerSurvival", id, version(game) + mapOf("questionId" to question.id, "choice" to choice), "commandId",
+            "answerSurvival", id, version(game) + ("questionId" to question.id) + answer, "commandId",
         )
         val feedback = data["feedback"].asMap()
         return SurvivalAnswer(session(data["game"].asMap()), SurvivalFeedback(
-            choice, feedback.boolean("correct"), feedback.number("correctIndex"),
+            choice ?: -1, feedback.boolean("correct"), feedback.number("correctIndex"),
             feedback.boolean("healed"), feedback.text("answer"),
+            (feedback["bossBonus"] as? Number)?.toInt() ?: 0,
         ))
     }
 
@@ -92,9 +114,19 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
         val status = SurvivalStatus.entries.find { it.name == data["status"] }
             ?: throw LearningException("INVALID_RESPONSE")
         val question = data["question"]?.asMap()?.let { row ->
-            val options = (row["options"] as? List<*>)?.filterIsInstance<String>()
-            if (options?.size != 4) throw LearningException("INVALID_RESPONSE")
-            SurvivalQuestion(row.text("id"), row.text("direction"), row.text("prompt"), options)
+            val challenge = row["challenge"]?.let { kind ->
+                SurvivalChallenge.entries.find { it.name == kind } ?: throw LearningException("INVALID_RESPONSE")
+            }
+            val options = row["options"].strings()
+            val letters = row["letters"].strings()
+            if (challenge == SurvivalChallenge.SPELLING && letters.size !in 3..12 ||
+                challenge != SurvivalChallenge.SPELLING && options.size != 4
+            ) throw LearningException("INVALID_RESPONSE")
+            val audio = if (challenge == SurvivalChallenge.LISTEN) row.text("audioText") else null
+            SurvivalQuestion(
+                row.text("id"), row.text("direction"), row.text("prompt"), options,
+                challenge, letters, audio, row["clue"] as? String,
+            )
         }
         if ((status == SurvivalStatus.ACTIVE) != (question != null)) throw LearningException("INVALID_RESPONSE")
         val missed = (data["missed"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")).map { value ->
@@ -110,9 +142,11 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore) {
             (data["sourceSize"] as? Number)?.toInt() ?: 0,
             (data["seenCount"] as? Number)?.toInt() ?: 0,
             activityDay(data["activityDay"]),
+            (data["bossCombo"] as? Number)?.toInt(),
         )
     }
 
+    private fun Any?.strings() = (this as? List<*>)?.filterIsInstance<String>().orEmpty()
     private fun activityDay(value: Any?): LocalDate? {
         if (value == null) return null
         val day = value as? String ?: throw LearningException("INVALID_RESPONSE")

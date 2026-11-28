@@ -1,19 +1,19 @@
 package com.fallen.presentation.features.games
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,13 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
@@ -42,13 +43,14 @@ import com.fallen.presentation.features.stats.StatsScreen
 import com.fallen.presentation.features.stats.StatsStore
 
 @Composable
-internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
+internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, onBack: () -> Unit) {
     val model: SurvivalViewModel = viewModel { SurvivalViewModel(SurvivalStore(learning)) }
     val game = model.game
     val question = model.answered?.question ?: game?.question
     val scroll = rememberScrollState()
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
-    LaunchedEffect(question?.id, game?.id, model.feedback != null) { scroll.scrollTo(0) }
+    LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
+    val inBattle = game != null && (game.status == SurvivalStatus.ACTIVE || model.feedback != null)
     var confirmStop by rememberSaveable { mutableStateOf(false) }
     var showActivity by rememberSaveable { mutableStateOf(false) }
     val back: () -> Unit = {
@@ -70,21 +72,19 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
         Header(title, back)
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
-            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.weight(1f).verticalScroll(scroll)
+                .padding(horizontal = if (inBattle) 0.dp else 20.dp, vertical = if (inBattle) 0.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
-            model.error?.let { ErrorText(it, model.retry) }
+            model.error?.let { Column(Modifier.padding(horizontal = if (inBattle) 16.dp else 0.dp)) { ErrorText(it, model.retry) } }
             when {
-                game == null -> SurvivalSetup(model)
-                game.status == SurvivalStatus.ACTIVE || model.feedback != null ->
-                    SurvivalBattle(game, question, model)
+                game == null -> SurvivalSetup(model) {
+                    val listening = speech.configuration(false, false) != null || speech.configuration(true, false) != null
+                    model.start(listening)
+                }
+                inBattle && question != null -> SurvivalBattle(game, question, model, speech)
                 else -> SurvivalResult(game, model, { showActivity = true }, back)
             }
-        }
-        val feedback = model.feedback
-        val before = model.answered
-        if (game != null && feedback != null && before != null) {
-            BattleFeedback(game, before, feedback, onNext = model::advance)
         }
     }
     if (confirmStop) {
@@ -108,7 +108,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, onBack: () -> Unit)
 }
 
 @Composable
-private fun SurvivalSetup(model: SurvivalViewModel) {
+private fun SurvivalSetup(model: SurvivalViewModel, start: () -> Unit) {
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
         Text("Khu rừng từ vựng", style = MaterialTheme.typography.headlineSmall)
@@ -125,7 +125,7 @@ private fun SurvivalSetup(model: SurvivalViewModel) {
             color = if (model.ready) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
     }
-    ActionButton("Vào ải", enabled = model.ready && !model.busy && model.retry == null, onClick = model::start)
+    ActionButton("Vào ải", enabled = model.ready && !model.busy && model.retry == null, onClick = start)
     if (choosingSource) {
         GameSourceDialog(model.decks, model.deck, { choosingSource = false }) { selected ->
             choosingSource = false
@@ -135,37 +135,34 @@ private fun SurvivalSetup(model: SurvivalViewModel) {
 }
 
 @Composable
-private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion?, model: SurvivalViewModel) {
-    if (question == null) return
+private fun SurvivalBattle(game: SurvivalSession, question: SurvivalQuestion, model: SurvivalViewModel, speech: SpeechPlayer) {
     val feedback = model.feedback
-    val colors = MaterialTheme.colorScheme
-    if (game.reviewSize > 0) {
-        val attempts = (model.answered ?: game).let { it.correct + it.incorrect }
-        Text("Từ ${attempts + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
-    } else {
-        SurvivalArena(game, model.answered ?: game, feedback)
+    val before = model.answered ?: game
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
+    val motion = remember(before.id, question.id) { Animatable(0f) }
+    LaunchedEffect(feedback, reduceMotion) {
+        if (feedback == null) return@LaunchedEffect
+        if (reduceMotion || game.reviewSize > 0) motion.snapTo(1f)
+        else motion.animateTo(1f, tween(920, easing = LinearEasing))
     }
-    Text(
-        if (question.direction == "MEANING") "Chọn nghĩa tiếng Việt" else "Chọn từ tiếng Anh",
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Text(question.prompt, Modifier.testTag("survival_prompt"), style = MaterialTheme.typography.headlineSmall)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        question.options.forEachIndexed { index, option ->
-            val color = when {
-                feedback?.correctIndex == index -> colors.tertiaryContainer
-                feedback?.selected == index -> colors.errorContainer
-                else -> colors.surface
-            }
-            Surface(
-                onClick = { model.answer(index) },
-                enabled = feedback == null && !model.busy && model.retry == null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("survival_choice_$index"),
-                shape = MaterialTheme.shapes.medium,
-                color = color,
-            ) {
-                Text(option, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
-            }
+    if (game.reviewSize == 0) {
+        SurvivalArena(game, before, feedback, motion.value)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (game.reviewSize > 0) {
+            Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
+        }
+        SurvivalQuestionInput(
+            question = question,
+            roundKey = "${before.id}:${question.id}",
+            feedback = feedback,
+            enabled = feedback == null && !model.busy && model.retry == null,
+            speech = speech,
+            select = { model.answer(choice = it) },
+            spell = { model.answer(spelled = it) },
+        )
+        if (feedback != null && motion.value >= 1f) {
+            BattleFeedback(game, before, feedback, onNext = model::advance)
         }
     }
 }
@@ -189,31 +186,18 @@ private fun BattleFeedback(
     val detail = when {
         !feedback.correct -> "Đáp án đúng là ${feedback.answer}."
         feedback.healed -> "Hồi 1 tim khi vào Boss."
+        feedback.bossBonus > 0 -> "Chuỗi Boss 3 · Thưởng ${feedback.bossBonus} XP"
         game.reviewSize == 0 && game.streak % 3 == 0 -> "Combo ${game.streak} · Thưởng 50 XP"
         else -> null
     }
-    Surface(color = colors.surface) {
-        Column {
-            HorizontalDivider(color = colors.outlineVariant)
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text(
-                        caption,
-                        color = if (feedback.correct) colors.onSurface else colors.error,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                }
-                ActionButton(
-                    if (game.status == SurvivalStatus.ACTIVE) "Tiếp tục" else "Xem kết quả",
-                    onClick = onNext,
-                )
-            }
-        }
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Text(caption, color = if (feedback.correct) colors.onSurface else colors.error, style = MaterialTheme.typography.labelLarge)
+        if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
+    ActionButton(
+        if (game.status == SurvivalStatus.ACTIVE) "Tiếp tục" else "Xem kết quả",
+        onClick = onNext,
+    )
 }
 
 @Composable

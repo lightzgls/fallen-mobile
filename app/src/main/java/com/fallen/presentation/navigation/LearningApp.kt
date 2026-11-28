@@ -174,7 +174,7 @@ internal fun LearningApp(
                 ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, onSurvival = { feature = ConnectedFeature.SURVIVAL }) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
                 ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE) { feature = null }
-                ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore) { feature = ConnectedFeature.GAMES }
+                ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore, speech) { feature = ConnectedFeature.GAMES }
                 null -> Unit
             }
         }

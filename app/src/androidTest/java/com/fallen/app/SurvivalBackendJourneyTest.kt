@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.model.Word
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.SurvivalScreen
@@ -31,6 +32,15 @@ import org.junit.Test
 
 class SurvivalBackendJourneyTest {
     @get:Rule val compose = createComposeRule()
+    private var playedWord: String? = null
+    private val speech = object : SpeechPlayer {
+        override fun configuration(british: Boolean, slow: Boolean) = SpeechConfiguration("en-US", "test", "test", 1f)
+        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+            playedWord = word.spelling
+        }
+        override fun stop() {}
+        override fun close() {}
+    }
 
     @Test fun startsFromGamesAndCanWinOrLoseWithTheTravelDeck() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -46,16 +56,10 @@ class SurvivalBackendJourneyTest {
         val meanings = spellings.entries.associate { it.value to it.key }
         var survival by mutableStateOf(false)
         var dark by mutableStateOf(false)
-        val speech = object : SpeechPlayer {
-            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {}
-            override fun stop() {}
-            override fun close() {}
-        }
-
         compose.setContent {
             FallenTheme(darkTheme = dark) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-                    if (survival) SurvivalScreen(store) { survival = false }
+                    if (survival) SurvivalScreen(store, speech) { survival = false }
                     else GameScreen(store, speech, onSurvival = { survival = true }) {}
                 }
             }
@@ -126,6 +130,47 @@ class SurvivalBackendJourneyTest {
         await("station")
     }
 
+    @Test fun switchesBetweenSixChallengesInTheSameBattle() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val words = runBlocking {
+            val deck = store.decks().first { it.id == "survival-travel" }
+            store.source(StudySource(deck.id, deck.revisionId)).words
+        }
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                    SurvivalScreen(store, speech) {}
+                }
+            }
+        }
+        click("Kho cá nhân")
+        click("Hành trình dài", scroll = false)
+        await("31 từ phù hợp")
+        click("Vào ải")
+        listOf(
+            "Chọn nghĩa tiếng Việt",
+            "Chọn từ tiếng Anh",
+            "Điền từ vào câu",
+            "Ghép chữ thành từ",
+            "Nghe và chọn từ",
+            "Chọn từ đồng nghĩa",
+        ).forEachIndexed { index, label ->
+            await(label)
+            if (index == 0) capture("survival-combat-open")
+            if (index == 2) capture("survival-combat-blank")
+            if (index == 3) capture("survival-combat-spelling")
+            if (index == 5) capture("survival-combat-synonym")
+            answer(true, spellings, meanings, finished = false)
+        }
+        await("Vòng 2 / 3 · Quái Rêu")
+        compose.onNodeWithTag("survival_battlefield").performScrollTo().assertIsDisplayed()
+    }
+
     private fun answer(
         correct: Boolean,
         spellings: Map<String, String>,
@@ -133,28 +178,52 @@ class SurvivalBackendJourneyTest {
         finished: Boolean,
         expectedFeedback: String? = null,
     ) {
-        awaitTag("survival_prompt")
-        val prompt = compose.onNodeWithTag("survival_prompt").fetchSemanticsNode()
-            .config[SemanticsProperties.Text].single().text
-        val right = spellings[prompt] ?: meanings.getValue(prompt)
-        val choices = (0..3).map {
-            compose.onNodeWithTag("survival_choice_$it").fetchSemanticsNode()
-                .config[SemanticsProperties.Text].single().text
+        awaitTag("survival_instruction")
+        val instruction = textAt("survival_instruction")
+        val right = when (instruction) {
+            "Nghe và chọn từ" -> {
+                click("Nghe từ")
+                checkNotNull(playedWord)
+            }
+            "Điền từ vào câu" -> meanings.getValue(textAt("survival_clue"))
+            "Chọn từ đồng nghĩa" -> {
+                assertEquals("suitcase", textAt("survival_prompt"))
+                "travel case"
+            }
+            else -> {
+                val prompt = textAt("survival_prompt")
+                spellings[prompt] ?: meanings.getValue(prompt)
+            }
         }
-        val index = if (correct) choices.indexOf(right) else choices.indexOfFirst { it != right }
-        require(index >= 0)
-        compose.onNodeWithTag("survival_choice_$index").performScrollTo().performClick()
+        if (instruction == "Ghép chữ thành từ") {
+            val available = right.indices.toMutableList()
+            val answer = if (correct) right else right.reversed()
+            for (letter in answer) {
+                val index = available.first { textAt("survival_letter_$it").equals(letter.toString(), ignoreCase = true) }
+                compose.onNodeWithTag("survival_letter_$index").performScrollTo().performClick()
+                available.remove(index)
+            }
+            click("Ra đòn")
+        } else {
+            val choices = (0..3).map { textAt("survival_choice_$it") }
+            val index = if (correct) choices.indexOf(right) else choices.indexOfFirst { it != right }
+            require(index >= 0)
+            compose.onNodeWithTag("survival_choice_$index").performScrollTo().performClick()
+        }
         if (!correct) await("Đáp án đúng là $right.")
         if (expectedFeedback != null) {
             await(expectedFeedback)
-            compose.onNodeWithText(expectedFeedback).assertIsDisplayed()
+            compose.onNodeWithText(expectedFeedback).performScrollTo().assertIsDisplayed()
         }
         if (expectedFeedback == "Sắp gặp Boss Rồng Rêu") {
-            compose.onNodeWithText("Hồi 1 tim khi vào Boss.").assertIsDisplayed()
+            compose.onNodeWithText("Hồi 1 tim khi vào Boss.").performScrollTo().assertIsDisplayed()
             capture("survival-boss-entry")
         }
-        click(if (finished) "Xem kết quả" else "Tiếp tục", scroll = false)
+        click(if (finished) "Xem kết quả" else "Tiếp tục")
     }
+
+    private fun textAt(tag: String): String =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
 
     private fun click(label: String, scroll: Boolean = true) {
         val action = hasText(label) and isEnabled() and hasClickAction()

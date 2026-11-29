@@ -109,7 +109,7 @@ internal fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ProfileAvatar(current)
+                        ProfileAvatar(current.displayName, current.avatarUrl)
                         Column(Modifier.weight(1f)) {
                             Text(current.displayName, color = Ink, style = MaterialTheme.typography.titleMedium)
                             Text(store.email, color = Muted, style = MaterialTheme.typography.bodySmall)

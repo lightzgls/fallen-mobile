@@ -14,6 +14,7 @@ import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
@@ -36,18 +37,39 @@ class SupportingUiJourneyTest {
     @Test fun settingsRemainUsableAfterChangingAppearanceAndWidgetFrequency() {
         var prefs by mutableStateOf(StudyPreferences())
         var closed = false
+        val heard = mutableListOf<Boolean>()
+        val settingsSpeech = object : SpeechPlayer by speech {
+            override fun configuration(british: Boolean, slow: Boolean) =
+                SpeechConfiguration(if (british) "en-GB" else "en-US", "test-engine", "test-voice", 1f)
+
+            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+                heard += british
+            }
+        }
         compose.setContent {
             FallenTheme(darkTheme = prefs.appearance == Appearance.DARK) {
-                SettingsScreen(prefs, { prefs = it(prefs) }, null) { closed = true }
+                SettingsScreen(prefs, { prefs = it(prefs) }, null, settingsSpeech) { closed = true }
             }
         }
         screenshot("new-settings")
-        compose.onNodeWithText("Tự động đọc khi mở thẻ").performClick().assertIsOn()
+        compose.onNodeWithText("Nghe thử").performClick()
+        compose.onNodeWithText("Anh–Mỹ").performClick().assertIsSelected()
+        compose.onNodeWithText("Nghe thử").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(true, false), heard)
+            assertEquals(false, prefs.britishAccent)
+        }
+        compose.onNodeWithText("Tự đọc từ mới").performClick().assertIsOn()
+        compose.onNodeWithText("Tắt").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nhắc học").performClick()
+        compose.onNodeWithText("Nhắc mỗi ngày").assertIsNotEnabled()
+        compose.onNodeWithText("Nhắc học").performClick()
+        compose.onNodeWithText("Giảm chuyển động").assertDoesNotExist()
         compose.onNodeWithText("Tối").performScrollTo().performClick()
         screenshot("new-settings-dark")
-        compose.onNodeWithText("Đổi từ widget · 1 giờ").performScrollTo().performClick()
-        compose.onNodeWithText("3 giờ").performClick()
-        compose.onNodeWithText("Đổi từ widget · 3 giờ").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tần suất đổi từ widget").performScrollTo().performClick()
+        compose.onNodeWithText("3 giờ", substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("3 giờ", substring = false).performScrollTo().assertIsDisplayed()
         assertEquals(180, prefs.widgetMinutes)
         compose.onNodeWithContentDescription("Quay lại").performClick()
         assertEquals(true, closed)

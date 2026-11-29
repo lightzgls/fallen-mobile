@@ -9,6 +9,7 @@ internal enum class Appearance(val title: String) { SYSTEM("Hệ thống"), LIGH
 
 internal data class StudyPreferences(
     val appearance: Appearance = Appearance.SYSTEM,
+    val britishAccent: Boolean = true,
     val autoRead: Boolean = false,
     val haptics: Boolean = true,
     val reduceMotion: Boolean = false,
@@ -28,6 +29,7 @@ internal class StudyPreferencesStore(context: Context) {
         val value = change(current.value)
         prefs.edit()
             .putString("appearance", value.appearance.name)
+            .putBoolean("british_accent", value.britishAccent)
             .putBoolean("auto_read", value.autoRead)
             .putBoolean("haptics", value.haptics)
             .putBoolean("reduce_motion", value.reduceMotion)
@@ -40,6 +42,7 @@ internal class StudyPreferencesStore(context: Context) {
 
     private fun read() = StudyPreferences(
         appearance = Appearance.entries.firstOrNull { it.name == prefs.getString("appearance", null) } ?: Appearance.SYSTEM,
+        britishAccent = prefs.getBoolean("british_accent", true),
         autoRead = prefs.getBoolean("auto_read", false),
         haptics = prefs.getBoolean("haptics", true),
         reduceMotion = prefs.getBoolean("reduce_motion", false),

@@ -221,9 +221,9 @@ private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
     var slow by androidx.compose.runtime.saveable.rememberSaveable(word.id) { mutableStateOf(false) }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(true to "UK", false to "US").forEach { (accent, label) ->
-            Row(Modifier.heightIn(min = 48.dp).clip(Radius).background(Tint)
+            Row(Modifier.heightIn(min = 48.dp).clip(Radius).background(if (accent == british) Tint else White)
+                .border(1.dp, if (accent == british) Primary else Rule, Radius)
                 .clickable(role = Role.Button, onClickLabel = "Nghe giọng $label") {
-                    viewModel.selectAccent(accent)
                     viewModel.speak(word, accent, slow)
                 }.testTag(if (accent) "play_pronunciation_uk" else "play_pronunciation_us")
                 .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +321,7 @@ private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(true to "UK", false to "US").forEach { (accent, label) ->
             Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(Tint)
-                .clickable(role = Role.Button, onClickLabel = "Nghe giọng $label") { viewModel.selectAccent(accent); viewModel.speak(word, accent, slow) }
+                .clickable(role = Role.Button, onClickLabel = "Nghe giọng $label") { viewModel.speak(word, accent, slow) }
                 .testTag(if (accent) "quick_audio_uk" else "quick_audio_us").padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 FallenIcon(AppIcon.Audio, Modifier.size(16.dp), tint = Primary)

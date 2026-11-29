@@ -28,6 +28,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -86,6 +88,7 @@ internal fun LearningApp(
     pendingFeature: ConnectedFeature? = null,
     onFeatureOpened: () -> Unit = {},
     onProfile: (() -> Unit)? = null,
+    profileAvatar: (@Composable () -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     todayContent: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
@@ -102,6 +105,7 @@ internal fun LearningApp(
     val context = LocalContext.current
     var lastRating by remember(viewModel) { mutableIntStateOf(uiState.ratingFeedbackVersion) }
     LaunchedEffect(viewModel, prefs.autoRead) { viewModel.setAutoRead(prefs.autoRead) }
+    LaunchedEffect(viewModel, prefs.britishAccent) { viewModel.setDefaultAccent(prefs.britishAccent) }
     LaunchedEffect(uiState.ratingFeedbackVersion) {
         if (prefs.haptics && lastRating != uiState.ratingFeedbackVersion) {
             feedback.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -188,6 +192,7 @@ internal fun LearningApp(
                     TodayScreen(
                         viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
                         onProfile = onProfile,
+                        profileAvatar = profileAvatar,
                         onSettings = onSettings,
                         onReports = { showHistory = true }.takeIf { reports != null },
                         dashboard = todayContent,
@@ -277,6 +282,7 @@ internal fun LearningApp(
     onListen: (() -> Unit)?,
     onChat: (() -> Unit)?,
     onProfile: (() -> Unit)?,
+    profileAvatar: (@Composable () -> Unit)?,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
     dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
@@ -294,8 +300,9 @@ internal fun LearningApp(
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập", color = Primary) } }
         onProfile?.let {
             androidx.compose.material3.IconButton(onClick = it,
-                modifier = Modifier.background(Tint, androidx.compose.foundation.shape.CircleShape).size(44.dp)) {
-                FallenIcon(AppIcon.User, description = "Hồ sơ", tint = Primary)
+                modifier = Modifier.background(Tint, androidx.compose.foundation.shape.CircleShape).size(44.dp)
+                    .semantics { contentDescription = "Hồ sơ" }) {
+                if (profileAvatar != null) profileAvatar() else FallenIcon(AppIcon.User, tint = Primary)
             }
         }
         if (onSettings != null || onReports != null) {

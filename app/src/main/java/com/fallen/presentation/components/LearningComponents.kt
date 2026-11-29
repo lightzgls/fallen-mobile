@@ -207,7 +207,14 @@ internal fun partOfSpeechLabel(value: String): String = if ('/' in value) {
     }
 }
 
-@Composable internal fun Asset(filename: String?, modifier: Modifier = Modifier, description: String? = null, scale: ContentScale = ContentScale.Fit, tint: Color? = null) {
+@Composable internal fun Asset(
+    filename: String?,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    scale: ContentScale = ContentScale.Fit,
+    tint: Color? = null,
+    fallback: (@Composable () -> Unit)? = null,
+) {
     val symbol = when (filename?.substringAfterLast('/')) {
         "0d002.svg" -> AppIcon.Home
         "d7d4e.svg" -> AppIcon.Decks
@@ -248,5 +255,6 @@ internal fun partOfSpeechLabel(value: String): String = if ('/' in value) {
     }
     val image = bitmap
     if (image != null) Image(image, description, modifier, contentScale = scale, colorFilter = tint?.let { ColorFilter.tint(it) })
+    else if (fallback != null) fallback()
     else Box(modifier.background(Tint, RoundedCornerShape(8.dp)))
 }

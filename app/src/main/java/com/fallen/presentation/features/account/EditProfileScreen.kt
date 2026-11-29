@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.Primary
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -56,25 +58,34 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ProfileAvatar(
-    profile: AccountProfile,
+    displayName: String,
+    avatarUrl: String?,
     modifier: Modifier = Modifier.size(48.dp),
     preview: ImageBitmap? = null,
+    description: String? = "Ảnh đại diện",
 ) {
+    val initials = remember(displayName) {
+        displayName.trim().split(Regex("\\s+")).take(2)
+            .joinToString("") { it.take(1).uppercase() }
+    }
+    val fallback: @Composable () -> Unit = {
+        if (initials.isBlank()) FallenIcon(AppIcon.User, Modifier.size(22.dp), tint = Primary)
+        else Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
+    }
     Box(
         modifier.clip(CircleShape).background(
             lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, 0.16f),
         ),
         contentAlignment = Alignment.Center,
     ) {
-        val url = profile.avatarUrl
         if (preview != null) {
             Image(preview, "Ảnh đại diện xem trước", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        } else if (url != null) {
-            Asset(url, Modifier.matchParentSize(), "Ảnh đại diện", ContentScale.Crop)
+        } else if (avatarUrl != null) {
+            key(avatarUrl) {
+                Asset(avatarUrl, Modifier.matchParentSize(), description, ContentScale.Crop, fallback = fallback)
+            }
         } else {
-            val initials = profile.displayName.trim().split(Regex("\\s+")).take(2)
-                .joinToString("") { it.take(1).uppercase() }
-            Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
+            fallback()
         }
     }
 }
@@ -140,7 +151,8 @@ internal fun EditProfileCard(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatar(
-                profile.copy(displayName = name, avatarUrl = profile.avatarUrl.takeUnless { useDefault }),
+                name,
+                profile.avatarUrl.takeUnless { useDefault },
                 Modifier.size(68.dp),
                 preview,
             )

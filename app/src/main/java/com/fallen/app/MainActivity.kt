@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showApp() {
-        setContent { StudyTheme { LearningEntry(launch = launch, onLaunchHandled = { launch = null }) } }
+        setContent { StudyTheme(window) { LearningEntry(launch = launch, onLaunchHandled = { launch = null }) } }
     }
 
     override fun onNewIntent(intent: Intent) {

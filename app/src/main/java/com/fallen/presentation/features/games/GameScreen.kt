@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
@@ -95,7 +96,8 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
 
 @Composable
 private fun ChooseGame(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean) {
-    var british by rememberSaveable { mutableStateOf(false) }
+    val defaultBritish = LocalStudyPreferences.current.britishAccent
+    var british by rememberSaveable(defaultBritish) { mutableStateOf(defaultBritish) }
     var systemSource by rememberSaveable { mutableStateOf(model.deck != null || model.decks.isNotEmpty()) }
     val listen = model.mode == GameMode.LISTEN_AND_TYPE
     val noPlayableAudio = listen && model.eligible == 0 && (!systemSource || model.deck != null)

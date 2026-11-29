@@ -13,10 +13,12 @@ import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.platform.tts.TtsSpeechPlayer
 import com.fallen.presentation.features.account.ProfileScreen
+import com.fallen.presentation.features.account.ProfileAvatar
 import com.fallen.presentation.features.account.SignInScreen
 import com.fallen.presentation.features.account.DeletionStatusScreen
 import com.fallen.data.local.DeletionReceipt
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.store.AccountProfile
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
@@ -121,6 +123,17 @@ internal fun LearningEntry(
         if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) "dictionary-preview" else "demo"
     } else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
     val uid = owner.takeIf { auth != null && it != "guest" }
+    var headerProfile by remember(uid) { mutableStateOf<AccountProfile?>(null) }
+    LaunchedEffect(uid, quick, showAuth, showProfile) {
+        if (uid == null || quick || showAuth || showProfile) return@LaunchedEffect
+        try {
+            headerProfile = graph.account.profile()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep the last profile for this account when the connection is unavailable.
+        }
+    }
     LaunchedEffect(pendingFeature, owner) {
         if (pendingFeature != null && owner == "guest") showAuth = true
     }
@@ -177,7 +190,7 @@ internal fun LearningEntry(
         if (owner == "guest") showProfile = false
     }
     if (showSettings) {
-        SettingsScreen(preferences, graph.preferences::update, if (mode == "firebase") owner else uid) { showSettings = false }
+        SettingsScreen(preferences, graph.preferences::update, if (mode == "firebase") owner else uid, speech) { showSettings = false }
         return
     }
     if (auth != null && owner != "guest" && showProfile) {
@@ -215,6 +228,13 @@ internal fun LearningEntry(
                 localLearningStore = graph.localLearning(owner),
                 offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
+                profileAvatar = if (uid != null) {
+                    {
+                        val name = headerProfile?.displayName ?: auth?.currentUser?.displayName
+                            ?: auth?.currentUser?.email?.substringBefore('@').orEmpty()
+                        ProfileAvatar(name, headerProfile?.avatarUrl, Modifier.size(44.dp), description = null)
+                    }
+                } else null,
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
                 todayContent = today?.let { dashboard ->

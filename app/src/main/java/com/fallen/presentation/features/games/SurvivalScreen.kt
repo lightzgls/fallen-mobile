@@ -285,7 +285,7 @@ private fun SurvivalBattle(
                     if (dismissGuide != null && canAnswer && before.stage == 1 && before.correct + before.incorrect == 0) {
                         SurvivalFirstTurn(dismissGuide)
                     }
-                    SurvivalCommands(if (atContact) game else before, action, canAnswer) { action = it }
+                    SurvivalCommands(before, action, canAnswer) { action = it }
                 }
                 SurvivalQuestionInput(
                     question = question,

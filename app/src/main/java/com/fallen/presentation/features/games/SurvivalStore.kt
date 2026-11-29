@@ -9,7 +9,7 @@ import com.fallen.domain.model.Deck
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-private const val currentCombatRules = 4
+private const val currentCombatRules = 5
 private const val defaultHearts = 3
 private const val defaultEnemyHp = 80
 private const val defaultAttack = 20
@@ -27,6 +27,17 @@ internal enum class SurvivalChallenge { BLANK, LISTEN, SPELLING, SYNONYM }
 internal enum class SurvivalSkill { BASIC, FIRE, GUARD, MEND }
 internal enum class SurvivalCommand { ATTACK, GUARD, SKILL }
 internal enum class SurvivalIntent { CHARGE, LEAF, WARD, BREATH, FRENZY }
+internal data class SurvivalForecast(
+    val damage: Int,
+    val energyGained: Int,
+    val healthGained: Int,
+    val shieldRaised: Boolean,
+    val shieldBroken: Boolean,
+    val blocked: Boolean,
+    val healthLost: Int,
+    val energyLost: Int,
+    val relaxedSave: Boolean,
+)
 internal data class SurvivalCombat(
     val energy: Int,
     val maxEnergy: Int,
@@ -40,8 +51,9 @@ internal data class SurvivalCombat(
     val heartThreat: Int = 0,
     val energyThreat: Int = 0,
     val absorbsBonus: Boolean = false,
+    val forecasts: Map<SurvivalCommand, SurvivalForecast>? = null,
 ) {
-    fun allows(command: SurvivalCommand, kit: SurvivalKit?) = when (command) {
+    fun allows(command: SurvivalCommand, kit: SurvivalKit?) = forecasts?.containsKey(command) ?: when (command) {
         SurvivalCommand.ATTACK -> true
         SurvivalCommand.GUARD -> energy >= guardCost
         SurvivalCommand.SKILL -> kit != null && kit.skill != SurvivalSkill.BASIC && cooldown == 0 && energy >= skillCost
@@ -127,6 +139,7 @@ internal data class SurvivalFeedback(
     val enemyShield: Boolean = false,
     val bossEnraged: Boolean = false,
     val castWord: String? = null,
+    val shieldBroken: Boolean = false,
 )
 internal data class SurvivalAnswer(val game: SurvivalSession, val feedback: SurvivalFeedback)
 
@@ -209,6 +222,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
                 feedback["shieldRaised"] == true, feedback["comboShield"] == true, feedback["enemyShield"] == true,
                 feedback["bossEnraged"] == true,
                 (feedback["castWord"] as? String)?.takeIf(String::isNotBlank),
+                feedback["shieldBroken"] == true,
             ))
         }
     }
@@ -281,6 +295,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
                 it.number("skillCost"), intent(it["intent"]), (it["skillUses"] as? Number)?.toInt() ?: 0,
                 it.optionalNumber("rulesVersion"), it.optionalNumber("shieldTurns") ?: 0,
                 it.optionalNumber("heartLoss") ?: 0, it.optionalNumber("energyLoss") ?: 0, it["absorbsBonus"] == true,
+                (it["forecasts"] as? List<*>)?.associate(::forecast),
             )
         }
         val health = data.number("health")
@@ -317,6 +332,19 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
     private fun word(value: Any?): SurvivalWord {
         val row = value.asMap()
         return SurvivalWord(row.text("id"), row.text("spelling"), row.text("meaning"), row["example"] as? String)
+    }
+
+    private fun forecast(value: Any?): Pair<SurvivalCommand, SurvivalForecast> {
+        val row = value.asMap()
+        val action = SurvivalCommand.entries.firstOrNull { it.name == row["action"] }
+            ?: throw LearningException("INVALID_RESPONSE")
+        val hit = row["hit"].asMap()
+        val miss = row["miss"].asMap()
+        return action to SurvivalForecast(
+            hit.number("damage"), hit.number("energyGained"), hit.number("healthGained"),
+            hit.boolean("shieldRaised"), hit.boolean("shieldBroken"), miss.boolean("blocked"),
+            miss.number("healthLost"), miss.number("energyLost"), miss.boolean("relaxedSave"),
+        )
     }
 
     private fun journey(value: Any?): SurvivalJourney {

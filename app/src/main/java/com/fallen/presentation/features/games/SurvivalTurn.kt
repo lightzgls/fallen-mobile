@@ -29,7 +29,7 @@ internal class SurvivalTurn(
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
     val damage = feedback.damage
     val healing = (after.health - before.health).coerceAtLeast(0)
-    val heavyImpact = damage > before.baseDamage || feedback.energyLost > 0
+    val heavyImpact = damage > before.baseDamage || feedback.energyLost > 0 || feedback.shieldBroken
     val energyGained = if (before.combat != null && after.combat != null) {
         (after.combat.energy - before.combat.energy).coerceAtLeast(0)
     } else 0

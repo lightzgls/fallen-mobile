@@ -82,19 +82,20 @@ class SurvivalBackendJourneyTest {
             return result.feedback
         }
         repeat(8) { advance(true) }
-        assertEquals(4, game.combat?.rulesVersion)
+        assertEquals(5, game.combat?.rulesVersion)
         assertEquals(SurvivalIntent.BREATH, game.combat?.intent)
-        assertEquals(1, game.bossBonus?.progress)
-        assertEquals(1, advance(false).healthLost)
+        assertEquals(0, game.bossBonus?.progress)
+        advance(true)
         assertEquals(SurvivalIntent.LEAF, game.combat?.intent)
-        assertTrue(advance(false, SurvivalCommand.GUARD).blocked)
+        advance(true)
+        assertEquals(2, game.bossBonus?.progress)
         assertEquals(SurvivalIntent.WARD, game.combat?.intent)
         assertEquals(0, advance(false).healthLost)
-        assertFalse(advance(true).bossEnraged)
         assertTrue(advance(true).bossEnraged)
         assertEquals(SurvivalIntent.FRENZY, game.combat?.intent)
-        assertEquals(0, advance(false, SurvivalCommand.GUARD).energyLost)
-        assertEquals(2, advance(false).energyLost)
+        assertEquals(2, game.combat?.forecasts?.get(SurvivalCommand.ATTACK)?.energyLost)
+        assertTrue(advance(false, SurvivalCommand.GUARD).blocked)
+        assertEquals(SurvivalIntent.LEAF, game.combat?.intent)
         assertFalse(advance(true).bossEnraged)
         val question = requireNotNull(game.question)
         val right = if (question.direction == "MEANING") spellings.getValue(question.prompt) else meanings.getValue(question.prompt)
@@ -148,7 +149,7 @@ class SurvivalBackendJourneyTest {
         await("12 từ phù hợp")
         click("Vào ải")
 
-        repeat(15) { index ->
+        repeat(17) { index ->
             if (index == 0) {
                 awaitTag("survival_explorer")
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
@@ -161,7 +162,7 @@ class SurvivalBackendJourneyTest {
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
                 compose.onNodeWithContentDescription("Quái Rêu tinh anh còn 80 trên 80 HP").assertExists()
             }
-            if (index == 9) {
+            if (index == 10) {
                 await("Boss Rồng Rêu", substring = true)
                 compose.onNodeWithText("Boss Rồng Rêu", substring = true).assertIsDisplayed()
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
@@ -182,21 +183,21 @@ class SurvivalBackendJourneyTest {
                 0 -> "Mất 1 tim"
                 1 -> "Gây 20 sát thương"
                 3 -> "Combo 3 · Thưởng 50 XP"
-                8 -> "Sắp gặp Boss Rồng Rêu"
-                14 -> "Đòn kết liễu"
+                9 -> "Sắp gặp Boss Rồng Rêu"
+                16 -> "Đòn kết liễu"
                 else -> null
             }
             val nextOpponent = when (index) {
                 3 -> "Sang vòng 2" to "Quái Rêu còn 0 trên 60 HP"
-                8 -> "Đấu Boss Rồng Rêu" to "Quái Rêu tinh anh còn 0 trên 80 HP"
+                9 -> "Đấu Boss Rồng Rêu" to "Quái Rêu tinh anh còn 0 trên 80 HP"
                 else -> null
             }
-            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14, expectedFeedback, nextOpponent)
+            answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 16, expectedFeedback, nextOpponent)
         }
         await("Đã hạ Boss Rồng Rêu")
         capture("survival-victory")
-        await("12 / 15 câu đúng", substring = true)
-        await("80%")
+        await("14 / 17 câu đúng", substring = true)
+        await("82%")
         await("+2 Lá hồi sức")
         await("Thưởng Boss · +75 XP và 1 Lá hồi sức.")
         compose.onNodeWithText("Chiến lợi phẩm").performScrollTo().assertIsDisplayed()
@@ -367,16 +368,21 @@ class SurvivalBackendJourneyTest {
         answer(true, spellings, meanings, finished = false)
         await("Năng lượng 1/5")
         compose.onNodeWithTag("survival_command_guard").performScrollTo().performClick().assertIsSelected()
-        await("Đúng · 20 sát thương · dựng khiên lượt sau")
+        await("Đúng · 20 sát thương")
         await("Sai · Chặn phản công")
         answer(false, spellings, meanings, finished = false, expectedFeedback = "Đã đỡ đòn")
         await("Năng lượng 0/5")
         compose.onNodeWithContentDescription("3 trên 3 tim").assertExists()
-        repeat(3) { answer(true, spellings, meanings, finished = false) }
+        repeat(2) { answer(true, spellings, meanings, finished = false) }
+        await("Chuẩn bị dựng khiên")
+        await("Đúng · 10 sát thương · +2 năng lượng")
+        answer(false, spellings, meanings, finished = false, expectedFeedback = "Quái dựng khiên")
+        repeat(2) { answer(true, spellings, meanings, finished = false) }
         await("Năng lượng 4/5")
+        await("Chuẩn bị dựng khiên")
         compose.onNodeWithTag("survival_command_skill").performScrollTo().performClick().assertIsSelected()
-        await("Đúng · 40 sát thương")
-        answer(true, spellings, meanings, finished = false, expectedFeedback = "Ấn lửa · 40 sát thương")
+        await("Đúng · 40 sát thương · phá khiên rêu")
+        answer(true, spellings, meanings, finished = false, expectedFeedback = "Đã phá khiên rêu")
         await("Năng lượng 1/5")
         await("Ấn lửa · 2 lượt")
         compose.onNodeWithTag("survival_command_skill").assertIsNotEnabled()

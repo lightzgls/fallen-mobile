@@ -213,6 +213,12 @@ internal fun SurvivalArena(
                     else -> if (largeText) "Chuẩn bị húc" else "Quái chuẩn bị húc"
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    val intentColor = when (shownIntent) {
+                        SurvivalIntent.FRENZY -> combatViolet
+                        SurvivalIntent.CHARGE -> combatEmber
+                        SurvivalIntent.WARD -> combatMint
+                        else -> combatGold
+                    }
                     val compactIntent = if (largeText) when (intentLabel) {
                         "Cuồng nộ · Hút năng lượng" -> "Hút năng lượng"
                         "Chuẩn bị dựng khiên" -> "Dựng khiên"
@@ -233,11 +239,11 @@ internal fun SurvivalArena(
                                 SurvivalIntent.BREATH -> AppIcon.Listen
                                 SurvivalIntent.FRENZY -> AppIcon.Play
                             }
-                            FallenIcon(icon, Modifier.size(15.dp), tint = combatGold)
+                            FallenIcon(icon, Modifier.size(15.dp), tint = intentColor)
                         }
                         Text(
                             compactIntent, intentSemantics,
-                            color = combatGold, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End,
+                            color = intentColor, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End,
                         )
                     }
                     if (energy != null) EnergyMeter(energy)
@@ -532,6 +538,7 @@ private fun FighterStage(
             if (turn != null && phase >= SurvivalPhase.IMPACT && phase != SurvivalPhase.COMPLETE) {
                 val targetIsEnemy = heroAttacks || turn.strike == SurvivalStrike.WARD
                 val contact = when {
+                    turn.feedback.shieldBroken -> "Phá khiên · −${turn.damage} HP"
                     heroAttacks && turn.damage > turn.before.baseDamage -> "Đòn mạnh · −${turn.damage} HP"
                     heroAttacks -> "−${turn.damage} HP"
                     turn.guarded -> "Chặn đòn"
@@ -714,6 +721,15 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
             if (ward || turn.guarded || turn.feedback.relaxedSave || turn.feedback.enemyShield) {
                 drawCircle(color.copy(alpha = fade), radius + 5.dp.toPx(), target, style = Stroke(2.dp.toPx()))
                 return@Canvas
+            }
+            if (turn.feedback.shieldBroken) {
+                val arcRadius = radius * 1.75f
+                val bounds = Size(arcRadius * 2f, arcRadius * 2f)
+                val edge = target - Offset(arcRadius, arcRadius)
+                repeat(4) { shard ->
+                    drawArc(combatMint.copy(alpha = fade), shard * 90f + 15f, 48f, false, edge, bounds,
+                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
             }
             if (turn.heavyImpact) {
                 drawCircle(color.copy(alpha = fade * .52f), radius * 1.22f, target, style = Stroke(2.dp.toPx()))

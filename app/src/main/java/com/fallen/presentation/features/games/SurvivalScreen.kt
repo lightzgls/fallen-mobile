@@ -387,7 +387,8 @@ private fun BattleFeedback(turn: SurvivalTurn, speech: SpeechPlayer, onNext: () 
         }
         if (feedback.skillTriggered == SurvivalSkill.FIRE) Text("Ấn lửa · ${feedback.damage} sát thương", color = colors.primary)
         if (feedback.skillTriggered == SurvivalSkill.MEND) Text("Hồi sức · +1 tim", color = colors.primary)
-        if (feedback.enemyShield) Text("Khiên rêu đã chặn sát thương cộng thêm.", color = colors.onSurfaceVariant)
+        if (feedback.shieldBroken) Text("Đã phá khiên rêu", color = colors.primary)
+        if (feedback.enemyShield) Text("Khiên rêu đã giảm sát thương.", color = colors.onSurfaceVariant)
         if (feedback.blocked && (turn.before.combat?.energyThreat ?: 0) > 0) {
             Text("Khiên chặn hút năng lượng.", color = colors.primary)
         }

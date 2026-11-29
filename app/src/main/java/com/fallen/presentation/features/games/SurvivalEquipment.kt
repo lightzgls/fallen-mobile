@@ -39,7 +39,7 @@ internal val SurvivalSkill.title: String
 private val SurvivalSkill.effect: String
     get() = when (this) {
         SurvivalSkill.BASIC -> "20 sát thương cho mỗi câu đúng."
-        SurvivalSkill.FIRE -> "Từ 3 câu đúng liên tiếp, gây 40 sát thương khi đối thủ còn ít nhất 40 HP."
+        SurvivalSkill.FIRE -> "Gây tối đa 40 sát thương. Chủ động dùng Ấn lửa để phá khiên rêu."
         SurvivalSkill.GUARD -> "Chặn lần mất tim đầu tiên."
         SurvivalSkill.MEND -> "Từ 3 câu đúng liên tiếp, hồi 1 tim nếu đang thiếu."
     }
@@ -117,9 +117,38 @@ internal fun SurvivalCommands(
             )
         }
     }
-    if (combat.rulesVersion != null) {
+    val forecasts = combat.forecasts
+    if (forecasts != null) {
+        forecasts[selected]?.let { ServerForecast(combat, it) }
+    } else if (combat.rulesVersion != null) {
         CommandForecast(game, combat, kit, selected)
     }
+}
+
+@Composable
+private fun ServerForecast(combat: SurvivalCombat, forecast: SurvivalForecast) {
+    val onSuccess = buildList {
+        add("${forecast.damage} sát thương")
+        if (forecast.shieldBroken) add("phá khiên rêu")
+        if (forecast.shieldRaised) add("dựng khiên")
+        if (forecast.healthGained > 0) add("+${forecast.healthGained} tim")
+        if (forecast.energyGained > 0) add("+${forecast.energyGained} năng lượng")
+    }.joinToString(" · ")
+    val onMiss = when {
+        forecast.blocked && combat.energyThreat > 0 -> "Chặn phản công và hút năng lượng"
+        forecast.blocked -> "Chặn phản công"
+        forecast.energyLost > 0 -> "−${forecast.healthLost} tim · −${forecast.energyLost} năng lượng"
+        forecast.healthLost > 0 -> "Phản công · −${forecast.healthLost} tim"
+        forecast.relaxedSave -> "Giữ 1 tim · Chế độ thư giãn"
+        else -> "Quái giữ khiên"
+    }
+    val advice = when (combat.intent) {
+        SurvivalIntent.WARD -> "Khiên rêu giảm sát thương. Ấn lửa phá khiên."
+        SurvivalIntent.FRENZY -> "Đỡ đòn bảo vệ tim và năng lượng."
+        SurvivalIntent.CHARGE -> "Đỡ đòn khắc chế cú húc."
+        else -> null
+    }
+    ForecastText(onSuccess, onMiss, advice)
 }
 
 @Composable
@@ -160,6 +189,11 @@ private fun CommandForecast(game: SurvivalSession, combat: SurvivalCombat, kit: 
             "Đòn nguy hiểm. Đỡ đòn ngăn mất tim và hút năng lượng."
         else -> null
     }
+    ForecastText(onSuccess, onMiss, advice)
+}
+
+@Composable
+private fun ForecastText(onSuccess: String, onMiss: String, advice: String?) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         advice?.let { Text(it, color = colors.primary, style = MaterialTheme.typography.labelMedium) }

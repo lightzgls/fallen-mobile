@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.games
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -26,13 +27,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -130,6 +137,13 @@ private fun AnswerCommandCard(
     val pressed by interactions.collectIsPressedAsState()
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val pressScale by animateFloatAsState(if (pressed && !reduceMotion) .975f else 1f, tween(110), label = "command press")
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(state, reduceMotion) {
+        if (!reduceMotion && state.announcement != null) {
+            pulse.snapTo(1f)
+            pulse.animateTo(0f, tween(340))
+        } else pulse.snapTo(0f)
+    }
     val fill = when (state) {
         AnswerCardState.CORRECT -> colors.tertiaryContainer
         AnswerCardState.WRONG -> colors.errorContainer
@@ -155,6 +169,7 @@ private fun AnswerCommandCard(
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                rotationZ = if (state == AnswerCardState.WRONG) -1.2f * pulse.value else 0f
             }
             .semantics { state.announcement?.let { stateDescription = it } },
         shape = MaterialTheme.shapes.medium,
@@ -162,7 +177,20 @@ private fun AnswerCommandCard(
         color = fill, contentColor = ink,
     ) {
         Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+            Modifier.drawWithCache {
+                val stroke = 1.dp.toPx()
+                val trim = 13.dp.toPx()
+                val sheen = Brush.verticalGradient(listOf(edge.copy(alpha = .13f), edge.copy(alpha = 0f)))
+                val flare = Brush.radialGradient(
+                    listOf(ink.copy(alpha = .31f), ink.copy(alpha = 0f)),
+                    center = Offset(0f, size.height / 2f), radius = size.width * .8f,
+                )
+                onDrawBehind {
+                    drawRect(sheen, size = Size(size.width, size.height / 2f))
+                    drawLine(edge.copy(alpha = .45f), Offset(size.width - trim * 2f, size.height - stroke), Offset(size.width - trim, size.height - stroke), stroke)
+                    if (pulse.value > 0f) drawRect(flare, alpha = pulse.value)
+                }
+            }.padding(horizontal = 13.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             when (state) {
@@ -178,42 +206,62 @@ private fun AnswerCommandCard(
 @Composable
 private fun ListeningPrompt(question: SurvivalQuestion, roundKey: String, enabled: Boolean, speech: SpeechPlayer) {
     val text = question.audioText ?: return
-    var unavailable by remember(roundKey) { mutableStateOf(false) }
+    var unavailable by rememberSaveable(roundKey) { mutableStateOf(false) }
     DisposableEffect(roundKey, speech) { onDispose { speech.stop() } }
     OutlineButton("Nghe từ", enabled = enabled) {
-        val voice = speech.configuration(false, false) ?: speech.configuration(true, false)
-        if (voice == null) unavailable = true
-        else speech.speak(Word(question.id, 1, text), voice.locale == "en-GB") { unavailable = true }
+        unavailable = false
+        speech.pronounceSurvivalWord(question.id, text) { unavailable = true }
     }
     if (unavailable) {
-        Text("Không phát được âm thanh. Từ để chọn là $text.")
+        Text("Không phát được âm thanh. Bạn có thể thử nghe lại.")
+        question.clue?.let { Text(it, Modifier.testTag("survival_clue")) }
     }
+}
+
+internal fun SpeechPlayer.pronounceSurvivalWord(id: String, text: String, onUnavailable: () -> Unit) {
+    val voice = configuration(false, false) ?: configuration(true, false)
+    if (voice == null) onUnavailable()
+    else speak(Word(id, 1, text), voice.locale == "en-GB") { onUnavailable() }
 }
 
 @Composable
 private fun SpellingTiles(letters: List<String>, roundKey: String, enabled: Boolean, correct: Boolean?, spell: (String) -> Unit) {
-    var picked by remember(roundKey) { mutableStateOf<List<Int>>(emptyList()) }
-    val assembled = picked.joinToString("") { letters[it] }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            assembled.uppercase().ifEmpty { "_ ".repeat(letters.size).trimEnd() },
-            Modifier.weight(1f).testTag("survival_spelled").semantics {
-                if (correct != null) stateDescription = if (correct) "Đáp án đúng" else "Đáp án sai"
-            },
-            color = when (correct) {
-                true -> MaterialTheme.colorScheme.primary
-                false -> MaterialTheme.colorScheme.error
-                null -> MaterialTheme.colorScheme.onSurface
-            },
-            style = MaterialTheme.typography.titleLarge,
-        )
-        TextButton({ picked = picked.dropLast(1) }, enabled = enabled && picked.isNotEmpty()) { Text("Xóa chữ") }
+    var picked by rememberSaveable(roundKey) { mutableStateOf(emptyList<Int>()) }
+    val colors = MaterialTheme.colorScheme
+    val ink = when (correct) {
+        true -> colors.primary
+        false -> colors.error
+        null -> colors.onSurface
+    }
+    FlowRow(
+        Modifier.fillMaxWidth().testTag("survival_spelled").semantics(mergeDescendants = true) {
+            stateDescription = when (correct) {
+                true -> "Đáp án đúng"
+                false -> "Đáp án sai"
+                null -> "Đã ghép ${picked.size} trên ${letters.size} chữ"
+            }
+        },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        letters.indices.forEach { slot ->
+            val letter = picked.getOrNull(slot)?.let(letters::get)
+            Surface(
+                color = if (letter == null) colors.surfaceContainerLow else colors.surfaceContainerHigh,
+                border = BorderStroke(1.dp, if (letter == null) colors.outlineVariant else ink),
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Box(Modifier.sizeIn(minWidth = 30.dp, minHeight = 40.dp).padding(4.dp), contentAlignment = Alignment.Center) {
+                    Text(letter?.uppercase().orEmpty(), color = ink, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         letters.forEachIndexed { index, letter ->
             val available = index !in picked
             Surface(
-                onClick = { picked = picked + index },
+                onClick = { if (enabled && index !in picked) picked = picked + index },
                 enabled = enabled && available,
                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("survival_letter_$index"),
                 shape = MaterialTheme.shapes.small,
@@ -225,5 +273,13 @@ private fun SpellingTiles(letters: List<String>, roundKey: String, enabled: Bool
             }
         }
     }
-    if (enabled) ActionButton("Ra đòn", enabled = picked.size == letters.size) { spell(assembled) }
+    if (enabled) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton({ picked = picked.dropLast(1) }, enabled = picked.isNotEmpty()) { Text("Xóa chữ") }
+        }
+        val complete = picked.isNotEmpty() && picked.size == letters.size
+        ActionButton("Ra đòn", enabled = complete) {
+            if (picked.isNotEmpty() && picked.size == letters.size) spell(picked.joinToString("") { letters[it] })
+        }
+    }
 }

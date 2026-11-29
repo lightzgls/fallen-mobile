@@ -302,7 +302,10 @@ private fun SurvivalBattle(
                 val feedbackPosition = remember { BringIntoViewRequester() }
                 LaunchedEffect(turn) { feedbackPosition.bringIntoView() }
                 Column(Modifier.bringIntoViewRequester(feedbackPosition), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BattleFeedback(turn, onNext = { model.advance(turn) })
+                    BattleFeedback(turn, speech) {
+                        speech.stop()
+                        model.advance(turn)
+                    }
                 }
             }
         }
@@ -310,11 +313,12 @@ private fun SurvivalBattle(
 }
 
 @Composable
-private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
+private fun BattleFeedback(turn: SurvivalTurn, speech: SpeechPlayer, onNext: () -> Unit) {
     val game = turn.after
     val feedback = turn.feedback
     val nextRound = turn.nextRound
     val colors = MaterialTheme.colorScheme
+    val spelling = turn.before.question?.takeIf { it.challenge == SurvivalChallenge.SPELLING }
     val caption = when {
         game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
         feedback.skillTriggered == SurvivalSkill.GUARD -> "Khiên rêu đã chặn đòn"
@@ -339,6 +343,9 @@ private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
         val color = if (feedback.correct || feedback.blocked || feedback.skillTriggered == SurvivalSkill.GUARD) colors.onSurface else colors.error
         Text(caption, color = color, style = MaterialTheme.typography.labelLarge)
         if (detail != null) Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        if (spelling != null && feedback.correct) {
+            Text("Từ đúng · ${feedback.answer}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
         feedback.explanation?.let { word ->
             Text("${word.spelling} · ${word.meaning}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             word.example?.let { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
@@ -350,6 +357,24 @@ private fun BattleFeedback(turn: SurvivalTurn, onNext: () -> Unit) {
             if (feedback.comboShield) "Combo 5 · Khiên bảo vệ lượt sau" else "Dựng khiên cho lượt sau",
             color = colors.primary,
         )
+    }
+    if (spelling != null) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val sounds = LocalStudyPreferences.current.survivalSounds
+        var narrated by rememberSaveable(game.id, game.version) { mutableStateOf(false) }
+        var unavailable by rememberSaveable(game.id, game.version) { mutableStateOf(false) }
+        val play = {
+            narrated = true
+            unavailable = false
+            speech.pronounceSurvivalWord(spelling.id, feedback.answer) { unavailable = true }
+        }
+        LaunchedEffect(game.id, game.version, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (sounds && !narrated) play()
+            }
+        }
+        TextButton(onClick = play) { Text("Nghe đáp án") }
+        if (unavailable) Text("Không phát được cách đọc.", style = MaterialTheme.typography.bodySmall)
     }
     ActionButton(
         when {

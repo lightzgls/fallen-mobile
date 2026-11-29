@@ -36,12 +36,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -412,24 +415,30 @@ private fun FighterStage(
             FighterShadow(Modifier.align(Alignment.BottomStart).padding(start = 15.dp, bottom = 6.dp), width * .38f) { 1f - motion.heroDown }
             FighterShadow(Modifier.align(Alignment.BottomEnd).padding(end = 11.dp, bottom = 6.dp), width * .41f) { arrival() * (1f - motion.enemyDown) }
             if (enraged && turn?.enemyDefeated != true) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val pulse = if (phase == SurvivalPhase.ENRAGE && !reducedMotion && turn != null) {
-                        sin(PI.toFloat() * segment(time(), turn.settleMs.toFloat(), turn.durationMs.toFloat()))
-                    } else 0f
+                Box(Modifier.fillMaxSize().drawWithCache {
                     val center = Offset(size.width * .76f, size.height * .58f)
-                    val radius = size.height * (.41f + .15f * pulse)
-                    drawCircle(Brush.radialGradient(
-                        listOf(combatViolet.copy(alpha = .38f + .42f * pulse), Color.Transparent), center, radius,
-                    ), radius, center)
-                    if (strongEffects && pulse > 0f) {
-                        drawCircle(combatViolet.copy(alpha = .55f * pulse), radius, center, style = Stroke(3.dp.toPx()))
+                    val radius = size.height * .41f
+                    val aura = Brush.radialGradient(listOf(combatViolet, Color.Transparent), center, radius)
+                    val outline = Stroke(3.dp.toPx())
+                    onDrawBehind {
+                        val pulse = if (phase == SurvivalPhase.ENRAGE && !reducedMotion && turn != null) {
+                            sin(PI.toFloat() * segment(time(), turn.settleMs.toFloat(), turn.durationMs.toFloat()))
+                        } else 0f
+                        val growth = 1f + .15f / .41f * pulse
+                        scale(growth, pivot = center) {
+                            drawCircle(aura, radius, center, alpha = .38f + .42f * pulse)
+                        }
+                        if (strongEffects && pulse > 0f) {
+                            drawCircle(combatViolet.copy(alpha = .55f * pulse), radius * growth, center, style = outline)
+                        }
                     }
-                }
+                })
             }
             SurvivalSprite(
                 SurvivalFighter.EXPLORER, art.explorer, explorerFrame,
                 Modifier.align(Alignment.BottomStart).padding(bottom = 6.dp).width(width * .47f).fillMaxHeight()
                     .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         transformOrigin = TransformOrigin(.50f, .98f)
                         val (swing, windup, recoil, heroDown) = motion
                         val knocked = if ((turn?.healthLost ?: 0) > 0) recoil else 0f
@@ -451,6 +460,7 @@ private fun FighterStage(
                 Modifier.align(Alignment.BottomEnd).padding(bottom = 6.dp).width(width * if (boss) .61f else .49f)
                     .fillMaxHeight(if (boss) 1f else .91f)
                     .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         transformOrigin = TransformOrigin(.50f, .98f)
                         val (swing, windup, recoil, _, enemyDown) = motion
                         val entered = arrival()
@@ -498,9 +508,9 @@ private fun FighterStage(
                 }
             }
             if (turn != null && !reducedMotion) {
-                StrikeEffects(Modifier.fillMaxSize(), turn, time, color, art.explorer)
-                if (turn.strike == SurvivalStrike.SPELL) {
-                    LetterBurst(turn, phase, time, color)
+                if (phase <= SurvivalPhase.RECOVERY) StrikeEffects(Modifier.fillMaxSize(), turn, time, color, art.explorer)
+                if (turn.strike == SurvivalStrike.SPELL && phase == SurvivalPhase.STRIKE) {
+                    LetterBurst(turn, time, color)
                 }
                 if (turn.enemyDefeated && phase >= SurvivalPhase.DEFEAT) {
                     DefeatParticles(Modifier.fillMaxSize(), turn, time, if (boss) combatViolet else combatMint)
@@ -654,7 +664,7 @@ private val impactRays = List(9) { index ->
 
 @Composable
 private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> Float, color: Color, explorer: ImageBitmap) {
-    val tether = remember { Path() }
+    val effectPath = remember { Path() }
     Canvas(modifier) {
         val time = clock()
         val hero = turn.feedback.correct
@@ -675,12 +685,12 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
             }
         }
         if (turn.strike == SurvivalStrike.FRENZY && !turn.guarded) {
-            drawBossEnergyTether(turn, time, start, target, tether)
+            drawBossEnergyTether(turn, time, start, target, effectPath)
         } else if (!ward && turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.SPELL &&
             time in turn.releaseMs..turn.impactMs.toFloat()
         ) {
             val travel = (time - turn.releaseMs) / turn.strike.travelMs
-            drawProjectile(turn.strike, start, target, travel, color)
+            drawProjectile(turn.strike, start, target, travel, color, effectPath)
         }
         val fade = 1f - segment(time, turn.impactMs.toFloat(), turn.impactMs + 220f)
         if (time >= turn.impactMs && fade > 0f) {
@@ -704,7 +714,7 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
 }
 
 @Composable
-private fun LetterBurst(turn: SurvivalTurn, phase: SurvivalPhase, clock: () -> Float, color: Color) {
+private fun LetterBurst(turn: SurvivalTurn, clock: () -> Float, color: Color) {
     val word = turn.castWord ?: turn.feedback.answer
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.titleMedium
@@ -713,7 +723,6 @@ private fun LetterBurst(turn: SurvivalTurn, phase: SurvivalPhase, clock: () -> F
     }
     val widest = remember(letters) { letters.maxOfOrNull { it.size.width } ?: 0 }
     val shadow = remember { Shadow(Color(0xFF151322), Offset(1f, 2f), 6f) }
-    if (phase != SurvivalPhase.STRIKE) return
     Canvas(Modifier.fillMaxSize().testTag("survival_letter_burst")) {
         val travel = ((clock() - turn.releaseMs) / turn.strike.travelMs).coerceIn(0f, 1f)
         val spread = sin(PI.toFloat() * travel).coerceAtLeast(0f)
@@ -739,41 +748,43 @@ private fun DrawScope.drawProjectile(
     target: Offset,
     travel: Float,
     color: Color,
+    outline: Path,
 ) {
     val path = target - start
     val tip = start + path * travel
     val tail = start + path * (travel - .28f).coerceAtLeast(0f)
     val bend = sin(PI.toFloat() * travel)
     val thickness = 2.dp.toPx()
+    outline.rewind()
     when (strike) {
         SurvivalStrike.GLYPH -> {
-            val cut = Path().apply {
+            with(outline) {
                 moveTo(tail.x, tail.y + 16.dp.toPx())
                 quadraticTo(tip.x + 12.dp.toPx(), tip.y + 10.dp.toPx(), tip.x, tip.y - 16.dp.toPx())
                 quadraticTo(tip.x - 9.dp.toPx(), tip.y + 3.dp.toPx(), tail.x, tail.y + 16.dp.toPx())
                 close()
             }
-            drawPath(cut, color)
+            drawPath(outline, color)
         }
         SurvivalStrike.FIRE -> {
             val ember = Color(0xFFFF7846)
-            val plume = Path().apply {
+            with(outline) {
                 moveTo(tail.x, tail.y + 5.dp.toPx())
                 quadraticTo(tip.x - 23.dp.toPx(), tip.y - 26.dp.toPx(), tip.x + 9.dp.toPx(), tip.y)
                 quadraticTo(tip.x - 6.dp.toPx(), tip.y + 21.dp.toPx(), tail.x, tail.y + 5.dp.toPx())
                 close()
             }
-            drawPath(plume, ember.copy(alpha = .76f))
+            drawPath(outline, ember.copy(alpha = .76f))
             drawLine(color, tail + path * .07f, tip, 8.dp.toPx(), StrokeCap.Round)
             drawCircle(Color(0xFFFFEDB7), 5.dp.toPx(), tip)
         }
         SurvivalStrike.TRANSLATE -> {
             val rise = Offset(0f, 16.dp.toPx() * bend)
-            val arc = Path().apply {
+            with(outline) {
                 moveTo(tail.x, tail.y)
                 quadraticTo(tip.x - 12.dp.toPx(), tip.y - 2f * rise.y, tip.x, tip.y - rise.y)
             }
-            drawPath(arc, color, style = Stroke(2f * thickness, cap = StrokeCap.Round))
+            drawPath(outline, color, style = Stroke(2f * thickness, cap = StrokeCap.Round))
         }
         SurvivalStrike.GAP -> {
             drawLine(color.copy(alpha = .26f), tail, tip, 4f * thickness, StrokeCap.Round)
@@ -806,27 +817,27 @@ private fun DrawScope.drawProjectile(
             val lift = Offset(0f, -26.dp.toPx() * bend)
             val point = tip + lift
             val radius = 10.dp.toPx()
-            val leaf = Path().apply {
+            with(outline) {
                 moveTo(point.x - radius, point.y + radius * .4f)
                 quadraticTo(point.x - radius, point.y - radius, point.x + radius, point.y - radius * .5f)
                 quadraticTo(point.x + radius * .6f, point.y + radius, point.x - radius, point.y + radius * .4f)
                 close()
             }
             drawLine(color.copy(alpha = .36f), tail, point, thickness, StrokeCap.Round)
-            drawPath(leaf, color)
+            drawPath(outline, color)
             drawLine(Color(0xFF436130), point - Offset(radius * .75f, -radius * .25f), point + Offset(radius * .65f, -radius * .3f), thickness)
         }
         else -> {
             val width = if (strike == SurvivalStrike.BREATH || strike == SurvivalStrike.FRENZY) 14.dp.toPx() else 6.dp.toPx()
             drawLine(color.copy(alpha = .44f), tail, tip, width, StrokeCap.Round)
-            val core = Path().apply {
+            with(outline) {
                 moveTo(tip.x, tip.y - 7.dp.toPx())
                 lineTo(tip.x + 12.dp.toPx(), tip.y)
                 lineTo(tip.x, tip.y + 7.dp.toPx())
                 lineTo(tip.x - 12.dp.toPx(), tip.y)
                 close()
             }
-            drawPath(core, color)
+            drawPath(outline, color)
         }
     }
 }

@@ -41,6 +41,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -63,6 +66,7 @@ internal fun SurvivalQuestionInput(
     speech: SpeechPlayer,
     select: (Int) -> Unit,
     spell: (String) -> Unit,
+    onCastOrigin: (Offset) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val instruction = when (question.challenge) {
@@ -92,7 +96,7 @@ internal fun SurvivalQuestionInput(
         }
     }
     if (question.challenge == SurvivalChallenge.SPELLING) {
-        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, spell)
+        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, onCastOrigin, spell)
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -108,7 +112,7 @@ internal fun SurvivalQuestionInput(
                             selected -> AnswerCardState.SELECTED
                             else -> if (enabled) AnswerCardState.READY else AnswerCardState.DISABLED
                         }
-                        AnswerCommandCard(option, index, state, enabled, Modifier.weight(1f)) {
+                        AnswerCommandCard(option, index, state, enabled, Modifier.weight(1f), onCastOrigin) {
                             if (question.challenge == SurvivalChallenge.LISTEN) speech.stop()
                             select(index)
                         }
@@ -130,12 +134,14 @@ private fun AnswerCommandCard(
     state: AnswerCardState,
     enabled: Boolean,
     modifier: Modifier,
+    onCastOrigin: (Offset) -> Unit,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val pressScale by animateFloatAsState(if (pressed && !reduceMotion) .975f else 1f, tween(110), label = "command press")
     val pulse = remember { Animatable(0f) }
     LaunchedEffect(state, reduceMotion) {
@@ -164,8 +170,13 @@ private fun AnswerCommandCard(
         else -> colors.outlineVariant
     }
     Surface(
-        onClick = onClick, enabled = enabled, interactionSource = interactions,
+        onClick = {
+            coordinates?.visibleCenter()?.let(onCastOrigin)
+            onClick()
+        },
+        enabled = enabled, interactionSource = interactions,
         modifier = modifier.fillMaxHeight().heightIn(min = 59.dp).testTag("survival_choice_$index")
+            .onGloballyPositioned { coordinates = it }
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -225,8 +236,16 @@ internal fun SpeechPlayer.pronounceSurvivalWord(id: String, text: String, onUnav
 }
 
 @Composable
-private fun SpellingTiles(letters: List<String>, roundKey: String, enabled: Boolean, correct: Boolean?, spell: (String) -> Unit) {
+private fun SpellingTiles(
+    letters: List<String>,
+    roundKey: String,
+    enabled: Boolean,
+    correct: Boolean?,
+    onCastOrigin: (Offset) -> Unit,
+    spell: (String) -> Unit,
+) {
     var picked by rememberSaveable(roundKey) { mutableStateOf(emptyList<Int>()) }
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val colors = MaterialTheme.colorScheme
     val ink = when (correct) {
         true -> colors.primary
@@ -234,7 +253,7 @@ private fun SpellingTiles(letters: List<String>, roundKey: String, enabled: Bool
         null -> colors.onSurface
     }
     FlowRow(
-        Modifier.fillMaxWidth().testTag("survival_spelled").semantics(mergeDescendants = true) {
+        Modifier.fillMaxWidth().testTag("survival_spelled").onGloballyPositioned { coordinates = it }.semantics(mergeDescendants = true) {
             stateDescription = when (correct) {
                 true -> "Đáp án đúng"
                 false -> "Đáp án sai"
@@ -279,7 +298,12 @@ private fun SpellingTiles(letters: List<String>, roundKey: String, enabled: Bool
         }
         val complete = picked.isNotEmpty() && picked.size == letters.size
         ActionButton("Ra đòn", enabled = complete) {
-            if (picked.isNotEmpty() && picked.size == letters.size) spell(picked.joinToString("") { letters[it] })
+            if (picked.isNotEmpty() && picked.size == letters.size) {
+                coordinates?.visibleCenter()?.let(onCastOrigin)
+                spell(picked.joinToString("") { letters[it] })
+            }
         }
     }
 }
+
+private fun LayoutCoordinates.visibleCenter() = if (isAttached) boundsInRoot().takeUnless { it.isEmpty }?.center else null

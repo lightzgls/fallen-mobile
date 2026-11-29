@@ -42,12 +42,14 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -61,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -92,6 +93,7 @@ internal fun SurvivalArena(
     introduced: Boolean = false,
     onIntroduced: (String, Int) -> Unit = { _, _ -> },
     art: SurvivalArt = rememberSurvivalArt(),
+    onBookPosition: ((Offset) -> Unit)? = null,
 ) {
     val shown = turn?.before ?: game
     val phase by remember(turn, time) { derivedStateOf { turn?.phase(time()) ?: SurvivalPhase.READY } }
@@ -108,6 +110,7 @@ internal fun SurvivalArena(
     val reducedMotion = preferences.reduceMotion
     val strongEffects = preferences.survivalEffects && !reducedMotion
     val largeText = LocalDensity.current.fontScale >= 1.3f
+    val spriteInset = with(LocalDensity.current) { 6.dp.toPx() }
     val visualSession = if (impact) turn?.after ?: shown else shown
     val enraged = shown.bossPhase == SurvivalBossPhase.ENRAGED ||
         shown.combat?.intent == SurvivalIntent.FRENZY || (turn?.bossEnraged == true && phase >= SurvivalPhase.ENRAGE)
@@ -152,8 +155,13 @@ internal fun SurvivalArena(
         )))
         Column(Modifier.fillMaxSize()) {
             ArenaHud(shown, enemy, health, hp, visualSession.bossCombo, largeText, enraged)
+            val stage = Modifier.fillMaxWidth().weight(1f)
+            val anchoredStage = if (onBookPosition == null) stage else stage.onGloballyPositioned {
+                val area = Size(it.size.width.toFloat(), it.size.height.toFloat())
+                onBookPosition(it.localToRoot(area.heroBook(art.explorer, spriteInset, casting = true)))
+            }
             FighterStage(
-                Modifier.fillMaxWidth().weight(1f), boss, shown.round, turn, phase, time,
+                anchoredStage, boss, shown.round, turn, phase, time,
                 arrivalProgress, reducedMotion, strongEffects, shownIntent, (energy?.shieldTurns ?: 0) > 0, enraged, art,
             )
             Row(
@@ -444,30 +452,13 @@ private fun FighterStage(
                 }
             }
             if (turn != null && !reducedMotion) {
-                StrikeEffects(Modifier.fillMaxSize(), turn, time, color)
+                StrikeEffects(Modifier.fillMaxSize(), turn, time, color, art.explorer)
                 if (turn.strike == SurvivalStrike.SPELL) {
                     LetterBurst(turn, phase, time, color)
                 }
                 if (turn.enemyDefeated && phase >= SurvivalPhase.DEFEAT) {
                     DefeatParticles(Modifier.fillMaxSize(), turn, time, if (boss) combatViolet else combatMint)
                 }
-            }
-            if (turn?.castWord != null && phase in SurvivalPhase.WINDUP..SurvivalPhase.CASTING && !reducedMotion) {
-                Text(
-                    turn.castWord,
-                    Modifier.align(Alignment.Center).fillMaxWidth(.5f).graphicsLayer {
-                        val elapsed = time()
-                        val gather = segment(elapsed, 40f, turn.releaseMs)
-                        translationX = width.toPx() * (.26f - .46f * gather)
-                        translationY = size.height * (.85f * (1f - gather)) - 11.dp.toPx() * sin(PI.toFloat() * gather)
-                        scaleX = 1f - .66f * gather
-                        scaleY = scaleX
-                        alpha = segment(elapsed, 0f, 65f) * (1f - segment(elapsed, turn.releaseMs - 60f, turn.releaseMs))
-                    }.testTag("survival_cast_word"),
-                    color = color,
-                    style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF101C16), Offset(1f, 2f), 7f)),
-                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
             }
             if (turn != null && phase >= SurvivalPhase.IMPACT && phase != SurvivalPhase.COMPLETE) {
                 val targetIsEnemy = heroAttacks || turn.strike == SurvivalStrike.WARD
@@ -574,7 +565,7 @@ private fun fighterMotion(turn: SurvivalTurn, time: Float, reduced: Boolean): Fi
     )
 }
 
-private fun strikeColor(turn: SurvivalTurn?): Color = when {
+internal fun strikeColor(turn: SurvivalTurn?): Color = when {
     turn?.feedback?.skillTriggered == SurvivalSkill.FIRE -> combatEmber
     turn?.guarded == true -> combatGold
     turn?.strike == SurvivalStrike.WARD -> combatIce
@@ -588,7 +579,15 @@ private fun strikeColor(turn: SurvivalTurn?): Color = when {
     else -> combatRed
 }
 
-private fun Size.heroBook() = Offset(width * .30f, height * .57f)
+private fun Size.heroBook(art: ImageBitmap, inset: Float, casting: Boolean): Offset {
+    val ratio = (art.width / 3f) / SurvivalFighter.EXPLORER.frameHeight
+    val region = width * .47f
+    val drawn = minOf(region, (height - inset).coerceAtLeast(0f) * ratio)
+    val left = (region - drawn) / 2f
+    val baseline = height - inset
+    return if (casting) Offset(left + .48f * drawn, baseline - .63f * drawn / ratio)
+    else Offset(left + .64f * drawn, baseline - .57f * drawn / ratio)
+}
 private fun Size.heroRelease() = Offset(width * .48f, height * .48f)
 private fun Size.enemyContact(round: Int) = Offset(width * if (round == 3) .64f else .74f, height * .60f)
 
@@ -598,7 +597,7 @@ private val impactRays = List(9) { index ->
 }
 
 @Composable
-private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> Float, color: Color) {
+private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> Float, color: Color, explorer: ImageBitmap) {
     Canvas(modifier) {
         val time = clock()
         val hero = turn.feedback.correct
@@ -608,12 +607,15 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
         if (time < turn.releaseMs) {
             val charge = segment(time, 0f, turn.releaseMs)
             val cast = if (hero) segment(time, turn.castMs, turn.releaseMs) else 1f
-            val book = size.heroBook()
+            val book = size.heroBook(explorer, 6.dp.toPx(), casting = cast > 0f)
             val focus = if (hero) book + (start - book) * cast else start
             val radius = (if (hero) 17.dp else 23.dp).toPx() * (1f - .45f * charge)
             drawCircle(color.copy(alpha = charge * .25f), radius, focus)
             drawCircle(color.copy(alpha = charge * .80f), radius, focus, style = Stroke(2.dp.toPx()))
             drawCircle(Color(0xFFFFF6DE).copy(alpha = .8f * charge), (2.dp.toPx() + radius * .23f), focus)
+            if (turn.strike == SurvivalStrike.RECALL && cast > 0f) {
+                drawCircle(color.copy(alpha = .45f * cast), radius * (1f + cast), focus, style = Stroke(1.5.dp.toPx()))
+            }
         }
         if (!ward && turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.SPELL &&
             time in turn.releaseMs..turn.impactMs.toFloat()
@@ -660,7 +662,7 @@ private fun LetterBurst(turn: SurvivalTurn, phase: SurvivalPhase, clock: () -> F
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.titleMedium
     val letters = remember(word, measurer, style) {
-        word.map { measurer.measure(it.uppercase(), style = style, maxLines = 1) }
+        survivalGlyphs(word.uppercase()).map { measurer.measure(it, style = style, maxLines = 1) }
     }
     val widest = remember(letters) { letters.maxOfOrNull { it.size.width } ?: 0 }
     val shadow = remember { Shadow(Color(0xFF151322), Offset(1f, 2f), 6f) }
@@ -726,14 +728,22 @@ private fun DrawScope.drawProjectile(
             }
             drawPath(arc, color, style = Stroke(2f * thickness, cap = StrokeCap.Round))
         }
-        SurvivalStrike.GAP, SurvivalStrike.SYNONYM -> {
-            val distance = if (strike == SurvivalStrike.GAP) 12.dp.toPx() * (1f - travel) else 17.dp.toPx() * bend
-            val offset = Offset(0f, distance)
-            for (side in -1..1 step 2) {
-                val point = tip + offset * side.toFloat()
-                drawLine(color.copy(alpha = .44f), tail, point, 2f * thickness, StrokeCap.Round)
-                drawCircle(color, 2f * thickness, point)
-            }
+        SurvivalStrike.GAP -> {
+            drawLine(color.copy(alpha = .26f), tail, tip, 4f * thickness, StrokeCap.Round)
+            drawLine(color, tail, tip, thickness, StrokeCap.Round)
+            drawCircle(Color(0xFFF4FFDF), 3.dp.toPx(), tip)
+            drawCircle(color, 6.dp.toPx(), tip, style = Stroke(thickness))
+        }
+        SurvivalStrike.SYNONYM -> {
+            val separation = 16.dp.toPx() * bend
+            val upper = tip - Offset(0f, separation)
+            val lower = tip + Offset(0f, separation)
+            val mint = combatIce
+            drawLine(mint.copy(alpha = .65f), tail, upper, thickness, StrokeCap.Round)
+            drawLine(color.copy(alpha = .65f), tail, lower, thickness, StrokeCap.Round)
+            drawCircle(mint, 4.dp.toPx(), upper)
+            drawCircle(color, 4.dp.toPx(), lower)
+            if (travel > .72f) drawCircle(color, 8.dp.toPx() * travel, tip, style = Stroke(thickness))
         }
         SurvivalStrike.RECALL -> {
             val diameter = 18.dp.toPx()
@@ -774,7 +784,7 @@ private fun DrawScope.drawProjectile(
     }
 }
 
-private fun segment(time: Float, from: Float, to: Float) =
+internal fun segment(time: Float, from: Float, to: Float) =
     FastOutSlowInEasing.transform(((time - from) / (to - from)).coerceIn(0f, 1f))
 
 private fun impactShake(turn: SurvivalTurn?, time: Float, enabled: Boolean): Float {

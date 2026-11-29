@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -249,65 +253,78 @@ private fun SurvivalBattle(
     val phase by remember(turn, turnTime) {
         derivedStateOf { turn?.phase(turnTime()) ?: SurvivalPhase.READY }
     }
-    val feedback = turn?.feedback?.takeIf { phase >= SurvivalPhase.IMPACT }
+    val atContact = phase >= SurvivalPhase.IMPACT
+    val feedback = turn?.feedback?.takeIf { it.correct || atContact }
     val canAnswer = model.canAnswer
     LaunchedEffect(canAnswer, before.id, question.id) {
         if (canAnswer) model.questionVisible(before.id, question.id)
     }
     val selected = turn?.feedback?.selected ?: (model.answerState as? SurvivalAnswerState.Submitting)?.choice
     var action by rememberSaveable(before.id, question.id) { mutableStateOf(SurvivalCommand.ATTACK) }
-    Column(Modifier.fillMaxSize()) {
-        if (game.reviewSize == 0) {
-            SurvivalArena(game, turn, turnTime, arenaHeight, model.hasIntroduced(before), model::finishIntro, art)
-        }
-        Column(
-            Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface)
-                .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp).testTag("survival_controls"),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            model.error?.let { ErrorText(it, model.retry) }
-            if (turn == null && !model.hasIntroduced(before)) return@Column
-            if (game.reviewSize > 0) {
-                Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
-            } else {
-                if (dismissGuide != null && canAnswer && before.stage == 1 && before.correct + before.incorrect == 0) {
-                    SurvivalFirstTurn(dismissGuide)
-                }
-                SurvivalCommands(if (feedback == null) before else game, action, canAnswer) { action = it }
-            }
-            SurvivalQuestionInput(
-                question = question,
-                roundKey = "${before.id}:${question.id}",
-                feedback = feedback,
-                selected = selected,
-                enabled = canAnswer,
-                speech = speech,
-                select = {
-                    dismissGuide?.invoke()
-                    model.answer(choice = it, action = action)
-                },
-                spell = {
-                    dismissGuide?.invoke()
-                    model.answer(spelled = it, action = action)
-                },
-            )
-            if (game.reviewSize == 0 && turn == null) {
-                SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
-                if (before.correct + before.incorrect == 0) game.journey?.objective?.let {
-                    val objective = if (it == "CAST_SKILL") "Thắng sau khi chủ động dùng kỹ năng" else "Thắng mà không mất tim"
-                    Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
+    var castOrigin by remember(before.id, question.id) { mutableStateOf<Offset?>(null) }
+    var bookPosition by remember { mutableStateOf<Offset?>(null) }
+    var battlePosition by remember { mutableStateOf(Offset.Zero) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { battlePosition = it.positionInRoot() }) {
+        Column(Modifier.fillMaxSize()) {
+            if (game.reviewSize == 0) {
+                SurvivalArena(game, turn, turnTime, arenaHeight, model.hasIntroduced(before), model::finishIntro, art) {
+                    bookPosition = it
                 }
             }
-            if (turn != null && phase == SurvivalPhase.COMPLETE) {
-                val feedbackPosition = remember { BringIntoViewRequester() }
-                LaunchedEffect(turn) { feedbackPosition.bringIntoView() }
-                Column(Modifier.bringIntoViewRequester(feedbackPosition), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BattleFeedback(turn, speech) {
-                        speech.stop()
-                        model.advance(turn)
+            Column(
+                Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface)
+                    .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp).testTag("survival_controls"),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) controls@{
+                model.error?.let { ErrorText(it, model.retry) }
+                if (turn == null && !model.hasIntroduced(before)) return@controls
+                if (game.reviewSize > 0) {
+                    Text("Từ ${before.correct + before.incorrect + 1} / ${game.reviewSize}", style = MaterialTheme.typography.titleMedium)
+                } else {
+                    if (dismissGuide != null && canAnswer && before.stage == 1 && before.correct + before.incorrect == 0) {
+                        SurvivalFirstTurn(dismissGuide)
+                    }
+                    SurvivalCommands(if (atContact) game else before, action, canAnswer) { action = it }
+                }
+                SurvivalQuestionInput(
+                    question = question,
+                    roundKey = "${before.id}:${question.id}",
+                    feedback = feedback,
+                    selected = selected,
+                    enabled = canAnswer,
+                    speech = speech,
+                    select = {
+                        dismissGuide?.invoke()
+                        model.answer(choice = it, action = action)
+                    },
+                    spell = {
+                        dismissGuide?.invoke()
+                        model.answer(spelled = it, action = action)
+                    },
+                    onCastOrigin = { castOrigin = it },
+                )
+                if (game.reviewSize == 0 && turn == null) {
+                    SurvivalCombatKit(game, !model.busy && model.retry == null, model::useLeaf)
+                    if (before.correct + before.incorrect == 0) game.journey?.objective?.let {
+                        val objective = if (it == "CAST_SKILL") "Thắng sau khi chủ động dùng kỹ năng" else "Thắng mà không mất tim"
+                        Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (turn != null && phase == SurvivalPhase.COMPLETE) {
+                    val feedbackPosition = remember { BringIntoViewRequester() }
+                    LaunchedEffect(turn) { feedbackPosition.bringIntoView() }
+                    Column(Modifier.bringIntoViewRequester(feedbackPosition), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BattleFeedback(turn, speech) {
+                            speech.stop()
+                            model.advance(turn)
+                        }
                     }
                 }
             }
+        }
+        val book = bookPosition
+        if (book != null && turn?.castWord != null && phase < SurvivalPhase.STRIKE && !LocalStudyPreferences.current.reduceMotion) {
+            SurvivalWordGather(turn, turnTime, castOrigin?.minus(battlePosition), book - battlePosition, Modifier.matchParentSize())
         }
     }
 }

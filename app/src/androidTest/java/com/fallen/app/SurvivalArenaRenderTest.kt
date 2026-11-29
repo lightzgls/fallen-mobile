@@ -1,6 +1,9 @@
 package com.fallen.app
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -8,6 +11,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -29,12 +33,15 @@ import com.fallen.presentation.features.games.SurvivalCue
 import com.fallen.presentation.features.games.SurvivalFeedback
 import com.fallen.presentation.features.games.SurvivalFighter
 import com.fallen.presentation.features.games.SurvivalIntent
+import com.fallen.presentation.features.games.SurvivalPhase
 import com.fallen.presentation.features.games.SurvivalQuestion
 import com.fallen.presentation.features.games.SurvivalSession
 import com.fallen.presentation.features.games.SurvivalStatus
 import com.fallen.presentation.features.games.SurvivalSprite
 import com.fallen.presentation.features.games.SurvivalTurn
+import com.fallen.presentation.features.games.SurvivalWordGather
 import com.fallen.presentation.features.games.loadAtlas
+import com.fallen.presentation.features.games.survivalGlyphs
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File
 import org.junit.Assert.assertTrue
@@ -117,8 +124,17 @@ class SurvivalArenaRenderTest {
         val after = before.copy(version = 2, enemyHealth = 60)
         val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20, castWord = "journey"))
         var time by mutableFloatStateOf(145f)
+        var book by mutableStateOf<Offset?>(null)
         compose.setContent {
-            FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+            FallenTheme(darkTheme = false) {
+                Box(Modifier.fillMaxWidth().height(420.dp)) {
+                    SurvivalArena(after, turn, { time }, 300.dp, introduced = true, onBookPosition = { book = it })
+                    val target = book
+                    if (target != null && turn.phase(time) < SurvivalPhase.STRIKE) {
+                        SurvivalWordGather(turn, { time }, null, target, Modifier.matchParentSize())
+                    }
+                }
+            }
         }
         compose.onNodeWithTag("survival_cast_word").assertExists()
         compose.onNodeWithText("journey").assertExists()
@@ -129,6 +145,12 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         compose.runOnIdle { time = turn.impactMs.toFloat() }
         compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+    }
+
+    @Test fun wordMagicPreservesCombiningMarksAndMultiCodePointGlyphs() {
+        val composed = "a\u0301"
+        val scientist = "👩‍🔬"
+        assertEquals(listOf(composed, " ", scientist, "s"), survivalGlyphs("$composed ${scientist}s"))
     }
 
     @Test fun spellingLaunchesLettersBeforeTheContactFrame() {

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -100,10 +101,12 @@ internal fun SurvivalQuestionInput(
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 275.dp) 1 else 2
+        val compact = maxWidth < 275.dp || LocalDensity.current.fontScale >= 1.3f
+        val columns = if (compact || question.options.any { it.length > 46 }) 1 else 2
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             question.options.chunked(columns).forEachIndexed { row, options ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val rowSize = if (columns == 2) Modifier.height(IntrinsicSize.Min) else Modifier
+                Row(Modifier.fillMaxWidth().then(rowSize), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.forEachIndexed { column, option ->
                         val index = row * columns + column
                         val state = when (index) {
@@ -112,7 +115,8 @@ internal fun SurvivalQuestionInput(
                             selected -> AnswerCardState.SELECTED
                             else -> if (enabled) AnswerCardState.READY else AnswerCardState.DISABLED
                         }
-                        AnswerCommandCard(option, index, state, enabled, Modifier.weight(1f), onCastOrigin) {
+                        val commandSize = if (columns == 2) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxWidth()
+                        AnswerCommandCard(option, index, state, enabled, commandSize, onCastOrigin) {
                             if (question.challenge == SurvivalChallenge.LISTEN) speech.stop()
                             select(index)
                         }
@@ -175,7 +179,7 @@ private fun AnswerCommandCard(
             onClick()
         },
         enabled = enabled, interactionSource = interactions,
-        modifier = modifier.fillMaxHeight().heightIn(min = 59.dp).testTag("survival_choice_$index")
+        modifier = modifier.heightIn(min = 59.dp).testTag("survival_choice_$index")
             .onGloballyPositioned { coordinates = it }
             .graphicsLayer {
                 scaleX = pressScale

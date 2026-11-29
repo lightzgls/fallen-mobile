@@ -29,34 +29,56 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.fallen.R
 import com.fallen.data.local.LocalStudyPreferences
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap) {
+internal fun rememberSurvivalResultReveal(game: SurvivalSession): () -> Float {
+    val reduced = LocalStudyPreferences.current.reduceMotion
+    val cinematic = game.status == SurvivalStatus.WON || game.status == SurvivalStatus.LOST
+    val progress = remember(game.id, game.status) { Animatable(if (reduced || !cinematic) 1f else 0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(progress, reduced, lifecycle) {
+        if (reduced || !cinematic) progress.snapTo(1f)
+        else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val remaining = ((1f - progress.value) * 950f).toInt()
+            if (remaining > 0) progress.animateTo(1f, tween(remaining)) else progress.snapTo(1f)
+        }
+    }
+    return remember(progress) { { progress.value } }
+}
+
+internal fun Modifier.survivalReveal(progress: () -> Float, start: Float, end: Float) = graphicsLayer {
+    val shown = segment(progress(), start, end)
+    alpha = shown
+    translationY = 10.dp.toPx() * (1f - shown)
+}
+
+@Composable
+internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap, reveal: () -> Float) {
     val won = game.status == SurvivalStatus.WON
     if (!won && game.status != SurvivalStatus.LOST) return
     val preferences = LocalStudyPreferences.current
     val reduced = preferences.reduceMotion
-    val entrance = remember(game.id, game.status) { Animatable(if (reduced) 1f else 0f) }
     val accent = if (won) Color(0xFFFFD889) else Color(0xFFFFAC9B)
-    LaunchedEffect(entrance, reduced) {
-        if (reduced) entrance.snapTo(1f) else entrance.animateTo(1f, tween(if (won) 680 else 480))
-    }
     Box(Modifier.fillMaxWidth().heightIn(min = 186.dp).clip(MaterialTheme.shapes.large)) {
         Image(painterResource(R.drawable.survival_forest), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         val shadow = if (won) Color(0xF01E2A1A) else Color(0xF02C2227)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(shadow, shadow.copy(alpha = .55f)))))
-        if (won && !reduced && preferences.survivalEffects) OutcomeSparks(Modifier.matchParentSize(), { entrance.value }, accent)
+        if (won && !reduced && preferences.survivalEffects) OutcomeSparks(Modifier.matchParentSize(), { segment(reveal(), 0f, .65f) }, accent)
         SurvivalSprite(
             SurvivalFighter.EXPLORER, explorer, if (won) 5 else 4,
             Modifier.align(Alignment.BottomEnd).fillMaxWidth(.43f).height(166.dp).graphicsLayer {
-                alpha = if (won) entrance.value else .72f * entrance.value
-                translationY = if (reduced) 0f else 18.dp.toPx() * (1f - entrance.value)
+                val entrance = segment(reveal(), 0f, .62f)
+                alpha = if (won) entrance else .72f * entrance
+                translationY = if (reduced) 0f else 18.dp.toPx() * (1f - entrance)
                 transformOrigin = TransformOrigin(.5f, .96f)
-                rotationZ = if (won) 0f else -21f * entrance.value
+                rotationZ = if (won) 0f else -21f * entrance
             },
             colorFilter = null,
         )

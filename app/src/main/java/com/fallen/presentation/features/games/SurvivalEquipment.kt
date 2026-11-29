@@ -202,9 +202,9 @@ internal fun SurvivalCombatKit(game: SurvivalSession, enabled: Boolean, useLeaf:
 }
 
 @Composable
-internal fun SurvivalLoot(kit: SurvivalKit) {
+internal fun SurvivalLoot(kit: SurvivalKit, modifier: Modifier) {
     if (kit.earnedLeaves == 0 && kit.leaves == 0) return
-    FallenCard(color = MaterialTheme.colorScheme.secondaryContainer) {
+    FallenCard(modifier, color = MaterialTheme.colorScheme.secondaryContainer) {
         if (kit.earnedLeaves > 0) {
             Text("Chiến lợi phẩm", style = MaterialTheme.typography.titleMedium)
             Text("+${kit.earnedLeaves} Lá hồi sức", style = MaterialTheme.typography.titleLarge)

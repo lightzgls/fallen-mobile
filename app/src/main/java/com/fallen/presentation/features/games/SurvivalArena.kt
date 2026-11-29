@@ -237,13 +237,21 @@ internal fun SurvivalArena(
             phase == SurvivalPhase.ENRAGE -> "CUỒNG NỘ"
             phase == SurvivalPhase.DEFEAT && turn?.victorious == true -> "BOSS DEFEATED"
             phase == SurvivalPhase.DEFEAT && turn?.playerDefeated == true -> "HẾT SINH MẠNG"
-            phase == SurvivalPhase.DEFEAT && turn?.nextRound != null -> "QUA VÒNG ${shown.round}"
+            phase == SurvivalPhase.DEFEAT && turn?.nextRound != null -> "WAVE CLEARED"
             else -> null
         }
         if (sceneLabel != null) {
             Box(
                 Modifier.align(Alignment.Center).graphicsLayer {
-                    if (!reducedMotion && phase == SurvivalPhase.READY) alpha = 1f - segment(arrival.value, .76f, 1f)
+                    if (!reducedMotion) {
+                        if (phase == SurvivalPhase.READY) {
+                            alpha = 1f - segment(arrival.value, .76f, 1f)
+                        } else if (turn != null) {
+                            val entered = segment(time(), turn.settleMs.toFloat(), turn.settleMs + 110f)
+                            alpha = entered
+                            translationY = (1f - entered) * 14.dp.toPx()
+                        }
+                    }
                 }
                     .background(Color(0xEE14251C), MaterialTheme.shapes.medium)
                     .padding(horizontal = 17.dp, vertical = 9.dp)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -88,7 +89,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val turnTime = remember(elapsed) { { elapsed.value } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, speech) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) speech.stop() }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) speech.stop() }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
@@ -419,16 +420,30 @@ private fun SurvivalResult(
     onBack: () -> Unit,
 ) {
     val canContinue = game.journey?.let { game.stage < minOf(it.stages, it.unlocked) } ?: (game.remainingWords > 0)
-    SurvivalOutcome(game, explorer)
-    FallenCard(color = MaterialTheme.colorScheme.primaryContainer) {
+    val reveal = rememberSurvivalResultReveal(game)
+    SurvivalOutcome(game, explorer, reveal)
+    FallenCard(Modifier.survivalReveal(reveal, .22f, .68f), color = MaterialTheme.colorScheme.primaryContainer) {
         if (game.status == SurvivalStatus.REVIEWED || game.status == SurvivalStatus.STOPPED) {
             Text(
                 if (game.status == SurvivalStatus.REVIEWED) "Đã luyện lại các từ sai" else "Đã dừng ải",
                 style = MaterialTheme.typography.headlineSmall,
             )
         }
-        val score = "${game.correct} / ${game.correct + game.incorrect} câu đúng"
-        Text(if (game.reviewSize > 0) score else "$score · ${game.xp} XP")
+        val attempts = game.correct + game.incorrect
+        if (game.reviewSize == 0) {
+            val accuracy = if (attempts == 0) "—" else "${(100 * game.correct + attempts / 2) / attempts}%"
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("${game.xp} XP", style = MaterialTheme.typography.headlineSmall)
+                    Text("Kinh nghiệm", style = MaterialTheme.typography.labelMedium)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(accuracy, style = MaterialTheme.typography.headlineSmall)
+                    Text("Độ chính xác", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Text("${game.correct} / $attempts câu đúng")
         val practice = "${game.practiced} từ đã luyện"
         Text(if (game.reviewSize > 0) practice else "$practice · Combo cao nhất ${game.bestStreak}")
         if (game.reviewSize == 0) game.kit?.takeIf { it.skill != SurvivalSkill.BASIC }?.let { kit ->
@@ -440,15 +455,11 @@ private fun SurvivalResult(
         if (game.reviewSize > 0) {
             Text(if (game.missed.isEmpty()) "Bạn đã luyện đúng tất cả từ sai."
                 else "Còn ${game.missed.size} từ cần luyện lại.")
-        } else {
-            Text(when (game.remainingWords) {
-                0 -> "Bạn đã gặp hết từ trong nguồn này."
-                in 1..11 -> "Ải sau có ${game.remainingWords} từ mới, xen với từ đã gặp."
-                else -> "Còn ${game.remainingWords} từ chưa gặp."
-            })
+        } else if (game.remainingWords in 1..11) {
+            Text("Ải sau có ${game.remainingWords} từ mới, xen với từ đã gặp.")
         }
     }
-    if (game.reviewSize == 0) game.kit?.let { SurvivalLoot(it) }
+    if (game.reviewSize == 0) game.kit?.let { SurvivalLoot(it, Modifier.survivalReveal(reveal, .53f, 1f)) }
     val canAct = !model.busy && model.retry == null
     if (canContinue) {
         ActionButton("Chơi tiếp · Ải ${game.stage + 1}", enabled = canAct) { model.continueGame(review = false, skill = skill) }

@@ -81,7 +81,7 @@ class SurvivalBackendJourneyTest {
             return result.feedback
         }
         repeat(8) { advance(true) }
-        assertEquals(3, game.combat?.rulesVersion)
+        assertEquals(4, game.combat?.rulesVersion)
         assertEquals(SurvivalIntent.BREATH, game.combat?.intent)
         assertEquals(1, advance(false).healthLost)
         assertEquals(SurvivalIntent.LEAF, game.combat?.intent)
@@ -133,36 +133,41 @@ class SurvivalBackendJourneyTest {
             if (index == 0) {
                 awaitTag("survival_explorer")
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
-                compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+                compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 60 HP").assertExists()
+                await("Còn 18 lượt")
                 capture("survival-start")
             }
-            if (index == 5) {
+            if (index == 4) {
                 await("Vòng 2 / 3 · Quái Rêu tinh anh")
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
                 compose.onNodeWithContentDescription("Quái Rêu tinh anh còn 80 trên 80 HP").assertExists()
             }
-            if (index == 10) {
+            if (index == 9) {
                 await("Boss Rồng Rêu", substring = true)
                 compose.onNodeWithText("Boss Rồng Rêu", substring = true).assertIsDisplayed()
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
-                compose.onNodeWithContentDescription("Boss Rồng Rêu còn 80 trên 80 HP").assertExists()
+                compose.onNodeWithContentDescription("Boss Rồng Rêu còn 100 trên 100 HP").assertExists()
                 capture("survival-boss-light")
                 compose.runOnIdle { dark = true }
+                awaitTag("survival_instruction")
                 capture("survival-boss-dark")
-                compose.onNodeWithTag("survival_choice_3").performScrollTo().assertIsDisplayed()
+                val answerTag = if (textAt("survival_instruction") == "Ghép chữ thành từ") {
+                    "survival_letter_0"
+                } else "survival_choice_3"
+                compose.onNodeWithTag(answerTag).performScrollTo().assertIsDisplayed()
                 compose.onNodeWithTag("survival_battlefield").assertIsDisplayed()
             }
             val expectedFeedback = when (index) {
                 0 -> "Mất 1 tim"
                 1 -> "Gây 20 sát thương"
                 3 -> "Combo 3 · Thưởng 50 XP"
-                9 -> "Sắp gặp Boss Rồng Rêu"
+                8 -> "Sắp gặp Boss Rồng Rêu"
                 14 -> "Đòn kết liễu"
                 else -> null
             }
             val nextOpponent = when (index) {
-                4 -> "Sang vòng 2" to "Quái Rêu"
-                9 -> "Đấu Boss Rồng Rêu" to "Quái Rêu tinh anh"
+                3 -> "Sang vòng 2" to "Quái Rêu còn 0 trên 60 HP"
+                8 -> "Đấu Boss Rồng Rêu" to "Quái Rêu tinh anh còn 0 trên 80 HP"
                 else -> null
             }
             answer(index !in setOf(0, 5, 10), spellings, meanings, finished = index == 14, expectedFeedback, nextOpponent)
@@ -388,7 +393,7 @@ class SurvivalBackendJourneyTest {
         click("Tiếp tục ải 1 · Vòng 1")
         awaitTag("survival_prompt")
         assertEquals(prompt, textAt("survival_prompt"))
-        await("60 / 80 HP")
+        await("40 / 60 HP")
         await("Năng lượng 1/5")
     }
 
@@ -417,7 +422,7 @@ class SurvivalBackendJourneyTest {
         val recovered = SurvivalStore(store, journal).recoverPending()
         assertEquals(accepted.game, recovered)
         assertEquals(ready.version + 1, survival.get(ready.id).version)
-        assertEquals(60, recovered?.enemyHealth)
+        assertEquals(40, recovered?.enemyHealth)
         assertNull(journal.pending())
     }
 
@@ -456,20 +461,20 @@ class SurvivalBackendJourneyTest {
                 compose.mainClock.advanceTimeByFrame()
                 compose.onAllNodesWithTag("survival_cast_word").fetchSemanticsNodes().size == 1
             }
-            compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+            compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 60 HP").assertExists()
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.mainClock.advanceTimeBy(2_000)
             scenario.moveToState(Lifecycle.State.RESUMED)
             compose.mainClock.advanceTimeByFrame()
-            compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+            compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 60 HP").assertExists()
             compose.onNodeWithTag("survival_after_turn").assertDoesNotExist()
             compose.mainClock.advanceTimeBy(2_000)
-            compose.onNodeWithContentDescription("Quái Rêu còn 60 trên 80 HP").assertExists()
+            compose.onNodeWithContentDescription("Quái Rêu còn 40 trên 60 HP").assertExists()
             compose.onNodeWithTag("survival_after_turn").assertIsEnabled()
             val persisted = runBlocking { survival.get(game.id) }
             assertEquals(game.version + 1, persisted.version)
             assertEquals(100, persisted.xp)
-            assertEquals(60, persisted.enemyHealth)
+            assertEquals(40, persisted.enemyHealth)
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -574,7 +579,7 @@ class SurvivalBackendJourneyTest {
         nextOpponent?.let { (label, defeated) ->
             assertEquals(label, next)
             compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
-            compose.onNodeWithContentDescription("$defeated còn 0 trên 80 HP").assertExists()
+            compose.onNodeWithContentDescription(defeated).assertExists()
         }
         click(next)
     }

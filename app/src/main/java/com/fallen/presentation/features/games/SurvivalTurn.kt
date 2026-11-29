@@ -37,9 +37,10 @@ internal class SurvivalTurn(
         (after.streak % 3 == 0 || feedback.comboShield)
     val enemyDefeated = feedback.correct && enemyHp == 0 && before.reviewSize == 0
     val nextRound = after.round.takeIf { enemyDefeated && it == before.round + 1 && after.status == SurvivalStatus.ACTIVE }
-    val playerDefeated = after.status == SurvivalStatus.LOST
+    val gameOver = after.status == SurvivalStatus.LOST
+    val playerDefeated = gameOver && after.health == 0
     val victorious = after.status == SurvivalStatus.WON
-    val bossEnraged = feedback.bossEnraged && !victorious && !playerDefeated
+    val bossEnraged = feedback.bossEnraged && !victorious && !gameOver
     val strike = when {
         !feedback.correct && feedback.intent != null -> when (feedback.intent) {
             SurvivalIntent.CHARGE -> SurvivalStrike.CHARGE
@@ -72,7 +73,7 @@ internal class SurvivalTurn(
     val settleMs = impactMs + if (before.round == 3) 340 else 295
     val durationMs = settleMs + when {
         bossEnraged -> 900
-        enemyDefeated || playerDefeated -> 430
+        enemyDefeated || gameOver -> 430
         else -> 100
     }
     val isComplete: Boolean get() = elapsedMs >= durationMs
@@ -85,7 +86,7 @@ internal class SurvivalTurn(
 
     fun phase(elapsedMs: Float): SurvivalPhase = when {
         elapsedMs >= durationMs -> SurvivalPhase.COMPLETE
-        elapsedMs >= settleMs && (enemyDefeated || playerDefeated) -> SurvivalPhase.DEFEAT
+        elapsedMs >= settleMs && (enemyDefeated || gameOver) -> SurvivalPhase.DEFEAT
         elapsedMs >= settleMs && bossEnraged -> SurvivalPhase.ENRAGE
         elapsedMs >= recoverMs -> SurvivalPhase.RECOVERY
         elapsedMs >= impactMs -> SurvivalPhase.IMPACT

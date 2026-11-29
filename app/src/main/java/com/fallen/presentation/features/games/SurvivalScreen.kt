@@ -347,6 +347,7 @@ private fun BattleFeedback(turn: SurvivalTurn, speech: SpeechPlayer, onNext: () 
     val spelling = turn.before.question?.takeIf { it.challenge == SurvivalChallenge.SPELLING }
     val caption = when {
         game.reviewSize > 0 -> if (feedback.correct) "Đúng rồi" else "Chọn chưa đúng"
+        game.questionLimitReached -> "Đã dùng hết lượt trả lời"
         feedback.skillTriggered == SurvivalSkill.GUARD -> "Khiên rêu đã chặn đòn"
         feedback.blocked -> "Đã đỡ đòn"
         feedback.relaxedSave -> "Giữ 1 tim · Chế độ thư giãn"

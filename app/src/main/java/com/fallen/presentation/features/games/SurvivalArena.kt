@@ -100,6 +100,7 @@ internal fun SurvivalArena(
 ) {
     val shown = turn?.before ?: game
     val phase by remember(turn, time) { derivedStateOf { turn?.phase(time()) ?: SurvivalPhase.READY } }
+    val encounterFinished = phase >= SurvivalPhase.DEFEAT && turn?.let { it.gameOver || it.enemyDefeated } == true
     val impact = phase >= SurvivalPhase.IMPACT
     val boss = shown.round == 3
     val bossEntering = boss && !introduced && phase == SurvivalPhase.READY
@@ -190,8 +191,12 @@ internal fun SurvivalArena(
                     )
                     val shield = energy?.shieldTurns ?: 0
                     if (shield > 0) Text("Khiên · $shield lượt", color = combatIce, style = MaterialTheme.typography.labelMedium)
+                    visualSession.questionsLeft?.let { remaining ->
+                        Text("Còn $remaining lượt", color = combatInk, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 val intentLabel = when {
+                    phase >= SurvivalPhase.DEFEAT && turn?.after?.questionLimitReached == true -> "Đã hết lượt"
                     phase >= SurvivalPhase.DEFEAT && turn?.enemyDefeated == true -> if (boss) "Boss đã gục" else "Quái đã gục"
                     phase >= SurvivalPhase.DEFEAT && turn?.playerDefeated == true -> "Đã hết tim"
                     shownIntent == SurvivalIntent.FRENZY -> "Cuồng nộ · Hút năng lượng"
@@ -215,7 +220,7 @@ internal fun SurvivalArena(
                     val intentSemantics = if (compactIntent == intentLabel) Modifier
                         else Modifier.clearAndSetSemantics { contentDescription = intentLabel }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (shownIntent != null && intentLabel != "Boss đã gục" && intentLabel != "Quái đã gục" && intentLabel != "Đã hết tim") {
+                        if (shownIntent != null && !encounterFinished) {
                             val icon = when (shownIntent) {
                                 SurvivalIntent.CHARGE -> AppIcon.Back
                                 SurvivalIntent.LEAF -> AppIcon.Send
@@ -239,6 +244,7 @@ internal fun SurvivalArena(
                 if (boss) "RỒNG RÊU XUẤT HIỆN" else "VÒNG TINH ANH"
             phase == SurvivalPhase.ENRAGE -> "CUỒNG NỘ"
             phase == SurvivalPhase.DEFEAT && turn?.victorious == true -> "BOSS DEFEATED"
+            phase == SurvivalPhase.DEFEAT && turn?.after?.questionLimitReached == true -> "HẾT LƯỢT"
             phase == SurvivalPhase.DEFEAT && turn?.playerDefeated == true -> "HẾT SINH MẠNG"
             phase == SurvivalPhase.DEFEAT && turn?.nextRound != null -> "WAVE CLEARED"
             else -> null

@@ -245,6 +245,25 @@ class SurvivalArenaRenderTest {
         capture("survival-boss-defeated")
     }
 
+    @Test fun runningOutOfQuestionsEndsTheRoundWithTheRemainingHeartAndEnemyHp() {
+        val before = session().copy(health = 1, questionsLeft = 1)
+        val after = before.copy(
+            version = 2, status = SurvivalStatus.LOST, questionsLeft = 0, questionLimitReached = true,
+        )
+        val feedback = SurvivalFeedback(1, false, 0, false, "hành trình", healthLost = 0, relaxedSave = true)
+        val turn = SurvivalTurn(before, after, feedback)
+        var time by mutableFloatStateOf(turn.impactMs - 1f)
+        compose.setContent {
+            FallenTheme(darkTheme = true) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithText("Còn 1 lượt").assertExists()
+        compose.runOnIdle { time = turn.settleMs.toFloat() }
+        compose.onNodeWithText("HẾT LƯỢT").assertExists()
+        compose.onNodeWithText("Đã hết tim").assertDoesNotExist()
+        compose.onNodeWithContentDescription("1 trên 3 tim").assertExists()
+        compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
+    }
+
     @Test fun idleMovesTheClothAndHairWhileTheFeetStayPlanted() {
         val breath = mutableFloatStateOf(0f)
         compose.setContent {

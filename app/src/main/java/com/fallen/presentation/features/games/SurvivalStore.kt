@@ -9,7 +9,7 @@ import com.fallen.domain.model.Deck
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-private const val currentCombatRules = 3
+private const val currentCombatRules = 4
 private const val defaultHearts = 3
 private const val defaultEnemyHp = 80
 private const val defaultAttack = 20
@@ -97,6 +97,8 @@ internal data class SurvivalSession(
     val enemyMaxHealth: Int = defaultEnemyHp,
     val baseDamage: Int = defaultAttack,
     val bossPhase: SurvivalBossPhase? = null,
+    val questionsLeft: Int? = null,
+    val questionLimitReached: Boolean = false,
 )
 internal data class SurvivalFeedback(
     val selected: Int,
@@ -297,6 +299,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
             data["journey"]?.let(::journey),
             maxHealth, enemyMaxHealth, data.optionalNumber("baseDamage") ?: defaultAttack,
             SurvivalBossPhase.entries.firstOrNull { it.name == data["bossPhase"] },
+            data.optionalNumber("questionsLeft"), data["endReason"] == "QUESTION_LIMIT",
         )
     }
 

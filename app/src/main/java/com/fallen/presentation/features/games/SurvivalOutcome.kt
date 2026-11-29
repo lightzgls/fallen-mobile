@@ -63,6 +63,7 @@ internal fun Modifier.survivalReveal(progress: () -> Float, start: Float, end: F
 internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap, reveal: () -> Float) {
     val won = game.status == SurvivalStatus.WON
     if (!won && game.status != SurvivalStatus.LOST) return
+    val exhausted = game.questionLimitReached
     val preferences = LocalStudyPreferences.current
     val reduced = preferences.reduceMotion
     val accent = if (won) Color(0xFFFFD889) else Color(0xFFFFAC9B)
@@ -72,13 +73,13 @@ internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap, revea
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(shadow, shadow.copy(alpha = .55f)))))
         if (won && !reduced && preferences.survivalEffects) OutcomeSparks(Modifier.matchParentSize(), { segment(reveal(), 0f, .65f) }, accent)
         SurvivalSprite(
-            SurvivalFighter.EXPLORER, explorer, if (won) 5 else 4,
+            SurvivalFighter.EXPLORER, explorer, if (won) 5 else if (exhausted) 0 else 4,
             Modifier.align(Alignment.BottomEnd).fillMaxWidth(.43f).height(166.dp).graphicsLayer {
                 val entrance = segment(reveal(), 0f, .62f)
                 alpha = if (won) entrance else .72f * entrance
                 translationY = if (reduced) 0f else 18.dp.toPx() * (1f - entrance)
                 transformOrigin = TransformOrigin(.5f, .96f)
-                rotationZ = if (won) 0f else -21f * entrance
+                rotationZ = if (won || exhausted) 0f else -21f * entrance
             },
             colorFilter = null,
         )
@@ -88,7 +89,7 @@ internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap, revea
         ) {
             Text(if (won) "Chiến thắng" else "Kết thúc ải", color = accent, style = MaterialTheme.typography.labelLarge)
             Text(
-                if (won) "Đã hạ Boss Rồng Rêu" else "Đã hết tim",
+                if (won) "Đã hạ Boss Rồng Rêu" else if (exhausted) "Đã hết lượt trả lời" else "Đã hết tim",
                 color = Color(0xFFFFF6E3), style = MaterialTheme.typography.headlineSmall,
             )
         }

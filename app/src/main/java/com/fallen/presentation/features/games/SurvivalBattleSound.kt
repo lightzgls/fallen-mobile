@@ -69,7 +69,7 @@ internal fun SurvivalBattleSound(
     val phase by remember(turn, clock) { derivedStateOf { turn?.phase(clock()) ?: SurvivalPhase.READY } }
     LaunchedEffect(turn, active, phase, preferences.reduceMotion) {
         if (turn == null || !active || lifecycle.currentState != Lifecycle.State.RESUMED || turn.before.reviewSize > 0) return@LaunchedEffect
-        val ended = turn.victorious || turn.playerDefeated
+        val ended = turn.victorious || turn.gameOver
         val reducedTurnFinished = preferences.reduceMotion && phase == SurvivalPhase.COMPLETE && !ended
         if ((phase == SurvivalPhase.WINDUP || reducedTurnFinished) && turn.takeCue(SurvivalCue.ANSWER)) {
             bank?.play(if (turn.feedback.correct) R.raw.survival_correct else R.raw.survival_wrong)

@@ -111,6 +111,7 @@ internal fun SurvivalArena(
     }
     val hp = turn?.enemyHpAt(phase) ?: shown.enemyHealth
     val health = turn?.playerHpAt(phase) ?: shown.health
+    val enemyDown = hp == 0 && turn?.enemyDefeated == true
     val preferences = LocalStudyPreferences.current
     val reducedMotion = preferences.reduceMotion
     val strongEffects = preferences.survivalEffects && !reducedMotion
@@ -119,7 +120,11 @@ internal fun SurvivalArena(
     val visualSession = if (impact) turn?.after ?: shown else shown
     val enraged = shown.bossPhase == SurvivalBossPhase.ENRAGED ||
         shown.combat?.intent == SurvivalIntent.FRENZY || (turn?.bossEnraged == true && phase >= SurvivalPhase.ENRAGE)
-    val shownIntent = if (enraged && phase >= SurvivalPhase.ENRAGE) visualSession.combat?.intent else shown.combat?.intent
+    val shownIntent = when {
+        encounterFinished || enemyDown -> null
+        enraged && phase >= SurvivalPhase.ENRAGE -> visualSession.combat?.intent
+        else -> shown.combat?.intent
+    }
     val energy = visualSession.combat
     val arrival = remember(shown.id, shown.round) { Animatable(if (introduced) 1f else 0f) }
     val arrivalProgress = remember(arrival) { { arrival.value } }
@@ -165,7 +170,7 @@ internal fun SurvivalArena(
             }.background(Brush.horizontalGradient(listOf(Color(0xDF122018), Color.Transparent, Color(0x99A762AF)))))
         }
         Column(Modifier.fillMaxSize()) {
-            ArenaHud(shown, enemy, health, hp, visualSession.bossCombo, largeText, enraged) {
+            ArenaHud(shown, enemy, health, hp, visualSession.bossBonus, largeText, enraged) {
                 if (bossEntering && !reducedMotion) segment(arrival.value, .26f, .76f) else 1f
             }
             val stage = Modifier.fillMaxWidth().weight(1f)
@@ -197,7 +202,7 @@ internal fun SurvivalArena(
                 }
                 val intentLabel = when {
                     phase >= SurvivalPhase.DEFEAT && turn?.after?.questionLimitReached == true -> "Đã hết lượt"
-                    phase >= SurvivalPhase.DEFEAT && turn?.enemyDefeated == true -> if (boss) "Boss đã gục" else "Quái đã gục"
+                    enemyDown -> if (boss) "Boss đã gục" else "Quái đã gục"
                     phase >= SurvivalPhase.DEFEAT && turn?.playerDefeated == true -> "Đã hết tim"
                     shownIntent == SurvivalIntent.FRENZY -> "Cuồng nộ · Hút năng lượng"
                     shownIntent == SurvivalIntent.WARD -> "Chuẩn bị dựng khiên"
@@ -289,7 +294,7 @@ private fun EnergyMeter(combat: SurvivalCombat) {
 
 @Composable
 private fun ArenaHud(
-    game: SurvivalSession, enemy: String, health: Int, hp: Int, bossCombo: Int?, largeText: Boolean, enraged: Boolean,
+    game: SurvivalSession, enemy: String, health: Int, hp: Int, bossBonus: SurvivalBossBonus?, largeText: Boolean, enraged: Boolean,
     enemyReveal: () -> Float,
 ) {
     val round = game.round
@@ -309,9 +314,6 @@ private fun ArenaHud(
                 Modifier.clearAndSetSemantics { contentDescription = "$health trên ${game.maxHealth} tim" },
                 color = combatRed, style = MaterialTheme.typography.titleMedium,
             )
-            if (largeText && round == 3 && bossCombo != null) {
-                Text("Chuỗi ${bossCombo.coerceAtMost(3)}/3", color = combatGold, style = MaterialTheme.typography.labelSmall)
-            }
         }
         Column(
             Modifier.weight(.62f).graphicsLayer { alpha = enemyReveal() },
@@ -331,8 +333,13 @@ private fun ArenaHud(
                 color = if (enraged && hp > 0) combatViolet else combatInk,
                 style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End,
             )
-            if (!largeText && round == 3 && bossCombo != null) {
-                Text("Chuỗi Boss ${bossCombo.coerceAtMost(3)} / 3", color = combatGold, style = MaterialTheme.typography.labelMedium)
+            if (round == 3 && bossBonus != null) {
+                val label = when {
+                    bossBonus.earned -> "Thưởng Boss · Đã đạt"
+                    hp == 0 -> "Thưởng Boss · Chưa đạt"
+                    else -> "Thưởng Boss ${bossBonus.progress}/${bossBonus.target}"
+                }
+                Text(label, color = combatGold, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
             }
         }
     }

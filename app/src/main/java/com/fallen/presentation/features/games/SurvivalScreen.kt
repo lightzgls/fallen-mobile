@@ -294,6 +294,14 @@ private fun SurvivalBattle(
                         SurvivalFirstTurn(dismissGuide)
                     }
                     SurvivalCommands(before, action, canAnswer) { action = it }
+                    val bonus = before.bossBonus
+                    if (turn == null && bonus != null && before.enemyHealth == before.enemyMaxHealth) {
+                        val leaves = if (bonus.rewardLeaves > 0) ", thêm ${bonus.rewardLeaves} Lá hồi sức khi thắng" else ""
+                        Text(
+                            "Đúng ${bonus.target} câu liên tiếp khi đấu Boss để nhận ${bonus.rewardXp} XP$leaves.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
                 SurvivalQuestionInput(
                     question = question,
@@ -362,7 +370,7 @@ private fun BattleFeedback(turn: SurvivalTurn, speech: SpeechPlayer, onNext: () 
     val detail = when {
         !feedback.correct -> "Đáp án đúng là ${feedback.answer}."
         feedback.healed -> "Hồi 1 tim khi vào Boss."
-        feedback.bossBonus > 0 -> "Chuỗi Boss 3 · Thưởng ${feedback.bossBonus} XP"
+        feedback.bossBonus > 0 -> "Đạt thưởng Boss · +${feedback.bossBonus} XP"
         game.reviewSize == 0 && game.streak % 3 == 0 -> "Combo ${game.streak} · Thưởng 50 XP"
         else -> null
     }
@@ -468,7 +476,9 @@ private fun SurvivalResult(
             Text("Ải sau có ${game.remainingWords} từ mới, xen với từ đã gặp.")
         }
     }
-    if (game.reviewSize == 0) game.kit?.let { SurvivalLoot(it, Modifier.survivalReveal(reveal, .53f, 1f)) }
+    if (game.reviewSize == 0) game.kit?.let {
+        SurvivalLoot(it, game.bossBonus, Modifier.survivalReveal(reveal, .53f, 1f))
+    }
     val canAct = !model.busy && model.retry == null
     if (canContinue) {
         ActionButton("Chơi tiếp · Ải ${game.stage + 1}", enabled = canAct) { model.continueGame(review = false, skill = skill) }

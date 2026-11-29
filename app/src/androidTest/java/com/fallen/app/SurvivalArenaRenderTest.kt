@@ -26,6 +26,7 @@ import com.fallen.data.local.StudyPreferences
 import com.fallen.presentation.features.games.SurvivalAnswerState
 import com.fallen.presentation.features.games.SurvivalArena
 import com.fallen.presentation.features.games.SurvivalBattleSound
+import com.fallen.presentation.features.games.SurvivalBossBonus
 import com.fallen.presentation.features.games.SurvivalBossPhase
 import com.fallen.presentation.features.games.SurvivalCombat
 import com.fallen.presentation.features.games.SurvivalChallenge
@@ -230,14 +231,26 @@ class SurvivalArenaRenderTest {
     }
 
     @Test fun finalHitEndsTheBossFightBeforeShowingVictory() {
-        val before = session().copy(round = 3, enemyHealth = 20, bossPhase = SurvivalBossPhase.ENRAGED)
-        val after = before.copy(version = 2, enemyHealth = 0, status = SurvivalStatus.WON)
+        val before = session().copy(
+            round = 3, enemyHealth = 20, bossPhase = SurvivalBossPhase.ENRAGED,
+            bossBonus = SurvivalBossBonus(1, 3, false, 75, 1),
+            combat = SurvivalCombat(4, 5, 0, 1, 3, SurvivalIntent.FRENZY, 2),
+        )
+        val after = before.copy(
+            version = 2, enemyHealth = 0, status = SurvivalStatus.WON, question = null,
+            bossBonus = before.bossBonus?.copy(progress = 2),
+        )
         val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20))
-        var time by mutableFloatStateOf(turn.impactMs.toFloat())
+        var time by mutableFloatStateOf(turn.impactMs - 1f)
         compose.setContent {
             FallenTheme(darkTheme = true) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
         }
+        compose.onNodeWithText("Thưởng Boss 1/3").assertExists()
+        compose.onNodeWithText("Cuồng nộ · Hút năng lượng").assertExists()
+        compose.runOnIdle { time = turn.impactMs.toFloat() }
         compose.onNodeWithText("BOSS DEFEATED").assertDoesNotExist()
+        compose.onNodeWithText("Thưởng Boss · Chưa đạt").assertExists()
+        compose.onNodeWithText("Cuồng nộ · Hút năng lượng").assertDoesNotExist()
         compose.onNodeWithContentDescription("Boss Rồng Rêu còn 0 trên 80 HP").assertExists()
         compose.runOnIdle { time = turn.settleMs + 120f }
         compose.onNodeWithText("BOSS DEFEATED").assertExists()

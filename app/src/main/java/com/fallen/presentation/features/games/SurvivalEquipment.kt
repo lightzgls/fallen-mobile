@@ -202,13 +202,16 @@ internal fun SurvivalCombatKit(game: SurvivalSession, enabled: Boolean, useLeaf:
 }
 
 @Composable
-internal fun SurvivalLoot(kit: SurvivalKit, modifier: Modifier) {
+internal fun SurvivalLoot(kit: SurvivalKit, bonus: SurvivalBossBonus?, modifier: Modifier) {
     if (kit.earnedLeaves == 0 && kit.leaves == 0) return
     FallenCard(modifier, color = MaterialTheme.colorScheme.secondaryContainer) {
         if (kit.earnedLeaves > 0) {
             Text("Chiến lợi phẩm", style = MaterialTheme.typography.titleMedium)
             Text("+${kit.earnedLeaves} Lá hồi sức", style = MaterialTheme.typography.titleLarge)
-            if (kit.earnedLeaves > 1) Text("Thêm 1 lá nhờ chuỗi 3 câu đúng khi đấu Boss.")
+            if (bonus != null && bonus.rewardLeaves > 0) {
+                if (bonus.earned) Text("Thưởng Boss · +${bonus.rewardXp} XP và ${bonus.rewardLeaves} Lá hồi sức.")
+                else Text("Thưởng Boss chưa đạt · Cần ${bonus.target} câu đúng liên tiếp.")
+            }
         }
         Text("Túi có ${kit.leaves} Lá hồi sức.", style = MaterialTheme.typography.bodyMedium)
     }

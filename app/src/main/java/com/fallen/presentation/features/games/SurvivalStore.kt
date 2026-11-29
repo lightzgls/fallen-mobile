@@ -54,6 +54,13 @@ internal data class SurvivalKit(
     val leaves: Int,
     val earnedLeaves: Int,
 )
+internal data class SurvivalBossBonus(
+    val progress: Int,
+    val target: Int,
+    val earned: Boolean,
+    val rewardXp: Int,
+    val rewardLeaves: Int,
+)
 internal data class SurvivalQuestion(
     val id: String,
     val direction: String,
@@ -88,7 +95,7 @@ internal data class SurvivalSession(
     val sourceSize: Int,
     val seenCount: Int,
     val activityDay: LocalDate?,
-    val bossCombo: Int? = null,
+    val bossBonus: SurvivalBossBonus? = null,
     val kit: SurvivalKit? = null,
     val combat: SurvivalCombat? = null,
     val correctWords: List<SurvivalWord> = emptyList(),
@@ -283,6 +290,10 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
         if (maxHealth <= 0 || health !in 0..maxHealth || enemyMaxHealth <= 0 || enemyHealth !in 0..enemyMaxHealth) {
             throw LearningException("INVALID_RESPONSE")
         }
+        val bossBonus = data["bossChallenge"]?.asMap()?.let {
+            SurvivalBossBonus(it.number("progress"), it.number("target"), it.boolean("earned"),
+                it.number("rewardXp"), it.number("rewardLeaves"))
+        }
         return SurvivalSession(
             data.text("id"), data.number("version"), status, health, data.number("round"),
             data.number("xp"), data.number("streak"), data.number("correct"), data.number("incorrect"),
@@ -292,7 +303,7 @@ internal class SurvivalStore(private val learning: FirebaseLearningStore, privat
             (data["sourceSize"] as? Number)?.toInt() ?: 0,
             (data["seenCount"] as? Number)?.toInt() ?: 0,
             activityDay(data["activityDay"]),
-            (data["bossCombo"] as? Number)?.toInt(),
+            bossBonus,
             kit,
             combat,
             (data["correctWords"] as? List<*>)?.map(::word).orEmpty(),

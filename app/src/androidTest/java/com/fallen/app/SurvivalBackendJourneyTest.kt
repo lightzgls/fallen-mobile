@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
+import com.fallen.core.errors.LearningException
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.local.StudyPreferences
 import com.fallen.domain.model.StudySource
@@ -83,6 +84,7 @@ class SurvivalBackendJourneyTest {
         repeat(8) { advance(true) }
         assertEquals(4, game.combat?.rulesVersion)
         assertEquals(SurvivalIntent.BREATH, game.combat?.intent)
+        assertEquals(1, game.bossBonus?.progress)
         assertEquals(1, advance(false).healthLost)
         assertEquals(SurvivalIntent.LEAF, game.combat?.intent)
         assertTrue(advance(false, SurvivalCommand.GUARD).blocked)
@@ -94,9 +96,26 @@ class SurvivalBackendJourneyTest {
         assertEquals(0, advance(false, SurvivalCommand.GUARD).energyLost)
         assertEquals(2, advance(false).energyLost)
         assertFalse(advance(true).bossEnraged)
-        advance(true)
-        assertEquals(SurvivalStatus.WON, game.status)
-        assertNull(game.question)
+        val question = requireNotNull(game.question)
+        val right = if (question.direction == "MEANING") spellings.getValue(question.prompt) else meanings.getValue(question.prompt)
+        val choice = question.options.indexOf(right)
+        val balance = survival.eligibility(deck).leaves
+        val commandId = UUID.randomUUID().toString()
+        val result = survival.answer(commandId, game, question, choice)
+        assertEquals(SurvivalStatus.WON, result.game.status)
+        assertEquals(0, result.game.enemyHealth)
+        assertEquals(2, result.game.bossBonus?.progress)
+        assertEquals(false, result.game.bossBonus?.earned)
+        assertEquals(1, result.game.kit?.earnedLeaves)
+        assertEquals(0, result.game.combat?.energyThreat)
+        assertNull(result.game.question)
+        assertEquals(result, SurvivalStore(store).answer(commandId, game, question, choice))
+        val rejected = runCatching {
+            survival.answer(UUID.randomUUID().toString(), result.game, question, choice)
+        }.exceptionOrNull() as? LearningException
+        assertEquals("CONFLICT", rejected?.code)
+        assertEquals(balance + 1, survival.eligibility(deck).leaves)
+        assertEquals(result.game.xp, survival.get(game.id).xp)
     }
 
     @Test fun startsFromGamesAndCanWinOrLoseWithTheTravelDeck() {
@@ -147,6 +166,8 @@ class SurvivalBackendJourneyTest {
                 compose.onNodeWithText("Boss Rồng Rêu", substring = true).assertIsDisplayed()
                 compose.onAllNodesWithTag("survival_enemy").assertCountEquals(1)
                 compose.onNodeWithContentDescription("Boss Rồng Rêu còn 100 trên 100 HP").assertExists()
+                await("Thưởng Boss 0/3")
+                await("Đúng 3 câu liên tiếp khi đấu Boss để nhận 75 XP, thêm 1 Lá hồi sức khi thắng.")
                 capture("survival-boss-light")
                 compose.runOnIdle { dark = true }
                 awaitTag("survival_instruction")
@@ -177,6 +198,7 @@ class SurvivalBackendJourneyTest {
         await("12 / 15 câu đúng", substring = true)
         await("80%")
         await("+2 Lá hồi sức")
+        await("Thưởng Boss · +75 XP và 1 Lá hồi sức.")
         compose.onNodeWithText("Chiến lợi phẩm").performScrollTo().assertIsDisplayed()
         capture("survival-loot-result")
         await("Từ cần luyện lại")

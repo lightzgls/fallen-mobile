@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -134,7 +135,6 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
             else -> "Sinh tồn · Ải ${game.stage}"
         }
         Header(title, back)
-        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         BoxWithConstraints(Modifier.weight(1f)) {
             val arenaHeight = maxHeight * if (spacing == 10.dp) .45f else .44f
             if (game != null && question != null && (game.status == SurvivalStatus.ACTIVE || turn != null)) {
@@ -157,6 +157,9 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
                         SurvivalResult(game, model, art.explorer, skill, chooseSkill, { showActivity = true }, back)
                     }
                 }
+            }
+            if (model.busy) {
+                LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
             }
         }
     }
@@ -251,11 +254,16 @@ private fun SurvivalBattle(
 ) {
     val turn = model.turn
     val before = turn?.before ?: game
-    val phase by remember(turn, turnTime) {
+    val phase = remember(turn, turnTime) {
         derivedStateOf { turn?.phase(turnTime()) ?: SurvivalPhase.READY }
     }
-    val atContact = phase >= SurvivalPhase.IMPACT
-    val feedback = turn?.feedback?.takeIf { it.correct || atContact }
+    val feedback by remember(turn, phase) {
+        derivedStateOf { turn?.feedback?.takeIf { it.correct || phase.value >= SurvivalPhase.IMPACT } }
+    }
+    val turnComplete by remember(phase) { derivedStateOf { phase.value == SurvivalPhase.COMPLETE } }
+    val gatheringWord by remember(turn, phase) {
+        derivedStateOf { turn?.castWord != null && phase.value < SurvivalPhase.STRIKE }
+    }
     val canAnswer = model.canAnswer
     LaunchedEffect(canAnswer, before.id, question.id) {
         if (canAnswer) model.questionVisible(before.id, question.id)
@@ -311,7 +319,7 @@ private fun SurvivalBattle(
                         Text("Mục tiêu phụ · $objective", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if (turn != null && phase == SurvivalPhase.COMPLETE) {
+                if (turn != null && turnComplete) {
                     val feedbackPosition = remember { BringIntoViewRequester() }
                     LaunchedEffect(turn) { feedbackPosition.bringIntoView() }
                     Column(Modifier.bringIntoViewRequester(feedbackPosition), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -324,7 +332,7 @@ private fun SurvivalBattle(
             }
         }
         val book = bookPosition
-        if (book != null && turn?.castWord != null && phase < SurvivalPhase.STRIKE && !LocalStudyPreferences.current.reduceMotion) {
+        if (book != null && turn != null && gatheringWord && !LocalStudyPreferences.current.reduceMotion) {
             SurvivalWordGather(turn, turnTime, castOrigin?.minus(battlePosition), book - battlePosition, Modifier.matchParentSize())
         }
     }

@@ -47,10 +47,17 @@ internal fun AccountButton(label: String, enabled: Boolean = true, onClick: () -
 }
 
 @Composable
-internal fun PasswordField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
+internal fun PasswordField(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    supportingText: String? = null,
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(), enabled = enabled,
         label = { Text(label) }, singleLine = true,
+        supportingText = supportingText?.let { { Text(it) } },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
     )

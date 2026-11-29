@@ -40,6 +40,7 @@ internal class AccountStore(
     val uid get() = auth.currentUser?.uid
     val email get() = auth.currentUser?.email.orEmpty()
     val hasPassword get() = auth.currentUser?.providerData.orEmpty().any { it.providerId == EmailAuthProvider.PROVIDER_ID }
+    val hasGoogle get() = auth.currentUser?.providerData.orEmpty().any { it.providerId == GoogleAuthProvider.PROVIDER_ID }
 
     suspend fun signIn(email: String, password: String) {
         auth.signInWithEmailAndPassword(email, password).awaitResult()

@@ -130,7 +130,7 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         if (answer.isBlank() || busy || retry != null) return
         val attempt = mapOf("questionId" to question.id, "typedAnswer" to answer)
         rememberFirst(question, attempt, hintLevel)
-        wrong = (listOf(question.spelling) + question.alternatives).none { normalize(it) == normalize(answer) }
+        wrong = (listOf(question.spelling) + question.alternatives).none { normalizeGameAnswer(it) == normalizeGameAnswer(answer) }
         if (!wrong) save("COMPLETED", listOf(attempt))
     }
 
@@ -242,10 +242,10 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         }
     }
 
-    private fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC)
-        .trim().replace(Regex("[\\s\\p{Z}]+"), " ").lowercase(Locale.ENGLISH)
-
     private companion object {
         val uncertain = setOf("UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN", "INVALID_RESPONSE", "COMMAND_PENDING")
     }
 }
+
+internal fun normalizeGameAnswer(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC)
+    .trim().replace(Regex("[\\s\\p{Z}]+"), " ").lowercase(Locale.ENGLISH)

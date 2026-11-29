@@ -92,7 +92,7 @@ internal fun MatchGameRound(
 }
 
 @Composable
-private fun MatchCell(
+internal fun MatchCell(
     label: String,
     selected: Boolean,
     matched: Boolean,

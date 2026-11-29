@@ -150,9 +150,14 @@ class LocalLearningJourneyTest {
         compose.onNodeWithTag("flip_card").performClick()
         awaitEnabled("rate_remembered")
         compose.onNodeWithTag("rate_remembered").performClick()
-        awaitTag("results_done")
-
+        awaitTag("review_practice")
+        compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
         assertTrue(runBlocking { local.due().items.isEmpty() })
+        compose.onNodeWithTag("game_answer").performTextInput("sprint")
+        compose.onNodeWithText("Kiểm tra").performClick()
+        compose.onNodeWithTag("review_practice_continue").performClick()
+        awaitTag("results_done")
+        compose.onNodeWithText("1/1 từ đúng lần đầu").assertIsDisplayed()
         val reopened = SQLiteLocalLearningStore(context, owner) { day }
         assertTrue(runBlocking { reopened.due().items.isEmpty() })
     }

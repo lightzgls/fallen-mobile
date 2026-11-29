@@ -158,7 +158,7 @@ internal fun ListenGameRound(
 }
 
 @Composable
-private fun ListenAnswer(
+internal fun ListenAnswer(
     value: TextFieldValue,
     length: Int,
     enabled: Boolean,

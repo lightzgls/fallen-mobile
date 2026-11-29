@@ -51,7 +51,7 @@ import com.fallen.presentation.features.learning.*
     val session = uiState.session ?: return
     val word = session.words.getOrNull(uiState.studyIndex) ?: return
     var options by rememberSaveable(session.id) { mutableStateOf(false) }
-    Header(if (session.srs) "Ôn tập" else "Thẻ từ", viewModel::back, trailing = {
+    Header(if (session.srs) "Ôn tập · Bước 1/2" else "Thẻ từ", viewModel::back, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = viewModel::askEnd, modifier = Modifier.testTag("stop_study")) { Text("Dừng", color = Primary) }
             if (!session.srs) Box {
@@ -217,10 +217,20 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
             Text("${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ", color = Primary, fontSize = 16.sp)
             Text("Tiến độ đã được lưu.", color = Muted, fontSize = 14.sp)
         }
-        if (result.forgottenWordIds.isNotEmpty()) SectionHeading("Cần ôn thêm")
-        result.forgottenWordIds.forEach { id ->
+        val practice = viewModel.reviewPractice?.result()
+        if (practice != null) FallenCard {
+            Text(practice.mode.title, color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("${practice.correct}/${practice.total} từ đúng lần đầu", color = Primary)
+            if (practice.answered < practice.total) {
+                Text("${practice.total - practice.answered} từ chưa trả lời", color = Muted)
+            }
+        }
+        val needsReview = (result.forgottenWordIds + practice?.needsPractice.orEmpty()).distinct()
+        if (needsReview.isNotEmpty()) SectionHeading("Cần ôn thêm")
+        needsReview.forEach { id ->
             val word = uiState.session?.words?.find { it.id == id }
-            if (word != null) WordRow(word, "Chưa nhớ · Xem chi tiết", onClick = { viewModel.openWord(word, LearningPage.RESULT) })
+            val label = if (id in result.forgottenWordIds) "Chưa nhớ" else "Luyện lại"
+            if (word != null) WordRow(word, "$label · Xem chi tiết", onClick = { viewModel.openWord(word, LearningPage.RESULT) })
         }
     }
     Box(Modifier.fillMaxWidth().padding(24.dp)) { ActionButton("Về hôm nay", modifier = Modifier.testTag("results_done"), onClick = { viewModel.navigate(LearningPage.TODAY) }) }

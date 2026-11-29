@@ -16,9 +16,10 @@ import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.presentation.features.games.ReviewPractice
 import java.util.UUID
 
-enum class LearningPage { TODAY, DECKS, DECK, SEARCH, DETAIL, SAVED, DUE, STUDY, RESULT }
+enum class LearningPage { TODAY, DECKS, DECK, SEARCH, DETAIL, SAVED, DUE, STUDY, REVIEW_PRACTICE, RESULT }
 
 data class LearningUiState(
     val page: LearningPage = LearningPage.SEARCH,
@@ -71,7 +72,7 @@ data class LearningUiState(
     val confirm: ConfirmAction? = null,
 )
 
-enum class ConfirmAction { CLEAR_HISTORY, REMOVE_SAVED, END_SESSION }
+enum class ConfirmAction { CLEAR_HISTORY, REMOVE_SAVED, END_SESSION, END_REVIEW_PRACTICE }
 
 private data class SaveCommand(val word: Word, val origin: String, val studyId: String?, val id: String)
 
@@ -94,6 +95,9 @@ class LearningViewModel(
     private var removalTarget: SavedWord? = null
     private var ratingCommand: RatingRequest? = null
     private var endCommandId: String? = null
+    private var completedReviewFlashcards = false
+    internal var reviewPractice: ReviewPractice? = null
+        private set
     private val operationIds = mutableMapOf<String, String>()
     private val saveCommands = mutableMapOf<String, SaveCommand>()
     private var detailGeneration = 0
@@ -188,6 +192,7 @@ class LearningViewModel(
             LearningPage.DUE -> navigate(LearningPage.SAVED)
             LearningPage.RESULT -> navigate(if (uiState.session?.srs == true) LearningPage.SAVED else if (uiState.session?.source?.deckId != null) LearningPage.DECK else LearningPage.SAVED)
             LearningPage.STUDY -> askEnd()
+            LearningPage.REVIEW_PRACTICE -> mutable.update { it.copy(confirm = ConfirmAction.END_REVIEW_PRACTICE) }
             else -> navigate(LearningPage.TODAY)
         }
     }
@@ -392,6 +397,7 @@ class LearningViewModel(
             }
             ConfirmAction.REMOVE_SAVED -> removeSaved()
             ConfirmAction.END_SESSION -> endSession()
+            ConfirmAction.END_REVIEW_PRACTICE -> finishReviewPractice()
         }
     }
 
@@ -567,6 +573,8 @@ class LearningViewModel(
     }
     private fun enterSession(session: StudySession) {
         speech.stop(); ratingCommand = null; endCommandId = null
+        completedReviewFlashcards = false
+        reviewPractice = null
         mutable.update { it.copy(page = LearningPage.STUDY, session = session, studyIndex = 0, flipped = false, revealedOnce = false, result = null, pendingRating = null, conflict = false, awaitingResult = false, notice = null) }
         autoReadCurrent()
     }
@@ -603,11 +611,13 @@ class LearningViewModel(
                 }
                 mutable.update { it.copy(pendingRating = null, ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }
                 if (receipt.completed) {
+                    completedReviewFlashcards = session.srs
                     mutable.update { it.copy(awaitingResult = true) }
                     finishSession(session)
                 } else {
                     val nextIndex = receipt.nextWordId?.let { id -> session.words.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: (uiState.studyIndex + 1)
                     if (nextIndex >= session.words.size) {
+                        completedReviewFlashcards = session.srs
                         mutable.update { it.copy(awaitingResult = true) }
                         finishSession(session)
                     } else {
@@ -640,7 +650,31 @@ class LearningViewModel(
     private suspend fun finishSession(session: StudySession) {
         val command = endCommandId ?: UUID.randomUUID().toString().also { endCommandId = it }
         val result = sessionStore(session.id).end(session.id, command)
-        mutable.update { it.copy(page = LearningPage.RESULT, result = result, pendingRating = null, awaitingResult = false) }
+        if (completedReviewFlashcards && result.rated == session.words.size && session.words.isNotEmpty()) {
+            speech.stop()
+            val british = state.value.britishAccent
+            val hasVoice = speech.configuration(british, false) != null || speech.configuration(!british, false) != null
+            reviewPractice = ReviewPractice(session.words, canListen = hasVoice)
+        }
+        val page = if (reviewPractice != null) LearningPage.REVIEW_PRACTICE else LearningPage.RESULT
+        mutable.update { it.copy(page = page, result = result, pendingRating = null, awaitingResult = false, audioError = null) }
+    }
+
+    internal fun advanceReviewPractice() {
+        val practice = reviewPractice ?: return
+        if (state.value.page != LearningPage.REVIEW_PRACTICE || !practice.roundComplete) return
+        if (practice.lastRound) {
+            finishReviewPractice()
+        } else {
+            speech.stop()
+            mutable.update { it.copy(audioError = null) }
+            practice.advance()
+        }
+    }
+
+    private fun finishReviewPractice() {
+        speech.stop()
+        mutable.update { it.copy(page = LearningPage.RESULT, audioError = null) }
     }
 
     fun clearNotice() { mutable.update { it.copy(notice = null) } }

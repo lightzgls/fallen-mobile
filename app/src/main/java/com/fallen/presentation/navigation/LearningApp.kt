@@ -45,6 +45,7 @@ import com.fallen.presentation.features.games.GameRepository
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.GameMode
+import com.fallen.presentation.features.games.ReviewPracticeScreen
 import com.fallen.presentation.theme.FallenTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -181,7 +182,7 @@ internal fun LearningApp(
         }
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
-            if (store.isDemo && uiState.page !in setOf(LearningPage.STUDY, LearningPage.SEARCH, LearningPage.DETAIL)) DemoBanner()
+            if (store.isDemo && uiState.page !in setOf(LearningPage.STUDY, LearningPage.REVIEW_PRACTICE, LearningPage.SEARCH, LearningPage.DETAIL)) DemoBanner()
             when (uiState.page) {
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
                     TodayScreen(
@@ -206,6 +207,7 @@ internal fun LearningApp(
                 LearningPage.SAVED -> SavedScreen(uiState, viewModel)
                 LearningPage.DUE -> DueScreen(uiState, viewModel)
                 LearningPage.STUDY -> StudyScreen(uiState, viewModel)
+                LearningPage.REVIEW_PRACTICE -> viewModel.reviewPractice?.let { ReviewPracticeScreen(it, uiState, viewModel) }
                 LearningPage.RESULT -> ResultScreen(uiState, viewModel)
             }
             if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) Dock(uiState.page, viewModel)
@@ -352,15 +354,17 @@ internal fun LearningApp(
 }
 
 @Composable private fun ConfirmDialog(action: ConfirmAction, viewModel: LearningViewModel) {
+    val endingStudy = action == ConfirmAction.END_SESSION || action == ConfirmAction.END_REVIEW_PRACTICE
     val (title, body, button) = when (action) {
         ConfirmAction.CLEAR_HISTORY -> Triple("Xóa lịch sử tra cứu?", "Những từ đã tra gần đây sẽ bị xóa khỏi thiết bị này.", "Xóa lịch sử")
         ConfirmAction.REMOVE_SAVED -> Triple("Xóa từ khỏi kho?", "Từ sẽ không còn trong kho từ của bạn.", "Xóa từ")
         ConfirmAction.END_SESSION -> Triple("Dừng buổi học?", "Kết quả của những từ đã đánh giá sẽ được lưu.", "Dừng học")
+        ConfirmAction.END_REVIEW_PRACTICE -> Triple("Dừng luyện tập?", "Lịch ôn của các từ đã được lưu.", "Xem kết quả")
     }
     AlertDialog(
         onDismissRequest = viewModel::dismissConfirm,
         title = { Text(title, color = Ink) }, text = { Text(body, color = Muted) },
-        confirmButton = { TextButton(onClick = viewModel::confirm, modifier = Modifier.testTag("confirm_stop")) { Text(button, color = if (action == ConfirmAction.END_SESSION) Primary else MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = viewModel::dismissConfirm) { Text(if (action == ConfirmAction.END_SESSION) "Tiếp tục" else "Hủy", color = Ink) } },
+        confirmButton = { TextButton(onClick = viewModel::confirm, modifier = Modifier.testTag("confirm_stop")) { Text(button, color = if (endingStudy) Primary else MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = viewModel::dismissConfirm) { Text(if (endingStudy) "Tiếp tục" else "Hủy", color = Ink) } },
     )
 }

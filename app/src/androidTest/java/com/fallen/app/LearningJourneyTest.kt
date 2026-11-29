@@ -85,7 +85,11 @@ class LearningJourneyTest {
     @Test fun srsRequiresFlipAndStopsWithServerShapedResult() {
         start()
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        compose.onNodeWithText("Ôn từ đến hạn").performClick()
+        val review = compose.onNodeWithText("Ôn tập")
+        compose.waitUntil(15_000) {
+            runCatching { review.assertIsEnabled() }.isSuccess
+        }
+        review.performClick()
         awaitTag("review_start")
         compose.onNodeWithTag("review_start").performClick()
         awaitTag("study_card")
@@ -93,11 +97,16 @@ class LearningJourneyTest {
         compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
         compose.onNodeWithTag("flip_card").performClick()
         screenshot("srs-back")
-        compose.onNodeWithTag("rate_remembered").performClick()
+        val remember = compose.onNodeWithTag("rate_remembered")
+        compose.waitUntil(15_000) {
+            runCatching { remember.assertIsEnabled() }.isSuccess
+        }
+        remember.performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("stop_study").performClick()
         compose.onNodeWithTag("confirm_stop").performClick()
         awaitTag("results_done")
+        compose.onNodeWithTag("review_practice").assertDoesNotExist()
         compose.onNodeWithText("1 Đã nhớ · 0 Chưa nhớ").assertIsDisplayed()
         compose.onAllNodesWithTag("nav_vocabulary").assertCountEquals(0)
     }

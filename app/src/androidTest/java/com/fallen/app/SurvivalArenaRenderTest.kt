@@ -202,7 +202,9 @@ class SurvivalArenaRenderTest {
         }
         compose.mainClock.advanceTimeBy(280)
         compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertExists()
-        compose.mainClock.advanceTimeBy(1000)
+        compose.runOnIdle { assertFalse(introduced) }
+        capture("survival-boss-intro")
+        compose.mainClock.advanceTimeBy(1100)
         compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertDoesNotExist()
         compose.onNodeWithContentDescription("Boss Rồng Rêu còn 80 trên 80 HP").assertExists()
     }
@@ -225,6 +227,22 @@ class SurvivalArenaRenderTest {
         capture("survival-energy-drain")
         compose.runOnIdle { time = turn.durationMs.toFloat() }
         compose.onNodeWithText("Năng lượng 2/5").assertExists()
+    }
+
+    @Test fun finalHitEndsTheBossFightBeforeShowingVictory() {
+        val before = session().copy(round = 3, enemyHealth = 20, bossPhase = SurvivalBossPhase.ENRAGED)
+        val after = before.copy(version = 2, enemyHealth = 0, status = SurvivalStatus.WON)
+        val turn = SurvivalTurn(before, after, SurvivalFeedback(0, true, 0, false, "hành trình", damage = 20))
+        var time by mutableFloatStateOf(turn.impactMs.toFloat())
+        compose.setContent {
+            FallenTheme(darkTheme = true) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
+        }
+        compose.onNodeWithText("BOSS DEFEATED").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Boss Rồng Rêu còn 0 trên 80 HP").assertExists()
+        compose.runOnIdle { time = turn.settleMs + 120f }
+        compose.onNodeWithText("BOSS DEFEATED").assertExists()
+        compose.onNodeWithContentDescription("3 trên 3 tim").assertExists()
+        capture("survival-boss-defeated")
     }
 
     @Test fun idleMovesTheClothAndHairWhileTheFeetStayPlanted() {
@@ -263,12 +281,12 @@ class SurvivalArenaRenderTest {
         compose.setContent {
             FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
         }
-        compose.onNodeWithText("Combo 3 · +2 NL").assertDoesNotExist()
+        compose.onNodeWithText("Combo ×3 · +50 XP · +2 NL").assertDoesNotExist()
         compose.runOnIdle { time = turn.impactMs.toFloat() }
-        compose.onNodeWithText("Combo 3 · +2 NL").assertExists()
+        compose.onNodeWithText("Combo ×3 · +50 XP · +2 NL").assertExists()
         compose.onNodeWithText("Năng lượng 4/5").assertExists()
         compose.runOnIdle { time = turn.durationMs.toFloat() }
-        compose.onNodeWithText("Combo 3 · +2 NL").assertDoesNotExist()
+        compose.onNodeWithText("Combo ×3 · +50 XP · +2 NL").assertDoesNotExist()
     }
 
     private fun session() = SurvivalSession(

@@ -28,8 +28,12 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.model.Word
 import com.fallen.presentation.features.games.GameScreen
+import com.fallen.presentation.features.games.SurvivalCommand
+import com.fallen.presentation.features.games.SurvivalFeedback
+import com.fallen.presentation.features.games.SurvivalIntent
 import com.fallen.presentation.features.games.SurvivalScreen
 import com.fallen.presentation.features.games.SurvivalSkill
+import com.fallen.presentation.features.games.SurvivalStatus
 import com.fallen.presentation.features.games.SurvivalStore
 import com.fallen.presentation.features.games.SurvivalWrite
 import com.fallen.presentation.features.games.SurvivalWriteJournal
@@ -39,7 +43,9 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -53,6 +59,44 @@ class SurvivalBackendJourneyTest {
         }
         override fun stop() {}
         override fun close() {}
+    }
+
+    @Test fun newBossMovesFollowTheServerForecastAndEndInVictory() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph.get(context)
+        Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
+        val store = graph.firebase()
+        val deck = store.decks().first { it.id == "travel" }
+        val words = store.source(StudySource(deck.id, deck.revisionId)).words
+        val spellings = words.associate { it.spelling to it.meanings.first().text }
+        val meanings = spellings.entries.associate { it.value to it.key }
+        val survival = SurvivalStore(store)
+        var game = survival.start(UUID.randomUUID().toString(), deck, skill = SurvivalSkill.BASIC, stage = 1)
+        suspend fun advance(correct: Boolean, action: SurvivalCommand = SurvivalCommand.ATTACK): SurvivalFeedback {
+            val question = requireNotNull(game.question)
+            val right = if (question.direction == "MEANING") spellings.getValue(question.prompt) else meanings.getValue(question.prompt)
+            val choice = question.options.indexOf(right)
+            val result = survival.answer(UUID.randomUUID().toString(), game, question, if (correct) choice else (choice + 1) % 4, action = action)
+            game = result.game
+            return result.feedback
+        }
+        repeat(8) { advance(true) }
+        assertEquals(3, game.combat?.rulesVersion)
+        assertEquals(SurvivalIntent.BREATH, game.combat?.intent)
+        assertEquals(1, advance(false).healthLost)
+        assertEquals(SurvivalIntent.LEAF, game.combat?.intent)
+        assertTrue(advance(false, SurvivalCommand.GUARD).blocked)
+        assertEquals(SurvivalIntent.WARD, game.combat?.intent)
+        assertEquals(0, advance(false).healthLost)
+        assertFalse(advance(true).bossEnraged)
+        assertTrue(advance(true).bossEnraged)
+        assertEquals(SurvivalIntent.FRENZY, game.combat?.intent)
+        assertEquals(0, advance(false, SurvivalCommand.GUARD).energyLost)
+        assertEquals(2, advance(false).energyLost)
+        assertFalse(advance(true).bossEnraged)
+        advance(true)
+        assertEquals(SurvivalStatus.WON, game.status)
+        assertNull(game.question)
     }
 
     @Test fun startsFromGamesAndCanWinOrLoseWithTheTravelDeck() {

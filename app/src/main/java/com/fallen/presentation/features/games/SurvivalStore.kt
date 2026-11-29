@@ -9,7 +9,7 @@ import com.fallen.domain.model.Deck
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-private const val currentCombatRules = 2
+private const val currentCombatRules = 3
 private const val defaultHearts = 3
 private const val defaultEnemyHp = 80
 private const val defaultAttack = 20

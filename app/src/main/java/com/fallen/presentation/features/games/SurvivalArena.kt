@@ -99,6 +99,7 @@ internal fun SurvivalArena(
     val phase by remember(turn, time) { derivedStateOf { turn?.phase(time()) ?: SurvivalPhase.READY } }
     val impact = phase >= SurvivalPhase.IMPACT
     val boss = shown.round == 3
+    val bossEntering = boss && !introduced && phase == SurvivalPhase.READY
     val enemy = when {
         boss -> "Boss Rồng Rêu"
         shown.round == 2 && shown.combat != null -> "Quái Rêu tinh anh"
@@ -127,7 +128,7 @@ internal fun SurvivalArena(
             } else {
                 if (reducedMotion) arrival.snapTo(1f)
                 else if (arrival.value < 1f) {
-                    val duration = if (boss) 910 else 350
+                    val duration = if (boss) 1240 else 350
                     arrival.animateTo(1f, tween((duration * (1f - arrival.value)).toInt().coerceAtLeast(1)))
                 }
                 finishIntro(shown.id, shown.round)
@@ -138,12 +139,13 @@ internal fun SurvivalArena(
     Box(Modifier.fillMaxWidth().height(height).clipToBounds().testTag("survival_battlefield")) {
         Image(
             painterResource(R.drawable.survival_forest), null, Modifier.fillMaxSize().graphicsLayer {
-                val entrance = if (boss && strongEffects) 1f - arrival.value else 0f
+                val entrance = if (bossEntering && !reducedMotion) 1f - arrival.value else 0f
                 val punch = if (strongEffects && turn?.heavyImpact == true) {
                     1f - segment(time(), turn.impactMs.toFloat(), turn.recoverMs + 110f)
                 } else 0f
                 val contact = if (turn != null && time() >= turn.impactMs) punch else 0f
-                scaleX = 1.025f + .045f * entrance + .023f * contact
+                if (bossEntering) transformOrigin = TransformOrigin(.73f, .56f)
+                scaleX = 1.025f + .085f * entrance + .023f * contact
                 scaleY = scaleX
                 translationX = 2.dp.toPx() * impactShake(turn, time(), strongEffects) +
                     5.dp.toPx() * entrance * sin(12f * arrival.value)
@@ -153,8 +155,15 @@ internal fun SurvivalArena(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             listOf(Color(0xF016221D), Color(0x0014221A), Color(0x2214221A), Color(0xCA101C16)),
         )))
+        if (bossEntering || enraged) {
+            Box(Modifier.matchParentSize().graphicsLayer {
+                alpha = if (bossEntering && !reducedMotion) .78f * (1f - arrival.value) else if (enraged) .43f else 0f
+            }.background(Brush.horizontalGradient(listOf(Color(0xDF122018), Color.Transparent, Color(0x99A762AF)))))
+        }
         Column(Modifier.fillMaxSize()) {
-            ArenaHud(shown, enemy, health, hp, visualSession.bossCombo, largeText, enraged)
+            ArenaHud(shown, enemy, health, hp, visualSession.bossCombo, largeText, enraged) {
+                if (bossEntering && !reducedMotion) segment(arrival.value, .26f, .76f) else 1f
+            }
             val stage = Modifier.fillMaxWidth().weight(1f)
             val anchoredStage = if (onBookPosition == null) stage else stage.onGloballyPositioned {
                 val area = Size(it.size.width.toFloat(), it.size.height.toFloat())
@@ -162,7 +171,8 @@ internal fun SurvivalArena(
             }
             FighterStage(
                 anchoredStage, boss, shown.round, turn, phase, time,
-                arrivalProgress, reducedMotion, strongEffects, shownIntent, (energy?.shieldTurns ?: 0) > 0, enraged, art,
+                arrivalProgress, reducedMotion, strongEffects, shownIntent, (energy?.shieldTurns ?: 0) > 0,
+                enraged, bossEntering, art,
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
@@ -184,6 +194,7 @@ internal fun SurvivalArena(
                     shownIntent == SurvivalIntent.FRENZY -> "Cuồng nộ · Hút năng lượng"
                     shownIntent == SurvivalIntent.WARD -> "Chuẩn bị dựng khiên"
                     shownIntent == SurvivalIntent.CHARGE -> "Chuẩn bị húc"
+                    shownIntent == SurvivalIntent.LEAF -> if (boss) "Chuẩn bị bắn đạn rêu" else "Chuẩn bị ném lá"
                     boss -> "Chuẩn bị phun rêu"
                     shown.round == 2 -> "Chuẩn bị ném lá"
                     else -> if (largeText) "Chuẩn bị húc" else "Quái chuẩn bị húc"
@@ -193,6 +204,7 @@ internal fun SurvivalArena(
                         "Cuồng nộ · Hút năng lượng" -> "Hút năng lượng"
                         "Chuẩn bị dựng khiên" -> "Dựng khiên"
                         "Chuẩn bị phun rêu" -> "Phun rêu"
+                        "Chuẩn bị bắn đạn rêu" -> "Bắn đạn rêu"
                         "Chuẩn bị ném lá" -> "Ném lá"
                         "Chuẩn bị húc", "Quái chuẩn bị húc" -> "Húc"
                         else -> intentLabel
@@ -223,7 +235,7 @@ internal fun SurvivalArena(
             !introduced && shown.round > 1 && phase == SurvivalPhase.READY ->
                 if (boss) "RỒNG RÊU XUẤT HIỆN" else "VÒNG TINH ANH"
             phase == SurvivalPhase.ENRAGE -> "CUỒNG NỘ"
-            phase == SurvivalPhase.DEFEAT && turn?.victorious == true -> "CHIẾN THẮNG"
+            phase == SurvivalPhase.DEFEAT && turn?.victorious == true -> "BOSS DEFEATED"
             phase == SurvivalPhase.DEFEAT && turn?.playerDefeated == true -> "HẾT SINH MẠNG"
             phase == SurvivalPhase.DEFEAT && turn?.nextRound != null -> "QUA VÒNG ${shown.round}"
             else -> null
@@ -259,7 +271,10 @@ private fun EnergyMeter(combat: SurvivalCombat) {
 }
 
 @Composable
-private fun ArenaHud(game: SurvivalSession, enemy: String, health: Int, hp: Int, bossCombo: Int?, largeText: Boolean, enraged: Boolean) {
+private fun ArenaHud(
+    game: SurvivalSession, enemy: String, health: Int, hp: Int, bossCombo: Int?, largeText: Boolean, enraged: Boolean,
+    enemyReveal: () -> Float,
+) {
     val round = game.round
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
@@ -267,7 +282,7 @@ private fun ArenaHud(game: SurvivalSession, enemy: String, health: Int, hp: Int,
     ) {
         Column(Modifier.weight(.38f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val player = when {
-                largeText && round == 3 -> "Bạn · 3/3"
+                largeText && round == 3 -> "Bạn · $health/${game.maxHealth}"
                 largeText -> "Bạn"
                 else -> "Nhà thám hiểm"
             }
@@ -281,7 +296,10 @@ private fun ArenaHud(game: SurvivalSession, enemy: String, health: Int, hp: Int,
                 Text("Chuỗi ${bossCombo.coerceAtMost(3)}/3", color = combatGold, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Column(Modifier.weight(.62f), verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End) {
+        Column(
+            Modifier.weight(.62f).graphicsLayer { alpha = enemyReveal() },
+            verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.End,
+        ) {
             val title = if (round == 3 && largeText) enemy else "Vòng $round / 3 · $enemy"
             val labelStyle = if (largeText) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
             Text(title, color = combatInk, style = labelStyle, textAlign = TextAlign.End)
@@ -317,6 +335,7 @@ private fun FighterStage(
     intent: SurvivalIntent?,
     shielded: Boolean,
     enraged: Boolean,
+    bossEntering: Boolean,
     art: SurvivalArt,
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -347,11 +366,12 @@ private fun FighterStage(
     val enemyFrame = when {
         phase >= SurvivalPhase.DEFEAT && turn?.enemyDefeated == true -> 5
         phase == SurvivalPhase.ENRAGE -> 3
+        bossEntering -> 3
         heroAttacks && phase in SurvivalPhase.IMPACT..SurvivalPhase.RECOVERY -> 4
         !heroAttacks && phase == SurvivalPhase.WINDUP -> if (boss) 2 else 1
         !heroAttacks && phase in SurvivalPhase.STRIKE..SurvivalPhase.IMPACT -> when {
-            boss || turn?.strike == SurvivalStrike.LEAF -> 3
             turn?.strike == SurvivalStrike.WARD -> 1
+            boss || turn?.strike == SurvivalStrike.LEAF -> 3
             else -> 2
         }
         intent == SurvivalIntent.WARD && phase == SurvivalPhase.READY -> 1
@@ -431,9 +451,10 @@ private fun FighterStage(
                         translationX = enter + if (heroAttacks) knockback.toPx() * recoil * force
                             else -enemyMovement.toPx() * swing + 10.dp.toPx() * windup
                         val lift = if (round == 1 && heroAttacks) 8.dp.toPx() * recoil else 0f
-                        translationY = if (reducedMotion) 0f else 8.dp.toPx() * enemyDown - lift
-                        rotationZ = if (reducedMotion) 0f else
-                            if (heroAttacks) stagger * recoil * force else -12f * swing + 8f * windup
+                        val descent = if (bossEntering) -24.dp.toPx() * (1f - entered) else 0f
+                        translationY = if (reducedMotion) 0f else descent + (if (boss) 26.dp else 8.dp).toPx() * enemyDown - lift
+                        val tilt = if (heroAttacks) stagger * recoil * force else -12f * swing + 8f * windup
+                        rotationZ = if (reducedMotion) 0f else tilt + (if (boss) 11f * enemyDown else 0f)
                         scaleX = if (round == 2) 1.06f else 1f
                         val squeeze = if (heroAttacks) recoil else .65f * windup
                         val squash = if (!heroAttacks) .17f else if (boss) .04f else if (round == 2) .08f else .15f
@@ -449,6 +470,23 @@ private fun FighterStage(
                     val radius = size.height * .28f
                     drawCircle(combatIce.copy(alpha = .13f), radius, center)
                     drawCircle(combatIce.copy(alpha = .82f), radius, center, style = Stroke(2.dp.toPx()))
+                }
+            }
+            if (intent == SurvivalIntent.WARD && (phase == SurvivalPhase.READY || phase == SurvivalPhase.WINDUP)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val center = size.enemyContact(round)
+                    val radius = size.height * if (boss) .31f else .22f
+                    drawCircle(combatMint.copy(alpha = .10f), radius, center)
+                    drawArc(combatMint.copy(alpha = .67f), 105f, 152f, false,
+                        center - Offset(radius, radius), Size(radius * 2f, radius * 2f), style = Stroke(3.dp.toPx()))
+                }
+            }
+            if (strongEffects && bossEntering) {
+                BossSceneLeaves(Modifier.fillMaxSize(), combatGold, arrival)
+            }
+            if (strongEffects && phase == SurvivalPhase.ENRAGE && turn != null) {
+                BossSceneLeaves(Modifier.fillMaxSize(), combatViolet) {
+                    segment(time(), turn.settleMs.toFloat(), turn.durationMs.toFloat())
                 }
             }
             if (turn != null && !reducedMotion) {
@@ -534,8 +572,12 @@ private fun FighterShadow(modifier: Modifier, width: Dp, opacity: () -> Float) {
 private fun DefeatParticles(modifier: Modifier, turn: SurvivalTurn, clock: () -> Float, color: Color) {
     Canvas(modifier) {
         val progress = segment(clock(), turn.settleMs.toFloat(), turn.durationMs.toFloat())
-        val center = Offset(size.width * .75f, size.height * .62f)
-        repeat(if (turn.victorious) 14 else 8) { index ->
+        val center = size.enemyContact(turn.before.round)
+        if (turn.victorious) {
+            val reach = (19.dp.toPx() + 90.dp.toPx() * progress)
+            drawCircle(combatGold.copy(alpha = (1f - progress) * .73f), reach, center, style = Stroke(2.dp.toPx()))
+        }
+        repeat(if (turn.victorious) 16 else 8) { index ->
             val angle = index * 2.4f
             val direction = Offset(cos(angle), sin(angle) - .7f)
             val distance = (18 + index % 4 * 10).dp.toPx() * progress
@@ -604,6 +646,7 @@ private val impactRays = List(9) { index ->
 
 @Composable
 private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> Float, color: Color, explorer: ImageBitmap) {
+    val tether = remember { Path() }
     Canvas(modifier) {
         val time = clock()
         val hero = turn.feedback.correct
@@ -623,25 +666,15 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
                 drawCircle(color.copy(alpha = .45f * cast), radius * (1f + cast), focus, style = Stroke(1.5.dp.toPx()))
             }
         }
-        if (!ward && turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.SPELL &&
+        if (turn.strike == SurvivalStrike.FRENZY && !turn.guarded) {
+            drawBossEnergyTether(turn, time, start, target, tether)
+        } else if (!ward && turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.SPELL &&
             time in turn.releaseMs..turn.impactMs.toFloat()
         ) {
             val travel = (time - turn.releaseMs) / turn.strike.travelMs
             drawProjectile(turn.strike, start, target, travel, color)
         }
         val fade = 1f - segment(time, turn.impactMs.toFloat(), turn.impactMs + 220f)
-        if (turn.feedback.energyLost > 0 && turn.strike == SurvivalStrike.FRENZY) {
-            repeat(turn.feedback.energyLost.coerceAtMost(3)) { index ->
-                val travel = segment(time, turn.impactMs + 32f + index * 66f, turn.settleMs.toFloat())
-                if (travel in .01f..0.99f) {
-                    val lift = Offset(0f, -37.dp.toPx() * sin(PI.toFloat() * travel))
-                    val orb = target + (start - target) * travel + lift
-                    drawLine(combatIce.copy(alpha = .52f), orb - Offset(13.dp.toPx(), 0f), orb, 3.dp.toPx(), StrokeCap.Round)
-                    drawCircle(combatViolet, 6.dp.toPx(), orb)
-                    drawCircle(combatIce, 3.dp.toPx(), orb)
-                }
-            }
-        }
         if (time >= turn.impactMs && fade > 0f) {
             val burst = if (turn.heavyImpact) 1.32f else 1f
             val radius = (12.dp.toPx() + 19.dp.toPx() * (1f - fade)) * burst

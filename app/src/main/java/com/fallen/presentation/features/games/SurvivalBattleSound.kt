@@ -97,6 +97,7 @@ internal fun SurvivalBattleSound(
                     else -> R.raw.survival_counter
                 }
                 sound?.let { bank?.play(it) }
+                if (turn.feedback.energyLost > 0 && turn.takeCue(SurvivalCue.DRAIN)) bank?.play(R.raw.survival_drain)
             }
             if (preferences.haptics && preferences.survivalHaptics) {
                 haptic.performHapticFeedback(
@@ -105,7 +106,6 @@ internal fun SurvivalBattleSound(
             }
         }
         if (phase == SurvivalPhase.RECOVERY || reducedTurnFinished) {
-            if (turn.feedback.energyLost > 0 && turn.takeCue(SurvivalCue.DRAIN)) bank?.play(R.raw.survival_drain)
             if (turn.energyGained > 0 && turn.takeCue(SurvivalCue.CHARGE)) bank?.play(R.raw.survival_energy)
         }
         if (phase == SurvivalPhase.COMPLETE && ended && turn.takeCue(SurvivalCue.RESULT)) {

@@ -67,10 +67,7 @@ internal fun SurvivalBattleSound(
 
     val turn = (answerState as? SurvivalAnswerState.Playing)?.turn
     val phase by remember(turn, clock) { derivedStateOf { turn?.phase(clock()) ?: SurvivalPhase.READY } }
-    val charging by remember(turn, clock) {
-        derivedStateOf { turn != null && clock() in (turn.windupMs * .55f)..turn.windupMs }
-    }
-    LaunchedEffect(turn, active, phase, charging, preferences.reduceMotion) {
+    LaunchedEffect(turn, active, phase, preferences.reduceMotion) {
         if (turn == null || !active || lifecycle.currentState != Lifecycle.State.RESUMED || turn.before.reviewSize > 0) return@LaunchedEffect
         val ended = turn.victorious || turn.playerDefeated
         val reducedTurnFinished = preferences.reduceMotion && phase == SurvivalPhase.COMPLETE && !ended
@@ -78,13 +75,14 @@ internal fun SurvivalBattleSound(
             bank?.play(if (turn.feedback.correct) R.raw.survival_correct else R.raw.survival_wrong)
         }
         when (phase) {
-            SurvivalPhase.WINDUP -> {
-                if (charging && turn.feedback.correct && turn.takeCue(SurvivalCue.CAST)) bank?.play(R.raw.survival_cast)
-            }
+            SurvivalPhase.CASTING -> if (turn.takeCue(SurvivalCue.CAST)) bank?.play(R.raw.survival_cast)
             SurvivalPhase.STRIKE -> if (turn.takeCue(SurvivalCue.RELEASE)) {
-                if (turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.WARD) {
-                    bank?.play(R.raw.survival_projectile)
+                val release = when (turn.strike) {
+                    SurvivalStrike.CHARGE -> R.raw.survival_counter
+                    SurvivalStrike.WARD -> null
+                    else -> R.raw.survival_projectile
                 }
+                release?.let { bank?.play(it) }
             }
             SurvivalPhase.ENRAGE -> if (turn.takeCue(SurvivalCue.SCENE)) bank?.play(R.raw.survival_enrage)
             SurvivalPhase.DEFEAT -> if (turn.enemyDefeated && turn.takeCue(SurvivalCue.SCENE)) bank?.play(R.raw.survival_vanish)
@@ -95,7 +93,7 @@ internal fun SurvivalBattleSound(
                 val sound = when {
                     turn.guarded || turn.feedback.enemyShield || turn.strike == SurvivalStrike.WARD -> R.raw.survival_shield
                     reducedTurnFinished -> null
-                    turn.feedback.correct -> R.raw.survival_strike
+                    turn.feedback.correct || turn.strike == SurvivalStrike.CHARGE -> R.raw.survival_strike
                     else -> R.raw.survival_counter
                 }
                 sound?.let { bank?.play(it) }

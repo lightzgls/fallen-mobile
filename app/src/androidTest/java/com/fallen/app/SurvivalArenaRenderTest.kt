@@ -124,7 +124,7 @@ class SurvivalArenaRenderTest {
         compose.onNodeWithText("journey").assertExists()
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         capture("survival-word-gather")
-        compose.runOnIdle { time = turn.windupMs }
+        compose.runOnIdle { time = turn.releaseMs }
         compose.onNodeWithTag("survival_cast_word").assertDoesNotExist()
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         compose.runOnIdle { time = turn.impactMs.toFloat() }
@@ -137,12 +137,12 @@ class SurvivalArenaRenderTest {
         val after = before.copy(version = 2, enemyHealth = 60)
         val feedback = SurvivalFeedback(-1, true, -1, false, "journey", damage = 20, castWord = "journey")
         val turn = SurvivalTurn(before, after, feedback)
-        var time by mutableFloatStateOf(turn.windupMs - 1f)
+        var time by mutableFloatStateOf(turn.releaseMs - 1f)
         compose.setContent {
             FallenTheme(darkTheme = false) { SurvivalArena(after, turn, { time }, 300.dp, introduced = true) }
         }
         compose.onNodeWithTag("survival_letter_burst").assertDoesNotExist()
-        compose.runOnIdle { time = (turn.windupMs + turn.impactMs) / 2 }
+        compose.runOnIdle { time = (turn.releaseMs + turn.impactMs) / 2 }
         compose.onNodeWithTag("survival_letter_burst").assertExists()
         compose.onNodeWithContentDescription("Quái Rêu còn 80 trên 80 HP").assertExists()
         capture("survival-letter-burst")

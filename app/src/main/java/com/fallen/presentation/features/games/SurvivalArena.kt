@@ -136,7 +136,11 @@ internal fun SurvivalArena(
         Image(
             painterResource(R.drawable.survival_forest), null, Modifier.fillMaxSize().graphicsLayer {
                 val entrance = if (boss && strongEffects) 1f - arrival.value else 0f
-                scaleX = 1.025f + .045f * entrance
+                val punch = if (strongEffects && turn?.heavyImpact == true) {
+                    1f - segment(time(), turn.impactMs.toFloat(), turn.recoverMs + 110f)
+                } else 0f
+                val contact = if (turn != null && time() >= turn.impactMs) punch else 0f
+                scaleX = 1.025f + .045f * entrance + .023f * contact
                 scaleY = scaleX
                 translationX = 2.dp.toPx() * impactShake(turn, time(), strongEffects) +
                     5.dp.toPx() * entrance * sin(12f * arrival.value)
@@ -327,7 +331,7 @@ private fun FighterStage(
         phase >= SurvivalPhase.IMPACT && turn != null && turn.healthLost > 0 &&
             (phase < SurvivalPhase.DEFEAT || turn.playerDefeated) -> 4
         heroAttacks && phase == SurvivalPhase.WINDUP -> 2
-        heroAttacks && phase in SurvivalPhase.STRIKE..SurvivalPhase.IMPACT -> 3
+        heroAttacks && phase in SurvivalPhase.CASTING..SurvivalPhase.IMPACT -> 3
         heroAttacks && phase == SurvivalPhase.RECOVERY -> 2
         !heroAttacks && turn?.guarded == true && phase in SurvivalPhase.WINDUP..SurvivalPhase.IMPACT -> 2
         else -> 0
@@ -354,6 +358,16 @@ private fun FighterStage(
             SurvivalStrike.WARD -> 0.dp
             SurvivalStrike.LEAF -> width * .07f
             else -> width * .045f
+        }
+        val knockback = when (round) {
+            3 -> 7.dp
+            2 -> 14.dp
+            else -> 28.dp
+        }
+        val stagger = when (round) {
+            3 -> 3.5f
+            2 -> 8f
+            else -> 13f
         }
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = (if (boss) 9.dp else 6.dp).toPx() * impactShake(turn, time(), strongEffects) }) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp).background(
@@ -383,11 +397,12 @@ private fun FighterStage(
                         transformOrigin = TransformOrigin(.50f, .98f)
                         val (swing, windup, recoil, heroDown) = motion
                         val knocked = if ((turn?.healthLost ?: 0) > 0) recoil else 0f
-                        translationX = if (heroAttacks) width.toPx() * (.14f * swing - .022f * windup) else -16.dp.toPx() * knocked
-                        translationY = if (reducedMotion) 0f else 32.dp.toPx() * heroDown - 19.dp.toPx() * motion.victoryLift
-                        val attackTilt = if (heroAttacks) 10f * (swing - windup) else 0f
+                        translationX = if (heroAttacks) width.toPx() * (.075f * swing - .026f * windup) else -19.dp.toPx() * knocked
+                        translationY = if (reducedMotion) 0f else (32.dp.toPx() * heroDown - 19.dp.toPx() * motion.victoryLift)
+                        val extension = if (turn?.strike == SurvivalStrike.FIRE) 13f else 8f
+                        val attackTilt = if (heroAttacks) extension * swing - 9f * windup else 0f
                         rotationZ = if (reducedMotion) 0f else attackTilt - 9f * knocked - 39f * heroDown
-                        scaleY = 1f - .12f * knocked
+                        scaleY = 1f - .07f * windup - .12f * knocked
                         alpha = 1f - .62f * heroDown
                     }.testTag("survival_explorer"),
                 colorFilter = flash?.takeIf { (turn?.healthLost ?: 0) > 0 },
@@ -404,14 +419,17 @@ private fun FighterStage(
                         val (swing, windup, recoil, _, enemyDown) = motion
                         val entered = arrival()
                         val enter = if (reducedMotion) 0f else 44.dp.toPx() * (1f - entered)
-                        translationX = enter + if (heroAttacks) 20.dp.toPx() * recoil
+                        val force = if (turn?.heavyImpact == true) 1.28f else 1f
+                        translationX = enter + if (heroAttacks) knockback.toPx() * recoil * force
                             else -enemyMovement.toPx() * swing + 10.dp.toPx() * windup
-                        translationY = if (reducedMotion) 0f else 8.dp.toPx() * enemyDown
+                        val lift = if (round == 1 && heroAttacks) 8.dp.toPx() * recoil else 0f
+                        translationY = if (reducedMotion) 0f else 8.dp.toPx() * enemyDown - lift
                         rotationZ = if (reducedMotion) 0f else
-                            if (heroAttacks) 14f * recoil else -12f * swing + 8f * windup
+                            if (heroAttacks) stagger * recoil * force else -12f * swing + 8f * windup
                         scaleX = if (round == 2) 1.06f else 1f
                         val squeeze = if (heroAttacks) recoil else .65f * windup
-                        scaleY = 1f - .13f * squeeze
+                        val squash = if (!heroAttacks) .17f else if (boss) .04f else if (round == 2) .08f else .15f
+                        scaleY = 1f - squash * squeeze
                         alpha = entered * (1f - (if (boss) 1f else .84f) * enemyDown)
                     }.testTag("survival_enemy"),
                 colorFilter = flash?.takeIf { heroAttacks },
@@ -434,70 +452,80 @@ private fun FighterStage(
                     DefeatParticles(Modifier.fillMaxSize(), turn, time, if (boss) combatViolet else combatMint)
                 }
             }
-            if (turn?.castWord != null && phase == SurvivalPhase.WINDUP && !reducedMotion) {
+            if (turn?.castWord != null && phase in SurvivalPhase.WINDUP..SurvivalPhase.CASTING && !reducedMotion) {
                 Text(
                     turn.castWord,
                     Modifier.align(Alignment.Center).fillMaxWidth(.5f).graphicsLayer {
                         val elapsed = time()
-                        val gather = segment(elapsed, 55f, turn.windupMs)
-                        translationX = (width.toPx() * (.26f - .37f * gather))
+                        val gather = segment(elapsed, 40f, turn.releaseMs)
+                        translationX = width.toPx() * (.26f - .46f * gather)
                         translationY = size.height * (.85f * (1f - gather)) - 11.dp.toPx() * sin(PI.toFloat() * gather)
                         scaleX = 1f - .66f * gather
                         scaleY = scaleX
-                        alpha = segment(elapsed, 0f, 65f) * (1f - segment(elapsed, turn.windupMs - 60f, turn.windupMs))
+                        alpha = segment(elapsed, 0f, 65f) * (1f - segment(elapsed, turn.releaseMs - 60f, turn.releaseMs))
                     }.testTag("survival_cast_word"),
                     color = color,
                     style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF101C16), Offset(1f, 2f), 7f)),
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (turn != null && phase >= SurvivalPhase.IMPACT) {
-                Text(
-                    when {
-                        heroAttacks && turn.damage > turn.before.baseDamage -> "Đòn mạnh · −${turn.damage} HP"
-                        heroAttacks -> "−${turn.damage} HP"
-                        turn.guarded -> "Chặn đòn"
-                        turn.feedback.relaxedSave -> "Giữ 1 tim"
-                        turn.strike == SurvivalStrike.WARD -> "Dựng khiên"
-                        turn.feedback.energyLost > 0 -> "−1 tim · −${turn.feedback.energyLost} NL"
-                        else -> "−1 tim"
-                    },
-                    modifier = Modifier.align(if (heroAttacks || turn.strike == SurvivalStrike.WARD) Alignment.CenterEnd else Alignment.CenterStart)
-                        .padding(horizontal = 25.dp)
-                        .graphicsLayer {
-                            if (!reducedMotion) {
-                                val elapsed = time()
-                                translationY = -29.dp.toPx() * segment(elapsed, turn.impactMs.toFloat(), turn.impactMs + 530f)
-                                alpha = 1f - segment(elapsed, turn.impactMs + 250f, turn.impactMs + 670f)
-                            }
-                        }
-                        .clearAndSetSemantics {},
-                    color = color, style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF17281D), Offset(1.5f, 2.5f), 4f)),
+            if (turn != null && phase >= SurvivalPhase.IMPACT && phase != SurvivalPhase.COMPLETE) {
+                val targetIsEnemy = heroAttacks || turn.strike == SurvivalStrike.WARD
+                val contact = when {
+                    heroAttacks && turn.damage > turn.before.baseDamage -> "Đòn mạnh · −${turn.damage} HP"
+                    heroAttacks -> "−${turn.damage} HP"
+                    turn.guarded -> "Chặn đòn"
+                    turn.feedback.relaxedSave -> "Giữ 1 tim"
+                    turn.strike == SurvivalStrike.WARD -> "Dựng khiên"
+                    turn.feedback.energyLost > 0 -> "−${turn.healthLost} tim · −${turn.feedback.energyLost} NL"
+                    else -> "−${turn.healthLost} tim"
+                }
+                FloatingCombatText(
+                    contact, Modifier.align(if (targetIsEnemy) Alignment.CenterEnd else Alignment.CenterStart)
+                        .padding(horizontal = 25.dp).clearAndSetSemantics {},
+                    turn, time, color, reducedMotion,
                 )
-                if (phase < SurvivalPhase.ENRAGE && (turn.comboMilestone || turn.energyGained > 0)) {
-                    val reward = when {
-                        turn.comboMilestone && turn.energyGained > 0 -> "Combo ${turn.after.streak} · +${turn.energyGained} NL"
-                        turn.comboMilestone -> "Combo ${turn.after.streak}"
-                        else -> "+${turn.energyGained} NL"
-                    }
-                    Text(
-                        reward,
-                        Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp)
-                            .graphicsLayer {
-                                if (!reducedMotion) {
-                                    val elapsed = time()
-                                    translationY = -18.dp.toPx() * segment(elapsed, turn.impactMs.toFloat(), turn.settleMs.toFloat())
-                                    alpha = 1f - segment(elapsed, turn.recoverMs + 45f, turn.settleMs.toFloat())
-                                }
-                            }.background(Color(0xDC15251E), MaterialTheme.shapes.small)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        color = if (turn.comboMilestone) combatGold else combatIce,
-                        style = MaterialTheme.typography.labelMedium,
+                val rewards = listOfNotNull(
+                    "Combo ${turn.after.streak}".takeIf { turn.comboMilestone },
+                    "+${turn.energyGained} NL".takeIf { turn.energyGained > 0 },
+                    "+${turn.healing} tim".takeIf { turn.healing > 0 },
+                    "Dựng khiên".takeIf { turn.feedback.shieldRaised && !turn.feedback.comboShield },
+                )
+                if (phase < SurvivalPhase.ENRAGE && rewards.isNotEmpty()) {
+                    FloatingCombatText(
+                        rewards.joinToString(" · "),
+                        Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp),
+                        turn, time, if (turn.comboMilestone) combatGold else combatIce, reducedMotion, compact = true,
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun FloatingCombatText(
+    text: String,
+    modifier: Modifier,
+    turn: SurvivalTurn,
+    clock: () -> Float,
+    color: Color,
+    reducedMotion: Boolean,
+    compact: Boolean = false,
+) {
+    val style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleLarge
+    Text(
+        text,
+        modifier.graphicsLayer {
+            if (!reducedMotion) {
+                val elapsed = clock()
+                translationY = -(if (compact) 18.dp else 29.dp).toPx() * segment(elapsed, turn.impactMs.toFloat(), turn.impactMs + 450f)
+                alpha = 1f - segment(elapsed, turn.recoverMs + 50f, turn.impactMs + 430f)
+            }
+        }.background(Color(0xDC15251E), MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp),
+        color = color,
+        style = style,
+    )
 }
 
 @Composable
@@ -532,12 +560,14 @@ private val stillFighters = FighterMotion()
 
 private fun fighterMotion(turn: SurvivalTurn, time: Float, reduced: Boolean): FighterMotion {
     val collapse = segment(time, turn.settleMs.toFloat(), turn.durationMs.toFloat())
-    val release = if (reduced) 0f else segment(time, turn.windupMs, turn.impactMs.toFloat())
+    val start = if (turn.feedback.correct) turn.castMs else turn.releaseMs
+    val arrived = if (turn.feedback.correct) turn.releaseMs else turn.impactMs.toFloat()
+    val release = if (reduced) 0f else segment(time, start, arrived)
     val returnToIdle = if (reduced) 1f else segment(time, turn.recoverMs.toFloat(), turn.settleMs.toFloat())
     return FighterMotion(
         swing = minOf(release, 1f - returnToIdle),
-        windup = if (reduced) 0f else segment(time, 0f, turn.windupMs) - release,
-        recoil = if (time >= turn.impactMs) 1f - returnToIdle else 0f,
+        windup = if (reduced) 0f else segment(time, 0f, start) * (1f - release),
+        recoil = if (!reduced && time >= turn.impactMs) 1f - returnToIdle else 0f,
         heroDown = if (turn.playerDefeated) collapse else 0f,
         enemyDown = if (turn.enemyDefeated) collapse else 0f,
         victoryLift = if (turn.victorious && !reduced) sin(PI.toFloat() * collapse) else 0f,
@@ -558,25 +588,37 @@ private fun strikeColor(turn: SurvivalTurn?): Color = when {
     else -> combatRed
 }
 
+private fun Size.heroBook() = Offset(width * .30f, height * .57f)
+private fun Size.heroRelease() = Offset(width * .48f, height * .48f)
+private fun Size.enemyContact(round: Int) = Offset(width * if (round == 3) .64f else .74f, height * .60f)
+
+private val impactRays = List(9) { index ->
+    val angle = index * 2.0 * PI / 9.0
+    Offset(cos(angle).toFloat(), sin(angle).toFloat())
+}
+
 @Composable
 private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> Float, color: Color) {
     Canvas(modifier) {
         val time = clock()
         val hero = turn.feedback.correct
-        val start = Offset(size.width * if (hero) .39f else .70f, size.height * .52f)
+        val start = if (hero) size.heroRelease() else size.enemyContact(turn.before.round)
         val ward = turn.strike == SurvivalStrike.WARD
-        val target = Offset(size.width * if (hero || ward) .72f else .25f, size.height * .61f)
-        if (time < turn.windupMs) {
-            val charge = segment(time, 0f, turn.windupMs)
+        val target = if (hero || ward) size.enemyContact(turn.before.round) else Offset(size.width * .25f, size.height * .60f)
+        if (time < turn.releaseMs) {
+            val charge = segment(time, 0f, turn.releaseMs)
+            val cast = if (hero) segment(time, turn.castMs, turn.releaseMs) else 1f
+            val book = size.heroBook()
+            val focus = if (hero) book + (start - book) * cast else start
             val radius = (if (hero) 17.dp else 23.dp).toPx() * (1f - .45f * charge)
-            drawCircle(color.copy(alpha = charge * .25f), radius, start)
-            drawCircle(color.copy(alpha = charge * .80f), radius, start, style = Stroke(2.dp.toPx()))
-            drawCircle(Color(0xFFFFF6DE).copy(alpha = .8f * charge), (2.dp.toPx() + radius * .23f), start)
+            drawCircle(color.copy(alpha = charge * .25f), radius, focus)
+            drawCircle(color.copy(alpha = charge * .80f), radius, focus, style = Stroke(2.dp.toPx()))
+            drawCircle(Color(0xFFFFF6DE).copy(alpha = .8f * charge), (2.dp.toPx() + radius * .23f), focus)
         }
         if (!ward && turn.strike != SurvivalStrike.CHARGE && turn.strike != SurvivalStrike.SPELL &&
-            time in turn.windupMs..turn.impactMs.toFloat()
+            time in turn.releaseMs..turn.impactMs.toFloat()
         ) {
-            val travel = (time - turn.windupMs) / (turn.impactMs - turn.windupMs)
+            val travel = (time - turn.releaseMs) / turn.strike.travelMs
             drawProjectile(turn.strike, start, target, travel, color)
         }
         val fade = 1f - segment(time, turn.impactMs.toFloat(), turn.impactMs + 220f)
@@ -593,17 +635,20 @@ private fun StrikeEffects(modifier: Modifier, turn: SurvivalTurn, clock: () -> F
             }
         }
         if (time >= turn.impactMs && fade > 0f) {
-            val radius = 12.dp.toPx() + 19.dp.toPx() * (1f - fade)
+            val burst = if (turn.heavyImpact) 1.32f else 1f
+            val radius = (12.dp.toPx() + 19.dp.toPx() * (1f - fade)) * burst
             drawCircle(color.copy(alpha = fade * .33f), radius, target)
             drawCircle(Color(0xFFFFF8DF).copy(alpha = fade * fade * .9f), 5.dp.toPx() + 6.dp.toPx() * fade, target)
             if (ward || turn.guarded || turn.feedback.relaxedSave || turn.feedback.enemyShield) {
                 drawCircle(color.copy(alpha = fade), radius + 5.dp.toPx(), target, style = Stroke(2.dp.toPx()))
                 return@Canvas
             }
-            for (index in 0..8) {
-                val angle = index * 2.0 * PI / 9.0
-                val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-                drawLine(color.copy(alpha = fade), target + dir * radius, target + dir * (radius + (if (index % 2 == 0) 15.dp else 8.dp).toPx()), 2.dp.toPx(), StrokeCap.Round)
+            if (turn.heavyImpact) {
+                drawCircle(color.copy(alpha = fade * .52f), radius * 1.22f, target, style = Stroke(2.dp.toPx()))
+            }
+            impactRays.forEachIndexed { index, dir ->
+                val length = (if (index % 2 == 0) 15.dp else 8.dp).toPx() * burst
+                drawLine(color.copy(alpha = fade), target + dir * radius, target + dir * (radius + length), 2.dp.toPx(), StrokeCap.Round)
             }
         }
     }
@@ -621,9 +666,10 @@ private fun LetterBurst(turn: SurvivalTurn, phase: SurvivalPhase, clock: () -> F
     val shadow = remember { Shadow(Color(0xFF151322), Offset(1f, 2f), 6f) }
     if (phase != SurvivalPhase.STRIKE) return
     Canvas(Modifier.fillMaxSize().testTag("survival_letter_burst")) {
-        val travel = ((clock() - turn.windupMs) / (turn.impactMs - turn.windupMs)).coerceIn(0f, 1f)
+        val travel = ((clock() - turn.releaseMs) / turn.strike.travelMs).coerceIn(0f, 1f)
         val spread = sin(PI.toFloat() * travel).coerceAtLeast(0f)
-        val center = Offset(size.width * (.39f + .33f * travel), size.height * (.52f + .09f * travel))
+        val start = size.heroRelease()
+        val center = start + (size.enemyContact(turn.before.round) - start) * travel
         drawCircle(color.copy(alpha = .55f), (5.dp.toPx() + 3.dp.toPx() * spread), center)
         val room = 2f * minOf(center.x, size.width - center.x) - widest
         val spacing = (maxOf(13.dp.toPx(), widest + 2.dp.toPx()) * spread)
@@ -698,6 +744,20 @@ private fun DrawScope.drawProjectile(
                     size = Size(diameter, diameter), style = Stroke(thickness, cap = StrokeCap.Round),
                 )
             }
+        }
+        SurvivalStrike.LEAF -> {
+            val lift = Offset(0f, -26.dp.toPx() * bend)
+            val point = tip + lift
+            val radius = 10.dp.toPx()
+            val leaf = Path().apply {
+                moveTo(point.x - radius, point.y + radius * .4f)
+                quadraticTo(point.x - radius, point.y - radius, point.x + radius, point.y - radius * .5f)
+                quadraticTo(point.x + radius * .6f, point.y + radius, point.x - radius, point.y + radius * .4f)
+                close()
+            }
+            drawLine(color.copy(alpha = .36f), tail, point, thickness, StrokeCap.Round)
+            drawPath(leaf, color)
+            drawLine(Color(0xFF436130), point - Offset(radius * .75f, -radius * .25f), point + Offset(radius * .65f, -radius * .3f), thickness)
         }
         else -> {
             val width = if (strike == SurvivalStrike.BREATH || strike == SurvivalStrike.FRENZY) 14.dp.toPx() else 6.dp.toPx()

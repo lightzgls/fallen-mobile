@@ -13,6 +13,9 @@ class SurvivalTurnTest {
 
         assertEquals(SurvivalStrike.FIRE, turn.strike)
         assertEquals(SurvivalPhase.WINDUP, turn.phase(0f))
+        assertEquals(SurvivalPhase.CASTING, turn.phase(turn.castMs))
+        assertEquals(40, turn.enemyHpAt(SurvivalPhase.CASTING))
+        assertEquals(SurvivalPhase.STRIKE, turn.phase(turn.releaseMs))
         assertEquals(SurvivalPhase.STRIKE, turn.phase(turn.impactMs - 1f))
         assertEquals(40, turn.enemyHpAt(SurvivalPhase.STRIKE))
         assertEquals(SurvivalPhase.IMPACT, turn.phase(turn.impactMs.toFloat()))
@@ -50,12 +53,24 @@ class SurvivalTurnTest {
     }
 
     @Test fun regularEliteAndBossCounterWithDistinctTiming() {
-        val strikes = (1..3).map { wave ->
+        val turns = (1..3).map { wave ->
             val before = session(round = wave)
-            SurvivalTurn(before, before.copy(health = 2), feedback(false)).strike
+            SurvivalTurn(before, before.copy(health = 2), feedback(false))
         }
-        assertEquals(listOf(SurvivalStrike.CHARGE, SurvivalStrike.LEAF, SurvivalStrike.BREATH), strikes)
-        assertTrue(strikes.zipWithNext().all { (first, second) -> first.impactMs < second.impactMs })
+        assertEquals(listOf(SurvivalStrike.CHARGE, SurvivalStrike.LEAF, SurvivalStrike.BREATH), turns.map { it.strike })
+        assertTrue(turns.zipWithNext().all { (first, second) -> first.impactMs < second.impactMs })
+        assertTrue(turns.all { it.phase(it.releaseMs - 1f) == SurvivalPhase.WINDUP })
+    }
+
+    @Test fun healingShowsTheServerHeartAtContactEvenBeforeTheNextWave() {
+        val before = session(round = 2, health = 2, enemyHealth = 20)
+        val after = before.copy(round = 3, health = 3, enemyHealth = 80)
+        val turn = SurvivalTurn(before, after, feedback(true).copy(healed = true))
+
+        assertEquals(2, turn.playerHpAt(SurvivalPhase.STRIKE))
+        assertEquals(3, turn.playerHpAt(SurvivalPhase.IMPACT))
+        assertEquals(1, turn.healing)
+        assertEquals(3, turn.nextRound)
     }
 
     @Test fun bossEnrageOccursAfterImpactAndBeforeTheNextQuestion() {

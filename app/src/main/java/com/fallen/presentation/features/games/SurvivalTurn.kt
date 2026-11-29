@@ -1,6 +1,6 @@
 package com.fallen.presentation.features.games
 
-internal enum class SurvivalPhase { READY, WINDUP, STRIKE, IMPACT, RECOVERY, ENRAGE, DEFEAT, COMPLETE }
+internal enum class SurvivalPhase { READY, WINDUP, CASTING, STRIKE, IMPACT, RECOVERY, ENRAGE, DEFEAT, COMPLETE }
 internal enum class SurvivalCue { ANSWER, CAST, RELEASE, CONTACT, CHARGE, DRAIN, SCENE, RESULT }
 
 internal sealed interface SurvivalAnswerState {
@@ -9,9 +9,9 @@ internal sealed interface SurvivalAnswerState {
     data class Playing(val turn: SurvivalTurn) : SurvivalAnswerState
 }
 
-internal enum class SurvivalStrike(val impactMs: Int) {
-    GLYPH(390), TRANSLATE(415), GAP(445), RECALL(460), SPELL(480), SYNONYM(510), FIRE(475),
-    LEAF(460), CHARGE(360), BREATH(530), WARD(360), FRENZY(430),
+internal enum class SurvivalStrike(val travelMs: Int) {
+    GLYPH(145), TRANSLATE(160), GAP(125), RECALL(170), SPELL(180), SYNONYM(165), FIRE(178),
+    LEAF(195), CHARGE(155), BREATH(215), WARD(105), FRENZY(185),
 }
 
 internal class SurvivalTurn(
@@ -28,6 +28,8 @@ internal class SurvivalTurn(
     val healthLost = feedback.healthLost ?: if (!feedback.correct && !guarded && !feedback.relaxedSave && before.reviewSize == 0) 1 else 0
     val enemyHp = if (before.round == after.round) after.enemyHealth else 0
     val damage = feedback.damage
+    val healing = (after.health - before.health).coerceAtLeast(0)
+    val heavyImpact = damage > before.baseDamage || feedback.energyLost > 0
     val energyGained = if (before.combat != null && after.combat != null) {
         (after.combat.energy - before.combat.energy).coerceAtLeast(0)
     } else 0
@@ -58,10 +60,16 @@ internal class SurvivalTurn(
         else -> SurvivalStrike.GLYPH
     }
     val castWord = feedback.castWord?.takeIf { feedback.correct && before.reviewSize == 0 }
-    val windupMs = if (castWord != null) 390f else 145f
-    val impactMs = strike.impactMs + if (castWord != null) 245 else 0
-    val recoverMs = impactMs + 52
-    val settleMs = impactMs + 310
+    val castMs = 155f
+    val releaseMs = when {
+        feedback.correct -> castMs + if (castWord != null) 175f else 130f
+        strike == SurvivalStrike.FRENZY || strike == SurvivalStrike.BREATH -> 235f
+        strike == SurvivalStrike.LEAF -> 205f
+        else -> 175f
+    }
+    val impactMs = releaseMs.toInt() + strike.travelMs
+    val recoverMs = impactMs + if (heavyImpact) 66 else 48
+    val settleMs = impactMs + if (before.round == 3) 340 else 295
     val durationMs = settleMs + when {
         bossEnraged -> 900
         enemyDefeated || playerDefeated -> 430
@@ -70,7 +78,7 @@ internal class SurvivalTurn(
     val isComplete: Boolean get() = elapsedMs >= durationMs
 
     fun playerHpAt(phase: SurvivalPhase) =
-        if (phase < SurvivalPhase.IMPACT) before.health else after.health - if (feedback.healed) 1 else 0
+        if (phase < SurvivalPhase.IMPACT) before.health else after.health
 
     fun enemyHpAt(phase: SurvivalPhase) =
         if (phase < SurvivalPhase.IMPACT) before.enemyHealth else enemyHp
@@ -81,7 +89,8 @@ internal class SurvivalTurn(
         elapsedMs >= settleMs && bossEnraged -> SurvivalPhase.ENRAGE
         elapsedMs >= recoverMs -> SurvivalPhase.RECOVERY
         elapsedMs >= impactMs -> SurvivalPhase.IMPACT
-        elapsedMs >= windupMs -> SurvivalPhase.STRIKE
+        elapsedMs >= releaseMs -> SurvivalPhase.STRIKE
+        feedback.correct && elapsedMs >= castMs -> SurvivalPhase.CASTING
         else -> SurvivalPhase.WINDUP
     }
 

@@ -118,27 +118,53 @@ internal fun SurvivalCommands(
         }
     }
     if (combat.rulesVersion != null) {
-        val raisesShield = selected == SurvivalCommand.GUARD
-        val blocks = raisesShield || combat.shieldTurns > 0 || selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.GUARD
-        val onSuccess = when {
-            raisesShield -> "Gây ${game.baseDamage} HP và dựng khiên cho lượt sau."
-            selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.FIRE -> if (combat.absorbsBonus) {
-                "Gây ${game.baseDamage} HP. Khiên rêu chặn phần sát thương cộng thêm."
-            } else "Gây tối đa ${game.baseDamage * 2} HP."
-            selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.MEND -> "Gây ${game.baseDamage} HP và hồi 1 tim nếu đang thiếu."
-            selected == SurvivalCommand.SKILL && kit?.skill == SurvivalSkill.GUARD -> "Gây ${game.baseDamage} HP."
-            else -> "Gây ${game.baseDamage} HP và nạp năng lượng."
-        }
-        val onMiss = when {
-            combat.heartThreat == 0 -> "Quái giữ khiên."
-            blocks -> "Khiên chặn phản công."
-            combat.energyThreat > 0 -> "Quái có thể trừ ${combat.heartThreat} tim và ${combat.energyThreat} năng lượng."
-            else -> "Quái phản công, trừ ${combat.heartThreat} tim."
-        }
-        Text(
-            "Đúng · $onSuccess\nSai · $onMiss",
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-        )
+        CommandForecast(game, combat, kit, selected)
+    }
+}
+
+@Composable
+private fun CommandForecast(game: SurvivalSession, combat: SurvivalCombat, kit: SurvivalKit?, selected: SurvivalCommand) {
+    val guard = selected == SurvivalCommand.GUARD
+    val activeSkill = kit?.skill?.takeIf { selected == SurvivalCommand.SKILL }
+    val passive = kit?.skill?.takeUnless { kit.skillUsed }
+    val covered = guard || combat.shieldTurns > 0 || activeSkill == SurvivalSkill.GUARD || passive == SurvivalSkill.GUARD
+    val cost = when (selected) {
+        SurvivalCommand.ATTACK -> 0
+        SurvivalCommand.GUARD -> combat.guardCost
+        SurvivalCommand.SKILL -> combat.skillCost
+    }
+    val energyAtRisk = minOf(combat.energyThreat, (combat.energy - cost).coerceAtLeast(0))
+    val combo = game.streak + 1
+    val passiveFire = activeSkill == null && passive == SurvivalSkill.FIRE && combo >= 3 && game.enemyHealth >= game.baseDamage * 2
+    val fire = (activeSkill == SurvivalSkill.FIRE || passiveFire) && !combat.absorbsBonus
+    val attack = "${minOf(game.baseDamage * if (fire) 2 else 1, game.enemyHealth)} sát thương"
+    val charge = minOf(combat.maxEnergy - combat.energy, if (combo % 3 == 0) 2 else 1)
+    val onSuccess = when {
+        guard -> "$attack · dựng khiên lượt sau"
+        activeSkill == SurvivalSkill.FIRE && combat.absorbsBonus && game.enemyHealth >= game.baseDamage * 2 ->
+            "$attack · khiên rêu chặn phần Ấn lửa"
+        activeSkill == SurvivalSkill.MEND && game.health < game.maxHealth -> "$attack · hồi 1 tim"
+        selected == SurvivalCommand.ATTACK && charge > 0 -> "$attack · +$charge năng lượng"
+        else -> attack
+    }
+    val onMiss = when {
+        combat.heartThreat == 0 -> "Quái giữ khiên"
+        covered && energyAtRisk > 0 -> "Chặn mất tim và hút năng lượng"
+        covered -> "Chặn phản công"
+        energyAtRisk > 0 -> "−${combat.heartThreat} tim · −$energyAtRisk năng lượng"
+        else -> "Phản công · −${combat.heartThreat} tim"
+    }
+    val advice = when {
+        combat.absorbsBonus -> "Khiên rêu đang mở. Đòn thường giúp giữ năng lượng."
+        combat.energyThreat > 0 && !covered && combat.allows(SurvivalCommand.GUARD, kit) ->
+            "Đòn nguy hiểm. Đỡ đòn ngăn mất tim và hút năng lượng."
+        else -> null
+    }
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        advice?.let { Text(it, color = colors.primary, style = MaterialTheme.typography.labelMedium) }
+        Text("Đúng · $onSuccess", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text("Sai · $onMiss", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 

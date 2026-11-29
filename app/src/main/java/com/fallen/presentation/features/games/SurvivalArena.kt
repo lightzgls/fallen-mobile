@@ -476,8 +476,14 @@ private fun FighterStage(
                         .padding(horizontal = 25.dp).clearAndSetSemantics {},
                     turn, time, color, reducedMotion,
                 )
+                val milestone = when {
+                    turn.feedback.comboShield -> "Combo ×5 · Khiên"
+                    turn.comboMilestone && turn.after.streak == 3 -> "Combo ×3 · +50 XP"
+                    turn.comboMilestone -> "Combo ×${turn.after.streak}"
+                    else -> null
+                }
                 val rewards = listOfNotNull(
-                    "Combo ${turn.after.streak}".takeIf { turn.comboMilestone },
+                    milestone,
                     "+${turn.energyGained} NL".takeIf { turn.energyGained > 0 },
                     "+${turn.healing} tim".takeIf { turn.healing > 0 },
                     "Dựng khiên".takeIf { turn.feedback.shieldRaised && !turn.feedback.comboShield },

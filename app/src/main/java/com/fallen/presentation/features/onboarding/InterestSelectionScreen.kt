@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,17 +11,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -31,12 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,15 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.InterestDraftStore
 import com.fallen.domain.model.InterestTopic
@@ -100,16 +87,12 @@ internal fun InterestSelectionFlow(
         Modifier
             .fillMaxSize()
             .background(Paper)
-            .safeDrawingPadding()
-            .imePadding(),
+            .safeDrawingPadding(),
     ) {
         when (uiState.step) {
             OnboardingStep.INTERESTS -> InterestSelectionScreen(
                 uiState = uiState,
                 onToggleTopic = controller::toggleTopic,
-                onInputChanged = controller::setCustomInput,
-                onAddCustom = controller::addCustomTopic,
-                onRemoveCustom = controller::removeCustomTopic,
                 onSkip = {
                     controller.skip()
                     onFinished()
@@ -136,14 +119,10 @@ internal fun InterestSelectionFlow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.InterestSelectionScreen(
     uiState: InterestUiState,
     onToggleTopic: (String) -> Unit,
-    onInputChanged: (String) -> Unit,
-    onAddCustom: () -> Unit,
-    onRemoveCustom: (String) -> Unit,
     onSkip: () -> Unit,
     onPrimaryAction: () -> Unit,
     onBack: (() -> Unit)?,
@@ -173,39 +152,17 @@ private fun ColumnScope.InterestSelectionScreen(
         verticalItemSpacing = 12.dp,
     ) {
         item(key = "header_controls", span = StaggeredGridItemSpan.FullLine) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Bạn muốn học tiếng Anh theo chủ đề nào?",
                     color = Ink,
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    text = "Chọn các chủ đề bên dưới hoặc tự nhập bằng tiếng Việt hay tiếng Anh.",
+                    text = "Chọn các chủ đề bạn quan tâm để cá nhân hóa buổi học.",
                     color = Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                CustomTopicInputBar(
-                    value = uiState.customInput,
-                    onValueChange = onInputChanged,
-                    onAdd = onAddCustom,
-                )
-                uiState.inputError?.let { message ->
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (uiState.customTopics.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        uiState.customTopics.forEach { topic ->
-                            CustomTopicChip(topic = topic, onRemove = { onRemoveCustom(topic) })
-                        }
-                    }
-                }
                 Spacer(Modifier.height(4.dp))
             }
         }
@@ -244,89 +201,6 @@ private fun ColumnScope.InterestSelectionScreen(
             enabled = uiState.canContinue,
             onClick = onPrimaryAction,
         )
-    }
-}
-
-@Composable
-private fun CustomTopicInputBar(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onAdd: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, Rule, RoundedCornerShape(18.dp))
-            .background(White, RoundedCornerShape(18.dp))
-            .padding(start = 14.dp, end = 6.dp)
-            .heightIn(min = 52.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(
-                    text = "Nhập chủ đề (VD: du lịch, coffee...)",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("interest_custom_input"),
-                singleLine = true,
-                textStyle = LocalTextStyle.current.copy(color = Ink, fontSize = 15.sp),
-                cursorBrush = SolidColor(Primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onAdd() }),
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        TextButton(
-            onClick = onAdd,
-            enabled = value.isNotBlank(),
-            modifier = Modifier.testTag("interest_add_custom"),
-        ) {
-            Text("Thêm", color = if (value.isNotBlank()) Primary else Muted, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun CustomTopicChip(
-    topic: String,
-    onRemove: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Tint,
-        border = BorderStroke(1.dp, Primary.copy(alpha = 0.45f)),
-        modifier = Modifier.testTag("custom_topic_$topic"),
-    ) {
-        Row(
-            modifier = Modifier
-                .clickable(role = Role.Button, onClickLabel = "Xóa chủ đề $topic", onClick = onRemove)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = topic,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            FallenIcon(
-                icon = AppIcon.Close,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
     }
 }
 

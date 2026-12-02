@@ -12,6 +12,7 @@ app/src/main/java/com/fallen/
     di/LearningGraph.kt
   core/errors/LearningException.kt
   data/
+    local/OnboardingDraftStore.kt
     local/dictionary/PublishedDictionaryDatabase.kt
     local/dictionary/SampleDictionary.kt
     local/learning/LocalLearningDatabase.kt
@@ -30,6 +31,7 @@ app/src/main/java/com/fallen/
   domain/
     model/LearningModels.kt
     model/LocalReviewSchedule.kt
+    model/OnboardingModels.kt
     port/LearningDevicePorts.kt
     port/LocalDictionaryReader.kt
     port/LocalLearningStore.kt
@@ -41,6 +43,7 @@ app/src/main/java/com/fallen/
     features/dictionary/
     features/home/
     features/learning/
+    features/onboarding/
     features/srs/
     features/study/
     features/vocabulary/

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -52,6 +53,7 @@ internal fun SettingsScreen(
     prefs: StudyPreferences,
     update: ((StudyPreferences) -> StudyPreferences) -> Unit,
     owner: String?,
+    onEditInterests: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     var frequency by rememberSaveable { mutableStateOf(false) }
@@ -66,6 +68,9 @@ internal fun SettingsScreen(
             SettingsSwitch("Tự động đọc khi mở thẻ", prefs.autoRead) { value -> update { it.copy(autoRead = value) } }
             SettingsSwitch("Phản hồi rung", prefs.haptics) { value -> update { it.copy(haptics = value) } }
             SettingsSwitch("Giảm chuyển động", prefs.reduceMotion) { value -> update { it.copy(reduceMotion = value) } }
+            if (onEditInterests != null) {
+                OutlineButton("Sở thích học tập", modifier = Modifier.testTag("settings_edit_interests"), onClick = onEditInterests)
+            }
         }
         FallenCard {
             SectionHeading("Giao diện")

@@ -29,6 +29,7 @@ import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AvatarStore
 import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
 
@@ -142,6 +143,7 @@ class LearningGraph(private val context: Context) {
 
     internal val account by lazy { AccountStore(auth(), callable()) }
     internal val preferences by lazy { StudyPreferencesStore(context) }
+    internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
     internal val deletion by lazy { AccountDeletionStore(callable()) }
     internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
     internal val avatars by lazy {
@@ -153,6 +155,7 @@ class LearningGraph(private val context: Context) {
 
     internal suspend fun clearDeletedAccount(uid: String) {
         history.clear(uid)
+        onboardingDrafts.clear(uid)
         LocalLearningDatabase(context).removeOwner(uid)
     }
 

@@ -25,6 +25,7 @@ import com.fallen.presentation.features.home.GuestTodayDashboard
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.features.reports.ReportStore
 import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
@@ -121,6 +122,10 @@ internal fun LearningEntry(
         if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) "dictionary-preview" else "demo"
     } else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
     val uid = owner.takeIf { auth != null && it != "guest" }
+    var showOnboarding by rememberSaveable(mode, owner) {
+        mutableStateOf(!quick && !BuildConfig.FORMATTED_DICTIONARY_PREVIEW && !graph.onboardingDrafts.hasDraftOrDecision(owner))
+    }
+    var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
     LaunchedEffect(pendingFeature, owner) {
         if (pendingFeature != null && owner == "guest") showAuth = true
     }
@@ -133,6 +138,8 @@ internal fun LearningEntry(
         if (launch == null) return@LaunchedEffect
         showSettings = false
         showProfile = false
+        showOnboarding = false
+        editingInterests = false
         statisticsDay = null
     }
     var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
@@ -177,7 +184,16 @@ internal fun LearningEntry(
         if (owner == "guest") showProfile = false
     }
     if (showSettings) {
-        SettingsScreen(preferences, graph.preferences::update, if (mode == "firebase") owner else uid) { showSettings = false }
+        SettingsScreen(
+            prefs = preferences,
+            update = graph.preferences::update,
+            owner = if (mode == "firebase") owner else uid,
+            onEditInterests = {
+                showSettings = false
+                editingInterests = true
+                showOnboarding = true
+            },
+        ) { showSettings = false }
         return
     }
     if (auth != null && owner != "guest" && showProfile) {
@@ -185,6 +201,13 @@ internal fun LearningEntry(
             ProfileScreen(graph.account, graph.avatars, graph.deletion, graph.deletionReceipts, trackDeletion) {
                 showProfile = false
             }
+        }
+        return
+    }
+    if (showOnboarding) {
+        InterestSelectionFlow(owner, graph.onboardingDrafts, editingExisting = editingInterests) {
+            showOnboarding = false
+            editingInterests = false
         }
         return
     }

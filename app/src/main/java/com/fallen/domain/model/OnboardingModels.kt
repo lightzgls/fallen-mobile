@@ -1,7 +1,5 @@
 package com.fallen.domain.model
 
-import java.util.Locale
-
 data class InterestTopic(
     val id: String,
     val titleVi: String,
@@ -13,16 +11,15 @@ data class InterestTopic(
 
 data class InterestDraft(
     val selectedTopicIds: List<String> = emptyList(),
-    val customTopics: List<String> = emptyList(),
     val skipped: Boolean = false,
     val completed: Boolean = false,
 ) {
-    val totalSelectedCount: Int get() = selectedTopicIds.size + customTopics.size
+    val totalSelectedCount: Int get() = selectedTopicIds.size
     val hasSelection: Boolean get() = totalSelectedCount > 0
 
     fun allTopicLabels(catalog: List<InterestTopic> = DefaultInterestTopics): List<String> {
         val byId = catalog.associateBy(InterestTopic::id)
-        return selectedTopicIds.mapNotNull { byId[it]?.titleVi } + customTopics
+        return selectedTopicIds.mapNotNull { byId[it]?.titleVi }
     }
 }
 
@@ -38,32 +35,3 @@ internal val DefaultInterestTopics: List<InterestTopic> = listOf(
     InterestTopic("shopping", "Mua sắm", "Shopping", "Giá cả, kích cỡ, thanh toán", "8f641.png", 184),
     InterestTopic("nature", "Thiên nhiên & Thời tiết", "Nature & Weather", "Môi trường, khí hậu, cảnh đẹp", null, 156),
 )
-
-internal object InterestInputNormalizer {
-    const val MAX_TOPIC_LENGTH = 40
-    private val whitespace = Regex("\\s+")
-
-    sealed interface Result {
-        data object Blank : Result
-        data object TooLong : Result
-        data class MatchesPreset(val topic: InterestTopic) : Result
-        data object Duplicate : Result
-        data class Valid(val normalized: String) : Result
-    }
-
-    fun validate(
-        raw: String,
-        existingCustomTopics: List<String>,
-        catalog: List<InterestTopic> = DefaultInterestTopics,
-    ): Result {
-        val normalized = raw.trim().replace(whitespace, " ")
-        if (normalized.isEmpty()) return Result.Blank
-        if (normalized.length > MAX_TOPIC_LENGTH) return Result.TooLong
-        val key = normalized.lowercase(Locale.ROOT)
-        catalog.firstOrNull {
-            it.titleVi.lowercase(Locale.ROOT) == key || it.titleEn.lowercase(Locale.ROOT) == key
-        }?.let { return Result.MatchesPreset(it) }
-        if (existingCustomTopics.any { it.lowercase(Locale.ROOT) == key }) return Result.Duplicate
-        return Result.Valid(normalized)
-    }
-}

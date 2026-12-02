@@ -34,19 +34,21 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fallen.R
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 internal fun rememberSurvivalResultReveal(game: SurvivalSession): () -> Float {
-    val reduced = LocalStudyPreferences.current.reduceMotion
+    val motion = LocalStudyPreferences.current.effectiveSurvivalMotion
+    val reduced = motion == SurvivalMotion.REDUCED
     val cinematic = game.status == SurvivalStatus.WON || game.status == SurvivalStatus.LOST
     val progress = remember(game.id, game.status) { Animatable(if (reduced || !cinematic) 1f else 0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(progress, reduced, lifecycle) {
+    LaunchedEffect(progress, motion, lifecycle) {
         if (reduced || !cinematic) progress.snapTo(1f)
         else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val remaining = ((1f - progress.value) * 950f).toInt()
+            val remaining = motion.duration((1f - progress.value) * 950f)
             if (remaining > 0) progress.animateTo(1f, tween(remaining)) else progress.snapTo(1f)
         }
     }
@@ -65,7 +67,7 @@ internal fun SurvivalOutcome(game: SurvivalSession, explorer: ImageBitmap, revea
     if (!won && game.status != SurvivalStatus.LOST) return
     val exhausted = game.questionLimitReached
     val preferences = LocalStudyPreferences.current
-    val reduced = preferences.reduceMotion
+    val reduced = preferences.effectiveSurvivalMotion == SurvivalMotion.REDUCED
     val accent = if (won) Color(0xFFFFD889) else Color(0xFFFFAC9B)
     Box(Modifier.fillMaxWidth().heightIn(min = 186.dp).clip(MaterialTheme.shapes.large)) {
         Image(painterResource(R.drawable.survival_forest), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)

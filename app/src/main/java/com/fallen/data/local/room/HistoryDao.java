@@ -1,5 +1,6 @@
 package com.fallen.data.local.room;
 
+import android.database.Cursor;
 import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
@@ -11,6 +12,8 @@ import java.util.List;
 public interface HistoryDao {
     @Query("SELECT * FROM history_entries WHERE ownerId = :ownerId ORDER BY recordedAt DESC, canonicalWordId ASC LIMIT 30")
     List<HistoryEntry> list(String ownerId);
+    @Query("SELECT canonicalWordId, wordJson FROM history_entries WHERE ownerId = :ownerId ORDER BY recordedAt DESC, canonicalWordId ASC")
+    Cursor listVocabularyCandidates(String ownerId);
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void upsert(HistoryEntry entry);
@@ -18,8 +21,6 @@ public interface HistoryDao {
     @Query("SELECT COALESCE(MAX(recordedAt), 0) FROM history_entries WHERE ownerId = :ownerId")
     long latestTimestamp(String ownerId);
 
-    @Query("DELETE FROM history_entries WHERE ownerId = :ownerId AND canonicalWordId NOT IN (SELECT canonicalWordId FROM history_entries WHERE ownerId = :ownerId ORDER BY recordedAt DESC, canonicalWordId ASC LIMIT 30)")
-    void trim(String ownerId);
 
     @Query("DELETE FROM history_entries WHERE ownerId = :ownerId")
     void clear(String ownerId);

@@ -1,0 +1,38 @@
+fallEN — Vocabulary Survival V4
+
+LuizMelo — Creative Commons Zero 1.0
+Wizard Pack — pháp sư
+https://luizmelo.itch.io/wizard-pack
+Monsters Creatures Fantasy — Mushroom, Goblin và Skeleton
+https://luizmelo.itch.io/monsters-creatures-fantasy
+Monsters Creatures Fantasy 2 — Bat và Slime
+https://luizmelo.itch.io/monsters-creatures-fantasy-2
+Fire Worm — Boss trận cuối và hoạt ảnh bay, nổ của Fire Ball
+https://luizmelo.itch.io/fire-worm
+
+Willosuna — Free Pixel Monsters Pack
+Crab, Walking Cactus và Scorpion từ gói miễn phí.
+Giấy phép cho phép dùng trong game và chỉnh sửa, đồng thời hạn chế phân phối dưới dạng gói tài nguyên.
+https://willosuna.itch.io/free-pixel-monsters-pack
+
+SpritePilot — Creative Commons Zero 1.0
+Nền Forest, Cave, Ocean Beach và Desert. Game dùng bản PNG đã gộp lớp.
+https://spritepilot.com/free-game-assets/backgrounds
+
+campfire.png, campfire_cave.png và campfire_beach.png — Minh họa pixel art
+tạo cho fallEN bằng ImageGen, dùng ảnh người dùng cung cấp làm tham chiếu
+bố cục và ánh sáng.
+
+Các bản *_scene.png tách nền bằng ImageGen để vẽ nhân vật và lửa riêng.
+camp_arrival.png dùng sprite chạy của Wizard Pack. Tư thế ngồi và lửa trại
+được tạo bằng ImageGen theo sprite pháp sư và minh họa Điểm nghỉ.
+
+Các dải hoạt ảnh mới ghi công các bộ sprite gốc bên trên. Đỡ Đòn và ăn mừng
+dựa trên tư thế của Wizard Pack. Bão Từ dùng tư thế Attack2. Goblin và
+Skeleton tinh anh dùng Attack3 từ bản 1.3. Các biến thể tinh anh thêm chi
+tiết trang bị bằng pixel và Crab, Scorpion có thay đổi nhịp tấn công.
+Các tư thế Tích lực, Dựng khiên, Hút năng lượng và hồi máu của Fire Worm
+dựa trên các khung Fire Worm gốc.
+
+Game đổi màu Goblin, Skeleton và Crab tinh anh, cùng Slime biển, khi vẽ.
+Văn bản Creative Commons Zero 1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode

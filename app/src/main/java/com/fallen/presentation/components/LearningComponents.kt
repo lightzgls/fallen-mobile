@@ -220,7 +220,10 @@ internal fun ActionButton(
         }
         val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
         if (trailingIcon == null) {
-            Text(label, style = style, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(
+                label, if (leadingIcon == null) Modifier.fillMaxWidth() else Modifier,
+                style = style, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         } else {
             Text(label, Modifier.weight(1f), style = style)
             Spacer(Modifier.width(8.dp))
@@ -245,7 +248,7 @@ internal fun primaryActionColors(): ButtonColors {
         shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Rule),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Primary),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 internal data class RatingColors(val container: Color, val content: Color)

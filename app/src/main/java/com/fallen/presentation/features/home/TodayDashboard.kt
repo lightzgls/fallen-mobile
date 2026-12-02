@@ -85,6 +85,7 @@ internal fun TodayDashboard(
     onStatistics: (LocalDate) -> Unit,
     onDiscover: (() -> Unit)? = null,
     localDue: Int? = null,
+    onSurvival: (() -> Unit)? = null,
 ) {
     var data by remember(store) { mutableStateOf<Dashboard?>(null) }
     var error by remember(store) { mutableStateOf<String?>(null) }
@@ -107,13 +108,14 @@ internal fun TodayDashboard(
     val dashboard = data
     val failure = error
     when {
-        dashboard != null -> DashboardContent(dashboard, localDue ?: dashboard.due, onReview, openDeck, onMatch, onListen, onDiscover) {
+        dashboard != null -> DashboardContent(dashboard, localDue ?: dashboard.due, onReview, openDeck, onMatch, onListen, onDiscover, onSurvival) {
             onStatistics(dashboard.date)
         }
         failure != null -> {
             if (localDue != null && localDue > 0) TodayReview(localDue, onReview)
             ErrorText(failure) { retry++ }
             if (localDue == null || localDue == 0) onDiscover?.let { TodayDiscover(it) }
+            onSurvival?.let { SurvivalV4Shortcut(it) }
         }
         else -> {
             if (localDue != null && localDue > 0) TodayReview(localDue, onReview)
@@ -134,6 +136,7 @@ private fun DashboardContent(
     onMatch: () -> Unit,
     onListen: () -> Unit,
     onDiscover: (() -> Unit)?,
+    onSurvival: (() -> Unit)?,
     onStatistics: () -> Unit,
 ) {
     val latest = data.recent.firstOrNull()
@@ -152,7 +155,13 @@ private fun DashboardContent(
         FeatureTile("Nối nghĩa", AppIcon.Match, Modifier.weight(1f), onClick = onMatch)
         FeatureTile("Nghe điền từ", AppIcon.Listen, Modifier.weight(1f), onClick = onListen)
     }
+    onSurvival?.let { SurvivalV4Shortcut(it) }
     StudyShortcut("Thống kê", AppIcon.Stats, "${data.streak} ngày học liên tiếp", onStatistics)
+}
+
+@Composable
+internal fun SurvivalV4Shortcut(onClick: () -> Unit) {
+    StudyShortcut("Sinh tồn từ vựng V4", AppIcon.Play, onClick = onClick)
 }
 
 @Composable

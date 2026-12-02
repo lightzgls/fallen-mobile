@@ -4,8 +4,14 @@ import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
 internal enum class Appearance(val title: String) { SYSTEM("Hệ thống"), LIGHT("Sáng"), DARK("Tối") }
+internal enum class SurvivalMotion(val title: String, private val durationScale: Float) {
+    NORMAL("Bình thường", 1f), FAST("Nhanh", .65f), REDUCED("Giảm", 0f);
+
+    fun duration(timelineMs: Float) = (timelineMs * durationScale).roundToInt()
+}
 
 internal data class StudyPreferences(
     val appearance: Appearance = Appearance.SYSTEM,
@@ -19,7 +25,11 @@ internal data class StudyPreferences(
     val widgetMinutes: Int = 60,
     val reminderMinutes: Int = 19 * 60,
     val reminderOwner: String? = null,
-)
+    val survivalMotion: SurvivalMotion = SurvivalMotion.NORMAL,
+) {
+    val effectiveSurvivalMotion: SurvivalMotion
+        get() = if (reduceMotion) SurvivalMotion.REDUCED else survivalMotion
+}
 
 internal val LocalStudyPreferences = staticCompositionLocalOf { StudyPreferences() }
 
@@ -38,6 +48,7 @@ internal class StudyPreferencesStore(context: Context) {
             .putBoolean("survival_sounds", value.survivalSounds)
             .putBoolean("survival_haptics", value.survivalHaptics)
             .putBoolean("survival_effects", value.survivalEffects)
+            .putString("survival_motion", value.survivalMotion.name)
             .putBoolean("survival_relaxed", value.survivalRelaxed)
             .putInt("widget_minutes", value.widgetMinutes)
             .putInt("reminder_minutes", value.reminderMinutes)
@@ -58,5 +69,7 @@ internal class StudyPreferencesStore(context: Context) {
         widgetMinutes = prefs.getInt("widget_minutes", 60),
         reminderMinutes = prefs.getInt("reminder_minutes", 19 * 60),
         reminderOwner = prefs.getString("reminder_owner", null),
+        survivalMotion = SurvivalMotion.entries.firstOrNull { it.name == prefs.getString("survival_motion", null) }
+            ?: SurvivalMotion.NORMAL,
     )
 }

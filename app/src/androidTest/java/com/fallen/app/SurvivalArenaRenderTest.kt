@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.local.StudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.presentation.features.games.SurvivalAnswerState
 import com.fallen.presentation.features.games.SurvivalArena
 import com.fallen.presentation.features.games.SurvivalBattleSound
@@ -206,6 +207,26 @@ class SurvivalArenaRenderTest {
         compose.runOnIdle { assertFalse(introduced) }
         capture("survival-boss-intro")
         compose.mainClock.advanceTimeBy(1100)
+        compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Boss Rồng Rêu còn 80 trên 80 HP").assertExists()
+    }
+
+    @Test fun fastMotionCompletesTheIntroEarlierAndKeepsBossHealth() {
+        val boss = session().copy(round = 3)
+        var introduced by mutableStateOf(false)
+        val prefs = StudyPreferences(survivalMotion = SurvivalMotion.FAST)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalStudyPreferences provides prefs) {
+                FallenTheme(darkTheme = false) {
+                    SurvivalArena(boss, null, { 0f }, 300.dp, introduced, onIntroduced = { _, _ -> introduced = true })
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(250)
+        compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertExists()
+        compose.mainClock.advanceTimeBy(660)
+        compose.runOnIdle { assertTrue(introduced) }
         compose.onNodeWithText("RỒNG RÊU XUẤT HIỆN").assertDoesNotExist()
         compose.onNodeWithContentDescription("Boss Rồng Rêu còn 80 trên 80 HP").assertExists()
     }

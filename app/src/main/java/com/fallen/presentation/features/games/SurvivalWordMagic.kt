@@ -57,6 +57,7 @@ internal fun SurvivalWordGather(
         groups.map { measurer.measure(it.joinToString(""), style = style, maxLines = 1) }
     }
     val width = remember(glyphs) { glyphs.sumOf { it.size.width }.toFloat() }
+    val assembled = remember(word, measurer, style) { measurer.measure(word, style = style, maxLines = 1) }
     val shadow = remember { Shadow(Color(0xFF132418), Offset(1f, 2f), 6f) }
     Canvas(modifier.testTag("survival_cast_word").semantics { text = AnnotatedString(word) }) {
         val time = clock()
@@ -78,6 +79,10 @@ internal fun SurvivalWordGather(
                 val alpha = segment(time, 0f, 34f) * (1f - segment(progress, .82f, 1f))
                 val scale = spread * (1f - .55f * progress)
                 drawLine(color.copy(alpha = alpha * arc * .48f), point + Offset(0f, 12.dp.toPx() * arc), point, 2.dp.toPx(), StrokeCap.Round)
+                if (index % 2 == 0 && arc > 0f) {
+                    val trail = point + Offset(-5.dp.toPx() * arc, 6.dp.toPx() * arc)
+                    drawCircle(color.copy(alpha = alpha * arc * .66f), 1.5.dp.toPx(), trail)
+                }
                 scale(scale, pivot = point) {
                     val topLeft = point - Offset(glyph.size.width / 2f, glyph.size.height / 2f)
                     drawText(glyph, color, topLeft = topLeft, alpha = alpha, shadow = shadow)
@@ -93,6 +98,13 @@ internal fun SurvivalWordGather(
             val halfSide = radius * .707f
             rotate(45f, book) {
                 drawRect(color.copy(alpha = seal * fade), book - Offset(halfSide, halfSide), Size(2 * halfSide, 2 * halfSide), style = Stroke(1.dp.toPx()))
+            }
+            val wordScale = (.48f * size.width / assembled.size.width.coerceAtLeast(1)).coerceAtMost(.82f)
+            val halfWord = assembled.size.width * wordScale / 2f
+            val position = Offset(book.x.coerceIn(halfWord, size.width - halfWord), book.y - radius - 10.dp.toPx())
+            scale(wordScale, pivot = position) {
+                drawText(assembled, color, topLeft = position - Offset(assembled.size.width / 2f, assembled.size.height / 2f),
+                    alpha = seal * fade, shadow = shadow)
             }
         }
     }

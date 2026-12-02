@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Deck
@@ -43,7 +44,7 @@ import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.SectionHeading
 
 @Composable
-internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean, modifier: Modifier, onSurvival: (() -> Unit)? = null) {
+internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean, modifier: Modifier, onSurvival: (() -> Unit)? = null, onSurvivalV4: (() -> Unit)? = null) {
     var british by rememberSaveable { mutableStateOf(false) }
     var choosingSource by rememberSaveable { mutableStateOf(false) }
     val listen = model.mode == GameMode.LISTEN_AND_TYPE
@@ -64,6 +65,14 @@ internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
             }
             if (onSurvival != null) {
                 OutlineButton("Sinh tồn từ vựng", enabled = canAct, onClick = onSurvival)
+            }
+            if (onSurvivalV4 != null) {
+                OutlineButton(
+                    "Sinh tồn từ vựng V4",
+                    modifier = Modifier.testTag("open_survival_v4"),
+                    enabled = !model.waitingForWrite,
+                    onClick = onSurvivalV4,
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeading("Nguồn từ")

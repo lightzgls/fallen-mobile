@@ -43,7 +43,7 @@ class RoomHistoryStoreTest {
     }
 
     @Test
-    fun historyIsIsolatedAndKeepsOnlyThirtyCanonicalWords() = runBlocking {
+    fun showsThirtyRecentWordsAndKeepsOlderPublishedLookupsForPractice() = runBlocking {
         val store = RoomHistoryStore(ApplicationProvider.getApplicationContext())
         val ownerA = "history-test-a"
         val ownerB = "history-test-b"
@@ -51,13 +51,14 @@ class RoomHistoryStoreTest {
         store.clear(ownerB)
 
         try {
-            store.record(ownerA, Word(id = "shared-id", version = 1, spelling = "first"))
-            store.record(ownerB, Word(id = "shared-id", version = 1, spelling = "other owner"))
-            store.record(ownerA, Word(id = "shared-id", version = 2, spelling = "updated"))
+            store.record(ownerA, Word(id = "shared-id", version = 1, spelling = "first", releaseId = "test"))
+            store.record(ownerB, Word(id = "other-id", version = 1, spelling = "other owner", releaseId = "test"))
+            store.record(ownerA, Word(id = "shared-id", version = 2, spelling = "updated", releaseId = "test"))
             assertEquals("updated", store.list(ownerA).single().spelling)
             for (index in 0 until 35) {
-                store.record(ownerA, Word(id = "word-$index", version = 1, spelling = "word $index"))
+                store.record(ownerA, Word(id = "word-$index", version = 1, spelling = "word $index", releaseId = "test"))
             }
+            store.record(ownerA, Word(id = "offline-only", version = 0, spelling = "local word"))
 
             val historyA = store.list(ownerA)
             val historyB = store.list(ownerB)
@@ -68,6 +69,12 @@ class RoomHistoryStoreTest {
             assertEquals(30, historyA.map { it.id }.distinct().size)
             assertTrue(historyA.none { it.id == "shared-id" })
             assertTrue(historyA.none { it.id == "word-0" || it.id == "word-1" || it.id == "word-2" || it.id == "word-3" })
+            val reopened = RoomHistoryStore(ApplicationProvider.getApplicationContext())
+            assertEquals((34 downTo 0).map { "word-$it" } + "shared-id", reopened.vocabularyLookupIds(ownerA))
+            assertEquals(listOf("other-id"), reopened.vocabularyLookupIds(ownerB))
+            reopened.clear(ownerA)
+            assertTrue(store.vocabularyLookupIds(ownerA).isEmpty())
+            assertEquals(listOf("other-id"), store.vocabularyLookupIds(ownerB))
         } finally {
             store.clear(ownerA)
             store.clear(ownerB)

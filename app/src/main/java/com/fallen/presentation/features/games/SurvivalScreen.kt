@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
@@ -78,7 +79,7 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
     val spacing = if (LocalDensity.current.fontScale >= 1.3f) 10.dp else 16.dp
     LaunchedEffect(question?.id, game?.id) { scroll.scrollTo(0) }
     val preferences = LocalStudyPreferences.current
-    val reduceMotion = preferences.reduceMotion
+    val motion = preferences.effectiveSurvivalMotion
     val guideKey = owner ?: "device"
     val guides = remember(context) { context.getSharedPreferences("survival_guides", Context.MODE_PRIVATE) }
     var guideSeen by rememberSaveable(guideKey) { mutableStateOf(guides.getBoolean(guideKey, false)) }
@@ -97,19 +98,15 @@ internal fun SurvivalScreen(learning: FirebaseLearningStore, speech: SpeechPlaye
             speech.stop()
         }
     }
-    LaunchedEffect(turn, reduceMotion, lifecycle) {
-        if (turn != null) {
-            if (reduceMotion || turn.before.reviewSize > 0) {
-                elapsed.snapTo(turn.durationMs.toFloat())
-                turn.elapsedMs = elapsed.value
-            } else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                val remaining = turn.durationMs - elapsed.value.toInt()
-                if (remaining > 0) {
-                    elapsed.animateTo(turn.durationMs.toFloat(), tween(remaining, easing = LinearEasing)) {
-                        turn.elapsedMs = value
-                    }
-                }
+    LaunchedEffect(turn, motion, lifecycle) {
+        if (turn != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val end = turn.durationMs.toFloat()
+            val remaining = motion.duration(end - elapsed.value)
+            if (remaining <= 0 || turn.before.reviewSize > 0) elapsed.snapTo(end)
+            else elapsed.animateTo(end, tween(remaining, easing = LinearEasing)) {
+                turn.elapsedMs = value
             }
+            turn.elapsedMs = elapsed.value
         }
     }
     SurvivalBattleSound(game, model.answerState, turnTime, game?.let(model::hasIntroduced) == true)
@@ -340,7 +337,9 @@ private fun SurvivalBattle(
             }
         }
         val book = bookPosition
-        if (book != null && turn != null && gatheringWord && !LocalStudyPreferences.current.reduceMotion) {
+        if (book != null && turn != null && gatheringWord &&
+            LocalStudyPreferences.current.effectiveSurvivalMotion != SurvivalMotion.REDUCED
+        ) {
             SurvivalWordGather(turn, turnTime, castOrigin?.minus(battlePosition), book - battlePosition, Modifier.matchParentSize())
         }
     }

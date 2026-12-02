@@ -24,6 +24,21 @@ class RoomHistoryStore(context: Context) : HistoryStore {
         dao.list(normalizedOwner).mapNotNull { entry -> runCatching { decodeWord(entry.wordJson) }.getOrNull() }
     }
 
+    override suspend fun vocabularyLookupIds(owner: String): List<String> = withContext(Dispatchers.IO) {
+        val normalizedOwner = owner.trim()
+        if (normalizedOwner.isEmpty()) return@withContext emptyList()
+        dao.listVocabularyCandidates(normalizedOwner).use { entries ->
+            buildList {
+                while (entries.moveToNext()) {
+                    val word = runCatching { JSONObject(entries.getString(1)) }.getOrNull() ?: continue
+                    if (word.optInt("version") > 0 && !word.isNull("releaseId") && word.optString("releaseId").isNotBlank()) {
+                        add(entries.getString(0))
+                    }
+                }
+            }
+        }
+    }
+
     override suspend fun record(owner: String, word: Word) = withContext(Dispatchers.IO) {
         val normalizedOwner = owner.trim()
         if (normalizedOwner.isEmpty()) return@withContext
@@ -32,7 +47,6 @@ class RoomHistoryStore(context: Context) : HistoryStore {
         database.runInTransaction {
             val recordedAt = maxOf(System.currentTimeMillis(), dao.latestTimestamp(normalizedOwner) + 1)
             dao.upsert(HistoryEntry(normalizedOwner, canonicalId, encodeWord(word), recordedAt))
-            dao.trim(normalizedOwner)
         }
     }
 

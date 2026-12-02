@@ -37,12 +37,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
+import com.fallen.BuildConfig
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.GameMode
 import com.fallen.presentation.features.games.SurvivalScreen
+import com.fallen.presentation.features.games.SurvivalV4Screen
 import com.fallen.presentation.theme.FallenTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +59,7 @@ import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
 import com.fallen.presentation.features.home.TodayDiscover
 import com.fallen.presentation.features.home.TodayContinue
+import com.fallen.presentation.features.home.SurvivalV4Shortcut
 import com.fallen.presentation.features.home.TodayReview
 import com.fallen.presentation.features.home.StudyShortcut
 import com.fallen.presentation.features.reports.ReportHistory
@@ -67,7 +70,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL }
+enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL, SURVIVAL_V4 }
 
 @Composable
 internal fun LearningApp(
@@ -87,7 +90,7 @@ internal fun LearningApp(
     onFeatureOpened: () -> Unit = {},
     onProfile: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    todayContent: (@Composable (LearningViewModel, Int?, () -> Unit, () -> Unit) -> Unit)? = null,
+    todayContent: (@Composable (LearningViewModel, Int?, () -> Unit, () -> Unit, (() -> Unit)?) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
 ) {
@@ -136,6 +139,8 @@ internal fun LearningApp(
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
     var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
+    var survivalFromGames by rememberSaveable { mutableStateOf(false) }
+    var survivalLookup by rememberSaveable { mutableStateOf(false) }
     val entryScreenState = rememberSaveableStateHolder()
     val firebaseStore = store as? FirebaseLearningStore
     var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
@@ -143,11 +148,13 @@ internal fun LearningApp(
     LaunchedEffect(pendingFeature, firebaseStore, owner) {
         if (!quick && pendingFeature != null && firebaseStore != null && owner != "guest") {
             viewModel.navigate(if (pendingFeature == ConnectedFeature.CHAT) LearningPage.DECKS else LearningPage.TODAY)
+            if (pendingFeature == ConnectedFeature.SURVIVAL_V4) survivalFromGames = false
             feature = pendingFeature
             onFeatureOpened()
         }
     }
     fun openFeature(target: ConnectedFeature) {
+        if (target == ConnectedFeature.SURVIVAL_V4) survivalFromGames = false
         when {
             firebaseStore == null -> demoFeature = target
             owner != "guest" -> feature = target
@@ -155,7 +162,18 @@ internal fun LearningApp(
             else -> onSignIn()
         }
     }
-    BackHandler { if (quick) onClose() else viewModel.back() }
+    fun resumeSurvival() {
+        survivalLookup = false
+        viewModel.navigate(LearningPage.TODAY)
+        feature = ConnectedFeature.SURVIVAL_V4
+    }
+    BackHandler {
+        when {
+            quick -> onClose()
+            survivalLookup && uiState.page == LearningPage.SEARCH -> resumeSurvival()
+            else -> viewModel.back()
+        }
+    }
     var showReport by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     val target = uiState.word?.takeIf {
@@ -169,12 +187,29 @@ internal fun LearningApp(
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
     } else if (feature != null && firebaseStore != null && owner != "guest") {
-        Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
+        val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
+        Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             when (feature) {
-                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, onSurvival = { feature = ConnectedFeature.SURVIVAL }) { feature = null }
+                ConnectedFeature.GAMES -> GameScreen(
+                    firebaseStore, speech,
+                    onSurvival = { feature = ConnectedFeature.SURVIVAL },
+                    onSurvivalV4 = if (BuildConfig.SURVIVAL_V4_ENABLED) ({
+                        survivalFromGames = true
+                        feature = ConnectedFeature.SURVIVAL_V4
+                    }) else null,
+                ) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
                 ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE) { feature = null }
                 ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore, speech, owner) { feature = ConnectedFeature.GAMES }
+                ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
+                    entryScreenState.SaveableStateProvider("survival-v4:$owner") {
+                        SurvivalV4Screen(firebaseStore, speech, owner, history, onLookup = {
+                            viewModel.navigate(LearningPage.SEARCH)
+                            survivalLookup = true
+                            feature = null
+                        }) { feature = ConnectedFeature.GAMES.takeIf { survivalFromGames } }
+                    }
+                }
                 null -> Unit
             }
         }
@@ -196,6 +231,9 @@ internal fun LearningApp(
                         dashboard = todayContent,
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
+                        onSurvival = if (BuildConfig.SURVIVAL_V4_ENABLED && showConnectedFeatures) {
+                            { openFeature(ConnectedFeature.SURVIVAL_V4) }
+                        } else null,
                     )
                 }
                 LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
@@ -214,7 +252,13 @@ internal fun LearningApp(
                 LearningPage.STUDY -> StudyScreen(uiState, viewModel)
                 LearningPage.RESULT -> ResultScreen(uiState, viewModel)
             }
-            if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) Dock(uiState.page, viewModel)
+            if (survivalLookup) {
+                Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                    OutlineButton("Tiếp tục hành trình", Modifier.testTag("v4_resume"), onClick = ::resumeSurvival)
+                }
+            } else if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
+                Dock(uiState.page, viewModel)
+            }
         }
     }
     demoFeature?.let { target ->
@@ -305,10 +349,11 @@ internal fun LearningApp(
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
     onListen: (() -> Unit)?,
+    onSurvival: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
-    dashboard: (@Composable (LearningViewModel, Int?, () -> Unit, () -> Unit) -> Unit)?,
+    dashboard: (@Composable (LearningViewModel, Int?, () -> Unit, () -> Unit, (() -> Unit)?) -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
     Header("Hôm nay", trailing = {
@@ -327,7 +372,7 @@ internal fun LearningApp(
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (dashboard != null && onGames != null && onListen != null) {
-            dashboard(viewModel, localDue, onGames, onListen)
+            dashboard(viewModel, localDue, onGames, onListen, onSurvival)
         } else {
             val due = localDue ?: 0
             when {
@@ -347,6 +392,7 @@ internal fun LearningApp(
                 SectionHeading("Luyện tập")
                 StudyShortcut("Trò chơi ôn từ", AppIcon.Match, onClick = it)
             }
+            onSurvival?.let { SurvivalV4Shortcut(it) }
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.R
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import java.util.concurrent.ConcurrentHashMap
 
 @Composable
@@ -31,21 +32,11 @@ internal fun SurvivalBattleSound(
     introduced: Boolean,
 ) {
     val preferences = LocalStudyPreferences.current
-    val context = LocalContext.current
+    val reducedMotion = preferences.effectiveSurvivalMotion == SurvivalMotion.REDUCED
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
-    val bank = remember(context, preferences.survivalSounds) {
-        if (preferences.survivalSounds) SurvivalSoundBank(context) else null
-    }
-    DisposableEffect(bank, lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) bank?.silence() }
-        lifecycle.addObserver(observer)
-        onDispose {
-            lifecycle.removeObserver(observer)
-            bank?.release()
-        }
-    }
+    val bank = rememberSurvivalSoundBank()
 
     val active = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val inCombat = game != null && game.reviewSize == 0
@@ -67,10 +58,10 @@ internal fun SurvivalBattleSound(
 
     val turn = (answerState as? SurvivalAnswerState.Playing)?.turn
     val phase by remember(turn, clock) { derivedStateOf { turn?.phase(clock()) ?: SurvivalPhase.READY } }
-    LaunchedEffect(turn, active, phase, preferences.reduceMotion) {
+    LaunchedEffect(turn, active, phase, reducedMotion) {
         if (turn == null || !active || lifecycle.currentState != Lifecycle.State.RESUMED || turn.before.reviewSize > 0) return@LaunchedEffect
         val ended = turn.victorious || turn.gameOver
-        val reducedTurnFinished = preferences.reduceMotion && phase == SurvivalPhase.COMPLETE && !ended
+        val reducedTurnFinished = reducedMotion && phase == SurvivalPhase.COMPLETE && !ended
         if ((phase == SurvivalPhase.WINDUP || reducedTurnFinished) && turn.takeCue(SurvivalCue.ANSWER)) {
             bank?.play(if (turn.feedback.correct) R.raw.survival_correct else R.raw.survival_wrong)
         }
@@ -114,7 +105,24 @@ internal fun SurvivalBattleSound(
     }
 }
 
-private class SurvivalSoundBank(context: Context) {
+@Composable
+internal fun rememberSurvivalSoundBank(): SurvivalSoundBank? {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val enabled = LocalStudyPreferences.current.survivalSounds
+    val bank = remember(context, enabled) { if (enabled) SurvivalSoundBank(context) else null }
+    DisposableEffect(bank, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) bank?.silence() }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            bank?.release()
+        }
+    }
+    return bank
+}
+
+internal class SurvivalSoundBank(context: Context) {
     private val ready = ConcurrentHashMap.newKeySet<Int>()
     private val streams = ArrayDeque<Int>()
     private val pool = SoundPool.Builder().setMaxStreams(3)

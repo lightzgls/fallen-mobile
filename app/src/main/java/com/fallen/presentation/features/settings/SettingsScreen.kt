@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.data.local.Appearance
 import com.fallen.data.local.StudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.presentation.features.account.AccountButton
 import com.fallen.presentation.features.account.AccountError
@@ -72,6 +74,19 @@ internal fun SettingsScreen(
             SettingsSwitch("Âm thanh Sinh tồn", prefs.survivalSounds) { value -> update { it.copy(survivalSounds = value) } }
             SettingsSwitch("Rung phản hồi trong trận", prefs.survivalHaptics) { value -> update { it.copy(survivalHaptics = value) } }
             SettingsSwitch("Chớp sáng và rung màn hình", prefs.survivalEffects) { value -> update { it.copy(survivalEffects = value) } }
+            Text("Chuyển động trong trận")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SurvivalMotion.entries.forEach { motion ->
+                    FilterChip(
+                        selected = prefs.effectiveSurvivalMotion == motion,
+                        onClick = { update { it.copy(survivalMotion = motion) } },
+                        label = { Text(motion.title) },
+                        enabled = !prefs.reduceMotion,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            if (prefs.reduceMotion) Text("Đang giảm chuyển động theo cài đặt Học tập.")
             SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
         FallenCard {

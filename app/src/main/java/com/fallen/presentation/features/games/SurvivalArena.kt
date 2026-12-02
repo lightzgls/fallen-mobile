@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fallen.R
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import kotlin.math.PI
@@ -113,7 +114,8 @@ internal fun SurvivalArena(
     val health = turn?.playerHpAt(phase) ?: shown.health
     val enemyDown = hp == 0 && turn?.enemyDefeated == true
     val preferences = LocalStudyPreferences.current
-    val reducedMotion = preferences.reduceMotion
+    val motion = preferences.effectiveSurvivalMotion
+    val reducedMotion = motion == SurvivalMotion.REDUCED
     val strongEffects = preferences.survivalEffects && !reducedMotion
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val spriteInset = with(LocalDensity.current) { 6.dp.toPx() }
@@ -130,15 +132,15 @@ internal fun SurvivalArena(
     val arrivalProgress = remember(arrival) { { arrival.value } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val finishIntro by rememberUpdatedState(onIntroduced)
-    LaunchedEffect(arrival, reducedMotion, introduced, lifecycle) {
+    LaunchedEffect(arrival, motion, introduced, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (introduced) {
                 arrival.snapTo(1f)
             } else {
                 if (reducedMotion) arrival.snapTo(1f)
                 else if (arrival.value < 1f) {
-                    val duration = if (boss) 1240 else 350
-                    arrival.animateTo(1f, tween((duration * (1f - arrival.value)).toInt().coerceAtLeast(1)))
+                    val duration = if (boss) 1240f else 350f
+                    arrival.animateTo(1f, tween(motion.duration(duration * (1f - arrival.value))))
                 }
                 finishIntro(shown.id, shown.round)
             }

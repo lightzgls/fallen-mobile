@@ -28,7 +28,7 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
 
 @Composable
-internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onSurvival: (() -> Unit)? = null, onBack: () -> Unit) {
+internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onSurvival: (() -> Unit)? = null, onSurvivalV4: (() -> Unit)? = null, onBack: () -> Unit) {
     val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(GameStore(learning), initialMode) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.game
@@ -58,7 +58,7 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
             }
             Header(title, back)
             if (result == null) {
-                GameSetup(model, speech, canAct, Modifier.weight(1f), onSurvival)
+                GameSetup(model, speech, canAct, Modifier.weight(1f), onSurvival, onSurvivalV4)
             } else {
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),

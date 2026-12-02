@@ -15,9 +15,13 @@ import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.model.Word
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Device speech with explicit UK/US voices and cancellation of stale card requests. */
-class TtsSpeechPlayer(context: Context) : SpeechPlayer {
+class TtsSpeechPlayer internal constructor(context: Context, private val onUtteranceDone: (() -> Unit)?) : SpeechPlayer {
+    constructor(context: Context) : this(context, null)
+
     private enum class State { INITIALIZING, READY, FAILED, CLOSED }
 
     private val generation = AtomicLong(0)
@@ -27,6 +31,8 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
     private var initAttempt = 0
     private var enginePackage: String? = null
     @Volatile private var state = State.INITIALIZING
+    private val startup = MutableStateFlow(true)
+    override val initializing = startup.asStateFlow()
     @Volatile private var engine: TextToSpeech? = null
     private val missingVoice = "Chưa có giọng tiếng Anh. Hãy tải giọng đọc trong cài đặt Chuyển văn bản thành giọng nói của Android."
     private val errors = mutableMapOf<String, (String) -> Unit>()
@@ -37,6 +43,7 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
 
     private fun connect() {
         state = State.INITIALIZING
+        startup.value = true
         val preferred = Settings.Secure.getString(appContext.contentResolver, Settings.Secure.TTS_DEFAULT_SYNTH)
         val installed = appContext.packageManager.queryIntentServices(Intent(Engine.INTENT_ACTION_TTS_SERVICE), 0)
             .map { it.serviceInfo.packageName }
@@ -63,7 +70,9 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
                 override fun onStart(utteranceId: String?) = Unit
 
                 override fun onDone(utteranceId: String?) {
-                    if (utteranceId != null) synchronized(errors) { errors.remove(utteranceId) }
+                    if (utteranceId == null) return
+                    val completed = synchronized(errors) { errors.remove(utteranceId) != null }
+                    if (completed) onUtteranceDone?.invoke()
                 }
 
                 override fun onError(utteranceId: String?) {
@@ -86,6 +95,7 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
             }
             state = State.FAILED
         }
+        startup.value = false
         val pending = pendingSpeech
         pendingSpeech = null
         pending?.invoke()
@@ -151,6 +161,7 @@ class TtsSpeechPlayer(context: Context) : SpeechPlayer {
         pendingSpeech = null
         generation.incrementAndGet()
         state = State.CLOSED
+        startup.value = false
         synchronized(errors) { errors.clear() }
         engine?.let {
             it.stop()

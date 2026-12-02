@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.Appearance
 import com.fallen.data.local.StudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Word
@@ -48,6 +49,12 @@ class SupportingUiJourneyTest {
         }
         screenshot("new-settings")
         compose.onNodeWithText("Tự động đọc khi mở thẻ").performClick().assertIsOn()
+        compose.onNodeWithText("Nhanh").performScrollTo().performClick().assertIsSelected()
+        assertEquals(SurvivalMotion.FAST, prefs.survivalMotion)
+        compose.onNodeWithText("Giảm chuyển động").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithText("Giảm").performScrollTo().assertIsSelected().assertIsNotEnabled()
+        compose.onNodeWithText("Giảm chuyển động").performScrollTo().performClick().assertIsOff()
+        compose.onNodeWithText("Nhanh").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Tối").performScrollTo().performClick()
         screenshot("new-settings-dark")
         compose.onNodeWithText("Đổi từ widget · 1 giờ").performScrollTo().performClick()

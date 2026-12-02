@@ -54,6 +54,7 @@ internal fun SettingsScreen(
     update: ((StudyPreferences) -> StudyPreferences) -> Unit,
     owner: String?,
     onEditInterests: (() -> Unit)? = null,
+    onEditLevel: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     var frequency by rememberSaveable { mutableStateOf(false) }
@@ -70,6 +71,9 @@ internal fun SettingsScreen(
             SettingsSwitch("Giảm chuyển động", prefs.reduceMotion) { value -> update { it.copy(reduceMotion = value) } }
             if (onEditInterests != null) {
                 OutlineButton("Sở thích học tập", modifier = Modifier.testTag("settings_edit_interests"), onClick = onEditInterests)
+            }
+            if (onEditLevel != null) {
+                OutlineButton("Trình độ & Xếp lớp", modifier = Modifier.testTag("settings_edit_level"), onClick = onEditLevel)
             }
         }
         FallenCard {

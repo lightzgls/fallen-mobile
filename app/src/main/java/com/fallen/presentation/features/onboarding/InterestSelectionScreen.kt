@@ -1,15 +1,12 @@
 package com.fallen.presentation.features.onboarding
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,14 +19,11 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,26 +42,29 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.InterestDraftStore
 import com.fallen.domain.model.InterestTopic
+import com.fallen.domain.port.LearnerProfileStore
+import com.fallen.domain.port.PlacementRepository
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.Asset
-import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.Ink
 import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.OnPrimary
-import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.Paper
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.Tint
 import com.fallen.presentation.components.White
 
 @Composable
 internal fun InterestSelectionFlow(
     owner: String,
     store: InterestDraftStore,
+    speech: SpeechPlayer,
+    profileStore: LearnerProfileStore,
+    placementRepository: PlacementRepository,
     editingExisting: Boolean = false,
     onFinished: () -> Unit,
 ) {
@@ -76,46 +73,50 @@ internal fun InterestSelectionFlow(
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
 
-    BackHandler(enabled = uiState.step == OnboardingStep.LEVEL_HANDOFF || editingExisting) {
-        when (uiState.step) {
-            OnboardingStep.LEVEL_HANDOFF -> controller.backFromLevel()
-            OnboardingStep.INTERESTS -> if (editingExisting) onFinished()
-        }
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Paper)
-            .safeDrawingPadding(),
-    ) {
-        when (uiState.step) {
-            OnboardingStep.INTERESTS -> InterestSelectionScreen(
-                uiState = uiState,
-                onToggleTopic = controller::toggleTopic,
-                onSkip = {
-                    controller.skip()
-                    onFinished()
-                },
-                onPrimaryAction = {
-                    if (uiState.editingExisting) {
-                        controller.complete()
+    when (uiState.step) {
+        OnboardingStep.INTERESTS -> {
+            BackHandler(enabled = editingExisting) {
+                onFinished()
+            }
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Paper)
+                    .safeDrawingPadding(),
+            ) {
+                InterestSelectionScreen(
+                    uiState = uiState,
+                    onToggleTopic = controller::toggleTopic,
+                    onSkip = {
+                        controller.skip()
                         onFinished()
-                    } else {
-                        controller.proceedToLevel()
-                    }
-                },
-                onBack = if (uiState.editingExisting) onFinished else null,
-            )
-            OnboardingStep.LEVEL_HANDOFF -> LevelStepPlaceholder(
-                selectedLabels = uiState.selectedLabels(),
-                onBack = controller::backFromLevel,
-                onContinue = {
-                    controller.complete()
-                    onFinished()
-                },
-            )
+                    },
+                    onPrimaryAction = {
+                        if (uiState.editingExisting) {
+                            controller.complete()
+                            onFinished()
+                        } else {
+                            controller.proceedToLevel()
+                        }
+                    },
+                    onBack = if (uiState.editingExisting) onFinished else null,
+                )
+            }
         }
+        OnboardingStep.LEVEL_HANDOFF -> LevelPlacementFlow(
+            owner = owner,
+            selectedTopicIds = uiState.topics.map(InterestTopic::id).filter { it in uiState.selectedTopicIds },
+            selectedTopicLabels = uiState.selectedLabels(),
+            speech = speech,
+            profileStore = profileStore,
+            placementRepository = placementRepository,
+            standalone = false,
+            onBack = controller::backFromLevel,
+            onFinished = {
+                controller.complete()
+                onFinished()
+            },
+        )
     }
 }
 
@@ -324,88 +325,6 @@ private fun InterestTopicCard(
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LevelStepPlaceholder(
-    selectedLabels: List<String>,
-    onBack: () -> Unit,
-    onContinue: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().testTag("onboarding_level_step")) {
-        Header("Bước 2/2 · Trình độ", back = onBack)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            FallenCard(color = Tint) {
-                Text(
-                    text = "Sở thích đã lưu (${selectedLabels.size})",
-                    color = Primary,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Bạn có thể quay lại chỉnh sửa bất cứ lúc nào mà không mất các lựa chọn này.",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    selectedLabels.forEach { label ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = White,
-                            border = BorderStroke(1.dp, Rule),
-                        ) {
-                            Text(
-                                text = label,
-                                color = Ink,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            FallenCard {
-                Text(
-                    text = "Chọn trình độ & bài xếp lớp",
-                    color = Ink,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Bước chọn trình độ A1–B1 hoặc làm bài kiểm tra xếp lớp (LVL-02) sẽ nối tiếp tại đây.",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlineButton(
-                label = "Chỉnh lại sở thích",
-                modifier = Modifier.testTag("onboarding_back_to_interests"),
-                onClick = onBack,
-            )
-            ActionButton(
-                label = "Vào học ngay",
-                modifier = Modifier.testTag("onboarding_finish_temp"),
-                onClick = onContinue,
             )
         }
     }

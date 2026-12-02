@@ -26,6 +26,7 @@ import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
+import com.fallen.presentation.features.onboarding.LevelPlacementFlow
 import com.fallen.presentation.features.reports.ReportStore
 import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
@@ -126,6 +127,7 @@ internal fun LearningEntry(
         mutableStateOf(!quick && !BuildConfig.FORMATTED_DICTIONARY_PREVIEW && !graph.onboardingDrafts.hasDraftOrDecision(owner))
     }
     var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
+    var showLevelSettings by rememberSaveable(mode, owner) { mutableStateOf(false) }
     LaunchedEffect(pendingFeature, owner) {
         if (pendingFeature != null && owner == "guest") showAuth = true
     }
@@ -140,6 +142,7 @@ internal fun LearningEntry(
         showProfile = false
         showOnboarding = false
         editingInterests = false
+        showLevelSettings = false
         statisticsDay = null
     }
     var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
@@ -193,6 +196,10 @@ internal fun LearningEntry(
                 editingInterests = true
                 showOnboarding = true
             },
+            onEditLevel = {
+                showSettings = false
+                showLevelSettings = true
+            },
         ) { showSettings = false }
         return
     }
@@ -205,10 +212,32 @@ internal fun LearningEntry(
         return
     }
     if (showOnboarding) {
-        InterestSelectionFlow(owner, graph.onboardingDrafts, editingExisting = editingInterests) {
+        InterestSelectionFlow(
+            owner = owner,
+            store = graph.onboardingDrafts,
+            speech = speech,
+            profileStore = graph.learnerProfiles,
+            placementRepository = graph.placementRepository,
+            editingExisting = editingInterests,
+        ) {
             showOnboarding = false
             editingInterests = false
         }
+        return
+    }
+    if (showLevelSettings) {
+        val draft = remember(owner, showLevelSettings) { graph.onboardingDrafts.read(owner) }
+        LevelPlacementFlow(
+            owner = owner,
+            selectedTopicIds = draft.selectedTopicIds,
+            selectedTopicLabels = draft.allTopicLabels(),
+            speech = speech,
+            profileStore = graph.learnerProfiles,
+            placementRepository = graph.placementRepository,
+            standalone = true,
+            onBack = { showLevelSettings = false },
+            onFinished = { showLevelSettings = false },
+        )
         return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }

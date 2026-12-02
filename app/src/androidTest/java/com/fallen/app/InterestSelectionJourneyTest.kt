@@ -12,7 +12,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.data.local.InterestDraftStore
+import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.InterestDraft
+import com.fallen.domain.model.LearnerProfile
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.LearnerProfileStore
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
@@ -33,12 +38,26 @@ class InterestSelectionJourneyTest {
         override fun clear(owner: String) { drafts.remove(owner) }
     }
 
+    private class MemoryProfileStore : LearnerProfileStore {
+        val profiles = mutableMapOf<String, LearnerProfile>()
+        override fun read(owner: String) = profiles[owner] ?: LearnerProfile()
+        override fun save(owner: String, profile: LearnerProfile) { profiles[owner] = profile }
+        override fun clear(owner: String) { profiles.remove(owner) }
+    }
+
+    private val speech = object : SpeechPlayer {
+        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
+        override fun stop() = Unit
+        override fun close() = Unit
+    }
+
     @Test fun multiSelectTopicsAndBackFromLevelPreserveSelections() {
         val store = MemoryDraftStore()
+        val profiles = MemoryProfileStore()
         var finished = false
         compose.setContent {
             FallenTheme(darkTheme = false) {
-                InterestSelectionFlow("journey-user", store) { finished = true }
+                InterestSelectionFlow("journey-user", store, speech, profiles, SamplePlacementRepository()) { finished = true }
             }
         }
 
@@ -62,10 +81,11 @@ class InterestSelectionJourneyTest {
 
     @Test fun skipMarksDraftSkippedAndDarkThemeRendersCleanly() {
         val store = MemoryDraftStore()
+        val profiles = MemoryProfileStore()
         var finished = false
         compose.setContent {
             FallenTheme(darkTheme = true) {
-                InterestSelectionFlow("dark-user", store) { finished = true }
+                InterestSelectionFlow("dark-user", store, speech, profiles, SamplePlacementRepository()) { finished = true }
             }
         }
 

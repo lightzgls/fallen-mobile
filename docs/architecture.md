@@ -12,6 +12,7 @@ app/src/main/java/com/fallen/
     di/LearningGraph.kt
   core/errors/LearningException.kt
   data/
+    local/LocalLearnerProfileStore.kt
     local/OnboardingDraftStore.kt
     local/dictionary/PublishedDictionaryDatabase.kt
     local/dictionary/SampleDictionary.kt
@@ -28,10 +29,13 @@ app/src/main/java/com/fallen/
     store/DemoLearningStore.kt
     store/FirebaseLearningStore.kt
     store/SQLiteLocalLearningStore.kt
+    store/SamplePlacementRepository.kt
   domain/
     model/LearningModels.kt
     model/LocalReviewSchedule.kt
     model/OnboardingModels.kt
+    model/PlacementModels.kt
+    port/LearnerProfileStore.kt
     port/LearningDevicePorts.kt
     port/LocalDictionaryReader.kt
     port/LocalLearningStore.kt

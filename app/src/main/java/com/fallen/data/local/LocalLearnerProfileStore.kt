@@ -5,6 +5,7 @@ import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.LevelSource
 import com.fallen.domain.model.PlacementSkill
+import com.fallen.domain.model.normalizeLegacyTopicIds
 import com.fallen.domain.port.LearnerProfileStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,7 +39,7 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
     }
 
     private fun decode(json: JSONObject): LearnerProfile = LearnerProfile(
-        selectedTopicIds = json.optJSONArray("selectedTopicIds").toStringList(),
+        selectedTopicIds = normalizeLegacyTopicIds(json.optJSONArray("selectedTopicIds").toStringList()),
         level = json.optString("level").takeIf(String::isNotBlank)?.let { code ->
             CefrLevel.entries.firstOrNull { it.code == code }
         },

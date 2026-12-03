@@ -24,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedSessionSource
+import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.RecommendedSessionCache
@@ -58,6 +60,7 @@ internal class RecommendedSessionController(
     private val profileStore: LearnerProfileStore,
     private val repository: RecommendationRepository,
     private val cache: RecommendedSessionCache,
+    private val feedbackStore: AdaptiveFeedbackStore? = null,
 ) {
     private val mutable: MutableStateFlow<RecommendedSessionUiState>
 
@@ -77,7 +80,8 @@ internal class RecommendedSessionController(
         mutable.update { it.copy(loading = true, error = null) }
         try {
             val profile = profileStore.read(owner)
-            val fresh = repository.fetchSession(owner, profile)
+            val feedback = feedbackStore?.snapshot(owner) ?: AdaptiveFeedbackSnapshot()
+            val fresh = repository.fetchSession(owner, profile, feedback)
             cache.save(owner, fresh)
             mutable.update {
                 it.copy(
@@ -117,15 +121,17 @@ internal fun RecommendedSessionSection(
     profileStore: LearnerProfileStore,
     repository: RecommendationRepository,
     cache: RecommendedSessionCache,
+    feedbackStore: AdaptiveFeedbackStore? = null,
+    refreshKey: Int = 0,
     onStartNow: (RecommendedSession) -> Unit,
 ) {
-    val controller = remember(owner, profileStore, repository, cache) {
-        RecommendedSessionController(owner, profileStore, repository, cache)
+    val controller = remember(owner, profileStore, repository, cache, feedbackStore) {
+        RecommendedSessionController(owner, profileStore, repository, cache, feedbackStore)
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(controller) {
+    LaunchedEffect(controller, refreshKey) {
         controller.refresh()
     }
 
@@ -168,7 +174,7 @@ internal fun RecommendedSessionCard(
                         border = BorderStroke(1.dp, Rule),
                     ) {
                         Text(
-                            text = session.level.code,
+                            text = session.effectiveLevel.code,
                             color = Primary,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -199,6 +205,14 @@ internal fun RecommendedSessionCard(
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    session.adaptationSummary?.let { adaptation ->
+                        Text(
+                            text = adaptation.reasonLabel,
+                            color = Primary,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.testTag("recommended_adaptation_badge"),
+                        )
+                    }
                 }
 
                 if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
@@ -218,11 +232,11 @@ internal fun RecommendedSessionCard(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = White,
-                            border = BorderStroke(1.dp, Rule),
+                            border = BorderStroke(1.dp, if (item.isChallenge) Primary else Rule),
                         ) {
                             Text(
-                                text = item.spelling,
-                                color = Ink,
+                                text = if (item.isChallenge) "${item.spelling} · thử thách" else item.spelling,
+                                color = if (item.isChallenge) Primary else Ink,
                                 style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )

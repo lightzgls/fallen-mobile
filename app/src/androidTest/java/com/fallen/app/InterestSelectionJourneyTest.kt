@@ -64,7 +64,7 @@ class InterestSelectionJourneyTest {
         compose.onNodeWithTag("interest_custom_input").assertDoesNotExist()
         compose.onNodeWithTag("onboarding_continue").assertIsNotEnabled()
         compose.onNodeWithTag("topic_card_travel").performClick().assertIsOn()
-        compose.onNodeWithTag("topic_card_food_coffee").performClick().assertIsOn()
+        compose.onNodeWithTag("topic_card_food").performClick().assertIsOn()
 
         compose.onNodeWithTag("onboarding_continue").assertIsEnabled().performClick()
         compose.waitUntil(10_000) {
@@ -74,8 +74,8 @@ class InterestSelectionJourneyTest {
 
         compose.onNodeWithTag("onboarding_back_to_interests").performClick()
         compose.onNodeWithTag("topic_card_travel").performScrollTo().assertIsOn()
-        compose.onNodeWithTag("topic_card_food_coffee").performScrollTo().assertIsOn()
-        compose.onNodeWithTag("topic_card_work").assertIsOff()
+        compose.onNodeWithTag("topic_card_food").performScrollTo().assertIsOn()
+        compose.onNodeWithTag("topic_card_camping").assertIsOff()
         assertEquals(false, finished)
     }
 

@@ -188,6 +188,30 @@ internal fun LearningEntry(
     LaunchedEffect(owner) {
         if (owner == "guest") showProfile = false
     }
+    LaunchedEffect(mode, owner) {
+        if (mode == "firebase" && owner != "guest") {
+            val currentProfile = graph.learnerProfiles.read(owner)
+            if (currentProfile.level == null) {
+                try {
+                    val remote = graph.placementRepository(mode).fetchSavedLevel(owner)
+                    if (remote != null) {
+                        graph.learnerProfiles.save(
+                            owner,
+                            currentProfile.copy(
+                                level = remote.first,
+                                levelSource = remote.second,
+                                updatedAtMillis = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep local profile state when offline.
+                }
+            }
+        }
+    }
     if (showSettings) {
         SettingsScreen(
             prefs = preferences,
@@ -219,7 +243,7 @@ internal fun LearningEntry(
             store = graph.onboardingDrafts,
             speech = speech,
             profileStore = graph.learnerProfiles,
-            placementRepository = graph.placementRepository,
+            placementRepository = graph.placementRepository(mode),
             editingExisting = editingInterests,
             topicsRepository = graph.firebaseTopicsRepository.takeIf { mode == "firebase" },
         ) {
@@ -236,7 +260,7 @@ internal fun LearningEntry(
             selectedTopicLabels = draft.allTopicLabels(),
             speech = speech,
             profileStore = graph.learnerProfiles,
-            placementRepository = graph.placementRepository,
+            placementRepository = graph.placementRepository(mode),
             standalone = true,
             onBack = { showLevelSettings = false },
             onFinished = { showLevelSettings = false },

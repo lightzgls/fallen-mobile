@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.domain.model.CefrLevel
+import com.fallen.domain.model.DONT_KNOW_OPTION_INDEX
 import com.fallen.domain.model.PlacementQuestion
 import com.fallen.domain.model.PlacementResult
 import com.fallen.domain.model.Word
@@ -56,6 +58,7 @@ import com.fallen.domain.port.PlacementRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
@@ -69,6 +72,7 @@ import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.SectionHeading
 import com.fallen.presentation.components.Tint
 import com.fallen.presentation.components.White
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun LevelPlacementFlow(
@@ -86,6 +90,7 @@ internal fun LevelPlacementFlow(
         LevelPlacementController(owner, selectedTopicIds, profileStore, placementRepository)
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     DisposableEffect(speech) {
         onDispose { speech.stop() }
@@ -115,18 +120,21 @@ internal fun LevelPlacementFlow(
                 standalone = standalone,
                 onBack = onBack,
                 onSelectLevel = controller::selectLevel,
-                onStartPlacement = controller::startPlacementTest,
+                onStartPlacement = { scope.launch { controller.startPlacementTestAsync() } },
                 onConfirmManual = {
-                    if (controller.confirmSelfSelectedLevel() != null) onFinished()
+                    scope.launch {
+                        if (controller.confirmSelfSelectedLevelAsync() != null) onFinished()
+                    }
                 },
             )
             LevelFlowStep.TAKING_TEST -> PlacementTestScreen(
                 uiState = uiState,
                 speech = speech,
                 onSelectOption = controller::selectOption,
+                onSelectDontKnow = controller::selectDontKnow,
                 onPrevious = controller::previousQuestion,
                 onNext = controller::nextQuestion,
-                onSubmit = { controller.submitTest() },
+                onSubmit = { scope.launch { controller.submitTestAsync() } },
                 onRequestExit = controller::requestExitTest,
                 onDismissExit = controller::dismissExitTest,
                 onConfirmExit = controller::confirmExitTest,
@@ -134,10 +142,13 @@ internal fun LevelPlacementFlow(
             LevelFlowStep.TEST_RESULT -> uiState.result?.let { result ->
                 PlacementResultScreen(
                     result = result,
+                    loading = uiState.loading,
                     onFinish = {
-                        if (controller.confirmPlacementResult() != null) onFinished()
+                        scope.launch {
+                            if (controller.confirmPlacementResultAsync() != null) onFinished()
+                        }
                     },
-                    onRetake = controller::retakeTest,
+                    onRetake = { scope.launch { controller.startPlacementTestAsync() } },
                     onChooseManually = controller::chooseLevelManuallyFromResult,
                 )
             }
@@ -230,8 +241,12 @@ private fun LevelChoiceScreen(
                 OutlineButton(
                     label = "Làm bài xếp lớp",
                     modifier = Modifier.testTag("level_start_placement"),
+                    enabled = !uiState.loading,
                     onClick = onStartPlacement,
                 )
+                if (uiState.loading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
             }
 
             SectionHeading("Hoặc tự chọn trình độ khởi điểm")
@@ -286,7 +301,7 @@ private fun LevelChoiceScreen(
             ActionButton(
                 label = "Lưu trình độ & Bắt đầu",
                 modifier = Modifier.testTag("level_confirm_manual"),
-                enabled = uiState.selectedLevel != null,
+                enabled = uiState.selectedLevel != null && !uiState.loading,
                 onClick = onConfirmManual,
             )
         }
@@ -298,6 +313,7 @@ private fun PlacementTestScreen(
     uiState: LevelPlacementUiState,
     speech: SpeechPlayer,
     onSelectOption: (String, Int) -> Unit,
+    onSelectDontKnow: (String) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onSubmit: () -> Unit,
@@ -371,6 +387,21 @@ private fun PlacementTestScreen(
                 )
             }
 
+            question.targetWord?.let { target ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = White,
+                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.4f)),
+                ) {
+                    Text(
+                        text = "Từ cần hiểu: $target",
+                        color = Primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+
             Text(
                 text = question.prompt,
                 color = Ink,
@@ -411,6 +442,44 @@ private fun PlacementTestScreen(
                         }
                     }
                 }
+
+                if (uiState.testPack?.isRemoteGraded == true) {
+                    val dontKnowSelected = chosen == DONT_KNOW_OPTION_INDEX
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (dontKnowSelected) Tint else White,
+                        border = BorderStroke(if (dontKnowSelected) 2.dp else 1.dp, if (dontKnowSelected) Primary else Rule),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = dontKnowSelected,
+                                role = Role.RadioButton,
+                                onClick = { onSelectDontKnow(question.id) },
+                            )
+                            .testTag("placement_option_dont_know"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SelectionIndicator(selected = dontKnowSelected)
+                            Text(
+                                text = "Không biết",
+                                color = Muted,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (uiState.loading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            uiState.error?.let { message ->
+                ErrorText(message, retry = onSubmit)
             }
         }
 
@@ -433,7 +502,7 @@ private fun PlacementTestScreen(
                 ActionButton(
                     label = "Nộp bài",
                     modifier = Modifier.weight(1f).testTag("placement_submit"),
-                    enabled = uiState.canSubmitTest,
+                    enabled = uiState.canSubmitTest && !uiState.loading,
                     onClick = onSubmit,
                 )
             } else {
@@ -530,6 +599,7 @@ private fun PlacementAudioCard(
 @Composable
 private fun PlacementResultScreen(
     result: PlacementResult,
+    loading: Boolean,
     onFinish: () -> Unit,
     onRetake: () -> Unit,
     onChooseManually: () -> Unit,
@@ -566,6 +636,27 @@ private fun PlacementResultScreen(
                     color = Muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (result.levelCorrectCounts.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        result.levelCorrectCounts.forEach { (level, correctCount) ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = White,
+                                border = BorderStroke(1.dp, Rule),
+                            ) {
+                                Text(
+                                    text = "${level.code}: $correctCount câu đúng",
+                                    color = Ink,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             FallenCard {
@@ -629,6 +720,7 @@ private fun PlacementResultScreen(
             ActionButton(
                 label = "Bắt đầu học ở mức ${result.level.code}",
                 modifier = Modifier.testTag("placement_finish"),
+                enabled = !loading,
                 onClick = onFinish,
             )
             OutlineButton(

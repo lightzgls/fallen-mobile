@@ -22,6 +22,7 @@ import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.home.TodayStore
 import com.fallen.presentation.features.home.GuestTodayDashboard
+import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
@@ -269,6 +270,15 @@ internal fun LearningEntry(
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
+                recommendedContent = if (quick) null else { model ->
+                    RecommendedSessionSection(
+                        owner = owner,
+                        profileStore = graph.learnerProfiles,
+                        repository = graph.recommendationRepository,
+                        cache = graph.recommendedSessionCache,
+                        onStartNow = model::startRecommendedSession,
+                    )
+                },
                 todayContent = today?.let { dashboard ->
                     { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(LearningPage.DECKS) }, onMatch, onListen) { statisticsDay = it.toString() } }
                 } ?: if (owner == "guest" && mode == "firebase") {

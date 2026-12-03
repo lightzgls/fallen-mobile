@@ -91,6 +91,7 @@ internal fun LearningApp(
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
     guestGames: GameRepository? = null,
+    recommendedContent: (@Composable (LearningViewModel) -> Unit)? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
@@ -191,6 +192,7 @@ internal fun LearningApp(
                         onSettings = onSettings,
                         onReports = { showHistory = true }.takeIf { reports != null },
                         dashboard = todayContent,
+                        recommended = recommendedContent?.let { content -> { content(viewModel) } },
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
                         onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
@@ -280,6 +282,7 @@ internal fun LearningApp(
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
     dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
+    recommended: (@Composable () -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
@@ -308,6 +311,7 @@ internal fun LearningApp(
             }
         }
     }
+        recommended?.invoke()
         if (dashboard != null && onGames != null && onListen != null) {
             dashboard(viewModel, onGames, onListen)
         } else {

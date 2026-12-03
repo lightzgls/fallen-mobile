@@ -116,14 +116,10 @@ import com.fallen.presentation.components.*
     Header("Bộ từ", viewModel::back)
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            FallenCard(color = Tint) {
-                DeckCover(deck, Modifier.fillMaxWidth().height(160.dp))
-                Text(deck.topic.ifBlank { "TỪ VỰNG" }.uppercase(), color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(deck.name, color = Ink, fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 38.sp)
-                if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
-                val progress = uiState.source?.nextWordId?.let { next ->
-                    words.indexOfFirst { it.id == next }.takeIf { it >= 0 }?.let { DeckProgress(it, words.size) }
-                } ?: uiState.deckProgress[deck.id]
+            val progress = uiState.source?.nextWordId?.let { next ->
+                words.indexOfFirst { it.id == next }.takeIf { it >= 0 }?.let { DeckProgress(it, words.size) }
+            } ?: uiState.deckProgress[deck.id]
+            DeckDetailHero(deck) {
                 DeckProgressBar(progress, deck.count, started = canContinue)
             }
         }
@@ -134,13 +130,11 @@ import com.fallen.presentation.components.*
         if (canContinue) item {
             OutlineButton("Học lại từ đầu", modifier = Modifier.testTag("restart_study"), enabled = canStart, onClick = { confirmRestart = true })
         }
-        item {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Nội dung bộ từ", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("${uiState.source?.words?.size ?: deck.count} từ", color = Muted, fontSize = 12.sp)
-            }
+        item { DeckWordsHeading("Nội dung bộ từ", uiState.source?.words?.size ?: deck.count) }
+        items(if (showAll) words else words.take(3), key = { it.id }) { word ->
+            DeckWordRow(word, { viewModel.openWord(word, LearningPage.DECK) },
+                { viewModel.speak(word, uiState.britishAccent) }, { viewModel.startDeck("FROM_WORD", word.id) })
         }
-        items(if (showAll) words else words.take(3), key = { it.id }) { word -> DeckWordRow(word, uiState.britishAccent, viewModel) }
         if (words.size > 3) item {
             OutlineButton(if (showAll) "Thu gọn" else "Xem tất cả ${words.size} từ", modifier = Modifier.testTag("deck_words_toggle"), onClick = { showAll = !showAll })
         }
@@ -157,15 +151,32 @@ import com.fallen.presentation.components.*
     )
 }
 
-@Composable private fun DeckWordRow(word: Word, british: Boolean, viewModel: LearningViewModel) {
+@Composable internal fun DeckDetailHero(deck: Deck, footer: @Composable ColumnScope.() -> Unit) {
+    FallenCard(color = Tint) {
+        DeckCover(deck, Modifier.fillMaxWidth().height(160.dp))
+        Text(deck.topic.ifBlank { "TỪ VỰNG" }.uppercase(), color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(deck.name, color = Ink, fontFamily = FontFamily.Serif, fontSize = 32.sp, lineHeight = 38.sp)
+        if (deck.description.isNotBlank()) Text(deck.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+        footer()
+    }
+}
+
+@Composable internal fun DeckWordsHeading(title: String, count: Int) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("$count từ", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable internal fun DeckWordRow(word: Word, onOpen: () -> Unit, onPlay: () -> Unit, onStudy: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).testTag("word_${word.id}").clickable(role = Role.Button) { viewModel.openWord(word, LearningPage.DECK) }.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f).testTag("word_${word.id}").clickable(role = Role.Button, onClick = onOpen).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(word.spelling, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             if (word.phonetic.any(Char::isLetter)) Text(word.phonetic, color = Muted, fontSize = 12.sp)
             word.meanings.firstOrNull()?.text?.takeIf { it.isNotBlank() }?.let { Text(it, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
-        IconButton(onClick = { viewModel.speak(word, british) }) { FallenIcon(AppIcon.Audio, Modifier.size(21.dp), "Nghe ${word.spelling}", tint = Primary) }
-        IconButton(onClick = { viewModel.startDeck("FROM_WORD", word.id) }, modifier = Modifier.testTag("study_from_word_${word.id}")) { FallenIcon(AppIcon.Play, Modifier.size(20.dp), "Học từ ${word.spelling}", tint = Muted) }
+        IconButton(onClick = onPlay) { FallenIcon(AppIcon.Audio, Modifier.size(21.dp), "Nghe ${word.spelling}", tint = Primary) }
+        IconButton(onClick = onStudy, modifier = Modifier.testTag("study_from_word_${word.id}")) { FallenIcon(AppIcon.Play, Modifier.size(20.dp), "Học từ ${word.spelling}", tint = Muted) }
     }
     HorizontalDivider(color = Rule)
 }

@@ -3,7 +3,9 @@ package com.fallen.presentation.features.learning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +21,7 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.presentation.features.games.ReviewPractice
 import java.util.UUID
 
-enum class LearningPage { TODAY, DECKS, DECK, SEARCH, DETAIL, SAVED, DUE, STUDY, REVIEW_PRACTICE, RESULT }
+enum class LearningPage { TODAY, DECKS, DECK, TOPICS, TOPIC, SEARCH, DETAIL, SAVED, DUE, STUDY, REVIEW_PRACTICE, RESULT }
 
 data class LearningUiState(
     val page: LearningPage = LearningPage.SEARCH,
@@ -60,6 +62,7 @@ data class LearningUiState(
     val ratingFeedbackVersion: Int = 0,
     val britishAccent: Boolean = true,
     val awaitingResult: Boolean = false,
+    val loadingTopicWords: Boolean = false,
     val result: StudyResult? = null,
     val busy: Boolean = false,
     val error: String? = null,
@@ -96,6 +99,9 @@ class LearningViewModel(
     private var ratingCommand: RatingRequest? = null
     private var endCommandId: String? = null
     private var completedReviewFlashcards = false
+    private var loadTopicWords: (suspend (Set<String>) -> List<Word>)? = null
+    private var nextTopicWords: Deferred<Result<List<Word>>>? = null
+    private var topicExtensionJob: Job? = null
     internal var reviewPractice: ReviewPractice? = null
         private set
     private val operationIds = mutableMapOf<String, String>()
@@ -189,8 +195,13 @@ class LearningViewModel(
                 }
             }
             LearningPage.DECK -> navigate(LearningPage.DECKS)
+            LearningPage.TOPIC -> navigate(LearningPage.TOPICS)
             LearningPage.DUE -> navigate(LearningPage.SAVED)
-            LearningPage.RESULT -> navigate(if (uiState.session?.srs == true) LearningPage.SAVED else if (uiState.session?.source?.deckId != null) LearningPage.DECK else LearningPage.SAVED)
+            LearningPage.RESULT -> navigate(when {
+                uiState.session?.source?.isTopic == true -> LearningPage.TOPIC
+                uiState.session?.source?.deckId != null -> LearningPage.DECK
+                else -> LearningPage.SAVED
+            })
             LearningPage.STUDY -> askEnd()
             LearningPage.REVIEW_PRACTICE -> mutable.update { it.copy(confirm = ConfirmAction.END_REVIEW_PRACTICE) }
             else -> navigate(LearningPage.TODAY)
@@ -551,6 +562,28 @@ class LearningViewModel(
         start(StudySource(deck.id, deck.revisionId), mode, wordId)
     }
     fun startSaved(mode: String = "CONTINUE", wordId: String? = null) = start(StudySource(), mode, wordId)
+
+    internal fun startTopic(
+        topicId: String,
+        releaseId: String,
+        words: List<Word>,
+        loadMore: suspend (Set<String>) -> List<Word>,
+    ) = viewModelScope.launch {
+        val local = localLearningStore ?: return@launch
+        if (state.value.busy || state.value.page != LearningPage.TOPIC) return@launch
+        mutable.update { it.copy(busy = true, error = null) }
+        try {
+            val session = local.startTopic(topicId, releaseId, words)
+            if (state.value.page == LearningPage.TOPIC) {
+                enterSession(session)
+                loadTopicWords = loadMore
+            }
+        } catch (e: Exception) {
+            fail(e)
+        } finally {
+            mutable.update { it.copy(busy = false) }
+        }
+    }
     private fun start(source: StudySource, mode: String, wordId: String?) = viewModelScope.launch {
         if (state.value.busy) return@launch
         val selected = if (source.deckId == null) activeStore() else store
@@ -572,10 +605,12 @@ class LearningViewModel(
         finally { mutable.update { it.copy(busy = false) } }
     }
     private fun enterSession(session: StudySession) {
+        cancelTopicLoading()
+        loadTopicWords = null
         speech.stop(); ratingCommand = null; endCommandId = null
         completedReviewFlashcards = false
         reviewPractice = null
-        mutable.update { it.copy(page = LearningPage.STUDY, session = session, studyIndex = 0, flipped = false, revealedOnce = false, result = null, pendingRating = null, conflict = false, awaitingResult = false, notice = null) }
+        mutable.update { it.copy(page = LearningPage.STUDY, session = session, studyIndex = 0, flipped = false, revealedOnce = false, result = null, pendingRating = null, conflict = false, awaitingResult = false, loadingTopicWords = false, notice = null) }
         autoReadCurrent()
     }
     fun flip() { mutable.update { it.copy(flipped = !it.flipped, revealedOnce = it.revealedOnce || !it.flipped) } }
@@ -610,20 +645,27 @@ class LearningViewModel(
                     syncVocabulary()
                 }
                 mutable.update { it.copy(pendingRating = null, ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }
-                if (receipt.completed) {
+                if (session.source.isTopic) {
+                    val nextIndex = uiState.studyIndex + 1
+                    showNextCard(session, nextIndex)
+                    if (nextIndex >= session.words.size) {
+                        requestMoreTopicWords(session)
+                    } else if (session.words.size - nextIndex <= 2 && nextTopicWords == null) {
+                        nextTopicWords = viewModelScope.async { fetchTopicWords(session) }
+                    }
+                } else if (receipt.completed) {
                     completedReviewFlashcards = session.srs
                     mutable.update { it.copy(awaitingResult = true) }
                     finishSession(session)
                 } else {
-                    val nextIndex = receipt.nextWordId?.let { id -> session.words.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: (uiState.studyIndex + 1)
+                    val nextIndex = receipt.nextWordId?.let { id -> session.words.indexOfFirst { it.id == id } }
+                            ?.takeIf { it >= 0 } ?: (uiState.studyIndex + 1)
                     if (nextIndex >= session.words.size) {
                         completedReviewFlashcards = session.srs
                         mutable.update { it.copy(awaitingResult = true) }
                         finishSession(session)
                     } else {
-                        speech.stop()
-                        mutable.update { it.copy(studyIndex = nextIndex, flipped = false, revealedOnce = false, pendingRating = null, notice = null) }
-                        autoReadCurrent()
+                        showNextCard(session, nextIndex)
                     }
                 }
             } catch (e: Exception) {
@@ -634,13 +676,73 @@ class LearningViewModel(
             } finally { mutable.update { it.copy(busy = false) } }
         }
     }
+    private fun showNextCard(session: StudySession, index: Int) {
+        speech.stop()
+        mutable.update {
+            it.copy(session = session, studyIndex = index, flipped = false, revealedOnce = false, pendingRating = null, notice = null)
+        }
+        autoReadCurrent()
+    }
+
+    private suspend fun fetchTopicWords(session: StudySession): Result<List<Word>> {
+        val load = checkNotNull(loadTopicWords)
+        val seenMeanings = session.words.mapNotNullTo(mutableSetOf()) { it.meanings.singleOrNull()?.id }
+        return try {
+            val words = withTimeoutOrNull(12_000) { load(seenMeanings) }
+                ?: throw LearningException("DEADLINE_EXCEEDED")
+            Result.success(words)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun extendTopicSession(session: StudySession) {
+        val prefetched = nextTopicWords?.await()?.getOrNull()
+        nextTopicWords = null
+        val words = prefetched ?: fetchTopicWords(session).getOrThrow()
+        if (words.isNotEmpty()) {
+            val updated = checkNotNull(localLearningStore).appendTopicWords(session.id, words)
+            if (updated.words.size > session.words.size) showNextCard(updated, session.words.size)
+        }
+    }
+
+    fun retryTopicWords() {
+        val current = state.value
+        val session = current.session ?: return
+        if (current.page != LearningPage.STUDY || current.busy || current.awaitingResult ||
+            !session.source.isTopic || current.studyIndex < session.words.size
+        ) return
+        requestMoreTopicWords(session)
+    }
+
+    private fun requestMoreTopicWords(session: StudySession) {
+        if (topicExtensionJob?.isActive == true) return
+        mutable.update { it.copy(loadingTopicWords = true, error = null) }
+        topicExtensionJob = viewModelScope.launch {
+            try { extendTopicSession(session) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { fail(e) }
+            finally { mutable.update { it.copy(loadingTopicWords = false) } }
+        }
+    }
+
+    private fun cancelTopicLoading() {
+        topicExtensionJob?.cancel()
+        topicExtensionJob = null
+        nextTopicWords?.cancel()
+        nextTopicWords = null
+    }
+
     fun retryRating() { state.value.pendingRating?.let { rate(it.choice) } }
     fun resolveConflict() { if (state.value.conflict) endSession() }
     fun endSession() {
         val session = state.value.session ?: return
         if (state.value.busy) return
         speech.stop()
-        mutable.update { it.copy(busy = true, awaitingResult = true, error = null) }
+        cancelTopicLoading()
+        mutable.update { it.copy(busy = true, awaitingResult = true, loadingTopicWords = false, error = null) }
         viewModelScope.launch {
             try { finishSession(session) }
             catch (e: Exception) { fail(e) }
@@ -650,6 +752,7 @@ class LearningViewModel(
     private suspend fun finishSession(session: StudySession) {
         val command = endCommandId ?: UUID.randomUUID().toString().also { endCommandId = it }
         val result = sessionStore(session.id).end(session.id, command)
+        loadTopicWords = null
         if (completedReviewFlashcards && result.rated == session.words.size && session.words.isNotEmpty()) {
             speech.stop()
             val british = state.value.britishAccent

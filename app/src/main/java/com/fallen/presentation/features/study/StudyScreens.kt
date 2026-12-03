@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
@@ -49,7 +50,7 @@ import com.fallen.presentation.features.learning.*
 
 @Composable internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     val session = uiState.session ?: return
-    val word = session.words.getOrNull(uiState.studyIndex) ?: return
+    val word = session.words.getOrNull(uiState.studyIndex)
     var options by rememberSaveable(session.id) { mutableStateOf(false) }
     Header(if (session.srs) "Ôn tập · Bước 1/2" else "Thẻ từ", viewModel::back, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -64,12 +65,37 @@ import com.fallen.presentation.features.learning.*
             }
         }
     })
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+    if (session.source.isTopic) {
+        Text(
+            "Đã học ${uiState.studyIndex} thẻ",
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            color = Muted, fontSize = 12.sp,
+        )
+    } else Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).height(3.dp).background(Rule)) {
             Box(Modifier.fillMaxWidth((uiState.studyIndex + 1f) / session.words.size.coerceAtLeast(1)).height(3.dp).background(Primary))
         }
         Text("${uiState.studyIndex + 1} / ${session.words.size}", color = Muted, fontSize = 12.sp)
+    }
+    if (word == null) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (uiState.loadingTopicWords || uiState.busy) {
+                    CircularProgressIndicator()
+                    Text(if (uiState.awaitingResult) "Đang lưu kết quả" else "Đang tìm từ tiếp theo", color = Muted)
+                } else if (uiState.awaitingResult) {
+                    ErrorText(uiState.error ?: "Chưa lưu được kết quả buổi học.", viewModel::endSession)
+                } else {
+                    Text(
+                        if (uiState.error == null) "Chưa có thêm từ phù hợp" else "Chưa tải được từ tiếp theo",
+                        color = Ink, style = MaterialTheme.typography.titleMedium,
+                    )
+                    OutlineButton("Tải lại gợi ý", onClick = viewModel::retryTopicWords)
+                }
+            }
+        }
+        return
     }
     val motion = remember(session.id, word.id, uiState.studyIndex) { FlashcardMotionController() }
     CompositionLocalProvider(LocalFlashcardMotionController provides motion) {
@@ -209,11 +235,15 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
 
 @Composable internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     val result = uiState.result ?: return
+    val topicStudy = uiState.session?.source?.isTopic == true
     Header("Kết quả", viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         FallenCard(color = Tint) {
             FallenIcon(AppIcon.Check, Modifier.size(32.dp), tint = Primary)
-            Text("Đã ôn ${result.rated} / ${result.planned} từ", color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp)
+            Text(
+                if (topicStudy) "Đã học ${result.rated} thẻ" else "Đã ôn ${result.rated} / ${result.planned} từ",
+                color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp,
+            )
             Text("${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ", color = Primary, fontSize = 16.sp)
             Text("Tiến độ đã được lưu.", color = Muted, fontSize = 14.sp)
         }
@@ -233,5 +263,11 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
             if (word != null) WordRow(word, "$label · Xem chi tiết", onClick = { viewModel.openWord(word, LearningPage.RESULT) })
         }
     }
-    Box(Modifier.fillMaxWidth().padding(24.dp)) { ActionButton("Về hôm nay", modifier = Modifier.testTag("results_done"), onClick = { viewModel.navigate(LearningPage.TODAY) }) }
+    Box(Modifier.fillMaxWidth().padding(24.dp)) {
+        ActionButton(
+            if (topicStudy) "Về chủ đề" else "Về hôm nay",
+            modifier = Modifier.testTag("results_done"),
+            onClick = { if (topicStudy) viewModel.back() else viewModel.navigate(LearningPage.TODAY) },
+        )
+    }
 }

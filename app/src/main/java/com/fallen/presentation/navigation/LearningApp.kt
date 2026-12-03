@@ -1,5 +1,10 @@
 package com.fallen.presentation.navigation
 
+import com.fallen.data.store.LearningTopic
+import com.fallen.data.store.TopicStore
+import com.fallen.presentation.features.topics.TopicDetailScreen
+import com.fallen.presentation.features.topics.TopicsScreen
+
 import com.fallen.presentation.features.learning.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -62,6 +67,7 @@ import com.fallen.presentation.features.reports.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class ConnectedFeature { GAMES, LISTEN, CHAT }
 
@@ -88,12 +94,18 @@ internal fun LearningApp(
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
     guestGames: GameRepository? = null,
+    topics: TopicStore? = null,
+    topicInterests: List<String> = emptyList(),
+    topicLevel: String? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
         factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
+    var topicId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
+    var topicTitle by rememberSaveable(owner) { mutableStateOf<String?>(null) }
+    val explorePage = if (topics != null) LearningPage.TOPICS else LearningPage.DECKS
     val prefs = LocalStudyPreferences.current
     val feedback = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -108,6 +120,19 @@ internal fun LearningApp(
     }
     LaunchedEffect(uiState.savedCount) { if (!quick) StudyWidget.refresh(context) }
     LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
+    LaunchedEffect(topics, uiState.page, owner) {
+        if (topics != null && owner != "guest" && uiState.page == LearningPage.RESULT &&
+            uiState.session?.source?.isTopic == true
+        ) {
+            try {
+                withTimeoutOrNull(12_000) { topics.syncStudy() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The topic detail will retry before fetching recommendations.
+            }
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, offlineSync, viewModel) {
         if (offlineSync == null) return@LaunchedEffect
@@ -187,6 +212,7 @@ internal fun LearningApp(
                         viewModel, onSignIn.takeIf { owner == "guest" && offlineSync != null },
                         onProfile = onProfile,
                         profileAvatar = profileAvatar,
+                        explorePage = explorePage,
                         onSettings = onSettings,
                         onReports = { showHistory = true }.takeIf { reports != null },
                         dashboard = todayContent,
@@ -199,6 +225,29 @@ internal fun LearningApp(
                     DecksScreen(uiState, viewModel)
                 }
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
+                LearningPage.TOPICS -> if (topics != null) TopicsScreen(
+                    topics, topicInterests, owner != "guest", { viewModel.navigate(LearningPage.DECKS) },
+                ) { topic ->
+                    topicId = topic.id
+                    topicTitle = topic.title
+                    viewModel.navigate(LearningPage.TOPIC)
+                }
+                LearningPage.TOPIC -> if (topics != null) {
+                    val id = topicId
+                    val title = topicTitle
+                    if (id != null && title != null) {
+                        TopicDetailScreen(topics, LearningTopic(id, title), topicLevel, topicInterests, owner != "guest",
+                            uiState.busy, uiState.error, uiState.audioError,
+                            onBack = viewModel::back,
+                            onWord = { viewModel.openWord(it, LearningPage.TOPIC) },
+                            onPlay = { viewModel.speak(it, uiState.britishAccent) },
+                        ) { lesson, index ->
+                            viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index)) { seen ->
+                                topics.lesson(id, topicLevel, topicInterests, owner != "guest", seen).words
+                            }
+                        }
+                    } else LaunchedEffect(Unit) { viewModel.navigate(LearningPage.TOPICS) }
+                }
                 LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
                 LearningPage.DETAIL -> DetailScreen(
                     uiState, viewModel, onReport = { showReport = true }.takeIf { target != null && reports != null },
@@ -209,8 +258,8 @@ internal fun LearningApp(
                 LearningPage.REVIEW_PRACTICE -> viewModel.reviewPractice?.let { ReviewPracticeScreen(it, uiState, viewModel) }
                 LearningPage.RESULT -> ResultScreen(uiState, viewModel)
             }
-            if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
-                LearningDock(uiState.page, LearningPage.DECKS, viewModel::navigate)
+            if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.TOPICS, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
+                LearningDock(uiState.page, explorePage, viewModel::navigate)
             }
         }
     }
@@ -258,6 +307,7 @@ internal fun LearningApp(
     onChat: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     profileAvatar: (@Composable () -> Unit)?,
+    explorePage: LearningPage,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
     dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
@@ -297,7 +347,8 @@ internal fun LearningApp(
                 FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
                 Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
                 Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
-                ActionButton("Khám phá bộ từ", onClick = { viewModel.navigate(LearningPage.DECKS) })
+                ActionButton(if (explorePage == LearningPage.TOPICS) "Khám phá chủ đề" else "Khám phá bộ từ",
+                    onClick = { viewModel.navigate(explorePage) })
             }
             SectionHeading("Học theo cách của bạn")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -30,6 +30,8 @@ internal data class AccountProfile(
     val avatarMode: String,
     val avatarAssetId: String?,
     val avatarUrl: String?,
+    val englishLevel: String? = null,
+    val interestTopicIds: List<String> = emptyList(),
 )
 
 internal class AccountStore(
@@ -81,6 +83,8 @@ internal class AccountStore(
             avatarMode = user["avatarMode"] as? String ?: throw LearningException("INVALID_RESPONSE"),
             avatarAssetId = user["avatarAssetId"] as? String,
             avatarUrl = (response["avatarSource"].asMap()["url"] as? String)?.let(::avatarUrl),
+            englishLevel = (user["englishLevel"].asMap()["cefrLevel"] as? String)?.takeIf { it in setOf("A1", "A2", "B1") },
+            interestTopicIds = (user["interestTopicIds"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
         )
     }
 

@@ -10,6 +10,7 @@ import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.VocabularyChange
 import com.fallen.domain.port.RemoteMembership
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -173,6 +174,15 @@ class SQLiteLocalLearningStore(
             to.places[placeKey] = newId
             to.placeVersions[placeKey] = (to.placeVersions[placeKey] ?: 0) + 1
         }
+    }
+
+    internal suspend fun pendingTopicStudy(): List<TopicStudyEvent> =
+        database.read(owner, "pendingTopicStudy") { state ->
+            state.pendingTopicStudy.values.sortedBy { Instant.parse(it.occurredAt) }
+        }
+
+    internal suspend fun acknowledgeTopicStudy(commandId: String) {
+        database.transaction(owner) { state -> state.pendingTopicStudy.remove(commandId) }
     }
 
     override suspend fun pendingVocabulary() = database.read(owner, "pendingVocabulary") { it.pendingVocabulary.values.toList() }
@@ -380,6 +390,33 @@ class SQLiteLocalLearningStore(
         }
     }
 
+    override suspend fun startTopic(topicId: String, releaseId: String, words: List<Word>): StudySession =
+        database.transaction(owner) { state ->
+            if (words.isEmpty()) throw LearningException("EMPTY_SOURCE")
+            val source = StudySource("topic:$topicId", releaseId)
+            val items = words.map { word ->
+                state.words.putIfAbsent(word.id, word)
+                SessionItem(word, membershipVersion = state.memberships[word.id]?.version ?: 0)
+            }.toMutableList()
+            val session = LocalSession(state.nextId("local-session"), false, source, items)
+            state.sessions[session.id] = session
+            view(session)
+        }
+
+    override suspend fun appendTopicWords(sessionId: String, words: List<Word>): StudySession =
+        database.transaction(owner) { state ->
+            val session = state.sessions[sessionId] ?: throw LearningException("NOT_FOUND")
+            if (!session.source.isTopic || session.ended) throw LearningException("CONFLICT")
+            val knownMeanings = session.items.mapNotNullTo(mutableSetOf()) { it.word.meanings.singleOrNull()?.id }
+            for (word in words) {
+                val meaningId = word.meanings.singleOrNull()?.id ?: continue
+                if (!knownMeanings.add(meaningId)) continue
+                state.words.putIfAbsent(word.id, word)
+                session.items += SessionItem(word, membershipVersion = state.memberships[word.id]?.version ?: 0)
+            }
+            view(session)
+        }
+
     override suspend fun startReview(commandId: String): StudySession = database.transaction(owner) { state ->
         command(
             state, commandId, "startReview", "{}",
@@ -413,7 +450,8 @@ class SQLiteLocalLearningStore(
                 membershipVersion = item.membershipVersion,
             )
         } else {
-            RatingContext(state.memories[wordId] ?: 0, placeVersion = state.placeVersions[positionKey(session.source)] ?: 0)
+            val version = if (session.source.isTopic) session.index else state.placeVersions[positionKey(session.source)] ?: 0
+            RatingContext(state.memories[wordId] ?: 0, placeVersion = version)
         }
     }
 
@@ -430,7 +468,8 @@ class SQLiteLocalLearningStore(
         }.toString()
         command(state, request.eventId, "saveRating", payload, LocalLearningCodec::readRating, LocalLearningCodec::rating) {
             val session = state.sessions[request.sessionId] ?: throw LearningException("NOT_FOUND")
-            val item = session.items.firstOrNull { it.word.id == request.wordId } ?: throw LearningException("NOT_FOUND")
+            val item = (if (session.source.isTopic) session.items.getOrNull(session.index)?.takeIf { it.word.id == request.wordId }
+                else session.items.firstOrNull { it.word.id == request.wordId }) ?: throw LearningException("NOT_FOUND")
             if (session.ended || item.rated || (state.memories[request.wordId] ?: 0) != request.context.memoryVersion) {
                 throw LearningException("CONFLICT")
             }
@@ -451,13 +490,15 @@ class SQLiteLocalLearningStore(
                 current.version++
             } else {
                 val key = positionKey(session.source)
-                val stalePlace = request.context.placeVersion != state.placeVersions[key] ||
-                    state.places[key] != request.wordId ||
-                    session.items.getOrNull(session.index) !== item
+                val stalePlace = if (session.source.isTopic) request.context.placeVersion != session.index else
+                    request.context.placeVersion != state.placeVersions[key] ||
+                        state.places[key] != request.wordId || session.items.getOrNull(session.index) !== item
                 if (stalePlace) throw LearningException("CONFLICT")
                 session.index++
-                state.places[key] = session.items.getOrNull(session.index)?.word?.id
-                state.placeVersions[key] = (state.placeVersions[key] ?: 0) + 1
+                if (!session.source.isTopic) {
+                    state.places[key] = session.items.getOrNull(session.index)?.word?.id
+                    state.placeVersions[key] = (state.placeVersions[key] ?: 0) + 1
+                }
                 if (request.choice == RatingChoice.NOT_REMEMBERED && membership?.active != true) {
                     state.memberships[request.wordId] = Membership(true, (membership?.version ?: 0) + 1, "FLASHCARD")
                     state.plans[request.wordId] = newPlan(state)
@@ -469,6 +510,16 @@ class SQLiteLocalLearningStore(
             val day = today().toString()
             state.activityDays[day] = (state.activityDays[day] ?: 0) + 1
             if (request.choice == RatingChoice.REMEMBERED) {
+                if (owner != "guest" && session.source.isTopic) {
+                    val meaningId = item.word.meanings.singleOrNull()?.id
+                    val releaseId = item.word.releaseId ?: session.source.revisionId
+                    if (meaningId != null && releaseId != null) {
+                        state.pendingTopicStudy[request.eventId] = TopicStudyEvent(
+                            request.eventId, session.source.deckId.orEmpty().removePrefix("topic:"),
+                            releaseId, meaningId, Instant.now().toString(),
+                        )
+                    }
+                }
                 state.rememberedDays.putIfAbsent(request.wordId, day)
                 session.remembered++
             } else {

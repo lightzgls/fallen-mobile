@@ -40,7 +40,16 @@ internal data class LocalSession(
 
 internal data class CommandReceipt(val kind: String, val payload: String, val result: String)
 
+internal data class TopicStudyEvent(
+    val commandId: String,
+    val topicId: String,
+    val releaseId: String,
+    val meaningId: String,
+    val occurredAt: String,
+)
+
 internal class LocalLearningState {
+    val pendingTopicStudy = linkedMapOf<String, TopicStudyEvent>()
     val deckSources = linkedMapOf<String, SourceContent>()
     val rememberedDays = linkedMapOf<String, String>()
     val activityDays = linkedMapOf<String, Int>()

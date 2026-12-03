@@ -19,6 +19,7 @@ import com.fallen.presentation.features.account.DeletionStatusScreen
 import com.fallen.data.local.DeletionReceipt
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.store.AccountProfile
+import com.fallen.data.store.TopicStore
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
@@ -213,6 +214,10 @@ internal fun LearningEntry(
     }
     val today = remember(uid) { uid?.let { TodayStore(graph.callable()) } }
     val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
+    val topics = remember(owner, mode) {
+        if (mode == "firebase") TopicStore(context.applicationContext, graph.callable(), owner, graph.localLearning(owner)) else null
+    }
+    val explorePage = if (topics == null) LearningPage.DECKS else LearningPage.TOPICS
     key(mode, owner, guestClaimRevision) {
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
@@ -237,10 +242,13 @@ internal fun LearningEntry(
                 } else null,
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
+                topics = topics,
+                topicInterests = headerProfile?.interestTopicIds.orEmpty(),
+                topicLevel = headerProfile?.englishLevel,
                 todayContent = today?.let { dashboard ->
-                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(LearningPage.DECKS) }, onMatch, onListen) { statisticsDay = it.toString() } }
+                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) { statisticsDay = it.toString() } }
                 } ?: if (owner == "guest" && mode == "firebase") {
-                    { model, onMatch, onListen -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(LearningPage.DECKS) }, onMatch, onListen) }
+                    { model, onMatch, onListen -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) }
                 } else null,
                 onLaunch = launch?.let { target ->
                     { model ->

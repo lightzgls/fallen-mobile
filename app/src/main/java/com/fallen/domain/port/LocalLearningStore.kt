@@ -1,11 +1,14 @@
 package com.fallen.domain.port
 
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.StudySession
 import com.fallen.domain.store.LearningStore
 
 /** Persistent vocabulary and learning data for the active owner. */
 interface LocalLearningStore : LearningStore {
     suspend fun savedWordIds(): Set<String>
+    suspend fun startTopic(topicId: String, releaseId: String, words: List<Word>): StudySession
+    suspend fun appendTopicWords(sessionId: String, words: List<Word>): StudySession
     suspend fun importEntry(entry: LocalDictionaryEntry): Word
     suspend fun originalEntry(wordId: String): LocalDictionaryEntry?
     suspend fun legacySavedEntries(): List<Pair<String, LocalDictionaryEntry>> = emptyList()

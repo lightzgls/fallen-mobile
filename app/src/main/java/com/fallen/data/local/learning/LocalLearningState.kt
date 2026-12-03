@@ -33,6 +33,13 @@ internal object LocalLearningCodec {
                 .put("payload", receipt.payload)
                 .put("result", receipt.result)
         })
+        put("pendingTopicStudy", map(state.pendingTopicStudy) { event ->
+            JSONObject()
+                .put("topicId", event.topicId)
+                .put("releaseId", event.releaseId)
+                .put("meaningId", event.meaningId)
+                .put("occurredAt", event.occurredAt)
+        })
         put("cloudMemberships", map(state.cloudMemberships) { it })
         put("pendingVocabulary", map(state.pendingVocabulary) { change ->
             JSONObject().put("commandId", change.commandId).put("saved", change.saved)
@@ -95,6 +102,13 @@ internal object LocalLearningCodec {
         values(source.optJSONObject("pendingVocabulary")) { key, value ->
             val obj = value as JSONObject
             state.pendingVocabulary[key] = VocabularyChange(key, obj.getString("commandId"), obj.getBoolean("saved"))
+        }
+        values(source.optJSONObject("pendingTopicStudy")) { commandId, value ->
+            val event = value as JSONObject
+            state.pendingTopicStudy[commandId] = TopicStudyEvent(
+                commandId, event.getString("topicId"), event.getString("releaseId"),
+                event.getString("meaningId"), event.getString("occurredAt"),
+            )
         }
         return state
     }

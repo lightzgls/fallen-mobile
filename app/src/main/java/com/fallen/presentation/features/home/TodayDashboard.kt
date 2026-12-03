@@ -125,7 +125,7 @@ private fun ReviewAction(due: Int, learned: Int, onReview: () -> Unit, onExplore
             Text("Bước tiếp theo", color = Muted, style = MaterialTheme.typography.bodySmall)
             Text(when { due > 0 -> "$due từ đến lúc ôn"; learned == 0 -> "Bắt đầu học từ mới"; else -> "Hôm nay đã ôn xong" }, color = Ink,
                 style = MaterialTheme.typography.titleMedium)
-            Text(if (due > 0) "Gặp lại những từ bạn đã học." else "Khám phá một bộ từ để học thêm.",
+            Text(if (due > 0) "Gặp lại những từ bạn đã học." else "Chọn một chủ đề để học thêm.",
                 color = Muted, style = MaterialTheme.typography.bodyMedium)
             Button(
                 onClick = if (due > 0) onReview else onExplore,

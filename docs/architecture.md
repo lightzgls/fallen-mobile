@@ -32,6 +32,7 @@ app/src/main/java/com/fallen/
     remote/dto/RatingCallableDto.kt
     store/DemoLearningStore.kt
     store/FirebaseLearningStore.kt
+    store/FirebasePlacementRepository.kt
     store/FirebaseRecommendationRepository.kt
     store/SQLiteLocalLearningStore.kt
     store/SamplePlacementRepository.kt

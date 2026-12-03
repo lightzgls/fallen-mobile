@@ -37,6 +37,7 @@ import com.fallen.data.local.LocalTopicStudyOutbox
 import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
+import com.fallen.data.store.FirebasePlacementRepository
 import com.fallen.data.store.FirebaseRecommendationRepository
 import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.data.store.SampleRecommendationRepository
@@ -159,8 +160,15 @@ class LearningGraph(private val context: Context) {
     internal val preferences by lazy { StudyPreferencesStore(context) }
     internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
-    internal val placementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
     internal val learningTopicsCache by lazy { LocalLearningTopicsCache(context.applicationContext) }
+    internal val samplePlacementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
+    internal val placementRepository: PlacementRepository get() = samplePlacementRepository
+    internal fun placementRepository(mode: String): PlacementRepository =
+        if (mode == "demo") {
+            samplePlacementRepository
+        } else {
+            FirebasePlacementRepository(callable(), fallback = samplePlacementRepository)
+        }
     internal val recommendedSessionCache by lazy { LocalRecommendedSessionCache(context.applicationContext) }
     internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
     internal val topicStudyOutbox: TopicStudyOutbox by lazy { LocalTopicStudyOutbox(context.applicationContext) }

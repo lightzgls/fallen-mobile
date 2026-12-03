@@ -24,6 +24,8 @@ data class LearnerProfile(
     val updatedAtMillis: Long = 0L,
 )
 
+const val DONT_KNOW_OPTION_INDEX = -1
+
 data class PlacementQuestion(
     val id: String,
     val skill: PlacementSkill,
@@ -33,6 +35,8 @@ data class PlacementQuestion(
     val targetLevel: CefrLevel,
     val passage: String? = null,
     val audioText: String? = null,
+    val optionIds: List<String> = listOf("a", "b", "c", "d"),
+    val targetWord: String? = null,
 )
 
 data class PlacementThresholds(
@@ -46,6 +50,7 @@ data class PlacementTestPack(
     val estimatedMinutes: Int,
     val thresholds: PlacementThresholds,
     val questions: List<PlacementQuestion>,
+    val isRemoteGraded: Boolean = false,
 )
 
 data class PlacementResult(
@@ -56,6 +61,7 @@ data class PlacementResult(
     val scorePercent: Int,
     val skillScores: Map<PlacementSkill, Int>,
     val prioritySkills: List<PlacementSkill>,
+    val levelCorrectCounts: Map<CefrLevel, Int> = emptyMap(),
 )
 
 internal object PlacementScorer {

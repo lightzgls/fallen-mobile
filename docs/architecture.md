@@ -13,6 +13,7 @@ app/src/main/java/com/fallen/
   core/errors/LearningException.kt
   data/
     local/LocalLearnerProfileStore.kt
+    local/LocalRecommendedSessionCache.kt
     local/OnboardingDraftStore.kt
     local/dictionary/PublishedDictionaryDatabase.kt
     local/dictionary/SampleDictionary.kt
@@ -30,15 +31,18 @@ app/src/main/java/com/fallen/
     store/FirebaseLearningStore.kt
     store/SQLiteLocalLearningStore.kt
     store/SamplePlacementRepository.kt
+    store/SampleRecommendationRepository.kt
   domain/
     model/LearningModels.kt
     model/LocalReviewSchedule.kt
     model/OnboardingModels.kt
     model/PlacementModels.kt
+    model/RecommendedSessionModels.kt
     port/LearnerProfileStore.kt
     port/LearningDevicePorts.kt
     port/LocalDictionaryReader.kt
     port/LocalLearningStore.kt
+    port/RecommendationPorts.kt
     store/LearningStore.kt
   platform/tts/TtsSpeechPlayer.kt
   presentation/

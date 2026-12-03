@@ -96,6 +96,7 @@ class LearningViewModel(
     private var ratingCommand: RatingRequest? = null
     private var endCommandId: String? = null
     private var completedReviewFlashcards = false
+    private val recommendedRatings = linkedMapOf<String, RatingChoice>()
     internal var reviewPractice: ReviewPractice? = null
         private set
     private val operationIds = mutableMapOf<String, String>()
@@ -109,6 +110,7 @@ class LearningViewModel(
     private fun activeStore(): LearningStore = localLearningStore ?: store
     private fun wordStore(id: String): LearningStore = if (id.startsWith("local:")) localLearningStore ?: error("Local learning unavailable") else store
     private fun sessionStore(id: String): LearningStore = if (id.startsWith("local-session:")) localLearningStore ?: error("Local learning unavailable") else store
+    private fun isRecommendedSession(id: String) = id.startsWith(RECOMMENDED_SESSION_PREFIX)
     private val usesSampleVocabulary get() = owner == "demo" && store.isDemo && localLearningStore != null
 
     fun syncVocabulary() {
@@ -190,7 +192,14 @@ class LearningViewModel(
             }
             LearningPage.DECK -> navigate(LearningPage.DECKS)
             LearningPage.DUE -> navigate(LearningPage.SAVED)
-            LearningPage.RESULT -> navigate(if (uiState.session?.srs == true) LearningPage.SAVED else if (uiState.session?.source?.deckId != null) LearningPage.DECK else LearningPage.SAVED)
+            LearningPage.RESULT -> navigate(
+                when {
+                    uiState.session?.id?.let(::isRecommendedSession) == true -> LearningPage.TODAY
+                    uiState.session?.srs == true -> LearningPage.SAVED
+                    uiState.session?.source?.deckId != null -> LearningPage.DECK
+                    else -> LearningPage.SAVED
+                },
+            )
             LearningPage.STUDY -> askEnd()
             LearningPage.REVIEW_PRACTICE -> mutable.update { it.copy(confirm = ConfirmAction.END_REVIEW_PRACTICE) }
             else -> navigate(LearningPage.TODAY)
@@ -571,9 +580,23 @@ class LearningViewModel(
         catch (e: Exception) { fail(e) }
         finally { mutable.update { it.copy(busy = false) } }
     }
+    fun startRecommendedSession(recommended: RecommendedSession) {
+        val words = recommended.toWords()
+        if (words.isEmpty() || state.value.busy) return
+        recommendedRatings.clear()
+        val session = StudySession(
+            id = "$RECOMMENDED_SESSION_PREFIX${recommended.id}",
+            srs = false,
+            source = StudySource(),
+            words = words,
+        )
+        enterSession(session)
+    }
+
     private fun enterSession(session: StudySession) {
         speech.stop(); ratingCommand = null; endCommandId = null
         completedReviewFlashcards = false
+        if (!isRecommendedSession(session.id)) recommendedRatings.clear()
         reviewPractice = null
         mutable.update { it.copy(page = LearningPage.STUDY, session = session, studyIndex = 0, flipped = false, revealedOnce = false, result = null, pendingRating = null, conflict = false, awaitingResult = false, notice = null) }
         autoReadCurrent()
@@ -593,6 +616,19 @@ class LearningViewModel(
         val session = uiState.session ?: return
         val word = session.words.getOrNull(uiState.studyIndex) ?: return
         if (!uiState.revealedOnce || uiState.busy || uiState.conflict || uiState.awaitingResult || (ratingCommand != null && ratingCommand?.choice != choice)) return
+        if (isRecommendedSession(session.id)) {
+            recommendedRatings[word.id] = choice
+            mutable.update { it.copy(ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }
+            val nextIndex = uiState.studyIndex + 1
+            if (nextIndex >= session.words.size) {
+                finishRecommendedSession(session)
+            } else {
+                speech.stop()
+                mutable.update { it.copy(studyIndex = nextIndex, flipped = false, revealedOnce = false, pendingRating = null, notice = null) }
+                autoReadCurrent()
+            }
+            return
+        }
         mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             var ratingAccepted = false
@@ -648,6 +684,10 @@ class LearningViewModel(
         }
     }
     private suspend fun finishSession(session: StudySession) {
+        if (isRecommendedSession(session.id)) {
+            finishRecommendedSession(session)
+            return
+        }
         val command = endCommandId ?: UUID.randomUUID().toString().also { endCommandId = it }
         val result = sessionStore(session.id).end(session.id, command)
         if (completedReviewFlashcards && result.rated == session.words.size && session.words.isNotEmpty()) {
@@ -701,7 +741,28 @@ class LearningViewModel(
         "INVALID_RESPONSE" -> "Chưa đọc được dữ liệu. Vui lòng thử lại."
         else -> "Đã có lỗi. Vui lòng thử lại."
     }
+    private fun finishRecommendedSession(session: StudySession) {
+        speech.stop()
+        val remembered = recommendedRatings.values.count { it == RatingChoice.REMEMBERED }
+        val notRemembered = recommendedRatings.values.count { it == RatingChoice.NOT_REMEMBERED }
+        val forgotten = session.words.map(Word::id).filter { recommendedRatings[it] == RatingChoice.NOT_REMEMBERED }
+        val result = StudyResult(
+            sessionId = session.id,
+            planned = session.words.size,
+            rated = recommendedRatings.size,
+            remembered = remembered,
+            notRemembered = notRemembered,
+            unrated = (session.words.size - recommendedRatings.size).coerceAtLeast(0),
+            forgottenWordIds = forgotten,
+        )
+        mutable.update { it.copy(page = LearningPage.RESULT, result = result, pendingRating = null, awaitingResult = false, audioError = null) }
+    }
+
     override fun onCleared() { searchJob?.cancel(); speech.stop(); super.onCleared() }
+
+    private companion object {
+        const val RECOMMENDED_SESSION_PREFIX = "recommended-session:"
+    }
 }
 
 class LearningViewModelFactory(

@@ -32,7 +32,7 @@ internal class InterestSelectionController(
     editingExisting: Boolean = false,
     topics: List<InterestTopic> = DefaultInterestTopics,
 ) {
-    private val validTopicIds = topics.map(InterestTopic::id).toSet()
+    private var validTopicIds = topics.map(InterestTopic::id).toSet()
     private val mutable: MutableStateFlow<InterestUiState>
 
     init {
@@ -59,6 +59,18 @@ internal class InterestSelectionController(
             current.copy(selectedTopicIds = nextIds)
         }
         persistDraft(skipped = false, completed = false)
+    }
+
+    fun replaceTopics(newTopics: List<InterestTopic>) {
+        if (newTopics.isEmpty()) return
+        val nextValid = newTopics.map(InterestTopic::id).toSet()
+        validTopicIds = nextValid
+        mutable.update { current ->
+            current.copy(
+                topics = newTopics,
+                selectedTopicIds = current.selectedTopicIds.filter { it in nextValid }.toSet(),
+            )
+        }
     }
 
     fun proceedToLevel() {

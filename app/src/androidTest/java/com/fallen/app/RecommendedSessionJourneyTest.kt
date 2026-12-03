@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SampleRecommendationRepository
+import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.RecommendedSession
@@ -133,7 +134,11 @@ class RecommendedSessionJourneyTest {
         val profile = LearnerProfile(selectedTopicIds = listOf("travel"), level = CefrLevel.A1)
         val pending = CompletableDeferred<RecommendedSession>()
         val slowRepo = object : RecommendationRepository {
-            override suspend fun fetchSession(owner: String, profile: LearnerProfile): RecommendedSession = pending.await()
+            override suspend fun fetchSession(
+                owner: String,
+                profile: LearnerProfile,
+                feedback: AdaptiveFeedbackSnapshot,
+            ): RecommendedSession = pending.await()
         }
 
         compose.setContent {
@@ -170,7 +175,11 @@ class RecommendedSessionJourneyTest {
         val cached = runBlocking { SampleRecommendationRepository(clock = { 1000L }).fetchSession("guest", profile) }
         cache.save("guest", cached)
         val failingRepo = object : RecommendationRepository {
-            override suspend fun fetchSession(owner: String, profile: LearnerProfile): RecommendedSession {
+            override suspend fun fetchSession(
+                owner: String,
+                profile: LearnerProfile,
+                feedback: AdaptiveFeedbackSnapshot,
+            ): RecommendedSession {
                 error("offline")
             }
         }

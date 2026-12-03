@@ -39,6 +39,7 @@ import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.store.TopicStudySync
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.GuestLearningStore
 import com.fallen.presentation.features.games.GameRepository
@@ -92,10 +93,15 @@ internal fun LearningApp(
     reports: ReportStore? = null,
     guestGames: GameRepository? = null,
     recommendedContent: (@Composable (LearningViewModel) -> Unit)? = null,
+    adaptiveFeedback: AdaptiveFeedbackStore? = null,
+    topicStudyOutbox: TopicStudyOutbox? = null,
+    topicStudySync: TopicStudySync? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
-        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) },
+        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync) {
+            LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync)
+        },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val prefs = LocalStudyPreferences.current
@@ -112,22 +118,32 @@ internal fun LearningApp(
     LaunchedEffect(uiState.savedCount) { if (!quick) StudyWidget.refresh(context) }
     LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, offlineSync, viewModel) {
-        if (offlineSync == null) return@LaunchedEffect
+    LaunchedEffect(lifecycle, offlineSync, topicStudySync, viewModel) {
+        if (offlineSync == null && topicStudySync == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            launch {
-                while (true) {
-                    viewModel.syncVocabulary()
-                    delay(30_000)
+            if (offlineSync != null) {
+                launch {
+                    while (true) {
+                        viewModel.syncVocabulary()
+                        delay(30_000)
+                    }
+                }
+                launch {
+                    while (true) {
+                        try {
+                            if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { /* Keep serving the last complete release. */ }
+                        delay(60_000)
+                    }
                 }
             }
-            launch {
-                while (true) {
-                    try {
-                        if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
-                    } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { /* Keep serving the last complete release. */ }
-                    delay(60_000)
+            if (topicStudySync != null) {
+                launch {
+                    while (true) {
+                        viewModel.flushTopicStudy()
+                        delay(30_000)
+                    }
                 }
             }
         }

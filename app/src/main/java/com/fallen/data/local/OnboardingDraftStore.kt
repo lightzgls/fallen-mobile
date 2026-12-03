@@ -2,6 +2,7 @@ package com.fallen.data.local
 
 import android.content.Context
 import com.fallen.domain.model.InterestDraft
+import com.fallen.domain.model.normalizeLegacyTopicIds
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -38,7 +39,7 @@ internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
         .put("completed", draft.completed)
 
     private fun decode(json: JSONObject): InterestDraft = InterestDraft(
-        selectedTopicIds = json.optJSONArray("selectedTopicIds").toStringList(),
+        selectedTopicIds = normalizeLegacyTopicIds(json.optJSONArray("selectedTopicIds").toStringList()),
         skipped = json.optBoolean("skipped", false),
         completed = json.optBoolean("completed", false),
     )

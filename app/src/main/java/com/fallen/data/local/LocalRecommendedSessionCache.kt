@@ -1,6 +1,7 @@
 package com.fallen.data.local
 
 import android.content.Context
+import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedWordItem
@@ -32,8 +33,21 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
         put("topicId", session.topicId)
         put("topicLabel", session.topicLabel)
         put("level", session.level.code)
+        put("effectiveLevel", session.effectiveLevel.code)
         put("releaseId", session.releaseId)
         put("generatedAtMillis", session.generatedAtMillis)
+        session.adaptationSummary?.let { summary ->
+            put(
+                "adaptationSummary",
+                JSONObject().apply {
+                    put("reasonLabel", summary.reasonLabel)
+                    put("reinforcedWordIds", JSONArray(summary.reinforcedWordIds))
+                    put("challengeWordIds", JSONArray(summary.challengeWordIds))
+                    put("effectiveLevel", summary.effectiveLevel.code)
+                    put("levelAdjusted", summary.levelAdjusted)
+                },
+            )
+        }
         put(
             "items",
             JSONArray().apply {
@@ -52,6 +66,7 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
                             put("translation", item.translation)
                             item.image?.let { put("image", it) }
                             put("level", item.level.code)
+                            put("isChallenge", item.isChallenge)
                         },
                     )
                 }
@@ -62,6 +77,8 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
     private fun decode(json: JSONObject): RecommendedSession {
         val levelCode = json.optString("level", CefrLevel.A1.code)
         val sessionLevel = CefrLevel.entries.firstOrNull { it.code == levelCode } ?: CefrLevel.A1
+        val effectiveCode = json.optString("effectiveLevel", sessionLevel.code)
+        val effectiveLevel = CefrLevel.entries.firstOrNull { it.code == effectiveCode } ?: sessionLevel
         val array = json.optJSONArray("items") ?: JSONArray()
         val items = (0 until array.length()).mapNotNull { index ->
             val obj = array.optJSONObject(index) ?: return@mapNotNull null
@@ -80,7 +97,20 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
                 translation = obj.optString("translation"),
                 image = obj.optString("image").takeIf(String::isNotBlank),
                 level = itemLevel,
+                isChallenge = obj.optBoolean("isChallenge", false),
             )
+        }
+        val summary = json.optJSONObject("adaptationSummary")?.let { obj ->
+            val summaryLevel = CefrLevel.entries.firstOrNull {
+                it.code == obj.optString("effectiveLevel", effectiveLevel.code)
+            } ?: effectiveLevel
+            AdaptationSummary(
+                reasonLabel = obj.optString("reasonLabel"),
+                reinforcedWordIds = obj.optJSONArray("reinforcedWordIds").toStringList(),
+                challengeWordIds = obj.optJSONArray("challengeWordIds").toStringList(),
+                effectiveLevel = summaryLevel,
+                levelAdjusted = obj.optBoolean("levelAdjusted", false),
+            ).takeIf { it.reasonLabel.isNotBlank() }
         }
         return RecommendedSession(
             id = json.getString("id"),
@@ -91,6 +121,13 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
             releaseId = json.optString("releaseId"),
             items = items,
             generatedAtMillis = json.optLong("generatedAtMillis", 0L),
+            effectiveLevel = effectiveLevel,
+            adaptationSummary = summary,
         )
+    }
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
     }
 }

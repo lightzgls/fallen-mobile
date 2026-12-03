@@ -1,10 +1,14 @@
 package com.fallen.presentation.features.home
 
 import com.fallen.data.store.SampleRecommendationRepository
+import com.fallen.domain.model.AdaptiveFeedbackSnapshot
+import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedSessionSource
+import com.fallen.domain.model.SessionOutcomeRecord
+import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.RecommendedSessionCache
@@ -53,7 +57,11 @@ class RecommendedSessionControllerTest {
         val cached = sampleRepo.fetchSession("u1", profile)
         cache.save("u1", cached)
         val failingRepo = object : RecommendationRepository {
-            override suspend fun fetchSession(owner: String, profile: LearnerProfile): RecommendedSession {
+            override suspend fun fetchSession(
+                owner: String,
+                profile: LearnerProfile,
+                feedback: AdaptiveFeedbackSnapshot,
+            ): RecommendedSession {
                 error("offline")
             }
         }
@@ -72,7 +80,11 @@ class RecommendedSessionControllerTest {
     @Test fun offlineFailureWithoutCacheShowsNonBlockingError() = runBlocking {
         val cache = FakeSessionCache()
         val failingRepo = object : RecommendationRepository {
-            override suspend fun fetchSession(owner: String, profile: LearnerProfile): RecommendedSession {
+            override suspend fun fetchSession(
+                owner: String,
+                profile: LearnerProfile,
+                feedback: AdaptiveFeedbackSnapshot,
+            ): RecommendedSession {
                 error("offline")
             }
         }

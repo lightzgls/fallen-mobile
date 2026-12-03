@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.InterestDraftStore
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.port.LearnerProfileStore
+import com.fallen.domain.port.LearningTopicsRepository
 import com.fallen.domain.port.PlacementRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
@@ -66,12 +68,20 @@ internal fun InterestSelectionFlow(
     profileStore: LearnerProfileStore,
     placementRepository: PlacementRepository,
     editingExisting: Boolean = false,
+    topicsRepository: LearningTopicsRepository? = null,
     onFinished: () -> Unit,
 ) {
     val controller = remember(owner, store, editingExisting) {
         InterestSelectionController(owner, store, editingExisting)
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(owner, topicsRepository) {
+        if (topicsRepository != null) {
+            val fetched = topicsRepository.listTopics()
+            controller.replaceTopics(fetched)
+        }
+    }
 
     when (uiState.step) {
         OnboardingStep.INTERESTS -> {

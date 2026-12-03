@@ -23,7 +23,7 @@ class LevelPlacementControllerTest {
         val store = FakeProfileStore()
         val controller = LevelPlacementController(
             owner = "u1",
-            selectedTopicIds = listOf("travel", "work"),
+            selectedTopicIds = listOf("travel", "camping"),
             profileStore = store,
             placementRepository = SamplePlacementRepository(),
             clock = { 1_000L },
@@ -35,7 +35,7 @@ class LevelPlacementControllerTest {
 
         assertEquals(CefrLevel.A2, saved?.level)
         assertEquals(LevelSource.SELF_SELECTED, saved?.levelSource)
-        assertEquals(listOf("travel", "work"), saved?.selectedTopicIds)
+        assertEquals(listOf("travel", "camping"), saved?.selectedTopicIds)
         assertTrue(saved?.prioritySkills.isNullOrEmpty())
         assertEquals(1_000L, saved?.updatedAtMillis)
         assertEquals(saved, store.read("u1"))
@@ -47,7 +47,7 @@ class LevelPlacementControllerTest {
         val pack = repo.loadTest()
         val controller = LevelPlacementController(
             owner = "guest",
-            selectedTopicIds = listOf("food_coffee"),
+            selectedTopicIds = listOf("food"),
             profileStore = store,
             placementRepository = repo,
             clock = { 2_000L },

@@ -12,8 +12,11 @@ app/src/main/java/com/fallen/
     di/LearningGraph.kt
   core/errors/LearningException.kt
   data/
+    local/LocalAdaptiveFeedbackStore.kt
     local/LocalLearnerProfileStore.kt
+    local/LocalLearningTopicsCache.kt
     local/LocalRecommendedSessionCache.kt
+    local/LocalTopicStudyOutbox.kt
     local/OnboardingDraftStore.kt
     local/dictionary/PublishedDictionaryDatabase.kt
     local/dictionary/SampleDictionary.kt
@@ -29,15 +32,19 @@ app/src/main/java/com/fallen/
     remote/dto/RatingCallableDto.kt
     store/DemoLearningStore.kt
     store/FirebaseLearningStore.kt
+    store/FirebaseRecommendationRepository.kt
     store/SQLiteLocalLearningStore.kt
     store/SamplePlacementRepository.kt
     store/SampleRecommendationRepository.kt
+    store/TopicStudySync.kt
   domain/
+    model/AdaptiveLearningModels.kt
     model/LearningModels.kt
     model/LocalReviewSchedule.kt
     model/OnboardingModels.kt
     model/PlacementModels.kt
     model/RecommendedSessionModels.kt
+    port/AdaptiveFeedbackStore.kt
     port/LearnerProfileStore.kt
     port/LearningDevicePorts.kt
     port/LocalDictionaryReader.kt
@@ -88,6 +95,8 @@ rows are written inside each transaction. The pure `LocalReviewSchedule` rule
 owns the five review intervals. Device word and session namespaces select the
 local store for commands; account IDs continue through Firebase. Room history
 can hold both kinds of snapshot and keeps its existing schema.
+
+`LocalAdaptiveFeedbackStore` records owner-scoped completed session outcomes (`ADP-01`/`ADP-02`) without altering `LocalReviewSchedule` SRS intervals; `FirebaseRecommendationRepository` fetches live topics (`getLearningTopics`) and adaptive recommendations (`getLearningTopicRecommendations`), while `TopicStudySync` flushes `LocalTopicStudyOutbox` batches idempotently via `recordTopicStudy`. `SampleRecommendationRepository` provides deterministic local adaptation for demo, guest, and offline modes.
 
 Only implemented package directories are listed. Add contract or use-case
 packages when they contain code instead of creating empty placeholders.

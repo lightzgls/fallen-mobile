@@ -13,6 +13,7 @@ data class RecommendedWordItem(
     val translation: String = "",
     val image: String? = null,
     val level: CefrLevel,
+    val isChallenge: Boolean = false,
 ) {
     /** Builds a Word pinned strictly to the single recommended Meaning and optional image. */
     fun toWord(): Word = Word(
@@ -45,6 +46,8 @@ data class RecommendedSession(
     val releaseId: String,
     val items: List<RecommendedWordItem>,
     val generatedAtMillis: Long,
+    val effectiveLevel: CefrLevel = level,
+    val adaptationSummary: AdaptationSummary? = null,
 ) {
     val wordCount: Int get() = items.size
     fun toWords(): List<Word> = items.map(RecommendedWordItem::toWord)

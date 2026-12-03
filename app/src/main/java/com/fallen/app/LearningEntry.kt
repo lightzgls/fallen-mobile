@@ -33,6 +33,7 @@ import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -220,6 +221,7 @@ internal fun LearningEntry(
             profileStore = graph.learnerProfiles,
             placementRepository = graph.placementRepository,
             editingExisting = editingInterests,
+            topicsRepository = graph.firebaseTopicsRepository.takeIf { mode == "firebase" },
         ) {
             showOnboarding = false
             editingInterests = false
@@ -270,12 +272,18 @@ internal fun LearningEntry(
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
+                adaptiveFeedback = graph.adaptiveFeedback,
+                topicStudyOutbox = graph.topicStudyOutbox.takeIf { mode == "firebase" && owner != "guest" },
+                topicStudySync = graph.topicStudySync(owner).takeIf { mode == "firebase" && owner != "guest" },
                 recommendedContent = if (quick) null else { model ->
+                    val learningState by model.state.collectAsStateWithLifecycle()
                     RecommendedSessionSection(
                         owner = owner,
                         profileStore = graph.learnerProfiles,
-                        repository = graph.recommendationRepository,
+                        repository = graph.recommendationRepository(mode),
                         cache = graph.recommendedSessionCache,
+                        feedbackStore = graph.adaptiveFeedback,
+                        refreshKey = learningState.adaptiveFeedbackVersion,
                         onStartNow = model::startRecommendedSession,
                     )
                 },

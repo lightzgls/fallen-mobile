@@ -19,19 +19,41 @@ data class InterestDraft(
 
     fun allTopicLabels(catalog: List<InterestTopic> = DefaultInterestTopics): List<String> {
         val byId = catalog.associateBy(InterestTopic::id)
-        return selectedTopicIds.mapNotNull { byId[it]?.titleVi }
+        return normalizeLegacyTopicIds(selectedTopicIds).mapNotNull { byId[it]?.titleVi }
     }
 }
 
+/**
+ * Canonical fallback topics matching fallen-backend's topic-catalog.json IDs and titles.
+ * When online, live topics from getLearningTopics enrich/replace this catalog.
+ */
 internal val DefaultInterestTopics: List<InterestTopic> = listOf(
     InterestTopic("travel", "Du lịch", "Travel", "Sân bay, khách sạn, hỏi đường", "9b86b.png", 196),
-    InterestTopic("daily_life", "Giao tiếp hàng ngày", "Daily Life", "Trò chuyện, thói quen, gia đình", null, 156),
-    InterestTopic("food_coffee", "Ẩm thực & Cà phê", "Food & Coffee", "Gọi món, hương vị, nấu ăn", "418d4.png", 204),
-    InterestTopic("work", "Công việc & Văn phòng", "Work & Office", "Họp nhóm, email, phỏng vấn", null, 168),
-    InterestTopic("study_ielts", "Học tập & Thi cử", "Study & Exams", "Trường lớp, bài giảng, kỹ năng", "a1cb1.png", 188),
-    InterestTopic("technology", "Công nghệ", "Technology", "Ứng dụng, thiết bị, mạng xã hội", null, 160),
-    InterestTopic("movies_music", "Phim ảnh & Âm nhạc", "Movies & Music", "Giải trí, cảm xúc, đánh giá", "d9128.png", 192),
-    InterestTopic("health_fitness", "Sức khỏe & Thể thao", "Health & Fitness", "Tập luyện, nghỉ ngơi, khám bệnh", null, 164),
-    InterestTopic("shopping", "Mua sắm", "Shopping", "Giá cả, kích cỡ, thanh toán", "8f641.png", 184),
-    InterestTopic("nature", "Thiên nhiên & Thời tiết", "Nature & Weather", "Môi trường, khí hậu, cảnh đẹp", null, 156),
+    InterestTopic("food", "Ăn uống", "Food", "Gọi món, hương vị, bữa ăn", "418d4.png", 204),
+    InterestTopic("daily", "Sinh hoạt hằng ngày", "Daily Life", "Thói quen, gia đình, trò chuyện", "d9128.png", 168),
+    InterestTopic("camping", "Cắm trại", "Camping", "Ngoài trời, lều trại, thiên nhiên", "a1cb1.png", 184),
 )
+
+internal fun enrichBackendTopic(id: String, title: String, index: Int): InterestTopic {
+    DefaultInterestTopics.firstOrNull { it.id == id }?.let { known ->
+        return known.copy(titleVi = title.ifBlank { known.titleVi })
+    }
+    val heights = listOf(160, 184, 168, 196)
+    return InterestTopic(
+        id = id,
+        titleVi = title.ifBlank { id },
+        titleEn = id.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
+        subtitle = "Chủ đề gợi ý từ hệ thống",
+        coverAsset = null,
+        cardHeightDp = heights[index % heights.size],
+    )
+}
+
+internal fun normalizeLegacyTopicIds(ids: List<String>): List<String> = ids.map { id ->
+    when (id) {
+        "food_coffee" -> "food"
+        "daily_life" -> "daily"
+        "nature" -> "camping"
+        else -> id
+    }
+}.distinct()

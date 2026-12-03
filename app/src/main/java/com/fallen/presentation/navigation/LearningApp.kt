@@ -5,14 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -23,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -215,7 +209,9 @@ internal fun LearningApp(
                 LearningPage.REVIEW_PRACTICE -> viewModel.reviewPractice?.let { ReviewPracticeScreen(it, uiState, viewModel) }
                 LearningPage.RESULT -> ResultScreen(uiState, viewModel)
             }
-            if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) Dock(uiState.page, viewModel)
+            if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
+                LearningDock(uiState.page, LearningPage.DECKS, viewModel::navigate)
+            }
         }
     }
     demoFeature?.let { target ->
@@ -251,27 +247,6 @@ internal fun LearningApp(
 @Composable private fun DemoBanner() {
     Row(Modifier.fillMaxWidth().background(Tint).padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Đang xem dữ liệu mẫu", color = Ink, fontSize = 12.sp)
-    }
-}
-
-@Composable private fun Dock(page: LearningPage, viewModel: LearningViewModel) {
-    val active = when (page) { LearningPage.DECKS, LearningPage.DECK -> LearningPage.DECKS; LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH; LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED; else -> LearningPage.TODAY }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-    NavigationBar(modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
-        containerColor = White, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
-        listOf(
-            Triple(LearningPage.TODAY, "Hôm nay", AppIcon.Home),
-            Triple(LearningPage.DECKS, "Bộ từ", AppIcon.Decks),
-            Triple(LearningPage.SEARCH, "Tra cứu", AppIcon.Search),
-            Triple(LearningPage.SAVED, "Đã lưu", AppIcon.Library),
-        ).forEach { (target, label, icon) ->
-            NavigationBarItem(selected = active == target, onClick = { viewModel.navigate(target) },
-                icon = { FallenIcon(icon) }, label = { Text(label, fontSize = 12.sp) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = Primary, selectedTextColor = Primary,
-                    unselectedIconColor = Muted, unselectedTextColor = Muted, indicatorColor = Tint),
-                modifier = Modifier.testTag(when (target) { LearningPage.TODAY -> "nav_home"; LearningPage.DECKS -> "nav_decks"; LearningPage.SEARCH -> "nav_dictionary"; else -> "nav_vocabulary" }))
-        }
-    }
     }
 }
 

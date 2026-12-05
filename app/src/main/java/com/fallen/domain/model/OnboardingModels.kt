@@ -7,6 +7,7 @@ data class InterestTopic(
     val subtitle: String,
     val coverAsset: String? = null,
     val cardHeightDp: Int,
+    val description: String? = null,
 )
 
 data class InterestDraft(
@@ -49,11 +50,14 @@ internal fun enrichBackendTopic(id: String, title: String, index: Int): Interest
     )
 }
 
-internal fun normalizeLegacyTopicIds(ids: List<String>): List<String> = ids.map { id ->
-    when (id) {
-        "food_coffee" -> "food"
-        "daily_life" -> "daily"
-        "nature" -> "camping"
-        else -> id
-    }
-}.distinct()
+internal fun enrichBackendTopic(id: String, title: String, description: String?, image: String?, index: Int): InterestTopic {
+    val fallback = enrichBackendTopic(id, title, index)
+    return fallback.copy(
+        subtitle = description?.takeIf(String::isNotBlank) ?: "Chủ đề học tiếng Anh",
+        description = description?.takeIf(String::isNotBlank),
+        coverAsset = image?.takeIf(String::isNotBlank),
+    )
+}
+
+/** Remove duplicates while retaining topic IDs exactly as published by the server. */
+internal fun normalizeLegacyTopicIds(ids: List<String>): List<String> = ids.distinct()

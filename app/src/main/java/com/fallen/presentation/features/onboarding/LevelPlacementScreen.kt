@@ -56,6 +56,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.PlacementRepository
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
@@ -546,6 +547,12 @@ private fun PlacementAudioCard(
     audioError: String?,
     onAudioError: (String?) -> Unit,
 ) {
+    val preferredBritishAccent = LocalStudyPreferences.current.britishAccent
+    fun availableAccent() = when {
+        speech.configuration(preferredBritishAccent, false) != null -> preferredBritishAccent
+        speech.configuration(!preferredBritishAccent, false) != null -> !preferredBritishAccent
+        else -> preferredBritishAccent
+    }
     FallenCard(color = Tint) {
         Text(
             text = "Nghe đoạn âm thanh rồi chọn đáp án đúng.",
@@ -561,7 +568,7 @@ private fun PlacementAudioCard(
                     onAudioError(null)
                     speech.speak(
                         Word(question.id, 1, audioText, speechText = audioText),
-                        british = true,
+                        british = availableAccent(),
                         slow = false,
                         onError = onAudioError,
                     )
@@ -577,7 +584,7 @@ private fun PlacementAudioCard(
                     onAudioError(null)
                     speech.speak(
                         Word(question.id, 1, audioText, speechText = audioText),
-                        british = true,
+                        british = availableAccent(),
                         slow = true,
                         onError = onAudioError,
                     )

@@ -4,6 +4,7 @@ import com.fallen.data.local.CachedBackendTopic
 import com.fallen.data.local.LocalLearningTopicsCache
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
+import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
@@ -23,6 +24,7 @@ internal class FirebaseRecommendationRepository(
     private val callable: LearningCallable,
     private val topicsCache: LocalLearningTopicsCache? = null,
     private val emulatorHost: String? = null,
+    private val emulatorStoragePort: Int = 9199,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : LearningTopicsRepository, RecommendationRepository {
 
@@ -38,12 +40,8 @@ internal class FirebaseRecommendationRepository(
             ),
         )
         val cached = parseTopics(raw)
-        if (cached.isNotEmpty()) {
-            topicsCache?.save(cached)
-            cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
-        } else {
-            cachedOrDefaultTopics()
-        }
+        topicsCache?.save(cached)
+        cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, topic.description, resolveTopicImage(topic.image), index) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
@@ -64,18 +62,15 @@ internal class FirebaseRecommendationRepository(
             ),
         )
         val serverTopics = parseTopics(catalogResponse)
-        if (serverTopics.isNotEmpty()) {
-            topicsCache?.save(serverTopics)
-        }
+        topicsCache?.save(serverTopics)
 
         val validTopicIds = serverTopics.map(CachedBackendTopic::id).toSet()
+        if (serverTopics.isEmpty()) throw LearningException("TOPIC_CATALOG_EMPTY")
         val titleById = serverTopics.associate { it.id to it.title }
         val normalizedInterests = normalizeLegacyTopicIds(profile.selectedTopicIds)
-            .let { ids -> if (validTopicIds.isEmpty()) ids else ids.filter { it in validTopicIds } }
+            .filter { it in validTopicIds }
 
-        val topicId = normalizedInterests.firstOrNull()
-            ?: serverTopics.firstOrNull()?.id
-            ?: "travel"
+        val topicId = normalizedInterests.firstOrNull() ?: serverTopics.first().id
         val requestedLevel = profile.level ?: CefrLevel.A1
 
         val response = callable.call(
@@ -178,8 +173,8 @@ internal class FirebaseRecommendationRepository(
         val uri = URI(url)
         when {
             uri.scheme == "https" -> url
-            emulatorHost != null && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == 9199 ->
-                "http://$emulatorHost:9199${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
+            emulatorHost != null && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == emulatorStoragePort ->
+                "http://$emulatorHost:$emulatorStoragePort${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
             else -> null
         }
     } catch (cancelled: CancellationException) {
@@ -189,20 +184,27 @@ internal class FirebaseRecommendationRepository(
     }
 
     private fun parseTopics(raw: Map<String, Any?>): List<CachedBackendTopic> =
-        (raw["items"] as? List<*>).orEmpty().mapNotNull { entry ->
+        ((raw["items"] as? List<*>) ?: throw LearningException("INVALID_RESPONSE")).mapNotNull { entry ->
             val obj = entry.asMap()
             val id = (obj["id"] as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val title = (obj["title"] as? String)?.takeIf(String::isNotBlank) ?: id
-            CachedBackendTopic(id = id, title = title)
+            CachedBackendTopic(id = id, title = title,
+                description = (obj["description"] as? String)?.takeIf(String::isNotBlank),
+                image = (obj["image"] as? String)?.takeIf(String::isNotBlank))
         }
 
     private fun cachedOrDefaultTopics(): List<InterestTopic> {
-        val cached = topicsCache?.read().orEmpty()
-        return if (cached.isNotEmpty()) {
-            cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
-        } else {
-            DefaultInterestTopics
-        }
+        val cached = topicsCache?.read() ?: return DefaultInterestTopics
+        return cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, topic.description, resolveTopicImage(topic.image), index) }
+    }
+
+    private fun resolveTopicImage(image: String?): String? = image?.takeIf(String::isNotBlank)?.let { value ->
+        runCatching {
+            val uri = URI(value)
+            if (emulatorHost != null && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == emulatorStoragePort) {
+                "http://$emulatorHost:$emulatorStoragePort${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
+            } else value
+        }.getOrDefault(value)
     }
 
     private fun buildAdaptationSummary(

@@ -68,6 +68,7 @@ private data class Sprite(
 )
 
 private val wizard = Sprite("wizard", 231, 190, 141)
+private val unknownEnemy = Sprite("mushroom", 150, 150, 101)
 private val fireBallSprite = Sprite("fire_ball", 46, 46, 23, 2)
 private val ultimateSprite = Sprite("ultimate_explosion", 192, 144, 121)
 private val enemies = mapOf(
@@ -158,7 +159,7 @@ internal class SurvivalV4Art(private val assets: AssetManager) {
     }
 
     fun portrait(enemyId: String?): BitmapPainter? {
-        val sprite = if (enemyId == null) wizard else enemies[enemyId] ?: return null
+        val sprite = if (enemyId == null) wizard else enemies[enemyId] ?: unknownEnemy
         val image = bitmap(sprite.file)
         val bounds = portraits.get(sprite.file) ?: image.frameBounds(sprite.width, firstFrameOnly = true)
             .also { portraits.put(sprite.file, it) }
@@ -212,7 +213,7 @@ internal fun SurvivalV4Arena(
     modifier: Modifier = Modifier,
     battleLayout: Boolean = false,
 ) {
-    val enemy = enemies[encounter.enemy] ?: return
+    val enemy = enemies[encounter.enemy] ?: unknownEnemy
     val enemyColor = enemyColors[encounter.enemy]
     val elite = encounter.enemy.endsWith("_ELITE")
     val scene by produceState<Scene?>(null, artwork, encounter.background, enemy) {

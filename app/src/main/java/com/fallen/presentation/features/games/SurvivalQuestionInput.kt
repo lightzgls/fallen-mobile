@@ -143,6 +143,7 @@ internal fun SurvivalQuestionInput(
 
 @Composable
 private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speech: SpeechPlayer) {
+    val britishAccent = LocalStudyPreferences.current.britishAccent
     val canListen = question.challenge == null && question.direction == "MEANING"
     var unavailable by remember(question.id) { mutableStateOf(false) }
     if (canListen) {
@@ -165,7 +166,7 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
             Surface(
                 onClick = {
                     unavailable = false
-                    speech.pronounceSurvivalWord(question.id, question.prompt) { unavailable = true }
+                    speech.pronounceSurvivalWord(question.id, question.prompt, britishAccent) { unavailable = true }
                 },
                 enabled = enabled, modifier = Modifier.size(48.dp).testTag("v4_question_audio"),
                 color = Color.Transparent, shape = RoundedCornerShape(10.dp),
@@ -302,12 +303,13 @@ private fun ListeningPrompt(
     speech: SpeechPlayer,
     onListeningUnavailable: (() -> Unit)?,
 ) {
+    val britishAccent = LocalStudyPreferences.current.britishAccent
     val text = question.audioText ?: return
     var unavailable by rememberSaveable(roundKey) { mutableStateOf(false) }
     DisposableEffect(roundKey, speech) { onDispose { speech.stop() } }
     OutlineButton("Nghe từ", enabled = enabled) {
         unavailable = false
-        speech.pronounceSurvivalWord(question.id, text) { unavailable = true }
+        speech.pronounceSurvivalWord(question.id, text, britishAccent) { unavailable = true }
     }
     if (unavailable) {
         Text("Không phát được âm thanh. Bạn có thể thử nghe lại.")
@@ -316,8 +318,14 @@ private fun ListeningPrompt(
     }
 }
 
-internal fun SpeechPlayer.pronounceSurvivalWord(id: String, text: String, onUnavailable: () -> Unit) {
-    val voice = configuration(false, false) ?: configuration(true, false)
+internal fun SpeechPlayer.pronounceSurvivalWord(
+    id: String,
+    text: String,
+    britishAccent: Boolean,
+    onUnavailable: () -> Unit,
+) {
+    val voice = configuration(britishAccent, false)
+        ?: configuration(!britishAccent, false)
     if (voice == null) onUnavailable()
     else speak(Word(id, 1, text), voice.locale == "en-GB") { onUnavailable() }
 }

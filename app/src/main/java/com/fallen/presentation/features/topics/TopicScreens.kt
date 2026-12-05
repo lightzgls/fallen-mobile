@@ -104,7 +104,7 @@ private fun TopicTile(topic: LearningTopic, modifier: Modifier, open: (LearningT
             TopicPhoto(topic, Modifier.fillMaxWidth().aspectRatio(1.6f))
             Column(Modifier.padding(12.dp)) {
                 Text(topic.title, color = Ink, style = MaterialTheme.typography.titleSmall)
-                topicDescription(topic.id)?.let {
+                topic.description?.let {
                     Text(it, color = Muted, style = MaterialTheme.typography.bodySmall, minLines = 2)
                 }
             }
@@ -122,7 +122,7 @@ private fun TopicRow(topic: LearningTopic, open: (LearningTopic) -> Unit) {
             TopicPhoto(topic, Modifier.size(54.dp, 45.dp).clip(MaterialTheme.shapes.extraSmall))
             Column(Modifier.weight(1f)) {
                 Text(topic.title, color = Ink, style = MaterialTheme.typography.titleSmall)
-                topicDescription(topic.id)?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+                topic.description?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
             }
             FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
         }
@@ -217,8 +217,8 @@ internal fun ColumnScope.TopicDetailScreen(
     ) {
         item {
             DeckDetailHero(Deck(topic.id, displayed?.releaseId.orEmpty(), topic.title,
-                description = topicDescription(topic.id).orEmpty(), topic = "Từ vựng",
-                image = topicImage(topic.id), count = words.size)) {
+                description = topic.description.orEmpty(), topic = "Từ vựng",
+                image = topic.image, count = words.size)) {
                 if (displayed != null) {
                     Text("Gợi ý cho trình độ ${displayed.level}", color = Muted,
                         style = MaterialTheme.typography.bodySmall)
@@ -277,19 +277,11 @@ internal fun ColumnScope.TopicDetailScreen(
 
 @Composable
 private fun TopicPhoto(topic: LearningTopic, modifier: Modifier) {
-    Asset(topicImage(topic.id), modifier, scale = ContentScale.Crop)
-}
-
-private fun topicImage(id: String): String = when (id) {
-    "food", "daily", "travel", "camping", "work" -> "topic-$id.jpg"
-    else -> "topic-daily.jpg"
-}
-
-private fun topicDescription(id: String): String? = when (id) {
-    "food" -> "Gọi món, hỏi giá và thanh toán"
-    "daily" -> "Thói quen và việc nhà"
-    "travel" -> "Mua vé và tìm đường"
-    "camping" -> "Chuẩn bị đồ và dựng lều"
-    "work" -> "Họp và lên lịch làm việc"
-    else -> null
+    if (topic.image == null) {
+        androidx.compose.material3.Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(topic.title.take(1).uppercase(), color = Muted, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    } else Asset(topic.image, modifier, scale = ContentScale.Crop)
 }

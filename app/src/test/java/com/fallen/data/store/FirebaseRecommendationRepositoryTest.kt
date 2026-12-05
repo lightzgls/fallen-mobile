@@ -37,7 +37,7 @@ class FirebaseRecommendationRepositoryTest {
                     "items" to listOf(
                         mapOf("id" to "travel", "title" to "Du lịch"),
                         mapOf("id" to "food", "title" to "Ăn uống"),
-                        mapOf("id" to "culture", "title" to "Văn hóa mới"),
+                        mapOf("id" to "culture", "title" to "Văn hóa mới", "description" to "Lễ hội và nghệ thuật", "image" to "https://cdn.example.test/culture.jpg"),
                     ),
                 )
                 "getLearningTopicRecommendations" -> mapOf(
@@ -79,6 +79,8 @@ class FirebaseRecommendationRepositoryTest {
         val topics = repo.listTopics()
         assertEquals(listOf("travel", "food", "culture"), topics.map { it.id })
         assertEquals("Văn hóa mới", topics.last().titleVi)
+        assertEquals("Lễ hội và nghệ thuật", topics.last().description)
+        assertEquals("https://cdn.example.test/culture.jpg", topics.last().coverAsset)
 
         val session = repo.fetchSession(
             owner = "uid-123",
@@ -100,6 +102,17 @@ class FirebaseRecommendationRepositoryTest {
         assertNotNull(session.adaptationSummary)
         assertTrue(session.adaptationSummary!!.levelAdjusted)
         assertEquals(listOf("w-festival"), session.adaptationSummary!!.challengeWordIds)
+    }
+
+    @Test fun successfulEmptyCatalogStaysEmptyAndDoesNotInventTopics() = runBlocking {
+        val repo = FirebaseRecommendationRepository(LearningCallable { name, _ ->
+            if (name == "getLearningTopics") mapOf("items" to emptyList<Any>()) else error("Unexpected callable $name")
+        })
+
+        assertTrue(repo.listTopics().isEmpty())
+        val failure = runCatching { repo.fetchSession("guest", LearnerProfile()) }.exceptionOrNull()
+        assertTrue(failure is LearningException)
+        assertEquals("TOPIC_CATALOG_EMPTY", (failure as LearningException).code)
     }
 
     @Test fun topicStudySyncFlushesOrderedReusesCommandIdAndDropsPermanentErrors() = runBlocking {

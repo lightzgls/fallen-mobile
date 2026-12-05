@@ -16,6 +16,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirebasePlacementRepositoryTest {
+    @Test fun questionMetadataFollowsEachQuestionWhenBackendChangesOrder() = runBlocking {
+        val callable = LearningCallable { name, _ ->
+            if (name != "getEnglishLevelAssessment") error("Unexpected callable $name")
+            mapOf(
+                "assessmentVersion" to "assessment-v2",
+                "estimatedMinutes" to 4,
+                "questions" to listOf(
+                    mapOf("id" to "q-b1", "cefrLevel" to "B1", "skill" to "READING", "context" to "B1", "options" to listOf(mapOf("id" to "a", "text" to "a"))),
+                    mapOf("id" to "q-a1", "cefrLevel" to "A1", "skill" to "VOCABULARY", "context" to "A1", "options" to listOf(mapOf("id" to "a", "text" to "a"))),
+                    mapOf("id" to "q-a2", "cefrLevel" to "A2", "skill" to "LISTENING", "context" to "A2", "options" to listOf(mapOf("id" to "a", "text" to "a"))),
+                ),
+            )
+        }
+
+        val pack = FirebasePlacementRepository(callable).fetchTest()
+
+        assertEquals(4, pack.estimatedMinutes)
+        assertEquals(listOf("q-b1", "q-a1", "q-a2"), pack.questions.map { it.id })
+        assertEquals(listOf(CefrLevel.B1, CefrLevel.A1, CefrLevel.A2), pack.questions.map { it.targetLevel })
+        assertEquals(listOf(PlacementSkill.READING, PlacementSkill.VOCABULARY_IN_CONTEXT, PlacementSkill.LISTENING), pack.questions.map { it.skill })
+    }
+
     @Test fun fetchesGradesAndSavesEstimatedLevelWithDontKnowAndConflictRetry() = runBlocking {
         val calls = mutableListOf<Pair<String, Map<String, Any?>>>()
         var profileVersion = 3
@@ -27,9 +49,12 @@ class FirebasePlacementRepositoryTest {
             when (name) {
                 "getEnglishLevelAssessment" -> mapOf(
                     "assessmentVersion" to "en-vocab-v1",
+                    "estimatedMinutes" to 3,
                     "questions" to listOf(
                         mapOf(
                             "id" to "q-a1-1",
+                            "cefrLevel" to "A1",
+                            "skill" to "VOCABULARY",
                             "context" to "I drink water every morning.",
                             "target" to "water",
                             "options" to listOf(
@@ -41,6 +66,8 @@ class FirebasePlacementRepositoryTest {
                         ),
                         mapOf(
                             "id" to "q-a2-1",
+                            "cefrLevel" to "A2",
+                            "skill" to "READING",
                             "context" to "Please confirm your reservation.",
                             "target" to "reservation",
                             "options" to listOf(
@@ -52,6 +79,8 @@ class FirebasePlacementRepositoryTest {
                         ),
                         mapOf(
                             "id" to "q-b1-1",
+                            "cefrLevel" to "B1",
+                            "skill" to "LISTENING",
                             "context" to "The itinerary was flexible.",
                             "target" to "itinerary",
                             "options" to listOf(
@@ -103,7 +132,13 @@ class FirebasePlacementRepositoryTest {
         val pack = repo.fetchTest()
         assertEquals("en-vocab-v1", pack.version)
         assertTrue(pack.isRemoteGraded)
+        assertEquals(3, pack.estimatedMinutes)
         assertEquals("water", pack.questions.first().targetWord)
+        assertEquals(listOf(CefrLevel.A1, CefrLevel.A2, CefrLevel.B1), pack.questions.map { it.targetLevel })
+        assertEquals(
+            listOf(PlacementSkill.VOCABULARY_IN_CONTEXT, PlacementSkill.READING, PlacementSkill.LISTENING),
+            pack.questions.map { it.skill },
+        )
 
         val answers = mapOf(
             "q-a1-1" to 0,

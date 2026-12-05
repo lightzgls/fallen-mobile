@@ -40,8 +40,8 @@ internal class ChatStore(private val learning: FirebaseLearningStore) {
                     val uri = URI(value)
                     when {
                         uri.scheme == "https" -> value
-                        BuildConfig.USE_FIREBASE_EMULATORS && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == 9199 ->
-                            "http://${BuildConfig.EMULATOR_HOST}:9199${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
+                        BuildConfig.USE_FIREBASE_EMULATORS && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == BuildConfig.EMULATOR_STORAGE_PORT ->
+                            "http://${BuildConfig.EMULATOR_HOST}:${BuildConfig.EMULATOR_STORAGE_PORT}${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
                         else -> null
                     }
                 }.getOrNull()

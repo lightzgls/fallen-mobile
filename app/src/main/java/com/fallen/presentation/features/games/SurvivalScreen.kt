@@ -399,12 +399,13 @@ private fun BattleFeedback(turn: SurvivalTurn, speech: SpeechPlayer, onNext: () 
     if (spelling != null) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         val sounds = LocalStudyPreferences.current.survivalSounds
+        val britishAccent = LocalStudyPreferences.current.britishAccent
         var narrated by rememberSaveable(game.id, game.version) { mutableStateOf(false) }
         var unavailable by rememberSaveable(game.id, game.version) { mutableStateOf(false) }
         val play = {
             narrated = true
             unavailable = false
-            speech.pronounceSurvivalWord(spelling.id, feedback.answer) { unavailable = true }
+            speech.pronounceSurvivalWord(spelling.id, feedback.answer, britishAccent) { unavailable = true }
         }
         LaunchedEffect(game.id, game.version, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

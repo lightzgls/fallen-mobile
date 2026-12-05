@@ -5,6 +5,10 @@ import java.util.zip.ZipFile
 
 val withKalaDictionary = providers.gradleProperty("withKalaDictionary").orNull == "true"
 val enableSurvivalV4 = providers.gradleProperty("enableSurvivalV4").orNull == "true"
+val firebaseFunctionsRegion = providers.gradleProperty("firebaseFunctionsRegion").orElse("asia-southeast1").get()
+val firebaseAuthEmulatorPort = providers.gradleProperty("firebaseAuthEmulatorPort").orElse("9099").get()
+val firebaseFunctionsEmulatorPort = providers.gradleProperty("firebaseFunctionsEmulatorPort").orElse("5001").get()
+val firebaseStorageEmulatorPort = providers.gradleProperty("firebaseStorageEmulatorPort").orElse("9199").get()
 val survivalBenchmark = providers.gradleProperty("survivalBenchmark").orNull == "true"
 val dictionaryPreviewManifest = providers.gradleProperty("dictionaryPreviewManifest").orNull
 val dictionaryPreviewDatabase = providers.gradleProperty("dictionaryPreviewDatabase").orNull
@@ -38,6 +42,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${providers.gradleProperty("firebaseProjectId").orElse("demo-fallen").get()}\"")
         buildConfigField("String", "EMULATOR_HOST", "\"${providers.gradleProperty("firebaseEmulatorHost").orElse("10.0.2.2").get()}\"")
+        buildConfigField("String", "FIREBASE_FUNCTIONS_REGION", "\"$firebaseFunctionsRegion\"")
+        buildConfigField("int", "EMULATOR_AUTH_PORT", firebaseAuthEmulatorPort)
+        buildConfigField("int", "EMULATOR_FUNCTIONS_PORT", firebaseFunctionsEmulatorPort)
+        buildConfigField("int", "EMULATOR_STORAGE_PORT", firebaseStorageEmulatorPort)
         resValue("string", "google_web_client_id", providers.gradleProperty("googleWebClientId").orElse("").get())
     }
 

@@ -50,9 +50,9 @@ class InterestSelectionTest {
         assertEquals(setOf("travel", "camping"), reopened.state.value.selectedTopicIds)
     }
 
-    @Test fun replaceTopicsUpdatesCatalogAndNormalizesLegacyIds() {
+    @Test fun replaceTopicsUpdatesCatalogAndPreservesPublishedIds() {
         val normalized = normalizeLegacyTopicIds(listOf("food_coffee", "daily_life", "nature", "travel", "food"))
-        assertEquals(listOf("food", "daily", "camping", "travel"), normalized)
+        assertEquals(listOf("food_coffee", "daily_life", "nature", "travel", "food"), normalized)
 
         val store = FakeDraftStore()
         val controller = InterestSelectionController("u2", store)
@@ -67,6 +67,12 @@ class InterestSelectionTest {
         assertEquals(setOf("travel"), controller.state.value.selectedTopicIds)
         controller.toggleTopic("science")
         assertEquals(setOf("travel", "science"), controller.state.value.selectedTopicIds)
+        controller.replaceTopics(listOf(InterestTopic("science", "Khoa học", "Science", "Mới", null, 180)))
+        controller.toggleTopic("science")
+        assertEquals(listOf("travel"), store.read("u2").selectedTopicIds)
+        controller.replaceTopics(emptyList())
+        assertTrue(controller.state.value.topics.isEmpty())
+        assertEquals(setOf("travel"), controller.state.value.selectedTopicIds)
     }
 
     @Test fun skipPersistsSkippedDecisionPerOwner() {

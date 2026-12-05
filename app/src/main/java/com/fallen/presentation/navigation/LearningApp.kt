@@ -117,6 +117,8 @@ internal fun LearningApp(
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     var topicId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
     var topicTitle by rememberSaveable(owner) { mutableStateOf<String?>(null) }
+    var topicDescription by rememberSaveable(owner) { mutableStateOf<String?>(null) }
+    var topicImage by rememberSaveable(owner) { mutableStateOf<String?>(null) }
     val explorePage = if (topics != null) LearningPage.TOPICS else LearningPage.DECKS
     val prefs = LocalStudyPreferences.current
     val feedback = LocalHapticFeedback.current
@@ -311,13 +313,15 @@ internal fun LearningApp(
                 ) { topic ->
                     topicId = topic.id
                     topicTitle = topic.title
+                    topicDescription = topic.description
+                    topicImage = topic.image
                     viewModel.navigate(LearningPage.TOPIC)
                 }
                 LearningPage.TOPIC -> if (topics != null) {
                     val id = topicId
                     val title = topicTitle
                     if (id != null && title != null) {
-                        TopicDetailScreen(topics, LearningTopic(id, title), topicLevel, topicInterests, owner != "guest",
+                        TopicDetailScreen(topics, LearningTopic(id, title, topicDescription, topicImage), topicLevel, topicInterests, owner != "guest",
                             uiState.busy, uiState.error, uiState.audioError,
                             onBack = viewModel::back,
                             onWord = { viewModel.openWord(it, LearningPage.TOPIC) },

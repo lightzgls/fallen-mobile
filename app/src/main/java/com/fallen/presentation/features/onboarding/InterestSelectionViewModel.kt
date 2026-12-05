@@ -62,13 +62,11 @@ internal class InterestSelectionController(
     }
 
     fun replaceTopics(newTopics: List<InterestTopic>) {
-        if (newTopics.isEmpty()) return
         val nextValid = newTopics.map(InterestTopic::id).toSet()
         validTopicIds = nextValid
         mutable.update { current ->
             current.copy(
                 topics = newTopics,
-                selectedTopicIds = current.selectedTopicIds.filter { it in nextValid }.toSet(),
             )
         }
     }
@@ -93,7 +91,8 @@ internal class InterestSelectionController(
 
     private fun persistDraft(skipped: Boolean, completed: Boolean) {
         val current = mutable.value
-        val orderedIds = current.topics.map(InterestTopic::id).filter { it in current.selectedTopicIds }
+        val visibleIds = current.topics.map(InterestTopic::id).filter { it in current.selectedTopicIds }
+        val orderedIds = visibleIds + current.selectedTopicIds.filterNot { it in visibleIds }
         store.save(
             owner,
             InterestDraft(

@@ -30,28 +30,30 @@ internal class FirebasePlacementRepository(
         val version = (raw["assessmentVersion"] as? String)?.takeIf(String::isNotBlank)
             ?: return fallback.loadTest()
         val rawQuestions = (raw["questions"] as? List<*>).orEmpty()
-        val questions = rawQuestions.mapIndexedNotNull { index, entry ->
+        val questions = rawQuestions.mapNotNull { entry ->
             val obj = entry.asMap()
-            val id = (obj["id"] as? String)?.takeIf(String::isNotBlank) ?: return@mapIndexedNotNull null
+            val id = (obj["id"] as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val context = (obj["context"] as? String).orEmpty()
             val target = (obj["target"] as? String)?.takeIf(String::isNotBlank)
             val optionRows = (obj["options"] as? List<*>).orEmpty().map { it.asMap() }
-            if (optionRows.isEmpty()) return@mapIndexedNotNull null
+            if (optionRows.isEmpty()) return@mapNotNull null
             val optionIds = optionRows.map { (it["id"] as? String).orEmpty() }
             val optionTexts = optionRows.map { (it["text"] as? String).orEmpty() }
-            val inferredLevel = when {
-                rawQuestions.size >= 3 && index < rawQuestions.size / 3 -> CefrLevel.A1
-                rawQuestions.size >= 3 && index < (rawQuestions.size * 2) / 3 -> CefrLevel.A2
-                rawQuestions.size >= 3 -> CefrLevel.B1
-                else -> CefrLevel.A1
+            val targetLevel = CefrLevel.entries.firstOrNull { it.code == obj["cefrLevel"] }
+                ?: CefrLevel.A1
+            val skill = when (obj["skill"] as? String) {
+                "VOCABULARY", "VOCABULARY_IN_CONTEXT" -> PlacementSkill.VOCABULARY_IN_CONTEXT
+                "READING" -> PlacementSkill.READING
+                "LISTENING" -> PlacementSkill.LISTENING
+                else -> PlacementSkill.VOCABULARY_IN_CONTEXT
             }
             PlacementQuestion(
                 id = id,
-                skill = PlacementSkill.VOCABULARY_IN_CONTEXT,
+                skill = skill,
                 prompt = context,
                 options = optionTexts,
                 correctIndex = -1,
-                targetLevel = inferredLevel,
+                targetLevel = targetLevel,
                 optionIds = optionIds,
                 targetWord = target,
             )
@@ -61,7 +63,7 @@ internal class FirebasePlacementRepository(
         } else {
             PlacementTestPack(
                 version = version,
-                estimatedMinutes = 10,
+                estimatedMinutes = (raw["estimatedMinutes"] as? Number)?.toInt()?.takeIf { it > 0 } ?: 10,
                 thresholds = PlacementThresholds(),
                 questions = questions,
                 isRemoteGraded = true,

@@ -115,7 +115,7 @@ internal fun InterestSelectionFlow(
         }
         OnboardingStep.LEVEL_HANDOFF -> LevelPlacementFlow(
             owner = owner,
-            selectedTopicIds = uiState.topics.map(InterestTopic::id).filter { it in uiState.selectedTopicIds },
+                    selectedTopicIds = uiState.selectedTopicIds.toList(),
             selectedTopicLabels = uiState.selectedLabels(),
             speech = speech,
             profileStore = profileStore,
@@ -176,6 +176,10 @@ private fun ColumnScope.InterestSelectionScreen(
                 )
                 Spacer(Modifier.height(4.dp))
             }
+        }
+
+        if (uiState.topics.isEmpty()) item(key = "empty_topics", span = StaggeredGridItemSpan.FullLine) {
+            Text("Hiện chưa có chủ đề để chọn. Bạn có thể quay lại sau.", color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
 
         itemsIndexed(uiState.topics, key = { _, topic -> topic.id }) { index, topic ->

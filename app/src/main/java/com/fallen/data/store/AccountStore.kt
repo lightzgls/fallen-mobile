@@ -146,7 +146,7 @@ internal class AccountStore(
             return null
         }
         val query = uri.rawQuery?.let { "?$it" }.orEmpty()
-        return "http://${BuildConfig.EMULATOR_HOST}:9199${uri.rawPath}$query"
+        return "http://${BuildConfig.EMULATOR_HOST}:${BuildConfig.EMULATOR_STORAGE_PORT}${uri.rawPath}$query"
     }
 }
 

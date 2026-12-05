@@ -949,6 +949,7 @@ private fun SurvivalV4AnswerFeedback(feedback: V4Feedback, speech: SpeechPlayer,
 
 @Composable
 private fun SurvivalV4Explanation(explanation: V4Explanation, answer: String, speech: SpeechPlayer) {
+    val britishAccent = LocalStudyPreferences.current.britishAccent
     var expanded by remember { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp).testTag("v4_explanation")) {
         Text(if (expanded) "Thu gọn giải thích" else "Xem giải thích")
@@ -961,7 +962,7 @@ private fun SurvivalV4Explanation(explanation: V4Explanation, answer: String, sp
     if (explanation.example != null) ExamplePassage(explanation.example, explanation.exampleTranslation.orEmpty())
     PronounceButton("Nghe từ", "v4_explanation_audio", AppIcon.Audio) {
         unavailable = false
-        speech.pronounceSurvivalWord("v4-explanation", explanation.spelling) { unavailable = true }
+        speech.pronounceSurvivalWord("v4-explanation", explanation.spelling, britishAccent) { unavailable = true }
     }
     if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
 }

@@ -29,9 +29,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.net.URI
 import java.util.concurrent.TimeUnit
 
-internal data class LearningTopic(val id: String, val title: String)
+internal data class LearningTopic(val id: String, val title: String, val description: String? = null, val image: String? = null)
 internal data class TopicLesson(
     val releaseId: String,
     val level: String,
@@ -53,6 +54,8 @@ internal class TopicStore(
     private val callable: LearningCallable,
     owner: String,
     private val local: SQLiteLocalLearningStore,
+    private val emulatorHost: String? = null,
+    private val emulatorStoragePort: Int = 9199,
 ) {
     private val syncLock = Mutex()
     private val packLock = Mutex()
@@ -101,7 +104,7 @@ internal class TopicStore(
                 val items = JSONArray(saved)
                 List(items.length()) { index ->
                     val row = items.getJSONObject(index)
-                    LearningTopic(row.getString("id"), row.getString("title"))
+                    LearningTopic(row.getString("id"), row.getString("title"), row.optString("description").takeIf(String::isNotBlank), row.optString("image").takeIf(String::isNotBlank))
                 }
             }.getOrNull()
         }
@@ -113,11 +116,15 @@ internal class TopicStore(
             ?: throw LearningException("INVALID_RESPONSE")
         val topics = items.map { item ->
             val row = item.asMap()
-            LearningTopic(row.requiredText("id"), row.requiredText("title"))
+                    LearningTopic(row.requiredText("id"), row.requiredText("title"), (row["description"] as? String)?.takeIf(String::isNotBlank), resolveTopicImage(row["image"] as? String))
         }
         withContext(Dispatchers.IO) {
             val saved = JSONArray()
-            topics.forEach { saved.put(JSONObject().put("id", it.id).put("title", it.title)) }
+            topics.forEach { topic -> saved.put(JSONObject().apply {
+                put("id", topic.id); put("title", topic.title)
+                topic.description?.let { put("description", it) }
+                topic.image?.let { put("image", it) }
+            }) }
             cache.edit().putString(prefix + "catalog", saved.toString()).apply()
         }
         return topics
@@ -358,4 +365,13 @@ internal class TopicStore(
 
     private fun Map<String, Any?>.requiredText(key: String): String =
         (get(key) as? String)?.takeIf(String::isNotBlank) ?: throw LearningException("INVALID_RESPONSE")
+
+    private fun resolveTopicImage(image: String?): String? = image?.takeIf(String::isNotBlank)?.let { value ->
+        runCatching {
+            val uri = URI(value)
+            if (emulatorHost != null && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == 9199) {
+                "http://$emulatorHost:$emulatorStoragePort${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
+            } else value
+        }.getOrDefault(value)
+    }
 }

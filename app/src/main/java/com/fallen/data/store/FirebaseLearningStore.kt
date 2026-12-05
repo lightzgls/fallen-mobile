@@ -24,9 +24,10 @@ import java.net.URI
 class FirebaseLearningStore internal constructor(
     internal val callable: LearningCallable,
     private val emulatorHost: String?,
+    private val emulatorStoragePort: Int = 9199,
 ) : LearningStore {
-    constructor(functions: FirebaseFunctions, emulatorHost: String? = null) :
-        this(FirebaseLearningCallable(functions), emulatorHost)
+    constructor(functions: FirebaseFunctions, emulatorHost: String? = null, emulatorStoragePort: Int = 9199) :
+        this(FirebaseLearningCallable(functions), emulatorHost, emulatorStoragePort)
 
     override val isDemo = false
     private val commands = CommandReceipts(callable)
@@ -71,8 +72,8 @@ class FirebaseLearningStore internal constructor(
         val uri = URI(url)
         when {
             uri.scheme == "https" -> url
-            emulatorHost != null && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == 9199 ->
-                "http://$emulatorHost:9199${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
+            emulatorHost != null && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1") && uri.port == emulatorStoragePort ->
+                "http://$emulatorHost:$emulatorStoragePort${uri.rawPath}${uri.rawQuery?.let { "?$it" }.orEmpty()}"
             else -> null
         }
     } catch (error: CancellationException) { throw error }

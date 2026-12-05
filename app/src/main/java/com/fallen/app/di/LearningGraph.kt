@@ -91,10 +91,10 @@ class LearningGraph(private val context: Context) {
             )
         }
         val auth = FirebaseAuth.getInstance(app)
-        val functions = FirebaseFunctions.getInstance(app, "asia-southeast1")
+        val functions = FirebaseFunctions.getInstance(app, BuildConfig.FIREBASE_FUNCTIONS_REGION)
         if (BuildConfig.USE_FIREBASE_EMULATORS) {
-            auth.useEmulator(BuildConfig.EMULATOR_HOST, 9099)
-            functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
+            auth.useEmulator(BuildConfig.EMULATOR_HOST, BuildConfig.EMULATOR_AUTH_PORT)
+            functions.useEmulator(BuildConfig.EMULATOR_HOST, BuildConfig.EMULATOR_FUNCTIONS_PORT)
         }
         firebaseAuth = auth
         val transport: LearningCallable = FirebaseLearningCallable(functions)
@@ -108,7 +108,7 @@ class LearningGraph(private val context: Context) {
         } else transport
         firebaseCallable = callable
         val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
-        return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }
+        return FirebaseLearningStore(callable, emulatorHost, BuildConfig.EMULATOR_STORAGE_PORT).also { firebaseStore = it }
     }
 
     private fun firebaseApp(): FirebaseApp {
@@ -179,6 +179,7 @@ class LearningGraph(private val context: Context) {
             callable = callable(),
             topicsCache = learningTopicsCache,
             emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+            emulatorStoragePort = BuildConfig.EMULATOR_STORAGE_PORT,
         )
     }
     internal fun recommendationRepository(mode: String): RecommendationRepository =
@@ -189,6 +190,7 @@ class LearningGraph(private val context: Context) {
                 callable = callable(),
                 topicsCache = learningTopicsCache,
                 emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+                emulatorStoragePort = BuildConfig.EMULATOR_STORAGE_PORT,
             )
         }
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(
@@ -202,7 +204,7 @@ class LearningGraph(private val context: Context) {
     internal val avatars by lazy {
         val transport = callable()
         val storage = FirebaseStorage.getInstance(firebaseApp())
-        if (BuildConfig.USE_FIREBASE_EMULATORS) storage.useEmulator(BuildConfig.EMULATOR_HOST, 9199)
+        if (BuildConfig.USE_FIREBASE_EMULATORS) storage.useEmulator(BuildConfig.EMULATOR_HOST, BuildConfig.EMULATOR_STORAGE_PORT)
         AvatarStore(storage, transport)
     }
 

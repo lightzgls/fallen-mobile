@@ -296,7 +296,11 @@ internal fun LearningEntry(
     val today = remember(uid) { uid?.let { TodayStore(graph.callable()) } }
     val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
     val topics = remember(owner, mode) {
-        if (mode == "firebase") TopicStore(context.applicationContext, graph.callable(), owner, graph.localLearning(owner)) else null
+        if (mode == "firebase") TopicStore(
+            context.applicationContext, graph.callable(), owner, graph.localLearning(owner),
+            emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+            emulatorStoragePort = BuildConfig.EMULATOR_STORAGE_PORT,
+        ) else null
     }
     val explorePage = if (topics == null) LearningPage.DECKS else LearningPage.TOPICS
     key(mode, owner, guestClaimRevision) {

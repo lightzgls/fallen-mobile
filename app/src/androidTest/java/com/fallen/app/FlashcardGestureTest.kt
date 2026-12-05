@@ -74,7 +74,7 @@ class FlashcardGestureTest {
     private fun start(fixture: StudyFixture) {
         compose.setContent { FallenTheme { LearningApp(fixture, history, speech, "flashcard-motion-test") } }
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        compose.onNodeWithText("Ôn từ đến hạn").performClick()
+        compose.onNodeWithText("Ôn tập", substring = false).performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("review_start").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("review_start").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("study_card").fetchSemanticsNodes().isNotEmpty() }
@@ -114,9 +114,12 @@ class FlashcardGestureTest {
             else compose.onNodeWithTag("study_card").performTouchInput { swipeLeft() }
         }
 
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("results_done").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("review_practice").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("study_card_stack").assertDoesNotExist()
         assertEquals(cards.map { it.id }, fixture.requests.map { it.wordId })
+        compose.onNodeWithText("Dừng", substring = false).performClick()
+        compose.onNodeWithTag("confirm_stop").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("results_done").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun reviewShowsContextOnlyAfterReveal() {

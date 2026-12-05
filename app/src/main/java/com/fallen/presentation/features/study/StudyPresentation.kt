@@ -48,7 +48,7 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                 ) {
-                    if (back) FlashcardAnswer(word, showImage = review)
+                    if (back) FlashcardAnswer(word, review)
                     else FlashcardPrompt(word, withContext = !review, viewportHeight = viewportHeight)
                 }
             }
@@ -143,7 +143,7 @@ private fun ColumnScope.FlashcardPrompt(
     val largeText = LocalDensity.current.fontScale >= 1.3f
     if (image != null) {
         val imageFraction = if (largeText) 0.46f else 0.51f
-        FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 164.dp), "flashcard_image")
+        FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 164.dp), word.spelling, review = false)
     }
     val wordStyle = when {
         !withContext -> MaterialTheme.typography.displayLarge
@@ -177,7 +177,7 @@ private fun FlashcardCaption(sentence: String) {
 }
 
 @Composable
-private fun FlashcardAnswer(word: Word, showImage: Boolean) {
+private fun FlashcardAnswer(word: Word, review: Boolean) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -198,14 +198,16 @@ private fun FlashcardAnswer(word: Word, showImage: Boolean) {
             if (index == 0) {
                 val example = meaning.examples.firstOrNull()
                 ExamplePassage(example?.text ?: meaning.example, example?.translation ?: meaning.translation)
-                if (showImage && !word.image.isNullOrBlank()) FlashcardImage(word.image, 120.dp)
+                (word.image ?: word.meanings.firstOrNull()?.image)
+                    ?.takeIf(String::isNotBlank)
+                    ?.let { FlashcardImage(it, 120.dp, word.spelling, review) }
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.FlashcardImage(image: String, height: Dp, tag: String = "study_card_image") {
+private fun ColumnScope.FlashcardImage(image: String, height: Dp, spelling: String, review: Boolean) {
     val imageRatio = 3f / 2f
     Asset(
         image,
@@ -213,7 +215,8 @@ private fun ColumnScope.FlashcardImage(image: String, height: Dp, tag: String = 
             .width(height * imageRatio)
             .aspectRatio(imageRatio)
             .clip(MaterialTheme.shapes.medium)
-            .testTag(tag),
+            .testTag(if (review) "study_card_image" else "flashcard_image"),
+        description = "Minh họa $spelling",
         scale = ContentScale.Crop,
         fallback = {},
     )

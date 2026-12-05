@@ -1,0 +1,1733 @@
+package com.fallen.app
+
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.core.errors.LearningException
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.StudyPreferences
+import com.fallen.data.local.SurvivalMotion
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.BuildConfig
+import com.fallen.app.di.LearningGraph
+import com.fallen.domain.model.ConnectionType
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechConfiguration
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.HistoryStore
+import com.fallen.presentation.features.games.SurvivalChallenge
+import com.fallen.presentation.features.games.SurvivalQuestion
+import com.fallen.presentation.features.games.SurvivalV4Screen
+import com.fallen.presentation.features.games.SurvivalV4Store
+import com.fallen.presentation.features.games.SurvivalWrite
+import com.fallen.presentation.features.games.SurvivalWriteJournal
+import com.fallen.presentation.features.games.V4Run
+import com.fallen.presentation.features.games.V4Status
+import com.fallen.presentation.features.games.V4UltimateAnimation
+import com.fallen.presentation.features.games.survivalV4BattleDuration
+import com.fallen.presentation.features.games.survivalV4Points
+import com.fallen.presentation.theme.FallenTheme
+import com.fallen.platform.tts.TtsSpeechPlayer
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+
+class SurvivalV4ScreenTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun castsTheCarriedUltimateBeforeOfferingTheNextAction() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val checkpoint = mapOf(
+            "id" to "ultimate-test", "version" to 4, "status" to "CHECKPOINT",
+            "encounter" to mapOf("number" to 2, "stage" to 1, "enemy" to "GOBLIN", "background" to "FOREST"),
+            "heroHp" to 100, "heroMaxHp" to 100, "energy" to 5, "maxEnergy" to 5,
+            "wins" to 1, "answers" to 2, "correct" to 2, "tokens" to 0, "rest" to false,
+        )
+        val battle = checkpoint + mapOf(
+            "version" to 5, "status" to "BATTLE", "energy" to 0,
+            "openingUltimate" to mapOf("type" to "UltimateCast", "amount" to 5, "damage" to 30, "shieldDamage" to 0),
+            "combat" to mapOf(
+                "enemyHp" to 2, "enemyMaxHp" to 32, "enemyShieldHp" to 0, "intent" to "ATTACK",
+                "guardAvailable" to true, "guardEnergyGain" to 1, "attackEnergyGain" to 1,
+            ),
+        )
+        val allowBegin = CompletableDeferred<Unit>()
+        val beginCalls = AtomicInteger()
+        val callable = LearningCallable { name, payload ->
+            when (name) {
+                "getSurvivalV4" -> mapOf("run" to checkpoint)
+                "beginSurvivalV4Encounter" -> {
+                    assertEquals(4, payload["expectedVersion"])
+                    beginCalls.incrementAndGet()
+                    allowBegin.await()
+                    battle
+                }
+                else -> error("Unexpected callable $name")
+            }
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} } }
+        waitFor("v4_advancing")
+        compose.onNodeWithText("Vào trận").assertDoesNotExist()
+        compose.mainClock.autoAdvance = false
+        try {
+            allowBegin.complete(Unit)
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodesWithTag("v4_playback").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Ultimate · Bão Từ").assertIsDisplayed()
+            compose.onNodeWithText("32/32 HP").assertIsDisplayed()
+            compose.onNodeWithTag("v4_guard").assertDoesNotExist()
+            advanceBattleTime(V4UltimateAnimation.impact - 64)
+            compose.onNodeWithText("32/32 HP").assertIsDisplayed()
+            advanceBattleTime(125)
+            compose.onNodeWithText("2/32 HP").assertIsDisplayed()
+            compose.onNodeWithTag("v4_guard").assertDoesNotExist()
+            advanceBattleTime(V4UltimateAnimation.duration - V4UltimateAnimation.impact)
+            compose.onNodeWithText("2/32 HP").assertIsDisplayed()
+            compose.onNodeWithText("Đỡ Đòn · +1 EN").assertIsDisplayed()
+            compose.onNodeWithText("Bão Từ mở trận · Quái mất 30 HP").assertIsDisplayed()
+            assertEquals(1, beginCalls.get())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun showsContactBeforeAdvancingToTheNextOpponent() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val backend = TestV4Callable(animatedVictory = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        val haptic = CountingHapticFeedback()
+        compose.setContent {
+            FallenTheme {
+                CompositionLocalProvider(LocalHapticFeedback provides haptic) {
+                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                }
+            }
+        }
+        waitFor("survival_choice_0")
+        waitFor("v4_arena")
+        compose.onNodeWithTag("v4_arena").performScrollTo()
+        val wordMagic = hasTestTag("v4_arena") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tấn Công · Chuyến đi")
+        val travel = hasTestTag("v4_arena") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tiến sang trận tiếp theo")
+        compose.onNode(wordMagic).assertDoesNotExist()
+        captureNode("v4_arena", "ready")
+        val choice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        try {
+            choice.performClick()
+            val playing = hasTestTag("v4_playback")
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(playing).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
+            compose.onNodeWithTag("v4_begin").assertDoesNotExist()
+            compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
+            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 2/5"))
+                .assertIsDisplayed()
+            compose.onNodeWithText("Khiên quái 8").assertIsDisplayed()
+            compose.onNode(wordMagic).assertIsDisplayed()
+            captureNode("v4_arena", "word-magic")
+            advanceBattleTime(220)
+            compose.onNode(wordMagic).assertIsDisplayed()
+            compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
+            captureNode("v4_arena", "word-flight")
+            assertEquals(0, haptic.count.get())
+            advanceBattleTime(150)
+            compose.onNodeWithText("0/26 HP").assertIsDisplayed()
+            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 3/5"))
+                .assertIsDisplayed()
+            compose.onNodeWithText("Khiên quái 8").assertDoesNotExist()
+            compose.onNode(wordMagic).assertDoesNotExist()
+            assertEquals(1, haptic.count.get())
+            captureNode("v4_arena", "impact")
+            advanceBattleTime(480)
+            compose.onNodeWithTag("v4_begin").assertDoesNotExist()
+            compose.onNode(travel).assertDoesNotExist()
+            captureNode("v4_arena", "defeat")
+            advanceBattleTime(220)
+            compose.onNode(travel).assertIsDisplayed()
+            compose.onNodeWithTag("v4_begin").assertDoesNotExist()
+            captureNode("v4_arena", "journey-travel")
+            advanceBattleTime(380)
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodesWithTag("v4_guard").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Goblin").assertIsDisplayed()
+            compose.onNodeWithText("Vào trận").assertDoesNotExist()
+            compose.onNode(travel).assertDoesNotExist()
+            assertEquals(1, haptic.count.get())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun restoresHealthDuringVictoryBeforeShowingTheRestChoices() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val learning = FirebaseLearningStore(restVictoryCallable(), null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+        }
+        waitFor("v4_arena")
+        val choice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        try {
+            choice.performClick()
+            waitForAnimatedPhase("v4_playback")
+            advanceBattleTime(420)
+            compose.onNodeWithText("0/26 HP").assertIsDisplayed()
+            compose.onNodeWithText("50/100 HP").assertIsDisplayed()
+            advanceBattleTime(180)
+            compose.onNodeWithText("70/100 HP").assertIsDisplayed()
+            compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
+            captureNode("v4_arena", "rest-health-restored")
+            waitForAnimatedPhase("v4_rest_arrival_0")
+            advanceBattleTime(240)
+            assertRestArrival(0, "rest-arrival-run")
+            advanceBattleTime(545)
+            assertRestArrival(2, "rest-arrival-ignition")
+            advanceBattleTime(444)
+            assertRestArrival(5, "rest-arrival-seated")
+            advanceBattleTime(320)
+            compose.onNodeWithText("Điểm nghỉ").assertExists()
+            compose.onNodeWithTag("v4_rest_backdrop_CAMPFIRE").assertExists()
+            compose.onNodeWithText("70/100 HP").assertExists()
+            compose.onNodeWithText("Sau khi hồi · 70 → 90 HP").assertExists()
+            captureNode(null, "rest-arrival-choices")
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun showsRestChoicesImmediatelyWithReducedMotion() {
+        val learning = FirebaseLearningStore(restVictoryCallable(), null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme {
+                CompositionLocalProvider(LocalStudyPreferences provides StudyPreferences(reduceMotion = true)) {
+                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                }
+            }
+        }
+        click("survival_choice_0")
+        waitFor("v4_rest_backdrop_CAMPFIRE")
+        compose.onNodeWithTag("v4_rest_arrival_6").assertExists()
+        compose.onNodeWithText("Hồi phục").assertIsDisplayed()
+        compose.onNodeWithText("Nhận Vé Đổi").assertIsDisplayed()
+    }
+
+    @Test fun arrivesAtCampAfterChoosingTheUpgradeAtTheSameCheckpoint() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val backend = TestV4Callable(draftWithSynergy = true)
+        val checkpoint = mapOf(
+            "rest" to true, "wins" to 6, "heroHp" to 68, "tokens" to 0,
+            "encounter" to mapOf("number" to 7, "stage" to 3, "enemy" to "SEA_SLIME", "background" to "BEACH"),
+            "restRewards" to mapOf("healedHp" to 88, "ticketsAfter" to 1, "maxTickets" to 2),
+        )
+        val callable = LearningCallable { name, payload ->
+            val response = backend.call(name, payload)
+            if (name == "getSurvivalV4") {
+                mapOf("run" to (checkNotNull(response["run"] as? Map<*, *>) + checkpoint))
+            } else {
+                response + checkpoint
+            }
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+        }
+        waitFor("v4_draft_backdrop_CAVE")
+        compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
+        repeat(2) { clickEnabled(hasTestTag("v4_draft_next")) }
+        val upgrade = compose.onNodeWithTag("v4_upgrade_R05").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        try {
+            upgrade.performClick()
+            waitForAnimatedPhase("v4_rest_arrival_0")
+            compose.onNodeWithTag("v4_rest_backdrop_CAMPFIRE_CAVE").assertExists()
+            compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
+            advanceBattleTime(1550)
+            compose.onNodeWithText("Sau khi hồi · 68 → 88 HP").assertExists()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun waitForAnimatedPhase(tag: String) = compose.waitUntil(10_000) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    }
+
+    private fun assertRestArrival(phase: Int, screenshot: String) {
+        compose.onNodeWithTag("v4_rest_arrival_$phase").assertExists()
+        compose.onNodeWithText("Hồi phục").assertDoesNotExist()
+        compose.onNodeWithText("Nhận Vé Đổi").assertDoesNotExist()
+        captureNode(null, screenshot)
+    }
+
+    private fun restVictoryCallable(): LearningCallable {
+        val backend = TestV4Callable(animatedVictory = true)
+        val clearingElite = mapOf(
+            "wins" to 2, "heroHp" to 50,
+            "encounter" to mapOf("number" to 3, "stage" to 1, "enemy" to "GOBLIN_ELITE", "background" to "FOREST"),
+        )
+        return LearningCallable { name, payload ->
+            val response = backend.call(name, payload)
+            if (name == "getSurvivalV4") {
+                mapOf("run" to (checkNotNull(response["run"] as? Map<*, *>) + clearingElite))
+            } else {
+                val feedback = checkNotNull(response["feedback"] as? Map<*, *>)
+                val events = checkNotNull(feedback["events"] as? List<*>)
+                response + mapOf(
+                    "wins" to 3, "heroHp" to 70, "rest" to true,
+                    "encounter" to mapOf("number" to 4, "stage" to 2, "enemy" to "BAT", "background" to "CAVE"),
+                    "restRewards" to mapOf("healedHp" to 90, "ticketsAfter" to 1, "maxTickets" to 2),
+                    "feedback" to feedback + ("events" to (events + mapOf(
+                        "type" to "HpRestored", "upgradeId" to "R08", "amount" to 20,
+                    ))),
+                )
+            }
+        }
+    }
+
+    @Test fun rendersFireBallFlightAndExplosionAroundTheDamageFrame() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val combat = mapOf(
+            "enemyHp" to 92, "enemyMaxHp" to 92, "enemyShieldHp" to 0,
+            "intent" to "ATTACK", "intentDamage" to 30, "guardedDamage" to 10,
+            "guardAvailable" to true, "guardCost" to 1, "action" to "ATTACK",
+        )
+        var state: Map<String, Any?> = mapOf(
+            "id" to "boss-fireball", "version" to 1, "status" to "BATTLE", "wins" to 11,
+            "encounter" to mapOf("number" to 12, "stage" to 4, "enemy" to "FIRE_WORM", "background" to "DESERT"),
+            "heroHp" to 100, "heroMaxHp" to 100, "energy" to 2, "maxEnergy" to 5,
+            "tokens" to 0, "answers" to 0, "correct" to 0, "rest" to false,
+            "combat" to combat,
+            "question" to mapOf("id" to "q1", "kind" to "MEANING", "prompt" to "Journey",
+                "options" to listOf("Hành khách", "Chuyến đi", "Sân ga", "Lịch trình"), "letters" to emptyList<String>()),
+        )
+        val callable = LearningCallable { name, payload ->
+            when (name) {
+                "getSurvivalV4" -> mapOf("run" to state)
+                "answerSurvivalV4" -> {
+                    assertEquals("q1", payload["questionId"])
+                    assertEquals(0, payload["choice"])
+                    state = state + mapOf(
+                        "version" to 2, "heroHp" to 70, "answers" to 1, "question" to null,
+                        "combat" to combat + mapOf("intent" to "SHIELD", "intentAmount" to 12, "action" to null),
+                        "feedback" to mapOf("correct" to false, "solution" to "Chuyến đi", "meaning" to "Chuyến đi",
+                            "events" to listOf(mapOf("type" to "EnemyIntentResolve", "kind" to "ATTACK", "change" to 30))),
+                    )
+                    state
+                }
+                else -> error("Unexpected callable $name")
+            }
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+        }
+        waitFor("v4_arena")
+        val option = compose.onNodeWithTag("survival_choice_0").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        try {
+            option.performClick()
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodesWithTag("v4_playback").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            advanceBattleTime(210)
+            compose.onNodeWithText("100/100 HP").assertIsDisplayed()
+            captureNode("v4_arena", "fire-ball-flight")
+            advanceBattleTime(104)
+            compose.onNodeWithText("70/100 HP").assertIsDisplayed()
+            compose.onNodeWithTag("v4_playback").assertExists()
+            captureNode("v4_arena", "fire-ball-impact")
+            advanceBattleTime(300)
+            compose.onNodeWithTag("v4_playback").assertDoesNotExist()
+            compose.onNodeWithText("Ý định · Dựng khiên · 12 HP khiên").assertExists()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun captureNode(tag: String?, name: String) {
+        if (InstrumentationRegistry.getArguments().getString("survivalV4Capture") != "true") return
+        val folder = checkNotNull(compose.activity.getExternalFilesDir(null))
+        val node = if (tag == null) compose.onRoot() else compose.onNodeWithTag(tag)
+        val image = node.captureToImage().asAndroidBitmap()
+        File(folder, "v4_$name.png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    }
+
+    @Test fun reducedMotionShowsTheCommittedResultWithoutPlayback() {
+        val learning = FirebaseLearningStore(TestV4Callable(animatedVictory = true), null)
+        val owner = UUID.randomUUID().toString()
+        val haptic = CountingHapticFeedback()
+        compose.setContent {
+            FallenTheme {
+                CompositionLocalProvider(
+                    LocalStudyPreferences provides StudyPreferences(reduceMotion = true, survivalHaptics = false),
+                    LocalHapticFeedback provides haptic,
+                ) {
+                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                }
+            }
+        }
+        waitFor("survival_choice_0")
+        val choice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
+        compose.mainClock.autoAdvance = false
+        try {
+            choice.performClick()
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onNodeWithTag("v4_playback").assertDoesNotExist()
+                compose.onAllNodesWithTag("v4_guard").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            compose.onNodeWithText("Goblin").assertIsDisplayed()
+            assertEquals(0, haptic.count.get())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    private class CountingHapticFeedback : HapticFeedback {
+        val count = AtomicInteger()
+
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            count.incrementAndGet()
+        }
+    }
+
+    @Test fun restoresTheLockedQuestionAndDisplaysAHealthBarAfterAnswering() {
+        val backend = TestV4Callable()
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        val showing = mutableStateOf(true)
+        var spoken: String? = null
+        val speech = object : SpeechPlayer by silentSpeech {
+            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+                spoken = word.speechText
+            }
+        }
+        compose.setContent {
+            FallenTheme {
+                if (showing.value) {
+                    SurvivalV4Screen(learning, speech, owner, lookupHistory) {
+                        showing.value = false
+                    }
+                }
+            }
+        }
+        click("v4_start")
+        waitFor("v4_upgrade_C03")
+        compose.onNodeWithText("Thường · Cấp 1").assertIsDisplayed()
+        compose.onNodeWithText("Tích lũy câu đúng để hồi 1 Energy.").assertIsDisplayed()
+        click("v4_upgrade_C03")
+        waitFor("v4_guard")
+        compose.onNodeWithText("Ý định · Tấn công · 6 sát thương").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nếu đỡ đúng · 2 sát thương trước khiên").performScrollTo().assertIsDisplayed()
+        val firstTurnGuide = "Chọn kỹ năng theo ý định của quái"
+        compose.onNodeWithText(firstTurnGuide, substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Đỡ Đòn · 1 EN").performScrollTo().assertIsDisplayed()
+        click("v4_guard")
+        waitFor("survival_prompt")
+        waitFor("v4_arena")
+        compose.onNodeWithTag("v4_journey_progress").assertIsDisplayed()
+        compose.onNodeWithTag("v4_arena").assertIsDisplayed()
+        val options = (0..3).map { index ->
+            compose.onNodeWithTag("survival_choice_$index").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        assertEquals(options[0].top, options[1].top, 1f)
+        assertEquals(options[2].top, options[3].top, 1f)
+        assertTrue(options[0].left < options[1].left && options[0].top < options[2].top)
+        captureNode(null, "battle-layout")
+        compose.onNodeWithContentDescription("Cài đặt").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quay lại").assertIsDisplayed()
+        compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("v4_guard").assertDoesNotExist()
+        compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+        compose.onNodeWithText(firstTurnGuide, substring = true).assertDoesNotExist()
+
+        compose.runOnIdle { showing.value = false }
+        compose.waitForIdle()
+        compose.runOnIdle { showing.value = true }
+        waitFor("survival_prompt")
+        compose.onNodeWithTag("survival_prompt").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("v4_explanation").assertDoesNotExist()
+        compose.onNodeWithTag("survival_clue").assertIsDisplayed()
+        compose.onNodeWithText("The journey lasted all day.").assertIsDisplayed()
+        compose.onNodeWithText("Ôn từ đã sai").assertIsDisplayed()
+        click("survival_choice_0")
+        waitFor("v4_feedback")
+        compose.onNodeWithText(firstTurnGuide, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("94/100 HP").assertIsDisplayed()
+        compose.onNodeWithText("Thiêu Đốt · 2 tầng · 1 lượt").assertIsDisplayed()
+        compose.onNodeWithText("Phân Thân · 2 đòn còn lại").assertIsDisplayed()
+        compose.onNodeWithText("Tam Ấn · 2/3 · Chiến Ấn, Hộ Ấn").assertIsDisplayed()
+        compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Quái mất 3 HP · Bạn mất 6 HP").assertIsDisplayed()
+        compose.onNodeWithText("Đã thi triển Đỡ Đòn", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Their journey took three days.").assertDoesNotExist()
+        click("v4_explanation")
+        compose.onNodeWithText("journey · /ˈdʒɜːni/").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Their journey took three days.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Chuyến đi của họ kéo dài ba ngày.").performScrollTo().assertIsDisplayed()
+        click("v4_explanation_audio")
+        compose.runOnIdle { assertEquals("journey", spoken) }
+        click("v4_explanation")
+        compose.onNodeWithTag("v4_explanation_audio").assertDoesNotExist()
+    }
+
+    @Test fun draftShowsUpgradeLevelsAndAnInteractionWithTheOwnedBuild() {
+        val backend = TestV4Callable(draftWithSynergy = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+        }
+        waitFor("v4_upgrade_R01")
+        compose.onNodeWithTag("v4_draft_backdrop_CAVE").assertIsDisplayed()
+        compose.onNodeWithText("Hiếm · Cấp 1 → 2").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Hiện tại · Vọng Âm gây 45% sát thương gốc.")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Sau khi chọn · Vọng Âm gây 60% sát thương gốc.")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Phân Thân Ma Thuật").assertDoesNotExist()
+        compose.onNodeWithText("Phản Văn").assertDoesNotExist()
+        compose.onNodeWithText("Đổi bảng · 1 vé").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Đã xem hết nâng cấp cùng độ hiếm.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("v4_draft_pager").performScrollTo()
+        captureNode(null, "draft-pager-first")
+        val pager = compose.onNodeWithTag("v4_draft_pager").performScrollTo()
+        pager.performTouchInput { swipeLeft() }
+        waitFor("v4_upgrade_R02")
+        compose.onNodeWithText("Phân Thân Ma Thuật").assertIsDisplayed()
+        pager.performTouchInput { swipeRight() }
+        waitFor("v4_upgrade_R01")
+        compose.onNodeWithText("Vọng Âm").assertIsDisplayed()
+        click("v4_draft_next")
+        waitFor("v4_upgrade_R02")
+        click("v4_draft_next")
+        waitFor("v4_upgrade_R05")
+        compose.onNodeWithText("Hợp với Phòng Thủ Tỉnh Táo · Chặn đòn có thể vừa hồi năng lượng vừa phản kích")
+            .performScrollTo().assertIsDisplayed()
+        captureNode(null, "draft-pager-third")
+        click("v4_upgrade_R05")
+        waitFor("v4_guard")
+        compose.onNodeWithTag("v4_upgrade_R05").assertDoesNotExist()
+    }
+
+    @Test fun resultReviewsOnlyPendingWordsAndRevealsEachMeaningInOrder() {
+        val backend = TestV4Callable(reviewSummary = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        val exitCalls = AtomicInteger()
+        val restorer = StateRestorationTester(compose)
+        restorer.setContent {
+            FallenTheme {
+                Column { SurvivalV4Screen(learning, silentSpeech, owner) { exitCalls.incrementAndGet() } }
+            }
+        }
+        val pending = "Từ cần ôn · 2"
+        compose.waitUntil(8_000) { compose.onAllNodes(hasText(pending)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("v4_result_overview").assertIsDisplayed()
+        compose.onNodeWithTag("v4_result_defeat").assertIsDisplayed()
+        compose.onNodeWithTag("v4_result_victory").assertDoesNotExist()
+        compose.onNodeWithTag("v4_review_start").assertIsDisplayed()
+        captureNode(null, "journey-review-screen")
+        compose.onNodeWithText(pending).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("journey").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("0 đúng · 1 sai").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Từ đã luyện khác · 1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("book").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1 đúng · 1 sai").performScrollTo().assertIsDisplayed()
+
+        click("v4_review_start")
+        compose.onNodeWithText("Sinh tồn từ vựng V4").assertDoesNotExist()
+        compose.onNodeWithText("Ôn lại từ sai").assertIsDisplayed()
+        compose.onNodeWithText("Từ 1/2").assertIsDisplayed()
+        compose.onNodeWithText("We booked the journey.").assertIsDisplayed()
+        compose.onNodeWithText("Chuyến đi").assertDoesNotExist()
+        compose.onNodeWithText("book").assertDoesNotExist()
+        click("v4_review_action")
+        compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
+        click("v4_review_action")
+        compose.onNodeWithText("Từ 2/2").assertIsDisplayed()
+        compose.onNodeWithText("station").assertIsDisplayed()
+        compose.onNodeWithText("Nhà ga").assertDoesNotExist()
+        click("v4_review_action")
+        compose.onNodeWithText("Nhà ga").assertIsDisplayed()
+        restorer.emulateSavedInstanceStateRestore()
+        waitFor("v4_review_action")
+        compose.onNodeWithText("Từ 2/2").assertIsDisplayed()
+        compose.onNodeWithText("Nhà ga").assertIsDisplayed()
+        click("v4_review_action")
+        compose.onNodeWithText(pending).performScrollTo().assertIsDisplayed()
+
+        click("v4_review_start")
+        compose.onNodeWithText("Từ 1/2").assertIsDisplayed()
+        compose.onNodeWithText("Chuyến đi").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithText("Thất bại").assertIsDisplayed()
+        assertEquals(0, exitCalls.get())
+
+        click("v4_review_start")
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Thất bại").assertIsDisplayed()
+        assertEquals(0, exitCalls.get())
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        assertEquals(1, exitCalls.get())
+    }
+
+    @Test fun refreshesVoiceAvailabilityOnResumeAndPreservesTheLockedAction() {
+        val backend = TestV4Callable(listening = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        val scenario = compose.activityRule.scenario
+        var voice = true
+        val starting = MutableStateFlow(false)
+        val changingVoice = object : SpeechPlayer by silentSpeech {
+            override val initializing = starting
+            override fun configuration(british: Boolean, slow: Boolean): SpeechConfiguration? =
+                if (voice) silentSpeech.configuration(british, slow) else null
+        }
+        compose.setContent {
+            FallenTheme {
+                Column { SurvivalV4Screen(learning, changingVoice, owner, lookupHistory) {} }
+            }
+        }
+        click("v4_start")
+        click("v4_upgrade_C03")
+        click("v4_guard")
+        compose.waitUntil(8_000) { compose.onNodeWithText("Nghe từ").isDisplayed() }
+
+        compose.runOnIdle {
+            voice = false
+            starting.value = true
+        }
+        val preparing = compose.onNodeWithText("Đang chuẩn bị giọng đọc tiếng Anh.")
+        compose.waitUntil(8_000) { preparing.isDisplayed() }
+        compose.onNodeWithText("Thiết bị chưa có giọng đọc tiếng Anh phù hợp.").assertDoesNotExist()
+        compose.runOnIdle {
+            voice = true
+            starting.value = false
+        }
+        compose.waitUntil(8_000) { compose.onNodeWithText("Nghe từ").isDisplayed() }
+
+        fun resumeWithVoice(available: Boolean) {
+            scenario.moveToState(Lifecycle.State.STARTED)
+            scenario.onActivity { voice = available }
+            scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+
+        resumeWithVoice(false)
+        compose.waitUntil(8_000) { compose.onNodeWithText("Đổi sang chọn từ").isDisplayed() }
+        compose.onNodeWithText("Nghe từ").assertDoesNotExist()
+
+        resumeWithVoice(true)
+        compose.waitUntil(8_000) { compose.onNodeWithText("Nghe từ").isDisplayed() }
+        compose.onNodeWithText("Đổi sang chọn từ").assertDoesNotExist()
+
+        resumeWithVoice(false)
+        compose.waitUntil(8_000) { compose.onNodeWithText("Đổi sang chọn từ").isDisplayed() }
+        compose.onNodeWithText("Đổi sang chọn từ").performScrollTo().performClick()
+        waitFor("survival_prompt")
+        compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
+        compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun refreshesTheLatestSnapshotWhenResumingDuringAnEarlierRead() {
+        val backend = TestV4Callable(guardFeedback = true)
+        val pausedRead = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val reads = AtomicInteger()
+        val callable = LearningCallable { name, payload ->
+            val response = backend.call(name, payload)
+            check(name == "getSurvivalV4")
+            when (reads.incrementAndGet()) {
+                2 -> {
+                    pausedRead.complete(Unit)
+                    releaseRead.await()
+                    response
+                }
+                3 -> {
+                    val saved = checkNotNull(response["run"] as? Map<*, *>)
+                    mapOf("run" to (saved + mapOf("version" to 2, "heroHp" to 94, "energy" to 1)))
+                }
+                else -> response
+            }
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        val scenario = compose.activityRule.scenario
+        compose.setContent {
+            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+        }
+        waitFor("v4_guard")
+        compose.onNodeWithText("100/100 HP").performScrollTo().assertIsDisplayed()
+
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(8_000) { pausedRead.isCompleted }
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        releaseRead.complete(Unit)
+
+        val hp = hasText("94/100 HP")
+        compose.waitUntil(8_000) { compose.onAllNodes(hp).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hp).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Năng lượng 1/5").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("v4_playback").assertDoesNotExist()
+        assertEquals(3, reads.get())
+    }
+
+    @Test fun playsTheLockedListeningQuestionWithAndroidSpeech() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("survivalV4RealSpeech") == "true")
+        val backend = TestV4Callable(listening = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        val playback = CountDownLatch(1)
+        val speech = TtsSpeechPlayer(compose.activity) { playback.countDown() }
+        try {
+            compose.setContent {
+                FallenTheme {
+                    Column { SurvivalV4Screen(learning, speech, owner, lookupHistory) {} }
+                }
+            }
+            click("v4_start")
+            click("v4_upgrade_C03")
+            click("v4_guard")
+            clickEnabled(hasText("Nghe từ"))
+            assertTrue("Android TTS did not complete playback", playback.await(12, TimeUnit.SECONDS))
+            compose.onNodeWithText("Không phát được âm thanh. Bạn có thể thử nghe lại.").assertDoesNotExist()
+            compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
+        } finally {
+            compose.runOnIdle { speech.close() }
+        }
+    }
+
+    @Test fun journalRoundTripsListsForAnUncertainLookupCommand() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val journal = SurvivalWriteJournal(context, UUID.randomUUID().toString())
+        val write = SurvivalWrite("chooseSurvivalV4Action", "id", mapOf(
+            "action" to "ATTACK", "canListen" to false, "lookedUpWordIds" to listOf("book", "journey"),
+        ))
+        journal.save(write)
+        try {
+            assertEquals(write, journal.pending())
+        } finally {
+            journal.clear(write.id)
+        }
+    }
+
+    @Test fun missingRunFieldShowsRetryInsteadOfStartingAnotherJourney() {
+        val backend = TestV4Callable()
+        var firstRead = true
+        val transport = LearningCallable { name, payload ->
+            if (name == "getSurvivalV4" && firstRead) {
+                firstRead = false
+                mapOf("unexpected" to true)
+            } else {
+                backend.call(name, payload)
+            }
+        }
+        val learning = FirebaseLearningStore(transport, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme {
+                Column { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            }
+        }
+        waitForRecoveryError()
+        compose.onNodeWithTag("v4_start").assertDoesNotExist()
+        clickEnabled(hasText("Thử lại"))
+        waitFor("v4_start")
+    }
+
+    @Test fun recoversInterruptedAnswersAndRestartsAfterDefeatOnFirebaseEmulator() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        assumeTrue(InstrumentationRegistry.getArguments().getString("survivalV4Firebase") == "true")
+        check(BuildConfig.USE_FIREBASE_EMULATORS && BuildConfig.FIREBASE_PROJECT_ID == "demo-fallen")
+        val context = instrumentation.targetContext
+        val graph = LearningGraph(context)
+        val transport = InterruptedAnswerCallable(graph.callable())
+        val learning = FirebaseLearningStore(transport, null)
+        val words = listOf("book", "journey", "reservation", "station", "ticket")
+        val owner = firebase {
+            graph.account.register("survival-v4-${UUID.randomUUID()}@example.test", UUID.randomUUID().toString())
+            graph.account.ensureProfile("Survival V4 kiểm thử")
+            checkNotNull(graph.account.uid)
+        }
+        try {
+            val dictionary = firebase {
+                words.map { id ->
+                    learning.search(id).items.first { it.id == id }.also { graph.history.record(owner, it) }
+                }
+            }
+            firebase {
+                repeat(31) { index ->
+                    graph.history.record(owner, Word("unpublished-$index", 1, "sample $index", releaseId = "test-release"))
+                }
+                assertTrue(graph.history.list(owner).none { it.id in words })
+                assertTrue(graph.history.vocabularyLookupIds(owner).containsAll(words))
+            }
+            val journal = SurvivalWriteJournal(context, "v4:$owner")
+            val store = SurvivalV4Store(graph.callable(), journal)
+            val showing = mutableStateOf(true)
+            compose.setContent {
+                FallenTheme {
+                    if (showing.value) SurvivalV4Screen(learning, silentSpeech, owner, graph.history) {}
+                }
+            }
+            click("v4_start")
+            compose.waitUntil(15_000) { compose.onNodeWithText("Chọn một nâng cấp").isDisplayed() }
+            val option = firebase { checkNotNull(store.latest()?.draft).options.first().id }
+            click("v4_upgrade_$option")
+            click("v4_attack")
+            waitFor("survival_instruction")
+
+            val locked = firebase { checkNotNull(store.latest()) }
+            val question = checkNotNull(locked.question)
+            compose.runOnIdle { showing.value = false }
+            compose.waitForIdle()
+            compose.runOnIdle { showing.value = true }
+            waitFor("survival_instruction")
+            assertEquals(locked, firebase { store.latest() })
+            compose.onNodeWithText("Lượt này · Tấn Công").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { transport.interruptNextAnswer(afterCommit = true) }
+            answer(question, dictionary, correct = false)
+            waitForRecoveryError()
+            val pending = firebase { checkNotNull(journal.pending()) }
+            assertTrue(pending.request["responseMs"] is Int)
+            val savedWrong = firebase { checkNotNull(store.latest()) }
+            assertEquals(locked.version + 1, savedWrong.version)
+            assertEquals(1, savedWrong.answers)
+            compose.runOnIdle { showing.value = false }
+            compose.waitForIdle()
+            compose.runOnIdle {
+                transport.reconnect()
+                showing.value = true
+            }
+            waitFor("v4_feedback")
+            val afterWrong = firebase { checkNotNull(store.latest()) }
+            assertEquals(savedWrong, afterWrong)
+            assertEquals(listOf(pending.request + ("commandId" to pending.id)), transport.answers)
+            assertEquals(listOf("SUCCEEDED"), transport.recoveryStatuses)
+            assertEquals(null, firebase { journal.pending() })
+            assertEquals(locked.version + 1, afterWrong.version)
+            assertEquals(1, afterWrong.answers)
+            assertEquals(0, afterWrong.correct)
+            assertTrue(afterWrong.heroHp < locked.heroHp)
+            compose.onNodeWithText("Lượt này · Tấn Công").assertDoesNotExist()
+            compose.onNodeWithText("Ý định · Nghỉ nhịp · hồi tối đa 2 HP").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Bạn mất 6 HP", substring = true).assertIsDisplayed()
+
+            click("v4_attack")
+            waitFor("survival_instruction")
+            val next = firebase { checkNotNull(store.latest()) }
+            val nextQuestion = checkNotNull(next.question)
+            compose.runOnIdle { transport.interruptNextAnswer(afterCommit = false) }
+            answer(nextQuestion, dictionary)
+            waitForRecoveryError()
+            val unsent = firebase { checkNotNull(journal.pending()) }
+            assertTrue(unsent.request["responseMs"] is Int)
+            val overlapping = firebase {
+                runCatching {
+                    store.answer(next, nextQuestion.id, checkNotNull(unsent.request["choice"]), responseMs = null)
+                }.exceptionOrNull()
+            }
+            assertEquals("COMMAND_PENDING", (overlapping as? LearningException)?.code)
+            assertEquals(unsent, firebase { journal.pending() })
+            assertEquals(next, firebase { store.latest() })
+            compose.runOnIdle {
+                transport.reconnect()
+                transport.interruptNextStatusRead("RESOURCE_EXHAUSTED")
+            }
+            clickEnabled(hasText("Thử lại"))
+            val pendingMessage = "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(pendingMessage)).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(unsent, firebase { journal.pending() })
+            assertEquals(next, firebase { store.latest() })
+            assertEquals(2, transport.answers.size)
+            clickEnabled(hasText("Thử lại"))
+            compose.waitUntil(15_000) { compose.onNodeWithText("Chính xác").isDisplayed() }
+            val afterCorrect = firebase { checkNotNull(store.latest()) }
+            val request = unsent.request + ("commandId" to unsent.id)
+            assertEquals(listOf(request, request), transport.answers.takeLast(2))
+            assertEquals(listOf("SUCCEEDED", "ABSENT"), transport.recoveryStatuses)
+            assertEquals(null, firebase { journal.pending() })
+            assertEquals(next.version + 1, afterCorrect.version)
+            assertEquals(2, afterCorrect.answers)
+            assertEquals(1, afterCorrect.correct)
+            assertTrue(checkNotNull(afterCorrect.combat).enemyHp < checkNotNull(next.combat).enemyHp)
+            compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Quái mất 20 HP", substring = true).assertIsDisplayed()
+
+            var run = afterCorrect
+            for (attempt in 0 until 32) {
+                if (run.status == V4Status.LOST) break
+                assertEquals(V4Status.BATTLE, run.status)
+                clickEnabled(hasTestTag("v4_attack"))
+                val awaiting = latestAfter(store, run)
+                answer(checkNotNull(awaiting.question), dictionary, correct = false)
+                run = latestAfter(store, awaiting)
+            }
+            assertEquals(V4Status.LOST, run.status)
+            assertEquals(0.0, run.heroHp, 0.0)
+            assertEquals(0, run.wins)
+            assertTrue(run.upgrades.isNotEmpty())
+            compose.waitUntil(10_000) { compose.onNodeWithText("Thất bại").isDisplayed() }
+            compose.onNodeWithText("0/100 HP").assertIsDisplayed()
+            compose.onNodeWithText("Câu trả lời cuối").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("v4_feedback").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("v4_turn_effects").assertDoesNotExist()
+            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+            val previous = firebase { graph.callable().call("getSurvivalV4", mapOf("runId" to run.id)) }
+            val summary = firebase { store.summary(run.id) }
+            assertTrue(!summary.bossDefeated)
+            val practiced = summary.words
+            assertTrue(practiced.any { it.needsReview })
+            val reviewTitle = "Từ cần ôn · ${practiced.count { it.needsReview }}"
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(reviewTitle)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(reviewTitle).performScrollTo().assertIsDisplayed()
+            val day = firebase { graph.callable().call("getStats", emptyMap()).getValue("lastStudyDayKey") }
+            val activityBefore = firebase { graph.callable().call("getDayActivity", mapOf("dayKey" to day)) }
+            assertEquals(run.answers, (activityBefore["survivalCount"] as Number).toInt())
+            val lookupBefore = firebase { graph.history.vocabularyLookupIds(owner) }
+
+            click("v4_review_start")
+            val first = practiced.first { it.needsReview && it.meaning.isNotBlank() }
+            compose.onNodeWithText("Tự nhớ nghĩa của từ").assertIsDisplayed()
+            click("v4_review_action")
+            compose.onNodeWithText(first.meaning).performScrollTo().assertIsDisplayed()
+            clickEnabled(hasText("Về tổng kết"))
+            assertEquals(run, firebase { store.latest() })
+            assertEquals(activityBefore, firebase { graph.callable().call("getDayActivity", mapOf("dayKey" to day)) })
+
+            clickEnabled(hasText("Bắt đầu hành trình mới"))
+            compose.waitUntil(15_000) { compose.onNodeWithText("Chọn một nâng cấp").isDisplayed() }
+            val restarted = firebase { checkNotNull(store.latest()) }
+            assertTrue(restarted.id != run.id)
+            assertEquals(V4Status.CHECKPOINT, restarted.status)
+            assertEquals(100.0, restarted.heroHp, 0.0)
+            assertEquals(2, restarted.energy)
+            assertEquals(0, restarted.tokens)
+            assertEquals(0, restarted.answers)
+            assertEquals(1, restarted.encounter.number)
+            assertTrue(restarted.upgrades.isEmpty())
+            val offered = checkNotNull(restarted.draft).options
+            assertEquals(3, offered.size)
+            assertEquals(previous, firebase { graph.callable().call("getSurvivalV4", mapOf("runId" to run.id)) })
+            assertEquals(summary, firebase { store.summary(run.id) })
+            assertEquals(activityBefore, firebase { graph.callable().call("getDayActivity", mapOf("dayKey" to day)) })
+            assertEquals(lookupBefore, firebase { graph.history.vocabularyLookupIds(owner) })
+
+            clickEnabled(hasTestTag("v4_upgrade_${offered.first().id}"))
+            clickEnabled(hasTestTag("v4_attack"))
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Ôn từ đã sai")).fetchSemanticsNodes().isNotEmpty() }
+            assertTrue(firebase { checkNotNull(store.latest()).reviewQuestion })
+        } finally {
+            firebase { graph.history.clear(owner) }
+            graph.auth().signOut()
+        }
+    }
+
+    @Test fun continuesWhenRestHpAndTicketsAreFull() {
+        val backend = TestV4Callable(fullRest = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
+        compose.waitUntil(8_000) {
+            compose.onAllNodes(hasText("Điểm nghỉ")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithText("Điểm nghỉ").assertIsDisplayed()
+        compose.onNodeWithText("100/100 HP").assertIsDisplayed()
+        compose.onNodeWithText("Vé Đổi 2/2").assertIsDisplayed()
+        compose.onNodeWithText("Hồi phục").assertIsNotEnabled()
+        compose.onNodeWithText("Nhận Vé Đổi").assertIsNotEnabled()
+        compose.onNodeWithText("HP đã đầy").assertIsDisplayed()
+        compose.onNodeWithText("Đã mang tối đa 2 vé").performScrollTo().assertIsDisplayed()
+        clickEnabled(hasText("Tiếp tục"))
+        waitFor("v4_guard")
+        compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
+    }
+
+    @Test fun showsTheCampFromTheMapJustCleared() {
+        val map = mutableStateOf(0)
+        val checkpoints = listOf(
+            Triple("CAVE", "BAT", "CAMPFIRE"),
+            Triple("BEACH", "SEA_SLIME", "CAMPFIRE_CAVE"),
+            Triple("DESERT", "WALKING_CACTUS", "CAMPFIRE_BEACH"),
+        )
+        val owners = checkpoints.map { UUID.randomUUID().toString() }
+        val stores = checkpoints.mapIndexed { index, (nextMap, nextEnemy) ->
+            FirebaseLearningStore(LearningCallable { name, _ ->
+                check(name == "getSurvivalV4")
+                val wins = (index + 1) * 3
+                mapOf("run" to mapOf(
+                    "id" to "rest-$wins", "version" to 1, "status" to "CHECKPOINT", "wins" to wins,
+                    "encounter" to mapOf("number" to wins + 1, "stage" to index + 2,
+                        "enemy" to nextEnemy, "background" to nextMap),
+                    "heroHp" to 68, "heroMaxHp" to 100, "energy" to 0, "maxEnergy" to 5,
+                    "answers" to 8, "correct" to 7, "tokens" to 0, "rest" to true,
+                    "restRewards" to mapOf("healedHp" to 88, "ticketsAfter" to 1, "maxTickets" to 2),
+                ))
+            }, null)
+        }
+        compose.setContent {
+            FallenTheme {
+                val index = map.value
+                key(index) { SurvivalV4Screen(stores[index], silentSpeech, owners[index]) {} }
+            }
+        }
+        checkpoints.forEachIndexed { index, (_, _, camp) ->
+            compose.runOnIdle { map.value = index }
+            waitFor("v4_rest_backdrop_$camp")
+            compose.onNodeWithTag("v4_rest_arrival_6").assertExists()
+            compose.onNodeWithText("Sau khi hồi · 68 → 88 HP").assertIsDisplayed()
+            compose.onNodeWithText("Sau khi nhận · 0 → 1 vé").assertIsDisplayed()
+            captureNode(null, "rest-${camp.lowercase()}")
+        }
+    }
+
+    @Test fun restoresGuardAndUpgradeFeedbackFromServerEvents() {
+        val backend = TestV4Callable(guardFeedback = true)
+        val learning = FirebaseLearningStore(backend, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
+        waitFor("v4_turn_effects")
+        compose.onNodeWithText("Nếu đỡ đúng · 1,8 sát thương trước khiên").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bắt Bài · +20% sát thương đòn Tấn Công chính kế tiếp").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Quái mất 3 HP · Khiên quái mất 4 · Chặn 6 sát thương · Hồi 1 năng lượng").assertIsDisplayed()
+        compose.onNodeWithText("Phản Văn").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun keepsBattleCommandsAndAnswersUsableOnANarrowScreenWithLargeText() {
+        val learning = FirebaseLearningStore(TestV4Callable(guardFeedback = true), null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                LocalStudyPreferences provides StudyPreferences(reduceMotion = true),
+            ) {
+                FallenTheme(darkTheme = true) {
+                    Column(Modifier.width(320.dp).height(430.dp)) {
+                        SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {}
+                    }
+                }
+            }
+        }
+        val attack = compose.onNodeWithTag("v4_attack")
+        val guard = compose.onNodeWithTag("v4_guard")
+        waitFor("v4_guard")
+        attack.performScrollTo().assertIsDisplayed()
+        val attackBounds = attack.fetchSemanticsNode().boundsInRoot
+        guard.performScrollTo().assertIsDisplayed()
+        val guardBounds = guard.fetchSemanticsNode().boundsInRoot
+        assertTrue(guardBounds.height >= 48f * compose.density.density)
+        assertEquals(attackBounds.width, guardBounds.width, 1f)
+        assertEquals(attackBounds.left, guardBounds.left, 1f)
+        val textLayouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Đỡ Đòn · 1 EN", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(textLayouts) }
+        val guardLayout = textLayouts.single()
+        assertEquals(1, guardLayout.lineCount)
+        assertTrue(!guardLayout.isLineEllipsized(0))
+        assertTrue(!guardLayout.didOverflowHeight)
+        val lastCharacter = guardLayout.layoutInput.text.length - 1
+        val rightEdge = guardLayout.getBoundingBox(lastCharacter).right
+        assertTrue("Guard label ends at $rightEdge px in a ${guardLayout.size.width} px field",
+            rightEdge <= guardLayout.size.width + 1f)
+        guard.performClick()
+        waitFor("survival_choice_0")
+        compose.onNodeWithText("Lượt này · Đỡ Đòn").assertIsDisplayed()
+        compose.onNodeWithTag("survival_prompt").assertIsDisplayed()
+        compose.onNodeWithTag("survival_choice_0").assertIsDisplayed()
+        repeat(4) { index ->
+            val choice = compose.onNodeWithTag("survival_choice_$index").performScrollTo().assertIsDisplayed()
+            assertTrue(choice.fetchSemanticsNode().boundsInRoot.height >= 48f * compose.density.density)
+        }
+        click("survival_choice_0")
+        waitFor("v4_feedback")
+        compose.onNodeWithText("94/100 HP").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun keepsTheResultAndReviewActionUsableOnANarrowScreenWithLargeText() {
+        val learning = FirebaseLearningStore(TestV4Callable(reviewSummary = true), null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                LocalStudyPreferences provides StudyPreferences(reduceMotion = true),
+            ) {
+                FallenTheme(darkTheme = true) {
+                    Column(Modifier.width(320.dp).height(430.dp).background(MaterialTheme.colorScheme.background)) {
+                        SurvivalV4Screen(learning, silentSpeech, owner) {}
+                    }
+                }
+            }
+        }
+        waitFor("v4_review_start")
+        val heading = hasText("Thất bại") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        val title = compose.onNode(heading).performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue(layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+        captureNode(null, "journey-defeat-large-text")
+        click("v4_review_start")
+        compose.onNodeWithText("Từ 1/2").performScrollTo().assertIsDisplayed()
+        click("v4_review_action")
+        compose.onNodeWithText("Chuyến đi").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun usesARestTicketAndClearsAllTwelveEncounters() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val email = arguments.getString("survivalV4JourneyEmail")
+        val password = arguments.getString("survivalV4JourneyPassword")
+        assumeTrue(email != null && password != null)
+        check(BuildConfig.USE_FIREBASE_EMULATORS && BuildConfig.FIREBASE_PROJECT_ID == "demo-fallen")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = LearningGraph(context)
+        val learning = graph.firebase()
+        val owner = firebase {
+            graph.account.signIn(checkNotNull(email), checkNotNull(password))
+            checkNotNull(graph.account.uid)
+        }
+        try {
+            val (dictionary, synonym) = firebase {
+                listOf("book", "journey", "reservation", "available", "station", "ticket", "arrival").map { id ->
+                    learning.search(id).items.first { it.id == id }.also { graph.history.record(owner, it) }
+                }.let { words ->
+                    val journey = words.single { it.id == "journey" }
+                    val trip = learning.connections(journey, ConnectionType.SYNONYM).single().word
+                    assertEquals("trip", trip.id)
+                    (words + trip) to mapOf(journey.spelling to trip.spelling)
+                }
+            }
+            val spokenWords = mutableListOf<String>()
+            val speech = object : SpeechPlayer by silentSpeech {
+                override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+                    spokenWords += word.spelling
+                }
+            }
+            val store = SurvivalV4Store(graph.callable(), SurvivalWriteJournal(context, "v4:$owner"))
+            val showing = mutableStateOf(true)
+            compose.setContent {
+                FallenTheme {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+                        if (showing.value) SurvivalV4Screen(learning, speech, owner, graph.history) {}
+                    }
+                }
+            }
+            val drafts = mutableListOf<Int>()
+            val rests = mutableListOf<Int>()
+            val fights = mutableListOf<Int>()
+            val answeredKinds = mutableSetOf<String>()
+            val priority = listOf("R08", "C04", "E03", "R01", "C02", "E05", "C06", "R05")
+            var run = firebase { checkNotNull(store.latest()) }
+            var rerolled = false
+            assertEquals(0, run.wins)
+            assertJourneyProgress("Ải 1 · Trận 1/12", "0/12 trận thắng")
+            assertCheckpointVitals(run)
+            for (step in 0 until 160) {
+                if (run.status == V4Status.WON) break
+                check(run.status != V4Status.LOST) { "Lost after ${run.wins} fights" }
+                val draft = run.draft
+                val question = run.question
+                if (draft?.canReroll == true && run.wins >= 4 && run.tokens == 1 && !rerolled) {
+                    assertEquals(1, run.tokens)
+                    clickEnabled(hasText("Đổi bảng · 1 vé"))
+                    val changed = latestAfter(store, run)
+                    val options = checkNotNull(changed.draft).options
+                    assertEquals(0, changed.tokens)
+                    assertEquals(run.heroHp, changed.heroHp, 0.0)
+                    assertEquals(run.energy, changed.energy)
+                    assertEquals(run.upgrades, changed.upgrades)
+                    assertEquals(3, options.map { it.id }.distinct().size)
+                    assertTrue(options.any { option -> draft.options.none { it.id == option.id } })
+                    assertEquals(draft.options.first().rarity, options.first().rarity)
+                    assertTrue(options.all { it.rarity == draft.options.first().rarity })
+                    compose.runOnIdle { showing.value = false }
+                    compose.waitForIdle()
+                    compose.runOnIdle { showing.value = true }
+                    waitFor("v4_upgrade_${options.first().id}")
+                    val position = "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12"
+                    assertJourneyProgress(if (run.rest) "Tiếp theo · $position" else position, "${run.wins}/12 trận thắng")
+                    assertCheckpointVitals(changed)
+                    compose.onNodeWithText("Đổi bảng · 1 vé").assertDoesNotExist()
+                    assertEquals(changed, firebase { store.latest() })
+                    run = changed
+                    rerolled = true
+                    continue
+                }
+                when {
+                    draft != null -> {
+                        drafts += run.wins
+                        assertEquals(run.wins == 6, draft.highQuality)
+                        val offered = draft.options.map { it.id }
+                        val id = priority.firstOrNull { it in offered } ?: offered.first()
+                        repeat(offered.indexOf(id)) { clickEnabled(hasTestTag("v4_draft_next")) }
+                        clickEnabled(hasTestTag("v4_upgrade_$id"))
+                    }
+                    run.rest -> {
+                        rests += run.wins
+                        val restMap = when (run.wins) {
+                            3 -> "CAMPFIRE"
+                            6 -> "CAMPFIRE_CAVE"
+                            9 -> "CAMPFIRE_BEACH"
+                            else -> error("Unexpected rest checkpoint at ${run.wins} wins")
+                        }
+                        waitFor("v4_rest_backdrop_$restMap")
+                        captureNode(null, "rest-${restMap.lowercase()}")
+                        if (run.wins == 3) {
+                            assertJourneyProgress("Tiếp theo · Ải 2 · Trận 4/12", "3/12 trận thắng")
+                            assertCheckpointVitals(run)
+                            captureNode("v4_journey_progress", "journey-rest")
+                        }
+                        val rewards = checkNotNull(run.restRewards)
+                        val choice = when {
+                            run.wins == 3 -> "Nhận Vé Đổi"
+                            run.heroHp < run.heroMaxHp -> "Hồi phục"
+                            run.tokens < 2 -> "Nhận Vé Đổi"
+                            else -> "Tiếp tục"
+                        }
+                        val preview = if (choice == "Nhận Vé Đổi") {
+                            "Sau khi nhận · ${run.tokens} → ${rewards.ticketsAfter} vé"
+                        } else "Sau khi hồi ·"
+                        compose.waitUntil(10_000) { compose.onAllNodes(hasText(preview, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+                        compose.onNodeWithText(preview, substring = true).performScrollTo().assertIsDisplayed()
+                        clickEnabled(hasText(choice))
+                    }
+                    run.status == V4Status.CHECKPOINT -> Unit
+                    question != null -> {
+                        val instruction = when (question.challenge) {
+                            SurvivalChallenge.BLANK -> "Điền từ vào câu"
+                            SurvivalChallenge.LISTEN -> "Nghe và chọn từ"
+                            SurvivalChallenge.SPELLING -> "Ghép chữ thành từ"
+                            SurvivalChallenge.SYNONYM -> "Chọn từ đồng nghĩa"
+                            null -> if (question.direction == "MEANING") "Chọn nghĩa tiếng Việt" else "Chọn từ tiếng Anh"
+                        }
+                        if (instruction !in answeredKinds) {
+                            val label = hasTestTag("survival_instruction") and hasText(instruction)
+                            compose.waitUntil(10_000) { compose.onAllNodes(label).fetchSemanticsNodes().isNotEmpty() }
+                            compose.onNode(label).performScrollTo().assertIsDisplayed()
+                        }
+                        if (question.challenge == SurvivalChallenge.LISTEN) {
+                            compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
+                            clickEnabled(hasText("Nghe từ"))
+                            compose.runOnIdle { assertEquals(question.audioText, spokenWords.last()) }
+                        }
+                        answer(question, dictionary, synonyms = synonym)
+                        answeredKinds += instruction
+                    }
+                    else -> {
+                        if (run.encounter.number !in fights) {
+                            fights += run.encounter.number
+                            waitFor("v4_guard")
+                            if (run.encounter.number == 12) {
+                                compose.onNodeWithText("Fire Worm").performScrollTo().assertIsDisplayed()
+                                assertJourneyProgress("Ải 4 · Trận 12/12", "11/12 trận thắng")
+                                captureNode("v4_journey_progress", "journey-boss")
+                            }
+                            if (run.encounter.number in setOf(2, 3, 6, 7, 9, 11) &&
+                                arguments.getString("survivalV4Capture") == "true"
+                            ) {
+                                waitFor("v4_arena")
+                                captureNode("v4_arena", "encounter-${run.encounter.number}")
+                            }
+                        }
+                        if (run.encounter.number == 12 && run.combat?.intent == "CHARGE") {
+                            waitFor("v4_charge_warning")
+                            compose.onNodeWithTag("v4_charge_warning").performScrollTo().assertIsDisplayed()
+                            if (arguments.getString("survivalV4Capture") == "true") {
+                                waitFor("v4_arena")
+                                compose.onNodeWithTag("v4_battlefield").performScrollTo()
+                                captureNode("v4_battlefield", "boss-charge")
+                            }
+                            compose.onNodeWithText("Lượt sau · 30 sát thương").performScrollTo().assertIsDisplayed()
+                            compose.onNodeWithText("Đỡ đúng ở lượt sau · 10 sát thương trước khiên")
+                                .performScrollTo().assertIsDisplayed()
+                            captureNode(null, "boss-charge-screen")
+                        } else if (run.encounter.number == 12 && run.combat?.intentDamage == 30.0) {
+                            val attack = "Ý định · Tấn công · 30 sát thương"
+                            compose.waitUntil(10_000) { compose.onAllNodes(hasText(attack)).fetchSemanticsNodes().isNotEmpty() }
+                            compose.onNodeWithText(attack).performScrollTo().assertIsDisplayed()
+                            compose.onNodeWithTag("v4_charge_warning").assertDoesNotExist()
+                        }
+                        clickEnabled(hasTestTag("v4_attack"))
+                    }
+                }
+                val next = latestAfter(store, run, allowAutoAdvance = true)
+                if (question != null) {
+                    assertEquals(run.answers + 1, next.answers)
+                    assertEquals(run.correct + 1, next.correct)
+                }
+                if (run.status == V4Status.CHECKPOINT && !run.rest) {
+                    assertEquals(run.heroHp, next.heroHp, 0.0)
+                    assertEquals(if (next.openingUltimate == null) run.energy else 0, next.energy)
+                }
+                if (run.draft == null && run.rest) {
+                    if (run.wins == 3) {
+                        assertEquals(run.tokens + 1, next.tokens)
+                        assertEquals(run.heroHp, next.heroHp, 0.0)
+                    } else {
+                        assertTrue(run.heroHp < run.heroMaxHp)
+                        assertEquals(minOf(run.heroMaxHp, run.heroHp + 20), next.heroHp, 0.0)
+                        assertEquals(checkNotNull(run.restRewards).healedHp, next.heroHp, 0.0)
+                        assertEquals(run.tokens, next.tokens)
+                    }
+                    assertTrue(!next.rest)
+                }
+                if (next.wins > run.wins) Log.i("SurvivalV4QA", "Won fight ${next.wins}/12")
+                run = next
+            }
+
+            assertEquals(V4Status.WON, run.status)
+            assertEquals(12, run.wins)
+            assertTrue(rerolled)
+            assertEquals(run.answers, run.correct)
+            assertEquals(6, run.upgrades.sumOf { it.level })
+            assertEquals((1..12).toList(), fights)
+            assertEquals(listOf(0, 2, 4, 6, 8, 10), drafts)
+            assertEquals(listOf(3, 6, 9), rests)
+            assertEquals(setOf("Chọn nghĩa tiếng Việt", "Chọn từ tiếng Anh", "Chọn từ đồng nghĩa",
+                "Điền từ vào câu", "Nghe và chọn từ", "Ghép chữ thành từ"), answeredKinds)
+            compose.waitUntil(10_000) { compose.onNodeWithText("Chiến thắng").isDisplayed() }
+            compose.onNodeWithTag("v4_result_victory").assertIsDisplayed()
+            compose.onNodeWithTag("v4_result_defeat").assertDoesNotExist()
+            assertJourneyProgress("12/12 trận thắng", "Kết thúc tại Ải 4 · Trận 12/12")
+            captureNode("v4_journey_progress", "journey-won")
+            val summary = firebase { store.summary(run.id) }
+            assertTrue(summary.bossDefeated)
+            assertEquals(1000, summary.rewards?.xp)
+            assertEquals(true, summary.rewards?.firstBossDefeated)
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("+1.000 XP")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("+1.000 XP").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").performScrollTo().assertIsDisplayed()
+            val practiced = summary.words
+            assertTrue(practiced.isNotEmpty())
+            assertTrue(practiced.none { it.needsReview })
+            val practicedTitle = "Từ đã luyện · ${practiced.size}"
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(practicedTitle)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Đã hạ Fire Worm").assertIsDisplayed()
+            compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+            captureNode(null, "journey-won-screen")
+            compose.onNodeWithText(practicedTitle).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Nâng cấp đã chọn").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Từ cần ôn · 0").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { showing.value = false }
+            compose.waitForIdle()
+            compose.runOnIdle { showing.value = true }
+            assertJourneyProgress("12/12 trận thắng", "Kết thúc tại Ải 4 · Trận 12/12")
+            assertEquals(run, firebase { store.latest() })
+        } finally {
+            firebase { graph.history.clear(owner) }
+            graph.auth().signOut()
+        }
+    }
+
+    private fun assertJourneyProgress(label: String, description: String) {
+        val progress = hasTestTag("v4_journey_progress") and hasText(label) and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(progress).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        val node = compose.onNode(progress).performScrollTo().assertIsDisplayed()
+        val header = compose.onNodeWithText("Sinh tồn từ vựng V4")
+        assertTrue(node.fetchSemanticsNode().boundsInRoot.top >= header.fetchSemanticsNode().boundsInRoot.bottom)
+    }
+
+    private fun assertCheckpointVitals(run: V4Run) {
+        val hp = "${survivalV4Points(run.heroHp)}/${survivalV4Points(run.heroMaxHp)} HP"
+        val energy = "Năng lượng ${run.energy}/${run.maxEnergy}"
+        val vitals = hasTestTag("v4_checkpoint_vitals") and hasText(hp) and hasText(energy)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(vitals).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNode(vitals).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun answer(
+        question: SurvivalQuestion,
+        dictionary: List<Word>,
+        correct: Boolean = true,
+        synonyms: Map<String, String> = emptyMap(),
+    ) {
+        val solution = when (question.challenge) {
+            SurvivalChallenge.LISTEN -> checkNotNull(question.audioText)
+            SurvivalChallenge.BLANK -> dictionary.single { word ->
+                word.meanings.first().example.replace(word.spelling, "___", ignoreCase = true) == question.prompt
+            }.spelling
+            SurvivalChallenge.SPELLING -> dictionary.single { it.meanings.first().text == question.prompt }.spelling
+            SurvivalChallenge.SYNONYM -> synonyms.getValue(question.prompt.substringBefore(" · "))
+            null -> if (question.direction == "MEANING") {
+                dictionary.single { it.spelling == question.prompt }.meanings.first().text
+            } else {
+                dictionary.single { it.meanings.first().text == question.prompt }.spelling
+            }
+        }
+        if (question.challenge == SurvivalChallenge.SPELLING) {
+            val available = question.letters.indices.toMutableList()
+            val response = if (correct) solution else {
+                val letters = solution.toCharArray()
+                val other = letters.indexOfFirst { it != letters[0] }
+                val first = letters[0]
+                letters[0] = letters[other]
+                letters[other] = first
+                letters.concatToString()
+            }
+            for (letter in response) {
+                val index = available.first { question.letters[it].equals(letter.toString(), ignoreCase = true) }
+                clickEnabled(hasTestTag("survival_letter_$index"))
+                available.remove(index)
+            }
+            clickEnabled(hasText("Ra đòn"))
+        } else {
+            val index = question.options.indexOf(solution)
+            check(index >= 0) { "Missing answer for ${question.id}" }
+            val selected = if (correct) index else (index + 1) % question.options.size
+            clickEnabled(hasTestTag("survival_choice_$selected"))
+        }
+    }
+
+    private fun latestAfter(store: SurvivalV4Store, previous: V4Run, allowAutoAdvance: Boolean = false): V4Run {
+        var latest = previous
+        compose.waitUntil(20_000) {
+            latest = firebase { checkNotNull(store.latest()) }
+            latest.version != previous.version
+        }
+        assertEquals(previous.id, latest.id)
+        val advanced = allowAutoAdvance && latest.status == V4Status.BATTLE && latest.question == null &&
+            (latest.wins > previous.wins || previous.status == V4Status.CHECKPOINT)
+        val expectedVersions = if (advanced) 1..2 else 1..1
+        assertTrue(latest.version - previous.version in expectedVersions)
+        return latest
+    }
+
+    private fun clickEnabled(matcher: SemanticsMatcher) {
+        val enabled = matcher and isEnabled()
+        compose.waitUntil(15_000) { compose.onAllNodes(enabled).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(enabled).performScrollTo().performClick()
+    }
+
+    private fun waitForRecoveryError() {
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Thử lại")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Chưa tải được hành trình. Hãy thử lại.").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun <T> firebase(operation: suspend () -> T): T = runBlocking {
+        withTimeout(20_000) { operation() }
+    }
+
+    private fun advanceBattleTime(timelineMs: Int) {
+        val playbackMs = SurvivalMotion.NORMAL.survivalV4BattleDuration(timelineMs)
+        compose.mainClock.advanceTimeBy(playbackMs.toLong())
+    }
+
+    private fun waitFor(tag: String) = compose.waitUntil(8_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun click(tag: String) {
+        waitFor(tag)
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+    }
+}
+
+private class InterruptedAnswerCallable(private val server: LearningCallable) : LearningCallable {
+    private var nextAfterCommit: Boolean? = null
+    private var nextStatusFailure: String? = null
+    private var offline = false
+    val answers = mutableListOf<Map<String, Any?>>()
+    val recoveryStatuses = mutableListOf<String>()
+
+    fun interruptNextAnswer(afterCommit: Boolean) {
+        nextAfterCommit = afterCommit
+    }
+
+    fun reconnect() {
+        offline = false
+    }
+
+    fun interruptNextStatusRead(code: String) {
+        nextStatusFailure = code
+    }
+
+    override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> {
+        if (offline) throw LearningException("UNAVAILABLE")
+        if (name == "getCommandStatus") {
+            nextStatusFailure?.let { code ->
+                nextStatusFailure = null
+                throw LearningException(code)
+            }
+        }
+        if (name == "answerSurvivalV4") {
+            answers += payload
+            val afterCommit = nextAfterCommit
+            if (afterCommit != null) {
+                nextAfterCommit = null
+                if (afterCommit) server.call(name, payload)
+                offline = true
+                throw LearningException("UNAVAILABLE")
+            }
+        }
+        val reply = server.call(name, payload)
+        if (name == "getCommandStatus") recoveryStatuses += reply.getValue("status") as String
+        return reply
+    }
+}
+
+private val lookupHistory = object : HistoryStore {
+    override suspend fun list(owner: String) = listOf(
+        Word("journey", 1, "journey", releaseId = "test-release"),
+        Word("private-offline-entry", 0, "local"),
+    )
+    override suspend fun record(owner: String, word: Word) = Unit
+    override suspend fun clear(owner: String) = Unit
+}
+
+internal val silentSpeech = object : SpeechPlayer {
+    override fun configuration(british: Boolean, slow: Boolean) = SpeechConfiguration("en-US", "test", "test", 1f)
+    override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
+    override fun stop() = Unit
+    override fun close() = Unit
+}
+
+private class TestV4Callable(
+    private val listening: Boolean = false,
+    fullRest: Boolean = false,
+    guardFeedback: Boolean = false,
+    private val draftWithSynergy: Boolean = false,
+    private val reviewSummary: Boolean = false,
+    private val animatedVictory: Boolean = false,
+) : LearningCallable {
+    private var version = if (fullRest || guardFeedback || draftWithSynergy || reviewSummary || animatedVictory) 1 else 0
+    private var state: Map<String, Any?>? = when {
+        animatedVictory -> baseState(version) + mapOf(
+            "status" to "BATTLE", "combat" to combatState() + mapOf("action" to "ATTACK", "enemyHp" to 0.2, "enemyShieldHp" to 8),
+            "question" to mapOf(
+                "id" to "q1", "kind" to "MEANING", "prompt" to "Journey", "letters" to emptyList<String>(),
+                "options" to listOf("Chuyến đi", "Sân ga", "Hành khách", "Lịch trình"),
+            ),
+        )
+        reviewSummary -> baseState(version) + mapOf("status" to "LOST", "heroHp" to 0, "answers" to 5, "correct" to 1)
+        draftWithSynergy -> baseState(version) + mapOf(
+            "wins" to 6, "tokens" to 1,
+            "encounter" to mapOf("number" to 7, "stage" to 3, "enemy" to "SEA_SLIME", "background" to "BEACH"),
+            "upgrades" to listOf(
+                mapOf("id" to "C07", "title" to "Phòng Thủ Tỉnh Táo", "level" to 1,
+                    "description" to "Hồi năng lượng một lần mỗi 2 hành động quái."),
+                mapOf("id" to "R01", "title" to "Vọng Âm", "level" to 1,
+                    "description" to "Vọng Âm gây 45% sát thương gốc."),
+            ),
+            "draft" to mapOf(
+                "quality" to "HIGH", "canReroll" to false,
+                "options" to listOf(
+                    mapOf("id" to "R01", "title" to "Vọng Âm", "level" to 2, "rarity" to "RARE",
+                        "description" to "Vọng Âm gây 60% sát thương gốc."),
+                    mapOf("id" to "R02", "title" to "Phân Thân Ma Thuật", "level" to 1, "rarity" to "RARE"),
+                    mapOf(
+                        "id" to "R05", "title" to "Phản Văn", "level" to 1, "rarity" to "RARE",
+                        "synergies" to listOf(mapOf(
+                            "title" to "Phòng Thủ Tỉnh Táo",
+                            "effect" to "Chặn đòn có thể vừa hồi năng lượng vừa phản kích",
+                        )),
+                    ),
+                ),
+            ),
+        )
+        fullRest -> baseState(version) + mapOf(
+            "rest" to true, "tokens" to 2,
+            "restRewards" to mapOf("healedHp" to 100, "ticketsAfter" to 2, "maxTickets" to 2),
+        )
+        guardFeedback -> baseState(version) + mapOf(
+            "status" to "BATTLE", "combat" to combatState() + mapOf("intentRead" to "READY", "guardedDamage" to 1.8),
+            "upgrades" to listOf(mapOf("id" to "R05", "title" to "Phản Văn", "level" to 1)),
+            "feedback" to mapOf(
+                "correct" to true, "solution" to "Chuyến đi", "meaning" to "Chuyến đi",
+                "events" to listOf(
+                    mapOf("type" to "GuardCastSuccess"),
+                    mapOf("type" to "EnemyIntentResolve", "kind" to "ATTACK", "change" to 0),
+                    mapOf("type" to "BlockSuccess", "preventedDamage" to 6),
+                    mapOf("type" to "EnergyGained", "amount" to 1),
+                    mapOf("type" to "CounterHit", "upgradeId" to "R05", "damage" to 3, "shieldDamage" to 4),
+                ),
+            ),
+        )
+        else -> null
+    }
+
+    override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> {
+        if (name == "getSurvivalV4") return mapOf("run" to state)
+        if (name == "getSurvivalV4Summary" && reviewSummary) return mapOf(
+            "words" to listOf(
+                mapOf("spelling" to "book", "meaning" to "Sách", "correct" to 1, "incorrect" to 1, "needsReview" to false),
+                mapOf(
+                    "spelling" to "journey", "meaning" to "Chuyến đi", "example" to "We booked the journey.",
+                    "correct" to 0, "incorrect" to 1, "needsReview" to true,
+                ),
+                mapOf("spelling" to "station", "meaning" to "Nhà ga", "correct" to 0, "incorrect" to 2, "needsReview" to true),
+            ),
+        )
+        if (version > 0) assertEquals(version, payload["expectedVersion"])
+        val next = when (name) {
+            "startSurvivalV4" -> mapOf(
+                "draft" to mapOf(
+                    "quality" to "STANDARD",
+                    "options" to listOf(mapOf(
+                        "id" to "C03", "title" to "Tích Năng", "level" to 1,
+                        "rarity" to "COMMON", "description" to "Tích lũy câu đúng để hồi 1 Energy.",
+                    )),
+                ),
+            )
+            "chooseSurvivalV4Upgrade" -> {
+                if (draftWithSynergy) assertEquals("R05", payload["upgradeId"])
+                emptyMap()
+            }
+            "chooseSurvivalV4Rest" -> {
+                assertEquals("PASS", payload["choice"])
+                mapOf("tokens" to 2)
+            }
+            "beginSurvivalV4Encounter" -> state.orEmpty() + mapOf("status" to "BATTLE", "combat" to combat, "feedback" to null)
+            "chooseSurvivalV4Action" -> {
+                assertEquals("GUARD", payload["action"])
+                assertEquals(listOf("journey"), payload["lookedUpWordIds"])
+                mapOf("status" to "BATTLE", "combat" to combat + ("action" to "GUARD"), "question" to mapOf(
+                    "id" to "q1", "kind" to if (listening) "LISTEN" else "MEANING", "prompt" to "Journey",
+                    "options" to listOf("Sân ga", "Chuyến đi", "Hành khách", "Lịch trình"), "letters" to emptyList<String>(),
+                    "audioText" to if (listening) "journey" else null,
+                    "clue" to if (listening) null else "The journey lasted all day.",
+                    "review" to true,
+                ))
+            }
+            "fallbackSurvivalV4Listening" -> {
+                assertEquals("q1", payload["questionId"])
+                mapOf("status" to "BATTLE", "combat" to combat + ("action" to "GUARD"), "question" to mapOf(
+                    "id" to "q1", "kind" to "WORD", "prompt" to "Chuyến đi",
+                    "options" to listOf("station", "journey", "passenger", "schedule"), "letters" to emptyList<String>(),
+                ))
+            }
+            "answerSurvivalV4" -> {
+                assertEquals("q1", payload["questionId"])
+                assertEquals(0, payload["choice"])
+                if (animatedVictory) mapOf(
+                    "wins" to 1, "answers" to 1, "correct" to 1, "energy" to 3,
+                    "encounter" to mapOf("number" to 2, "stage" to 1, "enemy" to "GOBLIN", "background" to "FOREST"),
+                    "feedback" to mapOf(
+                        "correct" to true, "solution" to "Chuyến đi", "meaning" to "Chuyến đi",
+                        "events" to listOf(
+                            mapOf("type" to "MainAttackSuccess", "damage" to 0.02, "shieldDamage" to 8),
+                            mapOf("type" to "BonusHit", "damage" to 0.045),
+                            mapOf("type" to "BonusHit", "damage" to 0.135),
+                        ),
+                    ),
+                ) else mapOf(
+                    "status" to "BATTLE", "heroHp" to 94, "combat" to combat + mapOf(
+                        "burnStacks" to 2, "burnTurns" to 1, "cloneCopies" to 2,
+                        "seals" to mapOf("war" to true, "guard" to true, "wisdom" to false, "used" to false),
+                    ), "answers" to 1,
+                    "feedback" to mapOf(
+                        "correct" to false, "solution" to "Chuyến đi", "meaning" to "Chuyến đi",
+                        "explanation" to mapOf(
+                            "spelling" to "journey", "phonetic" to "/ˈdʒɜːni/",
+                            "example" to "Their journey took three days.",
+                            "exampleTranslation" to "Chuyến đi của họ kéo dài ba ngày.",
+                        ),
+                        "events" to listOf(
+                            mapOf("type" to "EnemyIntentResolve", "kind" to "ATTACK", "change" to 6),
+                            mapOf("type" to "StatusTick", "status" to "BURN", "damage" to 3, "shieldDamage" to 0),
+                            mapOf("type" to "TurnEnd"),
+                        ),
+                    ),
+                )
+            }
+            else -> error("Unexpected callable $name")
+        }
+        return (baseState(++version) + next + ("version" to version)).also { state = it }
+    }
+
+    private fun baseState(version: Int): Map<String, Any?> = mapOf(
+        "id" to "test-run", "version" to version, "status" to "CHECKPOINT",
+        "encounter" to mapOf("number" to 1, "stage" to 1, "enemy" to "MUSHROOM", "background" to "FOREST"),
+        "heroHp" to 100, "heroMaxHp" to 100, "energy" to 2, "maxEnergy" to 5,
+        "tokens" to 0, "wins" to 0, "answers" to 0, "correct" to 0, "rest" to false,
+    )
+
+    private val combat = combatState()
+
+    private fun combatState() = mapOf(
+        "enemyHp" to 26, "enemyMaxHp" to 26, "enemyShieldHp" to 0,
+        "intent" to "ATTACK", "guardAvailable" to true,
+        "intentDamage" to 6, "guardedDamage" to 2, "guardCost" to 1,
+    )
+}

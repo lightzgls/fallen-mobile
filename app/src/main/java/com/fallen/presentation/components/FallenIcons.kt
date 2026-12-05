@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Down, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff, Edit, Camera, LogOut, Trash, Bell }
+internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Down, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff, Edit, Camera, LogOut, Trash, Bell, Send }
 
 @Composable
 internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
@@ -74,6 +74,10 @@ internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, descriptio
             AppIcon.Shuffle -> { path(4f,6f,7f,6f,17f,18f,20f,18f); path(17f,15f,20f,18f,17f,21f); path(4f,18f,7f,18f,10f,14f); path(14f,9f,17f,6f,20f,6f); path(17f,3f,20f,6f,17f,9f) }
             AppIcon.Chat -> { box(3f, 4f, 18f, 14f, 3f); path(7f,18f,7f,21f,11f,18f); line(7f,9f,17f,9f); line(7f,13f,14f,13f) }
             AppIcon.Flip -> { path(5f,9f,5f,5f,9f,5f); path(5f,5f,18f,5f,20f,8f); path(19f,15f,19f,19f,15f,19f); path(19f,19f,6f,19f,4f,16f) }
+            AppIcon.Send -> {
+                path(3f, 10f, 21f, 3f, 14f, 21f, 10.5f, 13.5f, 3f, 10f)
+                line(10.5f, 13.5f, 21f, 3f)
+            }
         }
     }
 }

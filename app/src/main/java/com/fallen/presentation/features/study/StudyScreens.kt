@@ -46,6 +46,11 @@ import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.presentation.components.*
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import com.fallen.presentation.features.learning.*
 
 @Composable internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
@@ -135,7 +140,13 @@ import com.fallen.presentation.features.learning.*
 
 private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionController> { error("Flashcard motion controller missing") }
 
-@Composable internal fun Flashcard(word: Word, uiState: LearningUiState, viewModel: LearningViewModel, modifier: Modifier = Modifier) {
+@Composable internal fun Flashcard(
+    word: Word,
+    uiState: LearningUiState,
+    viewModel: LearningViewModel,
+    frontColor: Color,
+    modifier: Modifier = Modifier,
+) {
     val motion = LocalFlashcardMotionController.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -171,15 +182,22 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     }
     LaunchedEffect(uiState.busy, uiState.error, motion.awaitingViewModel, uiState.studyIndex, motion) {
         if (motion.shouldRestoreAfterResponse(uiState.busy, uiState.error)) {
-            offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+            if (reduceMotion) offsetX.snapTo(0f)
+            else offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
             motion.release()
         }
     }
     val swipeThreshold = with(density) { 96.dp.toPx() }
     val visualOffset = if (isDragging) dragDistance else offsetX.value
-    val tiltDegrees = if (cardSize.width == 0) 0f else (visualOffset / cardSize.width * 9f).coerceIn(-9f, 9f)
+    val tiltDegrees = if (reduceMotion || cardSize.width == 0) 0f else (visualOffset / cardSize.width * 9f).coerceIn(-9f, 9f)
     val faceIsBack = flipAngle.value >= 90f
-    val faceWord = word
+    val shape = MaterialTheme.shapes.extraLarge
+    val preview = ratingForSwipe(dragDistance, with(density) { 16.dp.toPx() }, isDragging && motion.isEligible && !motion.isLocked)
+        ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
+    val swipeDirection = ratingForSwipe(visualOffset, swipeThreshold, motion.isEligible)
+        ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
+    val frame = if (swipeDirection == null) Rule else ratingColors(swipeDirection == RatingChoice.REMEMBERED).content
+    val canFlip = !motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
     fun finishDrag(cancelled: Boolean) {
         if (!isDragging) return
         val releasedOffset = dragDistance
@@ -189,7 +207,8 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
             isDragging = false
             dragDistance = 0f
             if (choice == null || !motion.request(choice)) {
-                offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                if (reduceMotion) offsetX.snapTo(0f)
+                else offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
             }
         }
     }
@@ -228,21 +247,49 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
                     cameraDistance = 12 * density.density
                 }
                 .testTag("study_card_surface")
-                .shadow(6.dp, RoundedCornerShape(28.dp))
-                .clip(RoundedCornerShape(28.dp)).background(if (faceIsBack) White else Tint)
-                .border(1.dp, Rule, RoundedCornerShape(28.dp))
-                .clickable { if (!motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult) viewModel.flip() }.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .shadow(5.dp, shape)
+                .clip(shape).background(if (faceIsBack) White else frontColor)
+                .border(if (swipeDirection == null) 1.dp else 2.dp, frame, shape)
+                .clickable(enabled = canFlip, role = Role.Button,
+                    onClickLabel = if (faceIsBack) "Xem mặt trước" else "Xem nghĩa", onClick = viewModel::flip)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            FlashcardFace(faceWord, uiState, viewModel, faceIsBack,
+            FlashcardFace(word, uiState, viewModel, faceIsBack,
                 Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f })
         }
+        if (preview != null) {
+            SwipeFeedback(preview, swipeDirection != null, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun SwipeFeedback(choice: RatingChoice, ready: Boolean, modifier: Modifier) {
+    val remembered = choice == RatingChoice.REMEMBERED
+    val colors = ratingColors(remembered)
+    val label = if (remembered) "Đã nhớ" else "Chưa nhớ"
+    Surface(
+        modifier.testTag("study_swipe_feedback"),
+        shape = MaterialTheme.shapes.medium,
+        color = colors.container,
+        contentColor = colors.content,
+        shadowElevation = 2.dp,
+    ) {
+        Text(
+            if (ready) "Thả để chấm · $label" else label,
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
     }
 }
 
 @Composable internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     val result = uiState.result ?: return
     val topicStudy = uiState.session?.source?.isTopic == true
+    if (!topicStudy && viewModel.reviewPractice == null && uiState.session?.srs != true) {
+        StandardResultScreen(uiState, viewModel)
+        return
+    }
     Header("Kết quả", viewModel::back)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         FallenCard(color = Tint) {

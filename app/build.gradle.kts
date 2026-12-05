@@ -1,13 +1,18 @@
+import com.android.build.api.artifact.SingleArtifact
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 val withKalaDictionary = providers.gradleProperty("withKalaDictionary").orNull == "true"
+val enableSurvivalV4 = providers.gradleProperty("enableSurvivalV4").orNull == "true"
+val survivalBenchmark = providers.gradleProperty("survivalBenchmark").orNull == "true"
 val dictionaryPreviewManifest = providers.gradleProperty("dictionaryPreviewManifest").orNull
 val dictionaryPreviewDatabase = providers.gradleProperty("dictionaryPreviewDatabase").orNull
 // Bundle the formatted dictionary without switching the app to offline preview mode.
 val kalaDatabase = providers.gradleProperty("kalaDatabase").orNull
 val formattedDictionaryDatabase = dictionaryPreviewDatabase ?: kalaDatabase
 val hasDictionaryPreview = dictionaryPreviewManifest != null || dictionaryPreviewDatabase != null
+val survivalAssets = layout.projectDirectory.dir("src/survivalV4/assets").asFile
 check(dictionaryPreviewManifest == null || dictionaryPreviewDatabase == null) { "Choose a JSON preview or the formatted database." }
 
 plugins {
@@ -21,6 +26,7 @@ android {
 
     defaultConfig {
         buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", "false")
+        buildConfigField("boolean", "SURVIVAL_V4_ENABLED", enableSurvivalV4.toString())
         buildConfigField("boolean", "DICTIONARY_PREVIEW", "false")
         buildConfigField("boolean", "FORMATTED_DICTIONARY_PREVIEW", "false")
         buildConfigField("String", "DICTIONARY_DATABASE_ID", "\"none\"")
@@ -37,7 +43,10 @@ android {
 
     buildTypes {
         debug {
-            if (hasDictionaryPreview) {
+            if (survivalBenchmark) {
+                applicationIdSuffix = ".survivalbench"
+                resValue("string", "app_name", "fallEN Survival Benchmark")
+            } else if (hasDictionaryPreview) {
                 applicationIdSuffix = ".dictionarypreview"
                 resValue("string", "app_name", if (dictionaryPreviewDatabase != null) "fallEN KALA" else "fallEN Dictionary Preview")
             } else {
@@ -59,6 +68,7 @@ android {
             buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", (providers.gradleProperty("showEnvironmentPicker").orNull == "true").toString())
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")
+            buildConfigField("boolean", "SURVIVAL_V4_ENABLED", "true")
             buildConfigField("boolean", "USE_KALA_DICTIONARY", withKalaDictionary.toString())
         }
         release {
@@ -69,6 +79,9 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    sourceSets.getByName("debug").assets.directories.add(survivalAssets.path)
+    if (enableSurvivalV4) sourceSets.getByName("release").assets.directories.add(survivalAssets.path)
 
     if (withKalaDictionary) {
         val assets = file("src/localDictionary/assets")
@@ -116,6 +129,42 @@ android {
         resValues = true
     }
 
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
+    tasks.register("verifySurvivalV4ReleaseAssets") {
+        group = "verification"
+        description = "Checks that the release APK matches the Survival V4 asset flag."
+        inputs.dir(apkDirectory)
+        inputs.dir(survivalAssets)
+        inputs.property("enableSurvivalV4", enableSurvivalV4)
+        doLast {
+            val sourceFiles = survivalAssets.walkTopDown().filter { it.isFile }.associateBy {
+                "assets/${it.relativeTo(survivalAssets).invariantSeparatorsPath}"
+            }
+            val prefixes = listOf("assets/survival_v4/", "assets/licenses/survival-v4/")
+            check(prefixes.all { prefix -> sourceFiles.keys.any { it.startsWith(prefix) } }) {
+                "Survival V4 artwork or license files are missing from the source tree."
+            }
+            val expected = if (enableSurvivalV4) sourceFiles.keys else emptySet()
+            val apk = apkDirectory.get().asFile.listFiles().orEmpty().single { it.extension == "apk" }
+            ZipFile(apk).use { zip ->
+                val packaged = zip.entries().asSequence().filter { entry ->
+                    !entry.isDirectory && prefixes.any { entry.name.startsWith(it) }
+                }.associateBy { it.name }
+                check(packaged.keys == expected) {
+                    "Missing V4 assets: ${expected - packaged.keys}; unexpected V4 assets: ${packaged.keys - expected}"
+                }
+                for ((path, entry) in packaged) {
+                    check(zip.getInputStream(entry).use { it.readBytes() }.contentEquals(sourceFiles.getValue(path).readBytes())) {
+                        "APK content differs from the V4 source file: $path"
+                    }
+                }
+                logger.lifecycle("Survival V4 release assets verified: ${packaged.size} files (enabled=$enableSurvivalV4)")
+            }
+        }
+    }
 }
 
 // AGP 9.2 supplies built-in Kotlin; do not apply kotlin-android as well.

@@ -56,7 +56,19 @@ internal class CommandReceipts(private val callable: LearningCallable) {
         } catch (error: LearningException) {
             if (error.code !in uncertainCallableWrites) throw error
         }
-        val status = callable.call("getCommandStatus", mapOf("commandId" to id))
+        return reconcile(name, id, request)
+    }
+
+    suspend fun recover(name: String, id: String, payload: Map<String, Any?>, idField: String): Map<String, Any?> =
+        reconcile(name, id, payload + (idField to id))
+
+    private suspend fun reconcile(name: String, id: String, request: Map<String, Any?>): Map<String, Any?> {
+        val status = try {
+            callable.call("getCommandStatus", mapOf("commandId" to id))
+        } catch (error: LearningException) {
+            if (error.code in uncertainCallableWrites) throw error
+            throw LearningException("COMMAND_PENDING").apply { initCause(error) }
+        }
         return when (status["status"]) {
             "SUCCEEDED" -> status["receipt"].asMap().takeIf { it.isNotEmpty() }
                 ?: throw LearningException("INVALID_RESPONSE")

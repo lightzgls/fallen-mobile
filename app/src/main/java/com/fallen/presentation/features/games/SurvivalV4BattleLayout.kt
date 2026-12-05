@@ -1,0 +1,409 @@
+package com.fallen.presentation.features.games
+
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.FallenIcon
+
+internal object V4BattleColors {
+    val Night = Color(0xFF142033)
+    val Sky = Color(0xFF233D59)
+    val Light = Color(0xFFFFE9D2)
+    val Quiet = Color(0xFFCCD4E4)
+    val Edge = Color(0xFFA592A7)
+    val Track = Color(0xFF45415C)
+    val Frame = Color(0xFF64546F)
+    val Rune = Color(0xFF403A56)
+    val Gold = Color(0xFFFFCF79)
+    val Heart = Color(0xFFFF6265)
+    val Cyan = Color(0xFF6BE8F7)
+    val Paper = Color(0xFFFFEAD6)
+    val PaperInset = Color(0xFFEBD6CA)
+    val Ink = Color(0xFF151F34)
+}
+
+internal enum class V4PixelIcon(val cells: List<String>) {
+    Blades(listOf(
+        "###.....###", "####...####", ".####.####.", "..#######..", "...#####...", ".#..###..#.",
+        "..#######..", "...##.##...", "..###.###..", ".###...###.", ".#.......#.",
+    )),
+    Shield(listOf(
+        "...#####...", ".#########.", ".##..#..##.", ".##..#..##.", ".#########.", "..#..#..#..",
+        "..#..#..#..", "...#####...", "....###....", ".....#.....",
+    )),
+    Heart(listOf(
+        ".###.###.", "#########", "#########", "#########", ".#######.", "..#####..", "...###...", "....#....",
+    )),
+    Bolt(listOf(
+        "....####.", "...####..", "..####...", ".####....", "#######..", "...###...",
+        "..###....", "..##.....", ".##......", ".#.......",
+    )),
+    Flame(listOf(
+        ".....#.....", ".....##....", "....###....", "....####...", "..#.####...",
+        "..######.#.", ".#########.", ".###..####.", ".##....###.", "..##..###..", "...#####...",
+    )),
+    DrainCrystal(listOf(
+        ".......#.......", "......###......", ".#...##.##...#.", "..#..#...#..#..", "####.#.#.#.####",
+        "..#..#...#..#..", ".#...##.##...#.", "......###......", ".......#.......",
+    )),
+    Ticket(listOf(
+        "..#######..", ".#########.", "##.......##", "#..#...#..#", ".##.....##.",
+        "#..#...#..#", "##.......##", ".#########.", "..#######..",
+    )),
+}
+
+internal fun Modifier.survivalV4RewardFrame(accent: Color): Modifier {
+    val outer = CutCornerShape(18.dp)
+    val inner = CutCornerShape(14.dp)
+    return background(V4BattleColors.Frame, outer).border(1.dp, accent, outer).padding(5.dp)
+        .background(Brush.verticalGradient(listOf(Color(0xFF34304D), V4BattleColors.Night)), inner)
+        .border(1.dp, accent.copy(alpha = .36f), inner)
+}
+
+@Composable
+internal fun V4PixelMark(icon: V4PixelIcon, color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val pixels = maxOf(icon.cells.size, icon.cells.first().length)
+        val unit = size.minDimension / pixels
+        val left = (size.width - icon.cells.first().length * unit) / 2
+        val top = (size.height - icon.cells.size * unit) / 2
+        icon.cells.forEachIndexed { y, row ->
+            row.forEachIndexed { x, cell ->
+                if (cell == '#') {
+                    drawRect(color, Offset(left + x * unit, top + y * unit), Size(unit + .25f, unit + .25f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SurvivalV4BattlePage(
+    scrollState: ScrollState,
+    busy: Boolean,
+    back: () -> Unit,
+    backdrop: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.(Dp) -> Unit,
+) {
+    val window = LocalActivity.current?.window
+    val lightBars = MaterialTheme.colorScheme.background.luminance() > .5f
+    DisposableEffect(window, lightBars) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars?.isAppearanceLightStatusBars = false
+        bars?.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars?.isAppearanceLightStatusBars = lightBars
+            bars?.isAppearanceLightNavigationBars = lightBars
+        }
+    }
+    val colors = MaterialTheme.colorScheme.copy(
+        primary = V4BattleColors.Gold,
+        onPrimary = V4BattleColors.Ink,
+        surface = V4BattleColors.Night,
+        onSurface = V4BattleColors.Light,
+        onSurfaceVariant = V4BattleColors.Quiet,
+        error = Color(0xFFFFA9A9),
+        outline = V4BattleColors.Edge,
+    )
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalContentColor provides V4BattleColors.Light) {
+            BoxWithConstraints(
+                Modifier.fillMaxSize().background(V4BattleColors.Night).safeDrawingPadding(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                backdrop?.invoke()
+                val width = minOf(maxWidth, 580.dp)
+                val arenaHeight = minOf(width * .64f, maxHeight * .36f).coerceAtLeast(120.dp)
+                Column(Modifier.widthIn(max = width).fillMaxWidth()) {
+                    Box {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            V4IconButton(AppIcon.Back, "Quay lại", back)
+                            Text(
+                                "Sinh tồn từ vựng V4", Modifier.weight(1f).semantics { heading() },
+                                textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Spacer(Modifier.size(48.dp))
+                        }
+                        if (busy) {
+                            LinearProgressIndicator(
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp),
+                                trackColor = V4BattleColors.Track,
+                            )
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(scrollState).padding(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { content(arenaHeight) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun V4IconButton(
+    icon: AppIcon, label: String, click: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Surface(
+        onClick = click, enabled = enabled, modifier = modifier.size(48.dp).border(1.dp, V4BattleColors.Edge, shape),
+        shape = shape, color = V4BattleColors.Night, contentColor = V4BattleColors.Light,
+    ) {
+        Box(contentAlignment = Alignment.Center) { FallenIcon(icon, description = label) }
+    }
+}
+
+@Composable
+internal fun SurvivalV4BattlePath(run: V4Run) {
+    val stacked = LocalDensity.current.fontScale >= 1.35f
+    val label = "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12"
+    val badge: @Composable () -> Unit = {
+        Text(
+            label, Modifier.background(V4BattleColors.Gold, CutCornerShape(7.dp))
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            color = V4BattleColors.Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+        )
+    }
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("v4_journey_progress")
+        .semantics(mergeDescendants = true) { stateDescription = "${run.wins}/12 trận thắng" }
+    if (stacked) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            badge()
+            V4PathNodes(run, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            badge()
+            V4PathNodes(run, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun V4PathNodes(run: V4Run, modifier: Modifier) {
+    Canvas(modifier.height(22.dp)) {
+        val inset = 8.dp.toPx()
+        val length = (size.width - inset * 2f).coerceAtLeast(0f)
+        val current = (run.encounter.number - 1).coerceIn(0, 11)
+        fun node(index: Int) = Offset(inset + length * index / 11, size.height / 2)
+        drawLine(V4BattleColors.Track, node(0), node(11), 3.dp.toPx(), StrokeCap.Round)
+        if (current > 0) drawLine(V4BattleColors.Gold, node(0), node(current), 3.dp.toPx(), StrokeCap.Round)
+        repeat(12) { index ->
+            val position = node(index)
+            val radius = minOf(length / 25f, (if (index % 3 == 2) 5.5.dp else 4.5.dp).toPx()).coerceAtLeast(1f)
+            if (index == current) drawCircle(V4BattleColors.Gold.copy(alpha = .23f), radius + 3.dp.toPx(), position)
+            val won = index < run.wins
+            drawCircle(if (won || index == current) V4BattleColors.Gold else V4BattleColors.Night, radius, position)
+            drawCircle(if (won || index == current) V4BattleColors.Light else V4BattleColors.Edge, radius, position,
+                style = Stroke(1.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+internal fun SurvivalV4BattleHud(run: V4Run, combat: V4Fight, vitals: V4Vitals, artwork: SurvivalV4Art, enemyName: String) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        V4FighterCard(Modifier.weight(1f), "Pháp sư", null, artwork, vitals.heroHp, run.heroMaxHp, vitals.heroShield) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                V4PixelMark(V4PixelIcon.Bolt, V4BattleColors.Cyan, Modifier.size(12.dp))
+                Text(
+                    "${vitals.energy}/${run.maxEnergy}",
+                    Modifier.semantics { stateDescription = "Năng lượng ${vitals.energy}/${run.maxEnergy}" },
+                    color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                )
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(run.maxEnergy) { index ->
+                        Box(Modifier.weight(1f).height(8.dp).background(
+                            if (index < vitals.energy) V4BattleColors.Cyan else V4BattleColors.Track,
+                            CutCornerShape(2.dp),
+                        ))
+                    }
+                }
+            }
+        }
+        V4FighterCard(Modifier.weight(1f), enemyName, run.encounter.enemy, artwork, vitals.enemyHp, combat.enemyMaxHp, vitals.enemyShield) {}
+    }
+}
+
+@Composable
+private fun V4FighterCard(
+    modifier: Modifier, name: String, enemy: String?, artwork: SurvivalV4Art, hp: Double, maxHp: Double, shield: Double,
+    extra: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val showPortrait = LocalDensity.current.fontScale < 1.3f
+    Column(
+        modifier.fillMaxHeight().heightIn(min = 72.dp).border(1.dp, V4BattleColors.Edge, shape)
+            .background(Brush.verticalGradient(listOf(V4BattleColors.Sky.copy(alpha = .46f), V4BattleColors.Night)), shape)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showPortrait) {
+                val portraitShape = CutCornerShape(5.dp)
+                Box(
+                    Modifier.size(39.dp).clip(portraitShape).background(V4BattleColors.Track)
+                        .border(1.dp, V4BattleColors.Frame, portraitShape),
+                    contentAlignment = Alignment.Center,
+                ) { SurvivalV4Portrait(artwork, enemy, Modifier.fillMaxSize().padding(2.dp)) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(name, color = V4BattleColors.Quiet, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    V4PixelMark(V4PixelIcon.Heart, V4BattleColors.Heart, Modifier.size(12.dp))
+                    Text("${survivalV4Points(hp)}/${survivalV4Points(maxHp)} HP",
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
+                val progress = if (maxHp > 0) (hp / maxHp).coerceIn(0.0, 1.0).toFloat() else 0f
+                Box(Modifier.fillMaxWidth().height(7.dp).background(V4BattleColors.Track, CircleShape)) {
+                    Box(Modifier.fillMaxWidth(progress).height(7.dp)
+                        .background(Brush.verticalGradient(listOf(V4BattleColors.Heart, Color(0xFFD63757))), CircleShape))
+                }
+            }
+        }
+        extra()
+        if (shield > 0) {
+            val label = if (enemy == null) "Khiên" else "Khiên quái"
+            Text("$label ${survivalV4Points(shield)}", color = V4BattleColors.Cyan, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+internal fun SurvivalV4IntentMarker(intent: String, modifier: Modifier = Modifier) {
+    val (icon, rim, fill) = when (intent) {
+        "SHIELD" -> Triple(V4PixelIcon.Shield, V4BattleColors.Cyan, Color(0xFF245367))
+        "CHARGE" -> Triple(V4PixelIcon.Flame, V4BattleColors.Gold, Color(0xFF62402C))
+        "DRAIN" -> Triple(V4PixelIcon.DrainCrystal, Color(0xFFE0B6FF), Color(0xFF503663))
+        "REST" -> Triple(V4PixelIcon.Heart, Color(0xFFBDE8A3), Color(0xFF2D5938))
+        else -> Triple(V4PixelIcon.Blades, Color(0xFFFFAA8C), Color(0xFF8B3038))
+    }
+    val ink = if (icon == V4PixelIcon.Flame || icon == V4PixelIcon.DrainCrystal) rim else V4BattleColors.Light
+    val shape = CutCornerShape(10.dp)
+    Box(
+        modifier.size(39.dp).background(fill, shape).border(2.dp, rim, shape)
+            .padding(4.dp).border(1.dp, rim.copy(alpha = .45f), CutCornerShape(7.dp)),
+        contentAlignment = Alignment.Center,
+    ) { V4PixelMark(icon, ink, Modifier.size(20.dp)) }
+}
+
+@Composable
+internal fun SurvivalV4CommandBoard(
+    action: V4Action?,
+    energyGain: Int?,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = MaterialTheme.colorScheme.copy(
+        primary = V4BattleColors.Rune,
+        onPrimary = V4BattleColors.Light,
+        primaryContainer = V4BattleColors.PaperInset,
+        onPrimaryContainer = V4BattleColors.Ink,
+        secondaryContainer = V4BattleColors.PaperInset,
+        onSecondaryContainer = V4BattleColors.Ink,
+        surface = V4BattleColors.Paper,
+        onSurface = V4BattleColors.Ink,
+        onSurfaceVariant = V4BattleColors.Rune,
+        surfaceContainerLow = V4BattleColors.Paper,
+        surfaceContainerHigh = V4BattleColors.PaperInset,
+        surfaceVariant = V4BattleColors.PaperInset,
+        outline = V4BattleColors.Frame,
+        outlineVariant = V4BattleColors.Edge,
+    )
+    val frame = CutCornerShape(14.dp)
+    Box(modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("v4_command_board")) {
+        MaterialTheme(colorScheme = palette) {
+            CompositionLocalProvider(LocalContentColor provides V4BattleColors.Ink) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 20.dp).background(V4BattleColors.Frame, frame)
+                        .border(1.dp, V4BattleColors.Light, frame).padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp)
+                        .background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), CutCornerShape(11.dp))
+                        .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content,
+                )
+            }
+        }
+        val badge = CutCornerShape(11.dp)
+        val marking = if (action == V4Action.GUARD) V4PixelIcon.Shield else V4PixelIcon.Blades
+        Box(
+            Modifier.align(Alignment.TopStart).padding(start = 16.dp).size(56.dp, 40.dp)
+                .background(V4BattleColors.Rune, badge).border(1.dp, V4BattleColors.Light, badge),
+            contentAlignment = Alignment.Center,
+        ) { V4PixelMark(marking, V4BattleColors.Light, Modifier.size(22.dp)) }
+        if (action != null && energyGain != null) {
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 18.dp)
+                    .background(V4BattleColors.Cyan, CutCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 5.dp)
+                    .semantics(mergeDescendants = true) { stateDescription = "Trả lời đúng cộng $energyGain năng lượng" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                V4PixelMark(V4PixelIcon.Bolt, V4BattleColors.Ink, Modifier.size(14.dp))
+                Text("+$energyGain", color = V4BattleColors.Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}

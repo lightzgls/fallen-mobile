@@ -74,7 +74,7 @@ class FormattedDictionaryTest {
             awaitTag("local_ENGLISH_VIETNAMESE:complete")
             compose.onNodeWithTag("local_ENGLISH_VIETNAMESE:complete").performClick()
             awaitTag("dictionary_word_forms")
-            compose.onNodeWithTag("dictionary_word_forms").assertIsDisplayed()
+            compose.onNodeWithTag("dictionary_word_forms").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Thông tin bổ sung").assertDoesNotExist()
             File(context.getExternalFilesDir(null), "structured-word-forms.png").outputStream().use { output ->
                 compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, output)

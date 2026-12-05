@@ -1,57 +1,220 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
 
 @Composable
-internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean, modifier: Modifier, enabled: Boolean = true) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (back) "Ý NGHĨA" else "TỪ VỰNG", Modifier.weight(1f), color = Muted, fontSize = 11.sp)
-            IconButton(onClick = { model.saveWord(word, "FLASHCARD") }, enabled = enabled, modifier = if (enabled) Modifier.testTag("study_save") else Modifier) {
-                FallenIcon(if (word.id in state.savedWordIds) AppIcon.Saved else AppIcon.Bookmark,
-                    description = if (word.id in state.savedWordIds) "Đã lưu" else "Lưu từ", tint = Primary)
+internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean, modifier: Modifier) {
+    val review = state.session?.srs == true
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        key(back) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val viewportHeight = maxHeight
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                ) {
+                    if (back) FlashcardAnswer(word, showImage = review)
+                    else FlashcardPrompt(word, withContext = !review, viewportHeight = viewportHeight)
+                }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState(), enabled = enabled),
-            verticalArrangement = if (back) Arrangement.spacedBy(12.dp) else Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = if (back) Alignment.Start else Alignment.CenterHorizontally) {
-            Text(word.spelling, color = Ink, fontFamily = FontFamily.Serif, fontSize = if (back) 32.sp else 48.sp,
-                lineHeight = if (back) 38.sp else 56.sp, textAlign = if (back) TextAlign.Start else TextAlign.Center)
-            if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Muted, fontSize = 16.sp)
-            (word.image ?: word.meanings.firstOrNull()?.image)?.let { image ->
-                Asset(image, Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(16.dp)).testTag("flashcard_image"), description = "Minh họa ${word.spelling}", scale = ContentScale.Crop)
-            }
-            if (back) {
-                word.meanings.forEachIndexed { index, meaning -> MeaningCard(meaning, index + 1, word.spelling, showExample = index == 0) }
-            }
-            else word.meanings.firstOrNull()?.example?.takeIf(String::isNotBlank)?.let { example ->
-                FallenCard { Text(example, color = Ink, fontSize = 16.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-            }
+        if (back && state.studyIndex == 0) {
+            Text(
+                "← Chưa nhớ · Đã nhớ →", Modifier.fillMaxWidth().testTag("study_swipe_hint"),
+                color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+            )
         }
-        TextButton(onClick = { model.speak(word, state.britishAccent) }, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            FallenIcon(AppIcon.Audio, Modifier.size(20.dp), tint = Primary)
-            Spacer(Modifier.width(8.dp))
-            Text("Nghe phát âm", color = Primary)
+        FlashcardTools(word, state, model)
+    }
+}
+
+@Composable
+private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningViewModel) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    ) {
+        Column(
+            Modifier.weight(1f, fill = false)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .testTag("study_pronunciation")
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = "Nghe thường",
+                    onLongClickLabel = "Nghe chậm",
+                    onClick = { model.speak(word, state.britishAccent) },
+                    onLongClick = { model.speak(word, state.britishAccent, slow = true) },
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                FallenIcon(AppIcon.Audio, Modifier.size(24.dp), description = "Phát âm", tint = Primary)
+            }
+            Text("Giữ để nghe chậm", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+        }
+        key(word.id) {
+            FlashcardBookmark(word.id in state.savedWordIds) { model.saveWord(word, "FLASHCARD") }
         }
     }
+}
+
+@Composable
+private fun FlashcardBookmark(saved: Boolean, onSave: () -> Unit) {
+    val markScale = remember { Animatable(1f) }
+    var saveRequested by remember { mutableStateOf(false) }
+    LaunchedEffect(saved) {
+        markScale.snapTo(1f)
+        if (saved && saveRequested) {
+            saveRequested = false
+            markScale.animateTo(1f, keyframes {
+                durationMillis = 280
+                1.2f at 110
+            })
+        }
+    }
+    IconButton(
+        onClick = {
+            if (!saved) saveRequested = true
+            onSave()
+        },
+        modifier = Modifier.size(48.dp).testTag("study_save"),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (saved) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        ),
+    ) {
+        FallenIcon(
+            if (saved) AppIcon.Saved else AppIcon.Bookmark,
+            modifier = Modifier.size(24.dp).graphicsLayer {
+                scaleX = markScale.value
+                scaleY = markScale.value
+            },
+            description = if (saved) "Đã lưu" else "Lưu từ",
+            tint = Primary,
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.FlashcardPrompt(
+    word: Word,
+    withContext: Boolean,
+    viewportHeight: Dp,
+) {
+    val image = (word.image ?: word.meanings.firstOrNull()?.image)?.takeIf { withContext && it.isNotBlank() }
+    val sentence = if (withContext) {
+        word.meanings.firstOrNull()?.let { it.examples.firstOrNull()?.text ?: it.example }.orEmpty()
+    } else ""
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    if (image != null) {
+        val imageFraction = if (largeText) 0.46f else 0.51f
+        FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 164.dp), "flashcard_image")
+    }
+    val wordStyle = when {
+        !withContext -> MaterialTheme.typography.displayLarge
+        largeText -> MaterialTheme.typography.displaySmall
+        else -> MaterialTheme.typography.displayMedium
+    }
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            word.spelling, color = MaterialTheme.colorScheme.onPrimaryContainer, fontFamily = FontFamily.Serif,
+            style = wordStyle,
+            textAlign = TextAlign.Center,
+        )
+        if (word.phonetic.isNotBlank()) Text(
+            word.phonetic, color = Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+        )
+        FlashcardCaption(sentence)
+    }
+}
+
+@Composable
+private fun FlashcardCaption(sentence: String) {
+    if (sentence.isBlank()) return
+    Text(
+        sentence, Modifier.fillMaxWidth(), color = Ink, style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun FlashcardAnswer(word: Word, showImage: Boolean) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(word.spelling, color = Ink, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleLarge)
+        if (word.phonetic.isNotBlank()) Text(word.phonetic, color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+    HorizontalDivider(color = Rule)
+    word.meanings.forEachIndexed { index, meaning ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val label = partOfSpeechLabel(meaning.partOfSpeech)
+            if (label.isNotBlank()) Text(label, color = Primary, style = MaterialTheme.typography.labelLarge)
+            val definition = wordPreview(word.spelling, meaning.text).ifBlank { meaning.text }
+            Text(definition, color = Ink,
+                style = if (index == 0) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyLarge)
+            if (index == 0) {
+                val example = meaning.examples.firstOrNull()
+                ExamplePassage(example?.text ?: meaning.example, example?.translation ?: meaning.translation)
+                if (showImage && !word.image.isNullOrBlank()) FlashcardImage(word.image, 120.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.FlashcardImage(image: String, height: Dp, tag: String = "study_card_image") {
+    val imageRatio = 3f / 2f
+    Asset(
+        image,
+        Modifier.align(Alignment.CenterHorizontally)
+            .width(height * imageRatio)
+            .aspectRatio(imageRatio)
+            .clip(MaterialTheme.shapes.medium)
+            .testTag(tag),
+        scale = ContentScale.Crop,
+        fallback = {},
+    )
 }

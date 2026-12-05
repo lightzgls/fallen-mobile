@@ -120,7 +120,9 @@ class LocalLearningJourneyTest {
         awaitEnabled("rate_remembered")
         compose.onNodeWithTag("rate_remembered").performClick()
         awaitTag("results_done")
-        compose.onNodeWithText("1 Đã nhớ · 0 Chưa nhớ").assertIsDisplayed()
+        compose.onNodeWithTag("result_remembered").assertTextEquals("1")
+        compose.onNodeWithTag("result_not_remembered").assertTextEquals("0")
+        compose.onNodeWithTag("result_unrated").assertTextEquals("0")
         assertTrue(history.words.keys.all { it.startsWith("local:") })
     }
 

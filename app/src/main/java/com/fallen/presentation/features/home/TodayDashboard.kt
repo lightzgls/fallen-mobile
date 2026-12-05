@@ -71,6 +71,7 @@ internal fun TodayDashboard(
     onMatch: () -> Unit,
     onListen: () -> Unit,
     onStatistics: (LocalDate) -> Unit,
+    localDue: Int? = null,
 ) {
     var data by remember(store) { mutableStateOf<Dashboard?>(null) }
     var error by remember(store) { mutableStateOf(false) }
@@ -106,7 +107,7 @@ internal fun TodayDashboard(
                 dashboard.date, dashboard.remembered, history, historyError,
                 onRetry = { historyRetry++ }, onStatistics = { onStatistics(dashboard.date) },
             )
-            ReviewAction(dashboard.due, dashboard.remembered, onReview, onExplore)
+            ReviewAction(localDue ?: dashboard.due, dashboard.remembered, onReview, onExplore)
             PracticeActions(onMatch, onListen)
         }
         error -> {
@@ -170,4 +171,9 @@ private fun PracticeCard(title: String, description: String, icon: AppIcon, modi
             Text(description, Modifier.padding(top = 5.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+internal fun SurvivalV4Shortcut(onClick: () -> Unit) {
+    OutlineButton("Sinh tồn từ vựng V4", onClick = onClick)
 }

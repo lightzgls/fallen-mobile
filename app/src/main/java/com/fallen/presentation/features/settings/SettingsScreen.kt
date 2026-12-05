@@ -48,6 +48,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.data.local.Appearance
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.data.local.StudyPreferences
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
@@ -94,6 +95,22 @@ internal fun SettingsScreen(
             if (onEditLevel != null) {
                 OutlineButton("Trình độ & Xếp lớp", modifier = Modifier.testTag("settings_edit_level"), onClick = onEditLevel)
             }
+        }
+        SettingsSection("Sinh tồn từ vựng") {
+            SettingsSwitch("Âm thanh trong trận", prefs.survivalSounds) { value -> update { it.copy(survivalSounds = value) } }
+            SettingsSwitch("Rung phản hồi trong trận", prefs.survivalHaptics) { value -> update { it.copy(survivalHaptics = value) } }
+            SettingsSwitch("Chớp sáng và rung màn hình", prefs.survivalEffects) { value -> update { it.copy(survivalEffects = value) } }
+            Text("Chuyển động trong trận", Modifier.padding(horizontal = 12.dp))
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SurvivalMotion.entries.forEach { motion ->
+                    FilterChip(
+                        selected = prefs.survivalMotion == motion,
+                        onClick = { update { it.copy(survivalMotion = motion) } },
+                        label = { Text(motion.title) },
+                    )
+                }
+            }
+            SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
         SettingsSection("Nhắc học & widget") {
             ReminderSetting(prefs, update, owner, reminders) {

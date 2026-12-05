@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
+import com.fallen.presentation.components.ActionButton
 import com.fallen.platform.tts.TtsSpeechPlayer
 import com.fallen.presentation.features.account.ProfileScreen
 import com.fallen.presentation.features.account.ProfileAvatar
@@ -98,7 +99,7 @@ internal fun LearningEntry(
                 Text("fallEN", style = MaterialTheme.typography.headlineLarge)
                 Text("Từ vựng, từng ngày", style = MaterialTheme.typography.titleLarge)
                 Text("Chọn môi trường để kiểm tra tra cứu và học từ.")
-                Button({ mode = "demo" }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Dùng dữ liệu mẫu") }
+                ActionButton("Dùng dữ liệu mẫu") { mode = "demo" }
                 OutlinedButton({ mode = "firebase" }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Kết nối Firebase Emulator") }
                 Text("Dữ liệu mẫu chỉ phục vụ xem thử, không đồng bộ tài khoản.", style = MaterialTheme.typography.bodySmall)
             }
@@ -112,7 +113,7 @@ internal fun LearningEntry(
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Chưa thể kết nối", style = MaterialTheme.typography.titleLarge)
                 Text(storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.")
-                if (BuildConfig.SHOW_ENVIRONMENT_PICKER) Button({ mode = "choose" }) { Text("Chọn môi trường") }
+                if (BuildConfig.SHOW_ENVIRONMENT_PICKER) ActionButton("Chọn môi trường") { mode = "choose" }
                 if (quick) TextButton(onClose) { Text("Đóng") }
             }
         }
@@ -341,9 +342,9 @@ internal fun LearningEntry(
                     )
                 },
                 todayContent = today?.let { dashboard ->
-                    { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) { statisticsDay = it.toString() } }
+                    { model, localDue, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen, { statisticsDay = it.toString() }, localDue) }
                 } ?: if (owner == "guest" && mode == "firebase") {
-                    { model, onMatch, onListen -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) }
+                    { model, _, onMatch, onListen -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) }
                 } else null,
                 onLaunch = launch?.let { target ->
                     { model ->

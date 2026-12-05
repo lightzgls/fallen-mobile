@@ -172,6 +172,36 @@ Release cần Android Firebase resources cho project đã đăng ký và khai b�
 hoặc project ID dạng `demo-*` sẽ dừng trước khi khởi tạo Firebase. App Check
 Play Integrity được bật cho release.
 
+## Thử Vocabulary Survival V4 trên staging
+
+Bản debug kết nối Firebase Emulator đã có lối vào **Hôm nay → Nối nghĩa → Sinh tồn từ vựng V4**.
+Để chạy bộ kiểm thử Android với Firebase Emulator từ checkout backend `fallEN`, mở Android Emulator rồi chạy `npm run test:survival-v4 -- --android ../fallen-mobile emulator-5554`. Thay đường dẫn và serial theo hai checkout và emulator đang dùng.
+Để đo FPS của đòn phản công, dùng `npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL` từ cùng checkout backend và chọn máy đã mở khóa.
+Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) bên cạnh bản fallEN đang có.
+
+Để tạo bản staging, cấu hình Firebase và App Check cho project staging,
+đặt `SURVIVAL_V4_ENABLED=true` trong cấu hình Functions của project đó
+và build APK Android cùng project.
+
+```powershell
+.\gradlew.bat :app:assembleRelease -PenableSurvivalV4=true -PfirebaseProjectId=staging-project-id
+```
+
+Cờ Android thêm lối vào V4 và bộ hình chiến đấu vào APK. Cờ Functions mở
+các Callable V4 sau bước xác thực và App Check. Cả hai cờ mặc định tắt
+ngoài Firebase Emulator.
+
+Để kiểm tra nội dung APK release sau khi đóng gói, chạy hai lệnh sau.
+
+```powershell
+.\gradlew.bat :app:verifySurvivalV4ReleaseAssets -PenableSurvivalV4=false
+.\gradlew.bat :app:verifySurvivalV4ReleaseAssets -PenableSurvivalV4=true
+```
+
+Bảng ghi nguồn và giấy phép ảnh của V4 nằm trong
+[CREDITS.txt](app/src/survivalV4/assets/licenses/survival-v4/CREDITS.txt)
+và được đóng gói trong APK có bật V4.
+
 ## Nền tảng
 
 Kotlin + Jetpack Compose/Material 3, Gradle Kotlin DSL; minSdk 26,

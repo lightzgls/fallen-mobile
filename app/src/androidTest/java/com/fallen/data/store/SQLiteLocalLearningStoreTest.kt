@@ -25,7 +25,7 @@ class SQLiteLocalLearningStoreTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val day = LocalDate.of(2026, 11, 7)
     private fun owner() = "local-learning-test-${UUID.randomUUID()}"
-    private fun store(owner: String, clock: () -> LocalDate = { day }) = SQLiteLocalLearningStore(app, owner, clock)
+    private fun store(owner: String, clock: () -> LocalDate = { day }) = SQLiteLocalLearningStore(app, owner, today = clock)
     private fun entry(headword: String = "bank") = LocalDictionaryEntry(
         DictionaryDirection.ENGLISH_VIETNAMESE,
         headword,

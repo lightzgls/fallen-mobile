@@ -32,32 +32,35 @@ class TopicFlashcardJourneyTest {
         }
         fun item(spelling: String) = mapOf(
             "wordId" to spelling, "spelling" to spelling, "wordVersion" to 1,
+            "scores" to mapOf("food" to (3 - listOf("coffee", "tea", "milk").indexOf(spelling)).toDouble()),
             "meaningId" to spelling, "meaning" to mapOf("id" to spelling, "text" to spelling),
         )
         var sentLearned = false
+        val collected = linkedMapOf<String, Map<String, Any?>>()
         val topics = TopicStore(context, LearningCallable { name, input ->
             when (name) {
                 "getLearningTopics" -> mapOf("items" to listOf(mapOf("id" to "food", "title" to "Food")))
+                "getTopicCollection" -> mapOf(
+                    "items" to collected.values.toList(),
+                    "learnedMeaningIds" to if (sentLearned) listOf("coffee") else emptyList<String>(),
+                    "total" to collected.size,
+                )
                 "recordTopicStudy" -> {
                     val attempt = (input.getValue("attempts") as List<*>).single() as Map<*, *>
                     assertEquals("coffee", attempt["meaningId"])
                     sentLearned = true
                     mapOf("learned" to 1)
                 }
-                "getLearningTopicRecommendations" -> {
-                    assertEquals("A2", input["cefrLevel"])
-                    assertEquals(listOf("food"), input["interestTopicIds"])
-                    val items = when (input["excludeMeaningIds"]) {
-                        null -> listOf(item("coffee"))
-                        listOf("coffee") -> {
-                            assertEquals(true, sentLearned)
-                            listOf(item("coffee"), item("tea"))
-                        }
-                        listOf("coffee", "tea") -> listOf(item("milk"))
-                        listOf("coffee", "tea", "milk") -> emptyList()
-                        else -> error("Unexpected exclusion list")
-                    }
-                    mapOf("releaseId" to "test-release", "cefrLevel" to "A2", "items" to items)
+                "getOfflineTopicPack" -> {
+                    assertEquals("food", input["topicId"])
+                    assertEquals(true, input["includeHarder"])
+                    mapOf("releaseId" to "test-release", "items" to
+                        listOf(item("coffee"), item("tea"), item("milk")))
+                }
+                "syncOfflineTopic" -> {
+                    val ids = (input["meaningIds"] as List<*>).filterIsInstance<String>()
+                    ids.forEach { id -> collected.putIfAbsent(id, item(id) + ("releaseId" to "test-release")) }
+                    mapOf("meaningIds" to ids)
                 }
                 else -> error("Unexpected call: " + name)
             }
@@ -80,6 +83,7 @@ class TopicFlashcardJourneyTest {
         rate("rate_remembered")
         compose.waitUntil(10_000) { compose.onAllNodesWithText("tea").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Đã học 1 thẻ").assertIsDisplayed()
+        compose.onNodeWithText("3 thẻ trong phiên").assertIsDisplayed()
         compose.onNodeWithTag("results_done").assertDoesNotExist()
         rate("rate_not_remembered")
         compose.waitUntil(10_000) { compose.onAllNodesWithText("milk").fetchSemanticsNodes().isNotEmpty() }
@@ -93,6 +97,15 @@ class TopicFlashcardJourneyTest {
         compose.onNodeWithTag("confirm_stop").performClick()
         awaitEnabled("results_done")
         compose.onNodeWithText("Đã học 3 thẻ").assertIsDisplayed()
+        compose.onNodeWithTag("results_done").performClick()
+        awaitEnabled("start_topic")
+        compose.onNodeWithText("Từ vựng của bạn").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("word_coffee").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("word_tea").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("word_milk").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("start_topic").performScrollTo().performClick()
+        awaitEnabled("flip_card")
+        compose.onNodeWithText("tea").assertIsDisplayed()
     }
 
     private fun rate(tag: String) {

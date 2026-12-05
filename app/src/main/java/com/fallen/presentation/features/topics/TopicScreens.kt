@@ -9,6 +9,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.store.LearningTopic
 import com.fallen.data.store.TopicLesson
 import com.fallen.data.store.TopicStore
+import com.fallen.data.store.topicMeaningId
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
@@ -28,6 +30,7 @@ import com.fallen.presentation.features.decks.DeckDetailHero
 import com.fallen.presentation.features.decks.DeckWordRow
 import com.fallen.presentation.features.decks.DeckWordsHeading
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
@@ -145,12 +148,20 @@ internal fun ColumnScope.TopicDetailScreen(
     var loading by remember(store, topic.id) { mutableStateOf(true) }
     var failure by remember(store, topic.id) { mutableStateOf<String?>(null) }
     var retry by remember(store, topic.id) { mutableIntStateOf(0) }
+    var requesting by remember(store, topic.id) { mutableStateOf(false) }
+    var actionError by remember(store, topic.id) { mutableStateOf<String?>(null) }
+    var exhausted by remember(store, topic.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val offlineRevision by store.offlineRevision.collectAsState()
+    LaunchedEffect(store, topic.id, level, offlineRevision) {
+        store.cachedOfflineCollection(topic.id, level)?.let { lesson = it }
+    }
     LaunchedEffect(store, topic.id, level, interests, signedIn, retry) {
         failure = null
         loading = true
-        if (lesson == null) lesson = store.cachedLesson(topic.id)
+        if (lesson == null) lesson = store.cachedOfflineCollection(topic.id, level) ?: store.cachedLesson(topic.id)
         try {
-            val fresh = withTimeoutOrNull(12_000) { store.lesson(topic.id, level, interests, signedIn) }
+            val fresh = withTimeoutOrNull(12_000) { store.collection(topic.id, level, interests, signedIn) }
             if (fresh == null) failure = "Chưa tải được từ gợi ý." else lesson = fresh
         } catch (e: CancellationException) {
             throw e
@@ -161,9 +172,42 @@ internal fun ColumnScope.TopicDetailScreen(
         } finally {
             loading = false
         }
+        if (lesson != null) {
+            try {
+                withTimeoutOrNull(12_000) { store.syncOfflineTopic(topic.id, signedIn, pull = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline study can use the last downloaded pack.
+            }
+        }
     }
     val displayed = lesson
     val words = displayed?.words.orEmpty()
+    val learned = displayed?.learnedMeaningIds.orEmpty()
+    val remaining = words.filterNot { it.topicMeaningId in learned }
+    val learnedWords = words.filter { it.topicMeaningId in learned }
+    val canReview = exhausted && remaining.isEmpty() && learnedWords.isNotEmpty()
+    fun studyMore() {
+        scope.launch {
+            requesting = true
+            actionError = null
+            try {
+                val batch = withTimeoutOrNull(12_000) {
+                    store.lesson(topic.id, level, interests, signedIn, refreshPackIfEmpty = true)
+                }
+                    ?: throw LearningException("DEADLINE_EXCEEDED")
+                exhausted = batch.words.isEmpty()
+                if (!exhausted) study(batch, 0)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                actionError = "Chưa tải được từ mới."
+            } finally {
+                requesting = false
+            }
+        }
+    }
     var showAll by rememberSaveable(topic.id) { mutableStateOf(false) }
     Header("Chủ đề", onBack)
     LazyColumn(
@@ -183,20 +227,48 @@ internal fun ColumnScope.TopicDetailScreen(
         }
         if (displayed != null && words.isNotEmpty()) {
             item {
-                ActionButton("Học ngay", Modifier.testTag("start_topic"), enabled = !busy, onClick = { study(displayed, 0) })
+                ActionButton(
+                    when {
+                        canReview -> "Ôn lại từ đã học"
+                        remaining.isEmpty() -> "Học thêm từ"
+                        else -> "Học ngay"
+                    },
+                    Modifier.testTag("start_topic"), enabled = !busy && !requesting,
+                    onClick = {
+                        when {
+                            canReview -> study(displayed.copy(words = learnedWords, reviewOnly = true), 0)
+                            remaining.isEmpty() -> studyMore()
+                            else -> study(displayed.copy(words = remaining), 0)
+                        }
+                    },
+                )
             }
-            item { DeckWordsHeading("Từ gợi ý", words.size) }
+            if (!canReview && learnedWords.isNotEmpty()) item {
+                TextButton(
+                    onClick = { study(displayed.copy(words = learnedWords, reviewOnly = true), 0) },
+                    enabled = !busy && !requesting,
+                ) { Text("Ôn lại từ đã học") }
+            }
+            if (canReview) item {
+                Text("Bạn đã học hết các từ phù hợp hiện có.", color = Muted,
+                    style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = ::studyMore, enabled = !requesting) { Text("Kiểm tra từ mới") }
+            } else if (exhausted && remaining.isEmpty()) item {
+                Text("Chưa có thêm từ phù hợp.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            item { DeckWordsHeading("Từ vựng của bạn", displayed.total) }
             itemsIndexed(if (showAll) words else words.take(3)) { index, word ->
                 DeckWordRow(word, { onWord(word) }, { onPlay(word) }, { if (!busy) study(displayed, index) })
             }
             if (words.size > 3) item {
-                OutlineButton(if (showAll) "Thu gọn" else "Xem tất cả ${words.size} từ",
+                OutlineButton(if (showAll) "Thu gọn" else "Xem danh sách từ",
                     modifier = Modifier.testTag("deck_words_toggle"), onClick = { showAll = !showAll })
                 }
         } else if (displayed != null) {
             item { EmptyState("Chưa có từ gợi ý", "Hãy thử một chủ đề khác.") }
         }
-        if ((loading && displayed == null) || busy) item { CenterLoading() }
+        if ((loading && displayed == null) || busy || requesting) item { CenterLoading() }
+        actionError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         failure?.let { item { ErrorText(if (displayed != null) "Đang hiển thị bài đã lưu." else it) { retry++ } } }
         studyError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         audioError?.let { item { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) } }

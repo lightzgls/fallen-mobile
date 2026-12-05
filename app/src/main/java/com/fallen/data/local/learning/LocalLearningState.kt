@@ -6,6 +6,7 @@ import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.VocabularyChange
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /** JSON encoding for individual SQLite records and command results. */
 internal object LocalLearningCodec {
@@ -33,12 +34,18 @@ internal object LocalLearningCodec {
                 .put("payload", receipt.payload)
                 .put("result", receipt.result)
         })
+        put("offlineTopics", map(state.offlineTopics, ::offlineTopic))
+        put("topicMemories", map(state.topicMemories) { memory ->
+            JSONObject().put("topicId", memory.topicId).put("releaseId", memory.releaseId)
+                .put("learnedAt", memory.learnedAt).put("lastReviewDay", memory.lastReviewDay)
+        })
         put("pendingTopicStudy", map(state.pendingTopicStudy) { event ->
             JSONObject()
                 .put("topicId", event.topicId)
                 .put("releaseId", event.releaseId)
                 .put("meaningId", event.meaningId)
                 .put("occurredAt", event.occurredAt)
+                .put("outcome", event.outcome)
         })
         put("cloudMemberships", map(state.cloudMemberships) { it })
         put("pendingVocabulary", map(state.pendingVocabulary) { change ->
@@ -103,14 +110,72 @@ internal object LocalLearningCodec {
             val obj = value as JSONObject
             state.pendingVocabulary[key] = VocabularyChange(key, obj.getString("commandId"), obj.getBoolean("saved"))
         }
+        values(source.optJSONObject("offlineTopics")) { key, value -> state.offlineTopics[key] = readOfflineTopic(value as JSONObject) }
+        values(source.optJSONObject("topicMemories")) { meaningId, value ->
+            val row = value as JSONObject
+            state.topicMemories[meaningId] = TopicMemory(
+                row.getString("topicId"), row.getString("releaseId"), row.getString("learnedAt"),
+                row.optString("lastReviewDay").takeIf(String::isNotBlank),
+            )
+        }
         values(source.optJSONObject("pendingTopicStudy")) { commandId, value ->
             val event = value as JSONObject
             state.pendingTopicStudy[commandId] = TopicStudyEvent(
                 commandId, event.getString("topicId"), event.getString("releaseId"),
-                event.getString("meaningId"), event.getString("occurredAt"),
+                event.getString("meaningId"), event.getString("occurredAt"), event.optString("outcome", "LEARNED"),
             )
         }
         return state
+    }
+
+    private fun offlineTopic(value: OfflineTopic) = JSONObject().apply {
+        value.pack?.let { pack ->
+            put("pack", JSONObject()
+                .put("releaseId", pack.releaseId)
+                .put("cachedAtMillis", pack.cachedAtMillis)
+                .put("includesHarder", pack.includesHarder)
+                .put("candidates", JSONArray().apply {
+                    pack.candidates.forEach { candidate ->
+                        put(JSONObject().put("word", word(candidate.word))
+                            .put("scores", JSONObject(candidate.scores)).put("level", candidate.level.name))
+                    }
+                }))
+        }
+        put("words", JSONArray().apply { value.words.forEach { put(word(it)) } })
+        put("learned", JSONArray(value.learned.toList()))
+        put("pending", JSONArray(value.pending.toList()))
+        put("hasSyncedCollection", value.hasSyncedCollection)
+        put("recalls", JSONArray().apply {
+            value.recalls.forEach { recall ->
+                put(JSONObject().put("meaningId", recall.meaningId).put("level", recall.level.name)
+                    .put("day", recall.day.toString()).put("remembered", recall.remembered))
+            }
+        })
+    }
+
+    private fun readOfflineTopic(source: JSONObject): OfflineTopic {
+        val pack = source.optJSONObject("pack")?.let { row ->
+            val candidates = buildList {
+                array(row.optJSONArray("candidates")) { item ->
+                    val scores = item.getJSONObject("scores")
+                    add(OfflineTopicCandidate(readWord(item.getJSONObject("word")),
+                        scores.keys().asSequence().associateWith(scores::getDouble),
+                        TopicLevel.parse(item.optString("level")) ?: TopicLevel.A1))
+                }
+            }
+            OfflineTopicPack(row.getString("releaseId"), row.getLong("cachedAtMillis"), candidates, row.optBoolean("includesHarder"))
+        }
+        val words = buildList { array(source.optJSONArray("words")) { add(readWord(it)) } }
+        fun ids(field: String) = source.getJSONArray(field).let { array ->
+            List(array.length()) { array.getString(it) }.toSet()
+        }
+        val recalls = buildList {
+            array(source.optJSONArray("recalls")) { row ->
+                val level = TopicLevel.parse(row.getString("level")) ?: return@array
+                add(TopicRecall(row.getString("meaningId"), level, LocalDate.parse(row.getString("day")), row.getBoolean("remembered")))
+            }
+        }
+        return OfflineTopic(pack, words, ids("learned"), ids("pending"), source.optBoolean("hasSyncedCollection"), recalls)
     }
 
     private fun <T> map(source: Map<String, T>, encode: (T) -> Any): JSONObject = JSONObject().apply {

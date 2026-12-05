@@ -18,18 +18,19 @@ class TopicStudyStoreTest {
         val owner = "topic-test-${UUID.randomUUID()}"
         val local = SQLiteLocalLearningStore(context, owner)
         val store = TopicStore(context, LearningCallable { name, input ->
-            assertEquals("getLearningTopicRecommendations", name)
-            assertEquals(listOf("food"), input["interestTopicIds"])
-            assertEquals("A2", input["cefrLevel"])
+            assertEquals("getOfflineTopicPack", name)
+            assertEquals("food", input["topicId"])
+            assertEquals(true, input["includeHarder"])
             mapOf("releaseId" to "test-release", "cefrLevel" to "A2", "items" to
                 listOf("food" to "bữa ăn", "event" to "buổi tiệc").map { (meaningId, text) ->
                     mapOf("wordId" to "meal", "spelling" to "meal", "wordVersion" to 1,
-                        "meaningId" to meaningId, "meaning" to mapOf("id" to meaningId, "text" to text))
+                        "meaningId" to meaningId, "scores" to mapOf("food" to if (meaningId == "food") 0.9 else 0.8),
+                        "meaning" to mapOf("id" to meaningId, "text" to text))
                 })
         }, owner, local)
         val online = store.lesson("food", "A2", listOf("food"), signedIn = true)
         val offline = TopicStore(context, LearningCallable { _, _ -> error("Unexpected network call") }, owner, local)
-        val lesson = checkNotNull(offline.cachedLesson("food"))
+        val lesson = checkNotNull(offline.cachedOfflineCollection("food", "A2"))
         assertEquals(online, lesson)
 
         val session = local.startTopic("food", lesson.releaseId, lesson.words)
@@ -54,7 +55,6 @@ class TopicStudyStoreTest {
             "meaningId" to meaningId, "meaning" to mapOf("id" to meaningId, "text" to meaningId),
         )
         var firstAttempt: Map<String, Any?>? = null
-        var learned = false
         val reopened = SQLiteLocalLearningStore(context, owner)
         val store = TopicStore(context, LearningCallable { name, input ->
             when (name) {
@@ -71,14 +71,13 @@ class TopicStudyStoreTest {
                         throw LearningException("UNAVAILABLE")
                     }
                     assertEquals(firstAttempt, input)
-                    learned = true
                     mapOf("learned" to 1)
                 }
-                "getLearningTopicRecommendations" -> {
-                    assertEquals(listOf("food"), input["interestTopicIds"])
-                    assertEquals("A2", input["cefrLevel"])
+                "getOfflineTopicPack" -> {
+                    assertEquals("food", input["topicId"])
+                    assertEquals(true, input["includeHarder"])
                     mapOf("releaseId" to "test-release", "cefrLevel" to "A2", "items" to
-                        listOf(topicItem("event"), topicItem(if (learned) "replacement" else "food")))
+                        listOf(topicItem("event"), topicItem("food"), topicItem("replacement")))
                 }
                 else -> error("Unexpected call: " + name)
             }
@@ -94,15 +93,14 @@ class TopicStudyStoreTest {
         }
 
         try {
-            store.lesson("food", "A2", listOf("food"), signedIn = true)
+            store.syncStudy()
             fail("Expected sync to fail")
         } catch (error: LearningException) {
             assertEquals("UNAVAILABLE", error.code)
         }
-        assertEquals(lesson, store.cachedLesson("food"))
+        assertEquals(lesson.words, store.cachedOfflineCollection("food", "A2")?.words)
         assertEquals(1, reopened.pendingTopicStudy().size)
-        val refreshed = store.lesson("food", "A2", listOf("food"), signedIn = true)
-        assertEquals(listOf("event", "replacement"), refreshed.words.map { it.meanings.single().id })
+        store.syncStudy()
         assertTrue(reopened.pendingTopicStudy().isEmpty())
     }
 }

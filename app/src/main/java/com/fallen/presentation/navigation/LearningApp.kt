@@ -125,7 +125,9 @@ internal fun LearningApp(
             uiState.session?.source?.isTopic == true
         ) {
             try {
-                withTimeoutOrNull(12_000) { topics.syncStudy() }
+                withTimeoutOrNull(12_000) {
+                    topics.syncPendingTopics(topicId, signedIn = true)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -134,6 +136,21 @@ internal fun LearningApp(
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, topics, owner, topicId) {
+        if (topics == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(30_000)
+                try {
+                    withTimeoutOrNull(12_000) { topics.syncPendingTopics(topicId, signedIn = owner != "guest") }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Pending changes stay on disk for the next connected attempt.
+                }
+            }
+        }
+    }
     LaunchedEffect(lifecycle, offlineSync, viewModel) {
         if (offlineSync == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -242,7 +259,7 @@ internal fun LearningApp(
                             onWord = { viewModel.openWord(it, LearningPage.TOPIC) },
                             onPlay = { viewModel.speak(it, uiState.britishAccent) },
                         ) { lesson, index ->
-                            viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index)) { seen ->
+                            viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index), reviewOnly = lesson.reviewOnly) { seen ->
                                 topics.lesson(id, topicLevel, topicInterests, owner != "guest", seen).words
                             }
                         }

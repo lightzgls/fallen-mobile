@@ -66,11 +66,18 @@ import com.fallen.presentation.features.learning.*
         }
     })
     if (session.source.isTopic) {
-        Text(
-            "Đã học ${uiState.studyIndex} thẻ",
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            color = Muted, fontSize = 12.sp,
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Đã học ${uiState.studyIndex} thẻ", color = Muted, fontSize = 12.sp)
+            Text(
+                "${session.words.size} thẻ trong phiên",
+                modifier = Modifier.testTag("topic_session_size"),
+                color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
     } else Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).height(3.dp).background(Rule)) {
@@ -88,7 +95,7 @@ import com.fallen.presentation.features.learning.*
                     ErrorText(uiState.error ?: "Chưa lưu được kết quả buổi học.", viewModel::endSession)
                 } else {
                     Text(
-                        if (uiState.error == null) "Chưa có thêm từ phù hợp" else "Chưa tải được từ tiếp theo",
+                        if (uiState.topicWordsError == null) "Chưa có thêm từ phù hợp" else "Chưa tải được từ tiếp theo",
                         color = Ink, style = MaterialTheme.typography.titleMedium,
                     )
                     OutlineButton("Tải lại gợi ý", onClick = viewModel::retryTopicWords)

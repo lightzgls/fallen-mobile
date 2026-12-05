@@ -10,6 +10,7 @@ import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.VocabularyChange
 import com.fallen.domain.port.RemoteMembership
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -22,6 +23,7 @@ import org.json.JSONArray
 class SQLiteLocalLearningStore(
     context: Context,
     owner: String,
+    private val clock: () -> Instant = Instant::now,
     private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) },
 ) : LocalLearningStore {
     override val isDemo: Boolean = false
@@ -176,13 +178,39 @@ class SQLiteLocalLearningStore(
         }
     }
 
+    internal suspend fun offlineTopic(topicId: String): OfflineTopic? =
+        database.read(owner, "offlineTopics") { it.offlineTopics[topicId] }
+
+    internal suspend fun pendingOfflineTopicIds(): List<String> =
+        database.read(owner, "offlineTopics") { state ->
+            state.offlineTopics.filterValues { it.pending.isNotEmpty() }.keys.toList()
+        }
+
+    internal suspend fun updateOfflineTopic(topicId: String, update: (OfflineTopic) -> OfflineTopic): OfflineTopic =
+        database.transaction(owner) { state ->
+            update(state.offlineTopics[topicId] ?: OfflineTopic()).also { state.offlineTopics[topicId] = it }
+        }
+
+    internal suspend fun mergeTopicMemories(items: Map<String, TopicMemory>) {
+        if (items.isEmpty()) return
+        database.transaction(owner) { state ->
+            for ((meaningId, remote) in items) {
+                val local = state.topicMemories[meaningId]
+                state.topicMemories[meaningId] = if (local == null) remote else local.copy(
+                    learnedAt = minOf(Instant.parse(local.learnedAt), Instant.parse(remote.learnedAt)).toString(),
+                    lastReviewDay = listOfNotNull(local.lastReviewDay, remote.lastReviewDay).maxOrNull(),
+                )
+            }
+        }
+    }
+
     internal suspend fun pendingTopicStudy(): List<TopicStudyEvent> =
         database.read(owner, "pendingTopicStudy") { state ->
             state.pendingTopicStudy.values.sortedBy { Instant.parse(it.occurredAt) }
         }
 
-    internal suspend fun acknowledgeTopicStudy(commandId: String) {
-        database.transaction(owner) { state -> state.pendingTopicStudy.remove(commandId) }
+    internal suspend fun acknowledgeTopicStudy(commandIds: List<String>) {
+        database.transaction(owner) { state -> commandIds.forEach(state.pendingTopicStudy::remove) }
     }
 
     override suspend fun pendingVocabulary() = database.read(owner, "pendingVocabulary") { it.pendingVocabulary.values.toList() }
@@ -509,17 +537,8 @@ class SQLiteLocalLearningStore(
             state.memories[request.wordId] = (state.memories[request.wordId] ?: 0) + 1
             val day = today().toString()
             state.activityDays[day] = (state.activityDays[day] ?: 0) + 1
+            if (session.source.isTopic || session.srs) recordTopicRating(state, session, item.word, request, day)
             if (request.choice == RatingChoice.REMEMBERED) {
-                if (owner != "guest" && session.source.isTopic) {
-                    val meaningId = item.word.meanings.singleOrNull()?.id
-                    val releaseId = item.word.releaseId ?: session.source.revisionId
-                    if (meaningId != null && releaseId != null) {
-                        state.pendingTopicStudy[request.eventId] = TopicStudyEvent(
-                            request.eventId, session.source.deckId.orEmpty().removePrefix("topic:"),
-                            releaseId, meaningId, Instant.now().toString(),
-                        )
-                    }
-                }
                 state.rememberedDays.putIfAbsent(request.wordId, day)
                 session.remembered++
             } else {
@@ -532,6 +551,52 @@ class SQLiteLocalLearningStore(
                 session.items.getOrNull(session.index)?.word?.id
             }
             RatingReceipt(session.items.all { it.rated }, next)
+        }
+    }
+
+    private fun recordTopicRating(
+        state: LocalLearningState,
+        session: LocalSession,
+        word: Word,
+        request: RatingRequest,
+        day: String,
+    ) {
+        val meaningId = word.meanings.singleOrNull()?.id ?: return
+        val now = clock()
+        val remembered = request.choice == RatingChoice.REMEMBERED
+        val previous = state.topicMemories[meaningId]
+        val outcome: String
+        val memory: TopicMemory
+        if (previous == null) {
+            if (!remembered) return
+            val source = if (session.source.isTopic) session.source else state.sessions.values.lastOrNull { past ->
+                past.source.isTopic && past.items.any { it.rated && it.word.meanings.singleOrNull()?.id == meaningId }
+            }?.source ?: return
+            val topicId = source.deckId.orEmpty().removePrefix("topic:")
+            val releaseId = word.releaseId ?: source.revisionId ?: return
+            memory = TopicMemory(topicId, releaseId, now.toString())
+            outcome = "LEARNED"
+        } else {
+            if (previous.lastReviewDay?.let { it >= day } == true ||
+                now < Instant.parse(previous.learnedAt).plus(Duration.ofDays(1))
+            ) return
+            memory = previous.copy(lastReviewDay = day)
+            outcome = request.choice.name
+        }
+        state.topicMemories[meaningId] = memory
+        state.offlineTopics.toMap().forEach { (topicId, offline) ->
+            val level = offline.pack?.candidates?.firstOrNull { it.word.meanings.singleOrNull()?.id == meaningId }?.level
+            if (level != null || offline.words.any { it.meanings.singleOrNull()?.id == meaningId }) {
+                val recalls = if (outcome != "LEARNED" && level != null) {
+                    mergeTopicRecalls(offline.recalls, listOf(TopicRecall(meaningId, level, LocalDate.parse(day), remembered)))
+                } else offline.recalls
+                state.offlineTopics[topicId] = offline.copy(learned = offline.learned + meaningId, recalls = recalls)
+            }
+        }
+        if (owner != "guest") {
+            state.pendingTopicStudy[request.eventId] = TopicStudyEvent(
+                request.eventId, memory.topicId, memory.releaseId, meaningId, now.toString(), outcome,
+            )
         }
     }
 

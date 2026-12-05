@@ -2,6 +2,8 @@ package com.fallen.data.local.learning
 
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.TopicLevel
+import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.model.SourceContent
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.VocabularyChange
@@ -46,9 +48,41 @@ internal data class TopicStudyEvent(
     val releaseId: String,
     val meaningId: String,
     val occurredAt: String,
+    val outcome: String = "LEARNED",
+)
+
+internal data class TopicMemory(
+    val topicId: String,
+    val releaseId: String,
+    val learnedAt: String,
+    val lastReviewDay: String? = null,
+)
+
+internal data class OfflineTopicCandidate(
+    val word: Word,
+    val scores: Map<String, Double>,
+    val level: TopicLevel = TopicLevel.A1,
+)
+
+internal data class OfflineTopicPack(
+    val releaseId: String,
+    val cachedAtMillis: Long,
+    val candidates: List<OfflineTopicCandidate>,
+    val includesHarder: Boolean = false,
+)
+
+internal data class OfflineTopic(
+    val pack: OfflineTopicPack? = null,
+    val words: List<Word> = emptyList(),
+    val learned: Set<String> = emptySet(),
+    val pending: Set<String> = emptySet(),
+    val hasSyncedCollection: Boolean = false,
+    val recalls: List<TopicRecall> = emptyList(),
 )
 
 internal class LocalLearningState {
+    val offlineTopics = linkedMapOf<String, OfflineTopic>()
+    val topicMemories = linkedMapOf<String, TopicMemory>()
     val pendingTopicStudy = linkedMapOf<String, TopicStudyEvent>()
     val deckSources = linkedMapOf<String, SourceContent>()
     val rememberedDays = linkedMapOf<String, String>()

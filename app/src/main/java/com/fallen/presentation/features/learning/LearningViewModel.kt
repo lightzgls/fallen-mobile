@@ -127,7 +127,7 @@ class LearningViewModel(
     private fun activeStore(): LearningStore = localLearningStore ?: store
     private fun wordStore(id: String): LearningStore = if (id.startsWith("local:")) localLearningStore ?: error("Local learning unavailable") else store
     private fun sessionStore(id: String): LearningStore = if (id.startsWith("local-session:")) localLearningStore ?: error("Local learning unavailable") else store
-    private fun isRecommendedSession(id: String) = id.startsWith(RECOMMENDED_SESSION_PREFIX)
+    internal fun isRecommendedSession(id: String) = id.startsWith(RECOMMENDED_SESSION_PREFIX)
     private val usesSampleVocabulary get() = owner == "demo" && store.isDemo && localLearningStore != null
 
     fun syncVocabulary() {

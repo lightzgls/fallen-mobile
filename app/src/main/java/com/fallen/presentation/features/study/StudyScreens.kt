@@ -286,7 +286,8 @@ private fun SwipeFeedback(choice: RatingChoice, ready: Boolean, modifier: Modifi
 @Composable internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
     val result = uiState.result ?: return
     val topicStudy = uiState.session?.source?.isTopic == true
-    if (!topicStudy && viewModel.reviewPractice == null && uiState.session?.srs != true) {
+    val recommended = uiState.session?.id?.let(viewModel::isRecommendedSession) == true
+    if (!topicStudy && !recommended && viewModel.reviewPractice == null && uiState.session?.srs != true) {
         StandardResultScreen(uiState, viewModel)
         return
     }
@@ -295,7 +296,7 @@ private fun SwipeFeedback(choice: RatingChoice, ready: Boolean, modifier: Modifi
         FallenCard(color = Tint) {
             FallenIcon(AppIcon.Check, Modifier.size(32.dp), tint = Primary)
             Text(
-                if (topicStudy) "Đã học ${result.rated} thẻ" else "Đã ôn ${result.rated} / ${result.planned} từ",
+                if (topicStudy || recommended) "Đã học ${result.rated} thẻ" else "Đã ôn ${result.rated} / ${result.planned} từ",
                 color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp,
             )
             Text("${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ", color = Primary, fontSize = 16.sp)

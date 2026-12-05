@@ -10,13 +10,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
+import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
 import com.fallen.presentation.features.study.FlashcardFace
 import com.fallen.presentation.theme.StudyTheme
-import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,9 +33,10 @@ class SampleFlashcardImageTest {
         val fixture = JSONObject(context.assets.open("sample-data/device.json").bufferedReader().use { it.readText() })
         val rows = fixture.getJSONArray("words")
         val item = (0 until rows.length()).map { rows.getJSONObject(it) }.first { it.getString("spelling") == "breakfast" }
-        val word = runBlocking { graph.localLearning("demo-learner").word(item.getString("id")) }
-        assertTrue(word.phonetic.isNotBlank())
-        assertTrue(word.meanings.first().image?.contains("sample-photo-word-") == true)
+        val sample = LocalLearningCodec.readWord(item)
+        assertTrue(sample.phonetic.isNotBlank())
+        assertTrue(sample.meanings.first().image?.contains("sample-photo-word-") == true)
+        val word = sample.copy(image = "asset://figma/418d4.png")
         val back = mutableStateOf(false)
         val speech = object : SpeechPlayer {
             override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit

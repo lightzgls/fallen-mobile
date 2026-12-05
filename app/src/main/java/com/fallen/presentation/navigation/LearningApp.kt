@@ -40,6 +40,7 @@ import com.fallen.domain.model.*
 import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.data.store.OfflineLearningSync
+import com.fallen.data.store.TopicStudySync
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.GuestLearningStore
 import com.fallen.presentation.features.games.GameRepository
@@ -97,10 +98,16 @@ internal fun LearningApp(
     topics: TopicStore? = null,
     topicInterests: List<String> = emptyList(),
     topicLevel: String? = null,
+    recommendedContent: (@Composable (LearningViewModel) -> Unit)? = null,
+    adaptiveFeedback: AdaptiveFeedbackStore? = null,
+    topicStudyOutbox: TopicStudyOutbox? = null,
+    topicStudySync: TopicStudySync? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
-        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) { LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync) },
+        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync) {
+            LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync)
+        },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     var topicId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
@@ -151,22 +158,32 @@ internal fun LearningApp(
             }
         }
     }
-    LaunchedEffect(lifecycle, offlineSync, viewModel) {
-        if (offlineSync == null) return@LaunchedEffect
+    LaunchedEffect(lifecycle, offlineSync, topicStudySync, viewModel) {
+        if (offlineSync == null && topicStudySync == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            launch {
-                while (true) {
-                    viewModel.syncVocabulary()
-                    delay(30_000)
+            if (offlineSync != null) {
+                launch {
+                    while (true) {
+                        viewModel.syncVocabulary()
+                        delay(30_000)
+                    }
+                }
+                launch {
+                    while (true) {
+                        try {
+                            if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { /* Keep serving the last complete release. */ }
+                        delay(60_000)
+                    }
                 }
             }
-            launch {
-                while (true) {
-                    try {
-                        if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
-                    } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { /* Keep serving the last complete release. */ }
-                    delay(60_000)
+            if (topicStudySync != null) {
+                launch {
+                    while (true) {
+                        viewModel.flushTopicStudy()
+                        delay(30_000)
+                    }
                 }
             }
         }
@@ -233,6 +250,7 @@ internal fun LearningApp(
                         onSettings = onSettings,
                         onReports = { showHistory = true }.takeIf { reports != null },
                         dashboard = todayContent,
+                        recommended = recommendedContent?.let { content -> { content(viewModel) } },
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
                         onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
@@ -328,6 +346,7 @@ internal fun LearningApp(
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
     dashboard: (@Composable (LearningViewModel, () -> Unit, () -> Unit) -> Unit)?,
+    recommended: (@Composable () -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
@@ -357,6 +376,7 @@ internal fun LearningApp(
             }
         }
     }
+        recommended?.invoke()
         if (dashboard != null && onGames != null && onListen != null) {
             dashboard(viewModel, onGames, onListen)
         } else {

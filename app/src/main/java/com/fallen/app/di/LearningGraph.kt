@@ -29,8 +29,24 @@ import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AvatarStore
 import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.local.LocalAdaptiveFeedbackStore
+import com.fallen.data.local.LocalLearnerProfileStore
+import com.fallen.data.local.LocalLearningTopicsCache
+import com.fallen.data.local.LocalRecommendedSessionCache
+import com.fallen.data.local.LocalTopicStudyOutbox
+import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
+import com.fallen.data.store.FirebasePlacementRepository
+import com.fallen.data.store.FirebaseRecommendationRepository
+import com.fallen.data.store.SamplePlacementRepository
+import com.fallen.data.store.SampleRecommendationRepository
+import com.fallen.data.store.TopicStudySync
+import com.fallen.domain.port.AdaptiveFeedbackStore
+import com.fallen.domain.port.LearningTopicsRepository
+import com.fallen.domain.port.PlacementRepository
+import com.fallen.domain.port.RecommendationRepository
+import com.fallen.domain.port.TopicStudyOutbox
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
@@ -142,6 +158,45 @@ class LearningGraph(private val context: Context) {
 
     internal val account by lazy { AccountStore(auth(), callable()) }
     internal val preferences by lazy { StudyPreferencesStore(context) }
+    internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
+    internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
+    internal val learningTopicsCache by lazy { LocalLearningTopicsCache(context.applicationContext) }
+    internal val samplePlacementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
+    internal val placementRepository: PlacementRepository get() = samplePlacementRepository
+    internal fun placementRepository(mode: String): PlacementRepository =
+        if (mode == "demo") {
+            samplePlacementRepository
+        } else {
+            FirebasePlacementRepository(callable(), fallback = samplePlacementRepository)
+        }
+    internal val recommendedSessionCache by lazy { LocalRecommendedSessionCache(context.applicationContext) }
+    internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
+    internal val topicStudyOutbox: TopicStudyOutbox by lazy { LocalTopicStudyOutbox(context.applicationContext) }
+    internal val sampleRecommendationRepository by lazy { SampleRecommendationRepository() }
+    internal val recommendationRepository: RecommendationRepository get() = sampleRecommendationRepository
+    internal val firebaseTopicsRepository: LearningTopicsRepository by lazy {
+        FirebaseRecommendationRepository(
+            callable = callable(),
+            topicsCache = learningTopicsCache,
+            emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+        )
+    }
+    internal fun recommendationRepository(mode: String): RecommendationRepository =
+        if (mode == "demo") {
+            sampleRecommendationRepository
+        } else {
+            FirebaseRecommendationRepository(
+                callable = callable(),
+                topicsCache = learningTopicsCache,
+                emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+            )
+        }
+    internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(
+        owner = owner,
+        outbox = topicStudyOutbox,
+        callable = callable(),
+        isSignedIn = { auth().currentUser?.uid == owner },
+    )
     internal val deletion by lazy { AccountDeletionStore(callable()) }
     internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
     internal val avatars by lazy {
@@ -153,6 +208,11 @@ class LearningGraph(private val context: Context) {
 
     internal suspend fun clearDeletedAccount(uid: String) {
         history.clear(uid)
+        onboardingDrafts.clear(uid)
+        learnerProfiles.clear(uid)
+        recommendedSessionCache.clear(uid)
+        adaptiveFeedback.clear(uid)
+        topicStudyOutbox.clear(uid)
         LocalLearningDatabase(context).removeOwner(uid)
     }
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -63,6 +64,8 @@ internal fun SettingsScreen(
     update: ((StudyPreferences) -> StudyPreferences) -> Unit,
     owner: String?,
     speech: SpeechPlayer,
+    onEditInterests: (() -> Unit)? = null,
+    onEditLevel: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     var frequency by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +88,12 @@ internal fun SettingsScreen(
             }
             HorizontalDivider(color = Rule)
             SettingsSwitch("Phản hồi rung", prefs.haptics) { value -> update { it.copy(haptics = value) } }
+            if (onEditInterests != null) {
+                OutlineButton("Sở thích học tập", modifier = Modifier.testTag("settings_edit_interests"), onClick = onEditInterests)
+            }
+            if (onEditLevel != null) {
+                OutlineButton("Trình độ & Xếp lớp", modifier = Modifier.testTag("settings_edit_level"), onClick = onEditLevel)
+            }
         }
         SettingsSection("Nhắc học & widget") {
             ReminderSetting(prefs, update, owner, reminders) {

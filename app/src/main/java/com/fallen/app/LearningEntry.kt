@@ -25,14 +25,18 @@ import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.home.TodayStore
 import com.fallen.presentation.features.home.GuestTodayDashboard
+import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.features.onboarding.InterestSelectionFlow
+import com.fallen.presentation.features.onboarding.LevelPlacementFlow
 import com.fallen.presentation.features.reports.ReportStore
 import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -135,6 +139,11 @@ internal fun LearningEntry(
             // Keep the last profile for this account when the connection is unavailable.
         }
     }
+    var showOnboarding by rememberSaveable(mode, owner) {
+        mutableStateOf(!quick && !BuildConfig.FORMATTED_DICTIONARY_PREVIEW && !graph.onboardingDrafts.hasDraftOrDecision(owner))
+    }
+    var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
+    var showLevelSettings by rememberSaveable(mode, owner) { mutableStateOf(false) }
     LaunchedEffect(pendingFeature, owner) {
         if (pendingFeature != null && owner == "guest") showAuth = true
     }
@@ -147,6 +156,9 @@ internal fun LearningEntry(
         if (launch == null) return@LaunchedEffect
         showSettings = false
         showProfile = false
+        showOnboarding = false
+        editingInterests = false
+        showLevelSettings = false
         statisticsDay = null
     }
     var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
@@ -190,8 +202,46 @@ internal fun LearningEntry(
     LaunchedEffect(owner) {
         if (owner == "guest") showProfile = false
     }
+    LaunchedEffect(mode, owner) {
+        if (mode == "firebase" && owner != "guest") {
+            val currentProfile = graph.learnerProfiles.read(owner)
+            if (currentProfile.level == null) {
+                try {
+                    val remote = graph.placementRepository(mode).fetchSavedLevel(owner)
+                    if (remote != null) {
+                        graph.learnerProfiles.save(
+                            owner,
+                            currentProfile.copy(
+                                level = remote.first,
+                                levelSource = remote.second,
+                                updatedAtMillis = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep local profile state when offline.
+                }
+            }
+        }
+    }
     if (showSettings) {
-        SettingsScreen(preferences, graph.preferences::update, if (mode == "firebase") owner else uid, speech) { showSettings = false }
+        SettingsScreen(
+            prefs = preferences,
+            speech = speech,
+            update = graph.preferences::update,
+            owner = if (mode == "firebase") owner else uid,
+            onEditInterests = {
+                showSettings = false
+                editingInterests = true
+                showOnboarding = true
+            },
+            onEditLevel = {
+                showSettings = false
+                showLevelSettings = true
+            },
+        ) { showSettings = false }
         return
     }
     if (auth != null && owner != "guest" && showProfile) {
@@ -200,6 +250,36 @@ internal fun LearningEntry(
                 showProfile = false
             }
         }
+        return
+    }
+    if (showOnboarding) {
+        InterestSelectionFlow(
+            owner = owner,
+            store = graph.onboardingDrafts,
+            speech = speech,
+            profileStore = graph.learnerProfiles,
+            placementRepository = graph.placementRepository(mode),
+            editingExisting = editingInterests,
+            topicsRepository = graph.firebaseTopicsRepository.takeIf { mode == "firebase" },
+        ) {
+            showOnboarding = false
+            editingInterests = false
+        }
+        return
+    }
+    if (showLevelSettings) {
+        val draft = remember(owner, showLevelSettings) { graph.onboardingDrafts.read(owner) }
+        LevelPlacementFlow(
+            owner = owner,
+            selectedTopicIds = draft.selectedTopicIds,
+            selectedTopicLabels = draft.allTopicLabels(),
+            speech = speech,
+            profileStore = graph.learnerProfiles,
+            placementRepository = graph.placementRepository(mode),
+            standalone = true,
+            onBack = { showLevelSettings = false },
+            onFinished = { showLevelSettings = false },
+        )
         return
     }
     val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
@@ -243,8 +323,23 @@ internal fun LearningEntry(
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
                 topics = topics,
-                topicInterests = headerProfile?.interestTopicIds.orEmpty(),
-                topicLevel = headerProfile?.englishLevel,
+                topicInterests = graph.learnerProfiles.read(owner).selectedTopicIds.ifEmpty { headerProfile?.interestTopicIds.orEmpty() },
+                topicLevel = graph.learnerProfiles.read(owner).level?.code ?: headerProfile?.englishLevel,
+                adaptiveFeedback = graph.adaptiveFeedback,
+                topicStudyOutbox = graph.topicStudyOutbox.takeIf { mode == "firebase" && owner != "guest" },
+                topicStudySync = graph.topicStudySync(owner).takeIf { mode == "firebase" && owner != "guest" },
+                recommendedContent = if (quick) null else { model ->
+                    val learningState by model.state.collectAsStateWithLifecycle()
+                    RecommendedSessionSection(
+                        owner = owner,
+                        profileStore = graph.learnerProfiles,
+                        repository = graph.recommendationRepository(mode),
+                        cache = graph.recommendedSessionCache,
+                        feedbackStore = graph.adaptiveFeedback,
+                        refreshKey = learningState.adaptiveFeedbackVersion,
+                        onStartNow = model::startRecommendedSession,
+                    )
+                },
                 todayContent = today?.let { dashboard ->
                     { model, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) { statisticsDay = it.toString() } }
                 } ?: if (owner == "guest" && mode == "firebase") {

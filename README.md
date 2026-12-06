@@ -128,6 +128,20 @@ debug được bật cờ này và dùng để đánh giá nội bộ vì quyề
 
 Bản debug vào thẳng ứng dụng. Dùng `-PshowEnvironmentPicker=true` khi cần hiện màn chọn dữ liệu mẫu dành cho phát triển.
 
+### Setup toàn bộ trên Windows
+
+Đặt hai checkout `fallEN` và `fallen-mobile` cạnh nhau. Dùng nhánh [`beta` của fallEN](https://github.com/lightzgls/fallen-backend/tree/beta) và nhánh `beta` của Android. Cần Node.js 22, npm, Java 21 trở lên, Python 3.12 64-bit, Android SDK và một emulator hoặc thiết bị đã bật USB debugging.
+
+Sau khi clone, chạy từ thư mục `fallen-mobile`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-local.ps1
+```
+
+Script gọi `setup:all` của `fallEN` để cài dependencies, chuẩn bị KALA/E5/FAISS, mở backend và web admin, seed dữ liệu demo rồi build, cài và mở app debug. Nếu có nhiều thiết bị, thêm `-Serial` với giá trị từ `adb devices`. Giữ terminal mở khi dùng app và nhấn `Ctrl+C` để dừng phiên local.
+
+### Dùng script Firebase Emulator riêng
+
 Trên Windows, khởi động Android emulator hoặc kết nối đúng một thiết bị đã bật
 USB debugging. Đảm bảo repo backend `fallEN` nằm cạnh `fallen-mobile`, đã chạy
 `npm ci` trong `fallEN`, và `node`, `npm`, `adb`, Java cùng Android SDK có trên

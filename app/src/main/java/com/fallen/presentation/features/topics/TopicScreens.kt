@@ -221,7 +221,7 @@ internal fun ColumnScope.TopicDetailScreen(
                 description = topicDescription(topic.id).orEmpty(), topic = "Từ vựng",
                 image = topicCoverAsset(topic.id), count = words.size)) {
                 if (displayed != null) {
-                    Text("Gợi ý cho trình độ ${displayed.level}", color = Muted,
+                    Text("Ưu tiên mức ${displayed.level}", color = Muted,
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

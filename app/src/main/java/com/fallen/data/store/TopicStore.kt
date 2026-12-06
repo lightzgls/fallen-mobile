@@ -46,6 +46,10 @@ internal data class TopicLesson(
 internal val Word.topicMeaningId: String get() = meanings.single().id
 
 private const val STUDY_BATCH_SIZE = 10
+private const val TOPIC_LEVEL_BRIDGE_SIZE = 2
+private const val TOPIC_EARLY_TRIAL_STREAK = 3
+private const val TOPIC_DOUBLE_TRIAL_STREAK = 6
+private const val TOPIC_EARLY_TRIALS_AFTER_REGULAR = 2
 private const val SYNC_BATCH_SIZE = 30
 
 internal class TopicStore(
@@ -220,6 +224,7 @@ internal class TopicStore(
         interests: List<String>,
         signedIn: Boolean,
         excluded: Set<String>,
+        earlyRememberedStreak: Int = 0,
     ): TopicLesson {
         val pack = loadPack(topicId)
         val otherTopics = interests.filter { it != topicId }
@@ -241,9 +246,47 @@ internal class TopicStore(
             fun select(pool: List<OfflineTopicCandidate>): List<Word> {
                 val challenges = pool.filter { it.level == difficulty.challengeLevel }.take(difficulty.challengeCount)
                 val regular = pool.filter { it.level <= difficulty.level }.sortedByDescending { it.level }
-                return (regular.take(STUDY_BATCH_SIZE - challenges.size) + challenges).map(OfflineTopicCandidate::word)
+                val nearestHigher = pool.asSequence()
+                    .map(OfflineTopicCandidate::level)
+                    .filter { it > difficulty.level }
+                    .minOrNull()
+                val requestedTrials = when {
+                    earlyRememberedStreak < TOPIC_EARLY_TRIAL_STREAK || challenges.isNotEmpty() ||
+                        regular.isEmpty() || nearestHigher == null -> 0
+                    earlyRememberedStreak >= TOPIC_DOUBLE_TRIAL_STREAK -> 2
+                    else -> 1
+                }
+                val trialCount = requestedTrials.coerceAtMost(
+                    (STUDY_BATCH_SIZE - challenges.size - 1).coerceAtLeast(0),
+                )
+                val trialWords = if (trialCount == 0) emptyList() else pool.asSequence()
+                    .filter { it.level == nearestHigher }
+                    .take(trialCount)
+                    .map(OfflineTopicCandidate::word)
+                    .toList()
+                val regularLimit = (STUDY_BATCH_SIZE - challenges.size - trialWords.size).coerceAtLeast(0)
+                val regularWords = regular.take(regularLimit).map(OfflineTopicCandidate::word)
+                if (trialWords.isEmpty()) return regularWords + challenges.map(OfflineTopicCandidate::word)
+                val familiar = regularWords.take(TOPIC_EARLY_TRIALS_AFTER_REGULAR)
+                return familiar + trialWords + regularWords.drop(familiar.size) +
+                    challenges.map(OfflineTopicCandidate::word)
             }
             selected = select(fresh).ifEmpty { select(unseen) }
+            if (selected.isEmpty()) {
+                // Keep the starting level and recall-based challenge policy when it
+                // has suitable words. Once that pool is exhausted, bridge with a
+                // small number from the nearest published higher level. Prefer fresh
+                // additions, but let prior unlearned collection words fill the bridge.
+                val nearestHigher = unseen.asSequence()
+                    .map(OfflineTopicCandidate::level)
+                    .filter { it > difficulty.level }
+                    .minOrNull()
+                if (nearestHigher != null) {
+                    val bridge = (fresh.filter { it.level == nearestHigher } + unseen.filter { it.level == nearestHigher })
+                        .distinctBy { it.word.topicMeaningId }
+                    selected = bridge.take(TOPIC_LEVEL_BRIDGE_SIZE).map(OfflineTopicCandidate::word)
+                }
+            }
             val additions = selected.filter { alreadyCollected.add(it.topicMeaningId) }
             current.copy(
                 words = current.words + additions,
@@ -341,12 +384,13 @@ internal class TopicStore(
         signedIn: Boolean,
         excludeMeaningIds: Set<String> = emptySet(),
         refreshPackIfEmpty: Boolean = false,
+        earlyRememberedStreak: Int = 0,
     ): TopicLesson {
         val initial = TopicLevel.parse(level) ?: TopicLevel.A1
-        val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
+        val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, earlyRememberedStreak)
         if (!refreshPackIfEmpty || cached.words.isNotEmpty()) return cached
         loadPack(topicId, force = true)
-        return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
+        return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, earlyRememberedStreak)
     }
 
     private fun Map<String, Any?>.words(): List<Word> {

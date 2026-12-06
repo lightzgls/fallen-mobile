@@ -323,8 +323,10 @@ internal fun LearningApp(
                             onWord = { viewModel.openWord(it, LearningPage.TOPIC) },
                             onPlay = { viewModel.speak(it, uiState.britishAccent) },
                         ) { lesson, index ->
-                            viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index), reviewOnly = lesson.reviewOnly) { seen ->
-                                topics.lesson(id, topicLevel, topicInterests, owner != "guest", seen).words
+                            viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index), reviewOnly = lesson.reviewOnly) { seen, streak ->
+                                topics.lesson(id, topicLevel, topicInterests, owner != "guest", seen,
+                                    refreshPackIfEmpty = true,
+                                    earlyRememberedStreak = streak).words
                             }
                         }
                     } else LaunchedEffect(Unit) { viewModel.navigate(LearningPage.TOPICS) }

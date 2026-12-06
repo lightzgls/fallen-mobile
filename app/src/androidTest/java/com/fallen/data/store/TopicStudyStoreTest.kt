@@ -13,6 +13,142 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class TopicStudyStoreTest {
+    @Test fun runningSessionBridgesToNearestPublishedLevelAfterCurrentPoolIsExhausted() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "topic-bridge-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(context, owner)
+        val items = listOf("nature-a1-1" to "A1", "nature-a1-2" to "A1", "nature-a1-3" to "A1",
+            "nature-b1-1" to "B1", "nature-b1-2" to "B1").map { (id, level) ->
+            mapOf("wordId" to id, "meaningId" to id, "wordVersion" to 1, "spelling" to id,
+                "cefr" to level, "scores" to mapOf("nature" to 1.0),
+                "meaning" to mapOf("id" to id, "text" to id))
+        }
+        val store = TopicStore(context, LearningCallable { name, input ->
+            assertEquals("getOfflineTopicPack", name)
+            assertEquals("nature", input["topicId"])
+            mapOf("releaseId" to "published", "items" to items)
+        }, owner, local)
+
+        val first = store.lesson("nature", "A1", emptyList(), signedIn = false)
+        assertEquals(listOf("nature-a1-1", "nature-a1-2", "nature-a1-3"), first.words.map { it.meanings.single().id })
+
+        val bridge = store.lesson("nature", "A1", emptyList(), signedIn = false,
+            excludeMeaningIds = first.words.map { it.meanings.single().id }.toSet())
+        assertEquals(listOf("nature-b1-1", "nature-b1-2"), bridge.words.map { it.meanings.single().id })
+    }
+
+    @Test fun emptyRunningRefillRefreshesThePublishedPackBeforeItReportsExhaustion() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "topic-refresh-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(context, owner)
+        var packVersion = 1
+        var packRequests = 0
+        fun id(number: Int) = "food-${number.toString().padStart(2, '0')}"
+        fun item(number: Int) = mapOf(
+            "wordId" to id(number), "meaningId" to id(number), "wordVersion" to 1,
+            "spelling" to id(number), "cefr" to "A1",
+            "scores" to mapOf("food" to 1.0), "meaning" to mapOf("id" to id(number), "text" to id(number)),
+        )
+        val store = TopicStore(context, LearningCallable { name, input ->
+            assertEquals("getOfflineTopicPack", name)
+            assertEquals("food", input["topicId"])
+            packRequests++
+            mapOf("releaseId" to "published-$packVersion", "items" to
+                if (packVersion == 1) (1..3).map(::item) else (1..13).map(::item))
+        }, owner, local)
+
+        val first = store.lesson("food", "A1", emptyList(), signedIn = false)
+        assertEquals(3, first.words.size)
+        packVersion = 2
+        val refreshed = store.lesson("food", "A1", emptyList(), signedIn = false,
+            excludeMeaningIds = first.words.map { it.meanings.single().id }.toSet(), refreshPackIfEmpty = true)
+
+        assertEquals(2, packRequests)
+        assertEquals((4..13).map(::id), refreshed.words.map { it.meanings.single().id })
+    }
+
+    @Test fun returningLearnerGetsABridgeAfterLearningEveryStartingLevelWord() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "topic-return-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(context, owner)
+        val items = listOf("camp-a1-1" to "A1", "camp-a1-2" to "A1", "camp-b1-1" to "B1").map { (id, level) ->
+            mapOf("wordId" to id, "meaningId" to id, "wordVersion" to 1, "spelling" to id,
+                "cefr" to level, "scores" to mapOf("camping" to 1.0),
+                "meaning" to mapOf("id" to id, "text" to id))
+        }
+        val store = TopicStore(context, LearningCallable { name, _ ->
+            assertEquals("getOfflineTopicPack", name)
+            mapOf("releaseId" to "published", "items" to items)
+        }, owner, local)
+        val first = store.lesson("camping", "A1", emptyList(), signedIn = false)
+        local.updateOfflineTopic("camping") { state ->
+            state.copy(learned = first.words.map { it.meanings.single().id }.toSet())
+        }
+
+        val more = store.lesson("camping", "A1", emptyList(), signedIn = false)
+        assertEquals(listOf("camp-b1-1"), more.words.map { it.meanings.single().id })
+    }
+
+    @Test fun priorUnlearnedStartingLevelWordPrecedesFreshHigherLevelBridge() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "topic-priority-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(context, owner)
+        val items = listOf("home-a1-1" to "A1", "home-a1-2" to "A1", "home-b1-1" to "B1").map { (id, level) ->
+            mapOf("wordId" to id, "meaningId" to id, "wordVersion" to 1, "spelling" to id,
+                "cefr" to level, "scores" to mapOf("daily-life" to 1.0),
+                "meaning" to mapOf("id" to id, "text" to id))
+        }
+        val store = TopicStore(context, LearningCallable { name, _ ->
+            assertEquals("getOfflineTopicPack", name)
+            mapOf("releaseId" to "published", "items" to items)
+        }, owner, local)
+        val first = store.lesson("daily-life", "A1", emptyList(), signedIn = false)
+        local.updateOfflineTopic("daily-life") { state ->
+            state.copy(learned = setOf(first.words.first().meanings.single().id))
+        }
+
+        val more = store.lesson("daily-life", "A1", emptyList(), signedIn = false)
+        assertEquals(listOf("home-a1-2"), more.words.map { it.meanings.single().id })
+    }
+
+    @Test fun earlyFastLearnerTrialAppearsAfterTwoStartingLevelWordsAndStaysBounded() = runBlocking {
+        suspend fun refill(streak: Int): List<String> {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val owner = "topic-fast-${UUID.randomUUID()}"
+            val local = SQLiteLocalLearningStore(context, owner)
+            fun id(level: String, number: Int) = "nature-$level-${number.toString().padStart(2, '0')}"
+            val items = ((1..15).map { id("A1", it) to "A1" } + (1..4).map { id("A2", it) to "A2" }).map { (id, level) ->
+                mapOf("wordId" to id, "meaningId" to id, "wordVersion" to 1, "spelling" to id,
+                    "cefr" to level, "scores" to mapOf("nature" to 1.0),
+                    "meaning" to mapOf("id" to id, "text" to id))
+            }
+            val store = TopicStore(context, LearningCallable { name, _ ->
+                assertEquals("getOfflineTopicPack", name)
+                mapOf("releaseId" to "published", "items" to items)
+            }, owner, local)
+            val first = store.lesson("nature", "A1", emptyList(), signedIn = false)
+            assertEquals(10, first.words.size)
+            assertTrue(first.words.all { it.meanings.single().id.contains("-A1-") })
+            val more = store.lesson("nature", "A1", emptyList(), signedIn = false,
+                excludeMeaningIds = first.words.map { it.meanings.single().id }.toSet(), earlyRememberedStreak = streak)
+            assertTrue(more.words.size <= 10)
+            return more.words.map { it.meanings.single().id }
+        }
+
+        val cautious = refill(streak = 0)
+        assertEquals(5, cautious.size)
+        assertTrue(cautious.all { "-A1-" in it })
+
+        val fast = refill(streak = 3)
+        assertEquals(6, fast.size)
+        assertEquals(listOf("nature-A1-11", "nature-A1-12", "nature-A2-01"), fast.take(3))
+        assertTrue(fast.drop(3).all { "-A1-" in it })
+
+        val faster = refill(streak = 6)
+        assertEquals(7, faster.size)
+        assertEquals(listOf("nature-A1-11", "nature-A1-12", "nature-A2-01", "nature-A2-02"), faster.take(4))
+    }
+
     @Test fun cachedLessonKeepsBothMeaningsOfTheSameWordInOrder() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val owner = "topic-test-${UUID.randomUUID()}"

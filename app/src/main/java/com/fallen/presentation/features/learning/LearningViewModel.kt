@@ -108,10 +108,12 @@ class LearningViewModel(
     private var endCommandId: String? = null
     private var completedReviewFlashcards = false
     private var reviewTopicOnly = false
-    private var loadTopicWords: (suspend (Set<String>) -> List<Word>)? = null
+    private var loadTopicWords: (suspend (Set<String>, Int) -> List<Word>)? = null
     private var lastTopicRefillSize: Int? = null
     private var topicRefillTriedAtEnd = false
     private var topicExtensionJob: Job? = null
+    private var topicRememberedStreak = 0
+    private val topicRatedMeanings = mutableSetOf<String>()
     private val recommendedRatings = linkedMapOf<String, RatingChoice>()
     private var activeRecommendedSession: RecommendedSession? = null
     internal var reviewPractice: ReviewPractice? = null
@@ -583,7 +585,7 @@ class LearningViewModel(
         releaseId: String,
         words: List<Word>,
         reviewOnly: Boolean = false,
-        loadMore: suspend (Set<String>) -> List<Word>,
+        loadMore: suspend (Set<String>, Int) -> List<Word>,
     ) = viewModelScope.launch {
         val local = localLearningStore ?: return@launch
         if (state.value.busy || state.value.page != LearningPage.TOPIC) return@launch
@@ -637,6 +639,8 @@ class LearningViewModel(
 
     private fun enterSession(session: StudySession) {
         cancelTopicLoading()
+        topicRememberedStreak = 0
+        topicRatedMeanings.clear()
         loadTopicWords = null
         reviewTopicOnly = false
         speech.stop(); ratingCommand = null; endCommandId = null
@@ -689,6 +693,13 @@ class LearningViewModel(
                 val receipt = sessionStore(session.id).rate(request)
                 ratingAccepted = true
                 ratingCommand = null
+                if (session.source.isTopic && !reviewTopicOnly) {
+                    val meaningId = word.meanings.singleOrNull()?.id
+                    if (meaningId != null) {
+                        if (choice == RatingChoice.NOT_REMEMBERED) topicRememberedStreak = 0
+                        else if (topicRatedMeanings.add(meaningId)) topicRememberedStreak++
+                    }
+                }
                 if (choice == RatingChoice.NOT_REMEMBERED && !session.srs) {
                     mutable.update { it.copy(savedWordIds = it.savedWordIds + word.id, savedCount = if (word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
                     syncVocabulary()
@@ -732,10 +743,10 @@ class LearningViewModel(
         autoReadCurrent()
     }
 
-    private suspend fun extendTopicSession(session: StudySession) {
+    private suspend fun extendTopicSession(session: StudySession, earlyRememberedStreak: Int) {
         val load = checkNotNull(loadTopicWords)
         val seenMeanings = session.words.mapNotNullTo(mutableSetOf()) { it.meanings.singleOrNull()?.id }
-        val words = withTimeoutOrNull(12_000) { load(seenMeanings) }
+        val words = withTimeoutOrNull(12_000) { load(seenMeanings, earlyRememberedStreak) }
             ?: throw LearningException("DEADLINE_EXCEEDED")
         if (words.isEmpty()) return
 
@@ -767,10 +778,11 @@ class LearningViewModel(
         if (!retry && lastTopicRefillSize == session.words.size && (!atEnd || topicRefillTriedAtEnd)) return
         lastTopicRefillSize = session.words.size
         topicRefillTriedAtEnd = atEnd
+        val earlyTrialStreak = if (!retry && !atEnd) topicRememberedStreak else 0
         mutable.update { it.copy(loadingTopicWords = true, topicWordsError = null) }
         topicExtensionJob = viewModelScope.launch {
             try {
-                extendTopicSession(session)
+                extendTopicSession(session, earlyTrialStreak)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

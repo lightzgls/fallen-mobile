@@ -350,7 +350,7 @@ internal fun LearningApp(
                     OutlineButton("Tiếp tục hành trình", Modifier.testTag("v4_resume"), onClick = ::resumeSurvival)
                 }
             } else if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.TOPICS, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
-                LearningDock(uiState.page, explorePage, viewModel::navigate)
+                LearningDock(uiState.page, uiState.previousPage, explorePage, viewModel::navigate)
             }
         }
     }
@@ -415,7 +415,7 @@ internal fun LearningApp(
             val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
             Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'tháng' M", java.util.Locale.forLanguageTag("vi"))),
                 color = Muted, style = MaterialTheme.typography.bodySmall)
-            Text("Hôm nay", color = Ink, style = MaterialTheme.typography.headlineSmall)
+            RootTitle("Hôm nay")
         }
         onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập", color = Primary) } }
         onProfile?.let {

@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,22 +64,34 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
+internal fun searchResultStatus(history: Boolean, count: Int, searching: Boolean, hasMore: Boolean, failed: Boolean): String = when {
+    history -> "Tra gần đây"
+    searching && count == 0 -> "Đang tìm…"
+    failed && count == 0 -> "Chưa tải được kết quả"
+    searching && hasMore -> "$count mục đã tải · đang tải thêm"
+    else -> "$count kết quả"
+}
 @Composable internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
-    Text("Tra cứu", Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 20.dp),
-        color = Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+    Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 20.dp)) { RootTitle("Tra cứu") }
     Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
         SearchInput(uiState.query, viewModel::setQuery)
         Spacer(Modifier.height(20.dp))
         val history = uiState.query.isBlank()
         val count = uiState.localSearchItems.size + uiState.searchItems.size
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (history) "Tra gần đây" else "$count kết quả", Modifier.weight(1f),
+            val resultStatus = searchResultStatus(history, count, uiState.searching, uiState.searchCursor != null, uiState.error != null)
+            Text(resultStatus, Modifier.weight(1f).testTag("search_result_count"),
                 color = if (history) Ink else Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             if (history && uiState.history.isNotEmpty()) TextButton(onClick = viewModel::askClearHistory) {
                 Text("Xóa lịch sử", color = Muted, fontSize = 12.sp)
             }
         }
         val mixedDirections = uiState.localSearchItems.map { it.direction }.distinct().size > 1
+        val exactQuery = exactSearchKey(uiState.query)
+        val exactLocal = uiState.localSearchItems.filter { exactSearchKey(it.headword) == exactQuery }
+        val otherLocal = uiState.localSearchItems.filterNot { exactSearchKey(it.headword) == exactQuery }
+        val exactWords = uiState.searchItems.filter { exactSearchKey(it.spelling) == exactQuery }
+        val otherWords = uiState.searchItems.filterNot { exactSearchKey(it.spelling) == exactQuery }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (history) {
                 if (!uiState.historyLoaded && uiState.error == null) item { CenterLoading() }
@@ -92,19 +106,18 @@ import com.fallen.presentation.features.learning.*
                 if (!uiState.searching && count == 0 && uiState.error == null) item {
                     EmptyState("Không tìm thấy từ", "Bạn thử kiểm tra lại cách viết nhé.")
                 }
-                items(uiState.localSearchItems, key = { "local_${it.key}" }) { entry ->
-                    val word = entry.formattedWord
-                    SearchResultRow(entry.headword, entry.phonetic,
-                        searchPartsOfSpeech(word?.meanings.orEmpty()),
-                        word?.meanings.orEmpty().map { it.text }.filter { it.isNotBlank() }.distinct().take(2).joinToString("; ").ifBlank { entry.shortMeaning },
-                        Modifier.testTag("local_${entry.key}"),
-                        if (mixedDirections) if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh–Việt" else "Việt–Anh" else null,
-                        onClick = { viewModel.openLocalEntry(entry, LearningPage.SEARCH) },
-                        onAudio = if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) ({ viewModel.speak(word ?: Word(entry.key, 1, entry.headword), uiState.britishAccent) }) else null)
+                if (exactLocal.isNotEmpty() || exactWords.isNotEmpty()) item {
+                    Text("Khớp chính xác", Modifier.padding(top = 4.dp, bottom = 8.dp).semantics { heading() },
+                        color = Muted, style = MaterialTheme.typography.labelLarge)
                 }
-                items(uiState.searchItems, key = { "word_${it.id}" }) { word ->
-                    SearchWordRow(word, viewModel) { viewModel.openWord(word, LearningPage.SEARCH) }
+                items(exactLocal, key = { "local_${it.key}" }) { entry -> LocalSearchResultRow(entry, mixedDirections, uiState, viewModel) }
+                items(exactWords, key = { "word_${it.id}" }) { word -> SearchWordRow(word, viewModel) { viewModel.openWord(word, LearningPage.SEARCH) } }
+                if ((exactLocal.isNotEmpty() || exactWords.isNotEmpty()) && (otherLocal.isNotEmpty() || otherWords.isNotEmpty())) item {
+                    Text("Kết quả khác", Modifier.padding(top = 8.dp, bottom = 8.dp).semantics { heading() },
+                        color = Muted, style = MaterialTheme.typography.labelLarge)
                 }
+                items(otherLocal, key = { "local_${it.key}" }) { entry -> LocalSearchResultRow(entry, mixedDirections, uiState, viewModel) }
+                items(otherWords, key = { "word_${it.id}" }) { word -> SearchWordRow(word, viewModel) { viewModel.openWord(word, LearningPage.SEARCH) } }
                 if (uiState.searchCursor != null) item { OutlineButton(if (uiState.searching) "Đang tải..." else "Xem thêm", onClick = viewModel::moreSearch) }
             }
             uiState.error?.let { item { ErrorText(it) { viewModel.setQuery(uiState.query) } } }
@@ -113,6 +126,20 @@ import com.fallen.presentation.features.learning.*
     }
 }
 
+@Composable
+private fun LocalSearchResultRow(entry: LocalDictionaryEntry, mixedDirections: Boolean, uiState: LearningUiState, viewModel: LearningViewModel) {
+    val word = entry.formattedWord
+    SearchResultRow(entry.headword, entry.phonetic,
+        searchPartsOfSpeech(word?.meanings.orEmpty()),
+        word?.meanings.orEmpty().map { it.text }.filter { it.isNotBlank() }.distinct().take(2).joinToString("; ").ifBlank { entry.shortMeaning },
+        Modifier.testTag("local_${entry.key}"),
+        if (mixedDirections) if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) "Anh–Việt" else "Việt–Anh" else null,
+        onClick = { viewModel.openLocalEntry(entry, LearningPage.SEARCH) },
+        onAudio = if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) ({ viewModel.speak(word ?: Word(entry.key, 1, entry.headword), uiState.britishAccent) }) else null)
+}
+
+private fun exactSearchKey(value: String): String =
+    java.text.Normalizer.normalize(value.trim(), java.text.Normalizer.Form.NFC).lowercase(java.util.Locale.ROOT)
 private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
     .flatMap { it.partOfSpeech.split('/') }.map { partOfSpeechLabel(it.trim()) }
     .filter { it.any(Char::isLetter) }.distinct().take(3).joinToString(" · ")
@@ -193,6 +220,9 @@ private fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
         Header("Từ điển", viewModel::back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             DictionaryEntryHeading(entry.headword, uiState.word?.id in uiState.savedWordIds, "save_local_word") { viewModel.saveLocalEntry(entry) }
+            if (entry.direction == DictionaryDirection.VIETNAMESE_ENGLISH) {
+                Text("Việt–Anh", color = Muted, style = MaterialTheme.typography.labelMedium)
+            }
             uiState.notice?.let { Text(it, color = Green, fontSize = 13.sp) }
             uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             if (presentation.phonetic.isNotBlank()) Text(presentation.phonetic, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)

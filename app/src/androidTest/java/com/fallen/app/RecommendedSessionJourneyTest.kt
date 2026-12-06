@@ -92,6 +92,9 @@ class RecommendedSessionJourneyTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("recommended_study_now").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Du lịch").assertIsDisplayed()
+        compose.onNodeWithText("Buổi học gợi ý").assertDoesNotExist()
+        compose.onNodeWithText("~5 phút").assertDoesNotExist()
         compose.onNodeWithTag("recommended_study_now").performScrollTo().performClick()
 
         compose.waitUntil(10_000) {

@@ -81,6 +81,9 @@ internal fun VocabularyGrowth(
             }
             days.isEmpty() -> Text("Chưa có lịch sử học trong tháng này.", color = Muted,
                 modifier = Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyMedium)
+            days.all { it.learnedCount == 0 } -> Text("Chưa có dữ liệu biểu đồ.", color = Muted,
+                modifier = Modifier.testTag("home_growth_empty_chart"),
+                style = MaterialTheme.typography.bodyMedium)
             else -> VocabularyLineChart(days, today)
         }
     }

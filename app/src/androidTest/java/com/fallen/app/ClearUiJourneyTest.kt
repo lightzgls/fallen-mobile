@@ -89,6 +89,9 @@ class ClearUiJourneyTest {
         screenshot("clear-home")
         compose.onNodeWithText("Thống kê").performScrollTo().performClick()
         compose.onNodeWithText("Hoạt động trong 365 ngày").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("statistics_choose_date").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Chọn").assertIsDisplayed()
+        compose.onNodeWithText("Hủy").performClick()
         screenshot("clear-statistics")
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Nối nghĩa").fetchSemanticsNodes().isNotEmpty() }
@@ -119,6 +122,38 @@ class ClearUiJourneyTest {
         assertEquals(1, explorations)
         assertEquals(0, reviews)
         compose.onNodeWithText("Nối nghĩa").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun zeroHistoryKeepsStatisticsEntryAndReplacesEmptyPlotWithCompactMessage() {
+        val today = LocalDate.of(2026, 11, 24)
+        val store = TodayStore(LearningCallable { name, payload ->
+            when (name) {
+                "getDashboard" -> mapOf("asOfDay" to today.toString(), "dueCount" to 0, "learnedCount" to 0)
+                "getChart" -> {
+                    val from = LocalDate.parse(payload["from"] as String)
+                    val to = LocalDate.parse(payload["to"] as String)
+                    mapOf("items" to generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }
+                        .map { mapOf("dayKey" to it.toString(), "learnedCount" to 0) }.toList())
+                }
+                else -> error("Unexpected request: $name")
+            }
+        })
+        var openedStats = false
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    Header("Hôm nay")
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TodayDashboard(store, {}, {}, {}, {}, { openedStats = true })
+                    }
+                }
+            }
+        }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_empty_chart").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home_growth_empty_chart").assertIsDisplayed()
+        compose.onNodeWithText("Thống kê").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(true, openedStats) }
     }
 
     private fun screenshot(name: String) {

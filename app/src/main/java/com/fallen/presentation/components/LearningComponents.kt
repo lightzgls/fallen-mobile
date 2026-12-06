@@ -87,6 +87,9 @@ internal fun PronounceButton(
     }
 }
 
+@Composable internal fun RootTitle(title: String, modifier: Modifier = Modifier) {
+    Text(title, modifier, color = Ink, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
 @Composable internal fun Header(title: String, back: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = if (back == null) 24.dp else 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {

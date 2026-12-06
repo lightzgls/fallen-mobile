@@ -196,12 +196,12 @@ internal fun RecommendedSessionCard(
             session != null -> {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = session.title,
+                        text = session.topicLabel,
                         color = Ink,
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "${session.topicLabel} · ${session.wordCount} từ · ~5 phút",
+                        text = "${session.wordCount} từ",
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )

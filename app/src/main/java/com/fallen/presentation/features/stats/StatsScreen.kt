@@ -10,43 +10,56 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.ErrorText
+import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.Muted
-import com.fallen.presentation.theme.FallenTheme
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -57,6 +70,15 @@ internal fun StatsScreen(
     onBack: () -> Unit,
 ) {
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val window = (view.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.let {
+                WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark
+                it.statusBarColor = android.graphics.Color.TRANSPARENT
+            }
+        }
         val model: StatsViewModel = viewModel(key = "today-stats") { StatsViewModel(store) }
         LaunchedEffect(day) { model.show(day) }
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().testTag("statistics_screen")) {
@@ -181,10 +203,39 @@ private fun heatmapColor(level: Int) = lerp(
 
 @Composable
 private fun DayDetails(day: LocalDate, today: LocalDate, model: StatsViewModel) {
+    var choosingDate by remember(day) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton({ model.selectDay(day.minusDays(1)) }, enabled = day > today.minusDays(364)) { Text("‹ Ngày trước") }
         Text(day.format(shortDay), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         TextButton({ model.selectDay(day.plusDays(1)) }, enabled = day < today) { Text("Ngày sau ›") }
+    }
+    OutlinedButton(
+        onClick = { choosingDate = true },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("statistics_choose_date"),
+    ) { Text("Chọn ngày") }
+    if (choosingDate) {
+        val minDay = today.minusDays(364)
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    val date = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                    return date in minDay..today
+                }
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { choosingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        model.selectDay(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    choosingDate = false
+                }) { Text("Chọn") }
+            },
+            dismissButton = { TextButton(onClick = { choosingDate = false }) { Text("Hủy") } },
+        ) { DatePicker(state = datePickerState) }
     }
     FallenCard {
             Text(day.format(fullDay), style = MaterialTheme.typography.titleMedium)

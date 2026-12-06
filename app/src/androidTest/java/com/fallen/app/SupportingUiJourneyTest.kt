@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +18,7 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
+import com.fallen.presentation.features.games.ListenAnswer
 import com.fallen.presentation.features.settings.SettingsScreen
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File
@@ -33,6 +35,30 @@ class SupportingUiJourneyTest {
     }
     private val deck = mapOf("id" to "travel", "publishedRevisionId" to "travel-r1",
         "name" to "Du lịch", "topic" to "Du lịch", "wordCount" to 8)
+
+    @Test fun listenAnswerHasOneAccessibleEditableName() {
+        var answer by mutableStateOf(TextFieldValue())
+        compose.setContent { FallenTheme(darkTheme = false) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                ListenAnswer(
+                    value = answer,
+                    length = 4,
+                    enabled = true,
+                    wrong = false,
+                    modifier = Modifier,
+                    onCheck = {},
+                    onChange = { answer = it },
+                )
+            }
+        } }
+
+        compose.onNodeWithTag("game_answer")
+            .assertContentDescriptionEquals("Câu trả lời")
+            .assert(hasSetTextAction())
+            .performTextInput("word")
+        compose.onNodeWithTag("game_answer").assertTextEquals("word")
+        compose.onNodeWithText("w").assertDoesNotExist()
+    }
 
     @Test fun settingsRemainUsableAfterChangingAppearanceAndWidgetFrequency() {
         var prefs by mutableStateOf(StudyPreferences())
@@ -92,9 +118,12 @@ class SupportingUiJourneyTest {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(store, speech) {} }
         } }
         compose.onNodeWithText("Kho cá nhân").performScrollTo().performClick()
+        compose.onNodeWithText("Chọn nguồn từ").assertIsDisplayed()
+        compose.onAllNodesWithText("Kho cá nhân").onLast().performClick()
+        compose.onNodeWithText("Chọn nguồn từ").assertDoesNotExist()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ phù hợp").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-practice-setup")
-        compose.onNodeWithText("Bắt đầu nối nghĩa").performScrollTo().performClick()
+        compose.onNodeWithText("Bắt đầu nối nghĩa").assertIsDisplayed().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("word 1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("word 1").performClick()
         compose.onNodeWithText("nghĩa 1").performClick()

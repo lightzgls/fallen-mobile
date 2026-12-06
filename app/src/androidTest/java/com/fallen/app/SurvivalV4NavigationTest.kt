@@ -51,6 +51,7 @@ class SurvivalV4NavigationTest {
             val otherClient = SurvivalV4Store(graph.callable(), SurvivalWriteJournal(context, "v4-other:$owner"))
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) click(hasText("Kết nối Firebase Emulator"), scroll = false)
+                click(hasTestTag("onboarding_skip"), scroll = false)
                 click(hasText("Hôm nay"), scroll = false)
                 click(hasText("Nối nghĩa"))
                 waitFor(hasText("Trò chơi ôn từ"))

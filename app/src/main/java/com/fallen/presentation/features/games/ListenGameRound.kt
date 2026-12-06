@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -99,10 +102,22 @@ internal fun ListenGameRound(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf("1×" to false, "0,75×" to true).forEach { (label, slow) ->
-                    OutlinedButton({ play(slow) }, Modifier.weight(1f).height(48.dp), enabled = voice != null && canAct) {
-                        Asset("57071.svg", Modifier.size(20.dp), "Nghe")
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, color = Primary)
+                    OutlinedButton(
+                        onClick = { play(slow) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                            contentDescription = if (slow) "Nghe chậm" else "Nghe tốc độ thường"
+                        },
+                        enabled = voice != null && canAct,
+                    ) {
+                        Row(
+                            Modifier.clearAndSetSemantics {},
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Asset("57071.svg", Modifier.size(20.dp), null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(label, color = Primary)
+                        }
                     }
                 }
             }
@@ -185,7 +200,9 @@ internal fun ListenAnswer(
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        modifier = modifier.fillMaxWidth().testTag("game_answer").onFocusChanged { focused = it.isFocused },
+        modifier = modifier.fillMaxWidth().testTag("game_answer")
+            .semantics { contentDescription = "Câu trả lời" }
+            .onFocusChanged { focused = it.isFocused },
         enabled = enabled,
         singleLine = true,
         textStyle = TextStyle(color = Color.Transparent),
@@ -194,7 +211,10 @@ internal fun ListenAnswer(
         keyboardActions = KeyboardActions(onDone = { onCheck() }),
         decorationBox = { inner ->
             Box {
-                Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(scroll).clearAndSetSemantics {},
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     repeat(maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)) { index ->
                         val active = enabled && focused && index == value.selection.end
                         val reveal = remember { BringIntoViewRequester() }

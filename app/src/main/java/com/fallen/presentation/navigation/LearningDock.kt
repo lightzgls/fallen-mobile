@@ -44,14 +44,20 @@ private val traceEase = CubicBezierEasing(.22f, .65f, .28f, 1f)
 private enum class DockIcon { HOME, TOPICS, SEARCH, SAVED }
 private data class DockTab(val page: LearningPage, val label: String, val testTag: String, val icon: DockIcon)
 
-@Composable
-internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelect: (LearningPage) -> Unit) {
-    val active = when (page) {
+internal fun activeDockPage(page: LearningPage, detailOrigin: LearningPage, explorePage: LearningPage): LearningPage {
+    val root = if (page == LearningPage.DETAIL) detailOrigin else page
+    return when (root) {
         LearningPage.DECKS, LearningPage.DECK -> explorePage
+        LearningPage.TOPICS, LearningPage.TOPIC -> LearningPage.TOPICS
         LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH
         LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED
-        else -> if (page == explorePage) explorePage else LearningPage.TODAY
+        else -> if (root == explorePage) explorePage else LearningPage.TODAY
     }
+}
+
+@Composable
+internal fun LearningDock(page: LearningPage, detailOrigin: LearningPage, explorePage: LearningPage, onSelect: (LearningPage) -> Unit) {
+    val active = activeDockPage(page, detailOrigin, explorePage)
     val tabs = remember(explorePage) {
         val topics = explorePage != LearningPage.DECKS
         listOf(

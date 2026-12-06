@@ -117,7 +117,7 @@ class LocalDictionaryJourneyTest {
 
         search("ban", englishBan)
         compose.onNodeWithTag("local_${vietnameseBan.key}").assertIsDisplayed()
-        compose.onNodeWithText("Anh–Việt").assertIsDisplayed()
+        compose.onNodeWithText("Anh–Việt", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Việt–Anh").assertIsDisplayed()
         compose.onNodeWithText("Kết quả khác").assertDoesNotExist()
         screenshot("search-exact-homographs")

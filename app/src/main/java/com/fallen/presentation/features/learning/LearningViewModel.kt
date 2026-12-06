@@ -294,7 +294,7 @@ class LearningViewModel(
         val generation = ++detailGeneration
         ++connectionGeneration
         detailBackStack.clear()
-        mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = from, word = null, localEntry = entry, connections = emptyList(), connectionsLoading = false, wordUnavailable = false, error = null, audioError = null) }
+        mutable.update { it.copy(page = LearningPage.DETAIL, previousPage = if (from == LearningPage.DETAIL) it.previousPage else from, word = null, localEntry = entry, connections = emptyList(), connectionsLoading = false, wordUnavailable = false, error = null, audioError = null) }
         viewModelScope.launch {
             try {
                 val full = try { localDictionary?.entry(entry.direction, entry.headword) ?: entry }

@@ -134,14 +134,7 @@ internal fun V4PixelMark(icon: V4PixelIcon, color: Color, modifier: Modifier) {
 }
 
 @Composable
-internal fun SurvivalV4BattlePage(
-    scrollState: ScrollState,
-    busy: Boolean,
-    back: () -> Unit,
-    backdrop: (@Composable () -> Unit)? = null,
-    questionMode: Boolean = false,
-    content: @Composable ColumnScope.(Dp, Dp) -> Unit,
-) {
+internal fun SurvivalV4Theme(content: @Composable () -> Unit) {
     val window = LocalActivity.current?.window
     val lightBars = MaterialTheme.colorScheme.background.luminance() > .5f
     DisposableEffect(window, lightBars) {
@@ -164,44 +157,58 @@ internal fun SurvivalV4BattlePage(
     )
     MaterialTheme(colorScheme = colors) {
         CompositionLocalProvider(LocalContentColor provides V4BattleColors.Light) {
-            BoxWithConstraints(
-                Modifier.fillMaxSize().background(V4BattleColors.Night).safeDrawingPadding(),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                backdrop?.invoke()
-                val width = minOf(maxWidth, 580.dp)
-                val arenaHeight = minOf(width * .64f, maxHeight * .36f).coerceAtLeast(120.dp)
-                val compactTitle = questionMode && (maxHeight < 530.dp || LocalDensity.current.fontScale >= 1.3f)
-                Column(Modifier.widthIn(max = width).fillMaxWidth()) {
-                    Box {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            V4IconButton(AppIcon.Back, "Quay lại", back)
-                            Text(
-                                if (compactTitle) "Sinh tồn từ vựng" else "Sinh tồn từ vựng V4",
-                                Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center,
-                                style = if (compactTitle) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Spacer(Modifier.size(48.dp))
-                        }
-                        if (busy) {
-                            LinearProgressIndicator(
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp),
-                                trackColor = V4BattleColors.Track,
-                            )
-                        }
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun SurvivalV4BattlePage(
+    scrollState: ScrollState,
+    busy: Boolean,
+    back: () -> Unit,
+    backdrop: (@Composable () -> Unit)? = null,
+    questionMode: Boolean = false,
+    content: @Composable ColumnScope.(Dp, Dp) -> Unit,
+) {
+    SurvivalV4Theme {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(V4BattleColors.Night).safeDrawingPadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            backdrop?.invoke()
+            val width = minOf(maxWidth, 580.dp)
+            val arenaHeight = minOf(width * .64f, maxHeight * .36f).coerceAtLeast(120.dp)
+            val compactTitle = questionMode && (maxHeight < 530.dp || LocalDensity.current.fontScale >= 1.3f)
+            Column(Modifier.widthIn(max = width).fillMaxWidth()) {
+                Box {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        V4IconButton(AppIcon.Back, "Quay lại", back)
+                        Text(
+                            if (compactTitle) "Sinh tồn từ vựng" else "Sinh tồn từ vựng V4",
+                            Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center,
+                            style = if (compactTitle) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Spacer(Modifier.size(48.dp))
                     }
-                    BoxWithConstraints(Modifier.weight(1f)) {
-                        val viewport = (maxHeight - 12.dp).coerceAtLeast(0.dp)
-                        Column(
-                            Modifier.fillMaxWidth().verticalScroll(scrollState).padding(bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) { content(arenaHeight, viewport) }
+                    if (busy) {
+                        LinearProgressIndicator(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp),
+                            trackColor = V4BattleColors.Track,
+                        )
                     }
+                }
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val viewport = (maxHeight - 12.dp).coerceAtLeast(0.dp)
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(scrollState).padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { content(arenaHeight, viewport) }
                 }
             }
         }

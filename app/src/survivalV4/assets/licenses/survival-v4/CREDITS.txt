@@ -36,3 +36,6 @@ dựa trên các khung Fire Worm gốc.
 
 Game đổi màu Goblin, Skeleton và Crab tinh anh, cùng Slime biển, khi vẽ.
 Văn bản Creative Commons Zero 1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+entry_forest.png và entry_title.png dùng bố cục màn tựa fallEN đã duyệt
+làm tham chiếu cho ImageGen. Màn tựa hiển thị pháp sư từ Wizard Pack.

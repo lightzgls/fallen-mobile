@@ -154,6 +154,8 @@ internal class SurvivalV4Store(
 
     suspend fun start(): V4Run = submit("startSurvivalV4")
 
+    suspend fun restart(run: V4Run): V4Run = submit("startSurvivalV4", run)
+
     suspend fun begin(run: V4Run): V4Run = submit("beginSurvivalV4Encounter", run)
 
     suspend fun upgrade(run: V4Run, id: String): V4Run =

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.fallen.presentation.components.AppIcon
@@ -137,7 +139,8 @@ internal fun SurvivalV4BattlePage(
     busy: Boolean,
     back: () -> Unit,
     backdrop: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.(Dp) -> Unit,
+    questionMode: Boolean = false,
+    content: @Composable ColumnScope.(Dp, Dp) -> Unit,
 ) {
     val window = LocalActivity.current?.window
     val lightBars = MaterialTheme.colorScheme.background.luminance() > .5f
@@ -168,6 +171,7 @@ internal fun SurvivalV4BattlePage(
                 backdrop?.invoke()
                 val width = minOf(maxWidth, 580.dp)
                 val arenaHeight = minOf(width * .64f, maxHeight * .36f).coerceAtLeast(120.dp)
+                val compactTitle = questionMode && (maxHeight < 530.dp || LocalDensity.current.fontScale >= 1.3f)
                 Column(Modifier.widthIn(max = width).fillMaxWidth()) {
                     Box {
                         Row(
@@ -177,8 +181,9 @@ internal fun SurvivalV4BattlePage(
                         ) {
                             V4IconButton(AppIcon.Back, "Quay lại", back)
                             Text(
-                                "Sinh tồn từ vựng V4", Modifier.weight(1f).semantics { heading() },
-                                textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge,
+                                if (compactTitle) "Sinh tồn từ vựng" else "Sinh tồn từ vựng V4",
+                                Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center,
+                                style = if (compactTitle) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
                             )
                             Spacer(Modifier.size(48.dp))
@@ -190,12 +195,45 @@ internal fun SurvivalV4BattlePage(
                             )
                         }
                     }
-                    Column(
-                        Modifier.fillMaxWidth().verticalScroll(scrollState).padding(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) { content(arenaHeight) }
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        val viewport = (maxHeight - 12.dp).coerceAtLeast(0.dp)
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(scrollState).padding(bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) { content(arenaHeight, viewport) }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun SurvivalV4QuestionStage(
+    viewport: Dp,
+    arenaHeight: Dp,
+    status: @Composable () -> Unit,
+    arena: @Composable () -> Unit,
+    board: @Composable () -> Unit,
+) {
+    SubcomposeLayout(Modifier.fillMaxWidth().testTag("v4_question_stage")) { constraints ->
+        val width = constraints.maxWidth
+        val fullWidth = Constraints.fixedWidth(width)
+        val height = viewport.roundToPx()
+        val gap = 6.dp.roundToPx()
+        val controls = subcompose("question", board).single().measure(fullWidth)
+        val hud = subcompose("status", status).single().measure(fullWidth)
+        val spaceAbove = (height - controls.height - gap).coerceAtLeast(0)
+        val showHud = spaceAbove >= hud.height
+        val arenaSpace = spaceAbove - if (showHud) hud.height else 0
+        val battlefield = if (arenaSpace >= 52.dp.roundToPx()) {
+            subcompose("arena", arena).single().measure(Constraints.fixed(width, minOf(arenaSpace, arenaHeight.roundToPx())))
+        } else null
+        val layoutHeight = maxOf(height, controls.height)
+        layout(width, layoutHeight) {
+            if (showHud) hud.placeRelative(0, 0)
+            battlefield?.placeRelative(0, if (showHud) hud.height else 0)
+            controls.placeRelative(0, layoutHeight - controls.height)
         }
     }
 }
@@ -352,9 +390,7 @@ internal fun SurvivalV4IntentMarker(intent: String, modifier: Modifier = Modifie
 
 @Composable
 internal fun SurvivalV4CommandBoard(
-    action: V4Action?,
-    energyGain: Int?,
-    modifier: Modifier = Modifier,
+    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = MaterialTheme.colorScheme.copy(
@@ -374,36 +410,26 @@ internal fun SurvivalV4CommandBoard(
         outlineVariant = V4BattleColors.Edge,
     )
     val frame = CutCornerShape(14.dp)
-    Box(modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("v4_command_board")) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("v4_command_board")) {
         MaterialTheme(colorScheme = palette) {
             CompositionLocalProvider(LocalContentColor provides V4BattleColors.Ink) {
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 20.dp).background(V4BattleColors.Frame, frame)
+                    Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 20.dp).background(V4BattleColors.Frame, frame)
                         .border(1.dp, V4BattleColors.Light, frame).padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp)
                         .background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), CutCornerShape(11.dp))
-                        .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = if (compact) 4.dp else 12.dp)
+                        .padding(top = if (compact) 8.dp else 24.dp, bottom = if (compact) 8.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
                     content = content,
                 )
             }
         }
+        if (compact) return@Box
         val badge = CutCornerShape(11.dp)
-        val marking = if (action == V4Action.GUARD) V4PixelIcon.Shield else V4PixelIcon.Blades
         Box(
             Modifier.align(Alignment.TopStart).padding(start = 16.dp).size(56.dp, 40.dp)
                 .background(V4BattleColors.Rune, badge).border(1.dp, V4BattleColors.Light, badge),
             contentAlignment = Alignment.Center,
-        ) { V4PixelMark(marking, V4BattleColors.Light, Modifier.size(22.dp)) }
-        if (action != null && energyGain != null) {
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 18.dp)
-                    .background(V4BattleColors.Cyan, CutCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 5.dp)
-                    .semantics(mergeDescendants = true) { stateDescription = "Trả lời đúng cộng $energyGain năng lượng" },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                V4PixelMark(V4PixelIcon.Bolt, V4BattleColors.Ink, Modifier.size(14.dp))
-                Text("+$energyGain", color = V4BattleColors.Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
-        }
+        ) { V4PixelMark(V4PixelIcon.Blades, V4BattleColors.Light, Modifier.size(22.dp)) }
     }
 }

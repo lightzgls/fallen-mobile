@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
@@ -1114,12 +1115,74 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithTag("survival_prompt").assertIsDisplayed()
         compose.onNodeWithTag("survival_choice_0").assertIsDisplayed()
         repeat(4) { index ->
-            val choice = compose.onNodeWithTag("survival_choice_$index").performScrollTo().assertIsDisplayed()
+            val choice = compose.onNodeWithTag("survival_choice_$index").assertIsDisplayed()
             assertTrue(choice.fetchSemanticsNode().boundsInRoot.height >= 48f * compose.density.density)
         }
         click("survival_choice_0")
         waitFor("v4_feedback")
         compose.onNodeWithText("94/100 HP").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun longPromptsAndAnswersFitWithoutScrolling() = assertCompactQuestion(
+        "MEANING", "environmentally sustainable transportation",
+        listOf("phương tiện giao thông bền vững", "hệ thống xử lý chất thải sinh hoạt",
+            "các nguồn năng lượng tái tạo", "tuyến đường vành đai dành cho xe tải"),
+        clue = "The city is investing in environmentally sustainable transportation to improve air quality.",
+    )
+
+    @Test fun longFillInTheBlankFitsWithoutScrolling() = assertCompactQuestion(
+        "BLANK", "Even though the station was crowded and the train was running late, we managed to find the right ____ just before departure.",
+        listOf("platform", "ticket office", "waiting room", "departure gate"),
+    )
+
+    @Test fun spellingTwelveLettersFitsWithoutScrolling() = assertCompactQuestion(
+        "SPELLING", "sự cải thiện rõ rệt về chất lượng sau một thời gian dài",
+        emptyList(), letters = "improvements".map(Char::toString),
+    )
+
+    private fun assertCompactQuestion(
+        kind: String, prompt: String, options: List<String>, clue: String? = null,
+        letters: List<String> = emptyList(),
+    ) {
+        val backend = TestV4Callable(guardFeedback = true)
+        val callable = LearningCallable { name, payload ->
+            val response = backend.call(name, payload)
+            (response["run"] as? Map<*, *>)?.let { run ->
+                mapOf("run" to (run + ("question" to mapOf(
+                    "id" to "compact", "kind" to kind, "prompt" to prompt,
+                    "clue" to clue, "options" to options, "letters" to letters,
+                ))))
+            } ?: response
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                FallenTheme {
+                    Column(Modifier.width(320.dp).height(430.dp)) {
+                        SurvivalV4Screen(learning, silentSpeech, owner) {}
+                    }
+                }
+            }
+        }
+        waitFor("survival_prompt")
+        captureNode(null, "question-${kind.lowercase()}-compact")
+        compose.onNodeWithText(prompt).assertIsDisplayed()
+        clue?.let {
+            compose.onNodeWithText("Ví dụ").assertIsDisplayed().performClick()
+            compose.onNodeWithText(it).assertIsDisplayed()
+            compose.onNodeWithText("Đóng").performClick()
+        }
+        options.indices.forEach {
+            val answer = compose.onNodeWithTag("survival_choice_$it").assertIsDisplayed()
+            val height = answer.fetchSemanticsNode().boundsInRoot.height
+            assertTrue("Answer $it is clipped to $height pixels", height >= 48 * compose.density.density - 1f)
+        }
+        letters.indices.forEach { compose.onNodeWithTag("survival_letter_$it").assertIsDisplayed() }
+        if (letters.isNotEmpty()) {
+            letters.indices.forEach { compose.onNodeWithTag("survival_letter_$it").performClick() }
+            compose.onNodeWithText("Ra đòn").assertIsDisplayed().assertIsEnabled()
+        }
     }
 
     @Test fun keepsTheResultAndReviewActionUsableOnANarrowScreenWithLargeText() {

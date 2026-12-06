@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -750,32 +751,6 @@ private fun SurvivalV4Battle(
         return
     }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        if (charging) {
-            val preview = combat.chargePreview
-            val nextAttack = preview?.damage?.let { "Lượt sau · ${survivalV4Points(it)} sát thương" }
-            Text(nextAttack ?: "Chuẩn bị đòn mạnh ở lượt sau", style = MaterialTheme.typography.labelLarge)
-            preview?.let {
-                Text("Đỡ đúng ở lượt sau · ${survivalV4Points(it.guardedDamage)} sát thương trước khiên",
-                    style = MaterialTheme.typography.bodySmall, color = V4BattleColors.Quiet)
-            }
-        } else {
-            val damage = combat.intentDamage
-            val lethal = damage != null && damage >= run.heroHp + combat.heroShield
-            Text(
-                "Ý định · ${combat.intentPreview()}",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (lethal) MaterialTheme.colorScheme.error else V4BattleColors.Light,
-            )
-        }
-        if (combat.guardedDamage != null && combat.guardAvailable) {
-            Text(
-                "Nếu đỡ đúng · ${survivalV4Points(combat.guardedDamage)} sát thương trước khiên",
-                style = MaterialTheme.typography.bodySmall, color = V4BattleColors.Quiet,
-            )
-        }
-    }
-
     SurvivalV4CommandBoard {
         run.feedback?.let { SurvivalV4TurnFeedback(it, run.upgrades, speech) }
         if (run.openingUltimate != null) {
@@ -783,13 +758,6 @@ private fun SurvivalV4Battle(
         }
         Text("Chọn đòn cho lượt này", style = MaterialTheme.typography.titleMedium)
         SurvivalV4ActionButtons(combat, enabled, action)
-        if (run.encounter.number == 1 && run.answers == 0) {
-            Text(
-                "Chọn kỹ năng theo ý định của quái rồi trả lời đúng để tích năng lượng. Đầy thanh sẽ tự tung Ultimate.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SurvivalV4ActiveEffects(combat)
@@ -809,7 +777,12 @@ private fun SurvivalV4Battlefield(
         )
         if (playback == null && run.combat != null) {
             val offset = if (run.encounter.enemy in listOf("BAT", "FIRE_WORM")) .22f else .46f
-            SurvivalV4IntentMarker(run.combat.intent, Modifier.offset(x = maxWidth * .76f - 19.5.dp, y = maxHeight * offset))
+            val intent = V4EnemyIntent.entries.firstOrNull { it.name == run.combat.intent } ?: V4EnemyIntent.ATTACK
+            SurvivalV4IntentMarker(
+                intent,
+                Modifier.offset(x = maxWidth * .76f - 19.5.dp, y = maxHeight * offset)
+                    .semantics { contentDescription = "Ý định của quái: ${intent.label}" },
+            )
         }
         if (charging) {
             Surface(
@@ -828,11 +801,8 @@ private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, action: (
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 290.dp || LocalDensity.current.fontScale >= 1.3f
         val buttons: @Composable (Modifier) -> Unit = { modifier ->
-            val attackLabel = combat.attackEnergyGain?.let { "${V4Action.ATTACK.label} · +$it EN" } ?: V4Action.ATTACK.label
-            ActionButton(attackLabel, modifier.testTag("v4_attack"), enabled = enabled) { action(V4Action.ATTACK) }
-            val energyLabel = combat.guardEnergyGain?.let { "+$it EN" } ?: combat.guardCost?.takeIf { it > 0 }?.let { "$it EN" }
-            val guardLabel = listOfNotNull(V4Action.GUARD.label, energyLabel).joinToString(" · ")
-            OutlineButton(guardLabel, modifier.testTag("v4_guard"), enabled && combat.guardAvailable) { action(V4Action.GUARD) }
+            ActionButton(V4Action.ATTACK.label, modifier.testTag("v4_attack"), enabled = enabled) { action(V4Action.ATTACK) }
+            OutlineButton(V4Action.GUARD.label, modifier.testTag("v4_guard"), enabled && combat.guardAvailable) { action(V4Action.GUARD) }
         }
         if (compact) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier) }
@@ -854,17 +824,10 @@ private fun SurvivalV4LockedQuestion(
     fallbackListening: (String) -> Unit,
 ) {
     combat.pendingAction?.let { selected ->
-        val energy = if (selected == V4Action.GUARD) combat.guardEnergyGain else combat.attackEnergyGain
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Lượt này · ${selected.label}", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary,
-                style = if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge)
-            if (energy != null) {
-                Text("+$energy EN",
-                    Modifier.semantics { stateDescription = "Trả lời đúng cộng $energy năng lượng" },
-                    style = MaterialTheme.typography.labelMedium)
-            }
-        }
+        Text(
+            "Lượt này · ${selected.label}", color = MaterialTheme.colorScheme.primary,
+            style = if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+        )
     }
     if (run.reviewQuestion) Text("Ôn từ đã sai", style = MaterialTheme.typography.labelMedium)
     val listening = question.challenge == SurvivalChallenge.LISTEN
@@ -949,7 +912,6 @@ private fun SurvivalV4TurnFeedback(feedback: V4Feedback, upgrades: List<V4Upgrad
         val shieldDamage = impacts.sumOf { it.shieldDamage }
         val blocked = events.filter { it.type == "BlockSuccess" }.sumOf { it.amount }
         val healed = events.filter { it.type == "HpRestored" }.sumOf { it.amount }
-        val energy = events.filter { it.type == "EnergyGained" || it.type == "ActionEnergyGained" }.sumOf { it.amount }
         val shield = events.lastOrNull { it.type == "ShieldGranted" }?.amount ?: 0.0
         if (damage > 0) add("Quái mất ${survivalV4Points(damage)} HP")
         if (shieldDamage > 0) add("Khiên quái mất ${survivalV4Points(shieldDamage)}")
@@ -957,7 +919,6 @@ private fun SurvivalV4TurnFeedback(feedback: V4Feedback, upgrades: List<V4Upgrad
         else if (events.any { it.type == "GuardCastSuccess" }) add("Đã thi triển Đỡ Đòn")
         if (shield > 0) add("Tạo khiên ${survivalV4Points(shield)}")
         if (healed > 0) add("Hồi ${survivalV4Points(healed)} HP")
-        if (energy > 0) add("Hồi ${energy.roundToInt()} năng lượng")
         if (events.any { it.type == "UltimateCast" }) add("Đã tung Bão Từ")
         val intent = events.firstOrNull { it.type == "EnemyIntentResolve" }
         val change = intent?.amount ?: 0.0
@@ -969,7 +930,6 @@ private fun SurvivalV4TurnFeedback(feedback: V4Feedback, upgrades: List<V4Upgrad
             "CHARGE" -> add("Quái đã tích lực")
             "SHIELD" -> if (change > 0) add("Quái thêm ${survivalV4Points(change)} khiên")
             "DRAIN" -> if (change > 0) add("Bạn mất ${change.roundToInt()} năng lượng")
-            "REST" -> if (change > 0) add("Quái hồi ${survivalV4Points(change)} HP")
         }
     }
     val activated = events.mapNotNull { it.upgradeId }.distinct()
@@ -1031,18 +991,6 @@ private fun LifeBar(label: String, hp: Double, maxHp: Double) {
     Text(label, style = MaterialTheme.typography.labelMedium)
     Text("${survivalV4Points(hp)}/${survivalV4Points(maxHp)} HP", style = MaterialTheme.typography.bodyMedium)
     LinearProgressIndicator(progress = { (hp / maxHp).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-}
-
-private fun V4Fight.intentPreview(): String {
-    val amount = intentAmount?.let(::survivalV4Points)
-    val details = when (intent) {
-        "ATTACK" -> "Tấn công" to intentDamage?.let { "${survivalV4Points(it)} sát thương" }
-        "SHIELD" -> "Dựng khiên" to amount?.let { "$it HP khiên" }
-        "DRAIN" -> "Hút năng lượng" to amount?.let { "tối đa $it EN" }
-        "REST" -> "Nghỉ nhịp" to amount?.let { "hồi tối đa $it HP" }
-        else -> intent to null
-    }
-    return listOfNotNull(details.first, details.second).joinToString(" · ")
 }
 
 internal fun survivalV4Points(value: Double): String {

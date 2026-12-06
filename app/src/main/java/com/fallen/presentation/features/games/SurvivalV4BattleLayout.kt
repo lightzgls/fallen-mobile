@@ -377,22 +377,23 @@ private fun V4FighterCard(
     }
 }
 
+internal enum class V4EnemyIntent(val label: String, val icon: V4PixelIcon, val rim: Color, val fill: Color) {
+    ATTACK("Tấn công", V4PixelIcon.Blades, Color(0xFFFFAA8C), Color(0xFF8B3038)),
+    CHARGE("Tích lực", V4PixelIcon.Flame, V4BattleColors.Gold, Color(0xFF62402C)),
+    SHIELD("Dựng khiên", V4PixelIcon.Shield, V4BattleColors.Cyan, Color(0xFF245367)),
+    DRAIN("Hút năng lượng", V4PixelIcon.DrainCrystal, Color(0xFFE0B6FF), Color(0xFF503663)),
+    REST("Nghỉ nhịp", V4PixelIcon.Heart, Color(0xFFBDE8A3), Color(0xFF2D5938)),
+}
+
 @Composable
-internal fun SurvivalV4IntentMarker(intent: String, modifier: Modifier = Modifier) {
-    val (icon, rim, fill) = when (intent) {
-        "SHIELD" -> Triple(V4PixelIcon.Shield, V4BattleColors.Cyan, Color(0xFF245367))
-        "CHARGE" -> Triple(V4PixelIcon.Flame, V4BattleColors.Gold, Color(0xFF62402C))
-        "DRAIN" -> Triple(V4PixelIcon.DrainCrystal, Color(0xFFE0B6FF), Color(0xFF503663))
-        "REST" -> Triple(V4PixelIcon.Heart, Color(0xFFBDE8A3), Color(0xFF2D5938))
-        else -> Triple(V4PixelIcon.Blades, Color(0xFFFFAA8C), Color(0xFF8B3038))
-    }
-    val ink = if (icon == V4PixelIcon.Flame || icon == V4PixelIcon.DrainCrystal) rim else V4BattleColors.Light
+internal fun SurvivalV4IntentMarker(intent: V4EnemyIntent, modifier: Modifier = Modifier) {
+    val ink = if (intent == V4EnemyIntent.CHARGE || intent == V4EnemyIntent.DRAIN) intent.rim else V4BattleColors.Light
     val shape = CutCornerShape(10.dp)
     Box(
-        modifier.size(39.dp).background(fill, shape).border(2.dp, rim, shape)
-            .padding(4.dp).border(1.dp, rim.copy(alpha = .45f), CutCornerShape(7.dp)),
+        modifier.size(39.dp).background(intent.fill, shape).border(2.dp, intent.rim, shape)
+            .padding(4.dp).border(1.dp, intent.rim.copy(alpha = .45f), CutCornerShape(7.dp)),
         contentAlignment = Alignment.Center,
-    ) { V4PixelMark(icon, ink, Modifier.size(20.dp)) }
+    ) { V4PixelMark(intent.icon, ink, Modifier.size(20.dp)) }
 }
 
 @Composable

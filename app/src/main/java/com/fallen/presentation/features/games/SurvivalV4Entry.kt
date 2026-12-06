@@ -118,13 +118,6 @@ internal fun SurvivalV4Entry(
                     ) {
                         failure()
                         if (ongoing) {
-                            Text(
-                                "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12 · ${survivalV4Points(run.heroHp)} HP",
-                                Modifier.background(V4BattleColors.Night, CutCornerShape(7.dp))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                textAlign = TextAlign.Center,
-                            )
                             EntryButton("Tiếp tục", "v4_entry_resume", primary = true, enabled = enabled, onClick = resume)
                         }
                         EntryButton("Chơi mới", "v4_start", primary = !ongoing, enabled = enabled) {
@@ -235,13 +228,60 @@ private fun SurvivalV4Guide(close: () -> Unit) {
         text = {
             Column(
                 Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Chọn Tấn Công hoặc Đỡ Đòn theo ý định của quái, rồi trả lời câu hỏi từ vựng.")
-                Text("Trả lời đúng để thi triển đòn và tích năng lượng. Đầy thanh sẽ tự tung Bão Từ.")
-                Text("Chọn nâng cấp, hồi HP hoặc nhận Vé Đổi trên đường vượt 12 trận.")
+                Text("Vượt qua 12 trận và hạ Fire Worm ở cuối hành trình.")
+                GuideSection("Chọn đòn cho mỗi lượt") {
+                    Text("Chọn Tấn Công để gây sát thương hoặc Đỡ Đòn để giảm sát thương từ đòn đánh của quái.")
+                    Text("Trả lời đúng để thi triển đòn đã chọn. Nếu trả lời sai, đòn của bạn thất bại và quái vẫn thực hiện ý định của nó.")
+                }
+                GuideSection("Nhìn biểu tượng trên đầu quái") {
+                    GuideIntent(V4EnemyIntent.ATTACK, "Quái sẽ đánh trong lượt này. Chọn Đỡ Đòn và trả lời đúng để giảm sát thương.")
+                    GuideIntent(V4EnemyIntent.CHARGE, "Quái chuẩn bị đòn mạnh cho lượt sau. Bạn có thể tranh thủ tấn công trong lượt này.")
+                    GuideIntent(V4EnemyIntent.SHIELD, "Quái dựng khiên. Sát thương đánh vào khiên trước khi trừ HP.")
+                    GuideIntent(V4EnemyIntent.DRAIN, "Quái lấy bớt năng lượng đang tích trên thanh của bạn.")
+                    GuideIntent(V4EnemyIntent.REST, "Quái nghỉ một lượt để hồi một phần HP.")
+                }
+                GuideSection("Trả lời câu hỏi từ vựng") {
+                    Text("Có câu chọn nghĩa, chọn từ tiếng Anh, điền vào câu, nghe và chọn từ, xếp chữ hoặc chọn từ đồng nghĩa.")
+                    Text("Ở câu nghe, bấm loa để phát từ. Nếu máy chưa có giọng đọc tiếng Anh, chọn Đổi sang chọn từ.")
+                }
+                GuideSection("Năng lượng và Bão Từ") {
+                    Text("Mỗi lần Tấn Công hoặc Đỡ Đòn thành công cộng 1 năng lượng. Theo dõi thanh có hình tia sét bên dưới HP của pháp sư.")
+                    Text("Đầy 5 năng lượng, pháp sư tự tung Bão Từ và dùng hết thanh. Nếu quái đã bị hạ, năng lượng đầy được giữ để tung Bão Từ khi mở trận kế tiếp.")
+                }
+                GuideSection("Nâng cấp và điểm nghỉ") {
+                    Text("Vuốt ngang để xem các thẻ rồi chọn một nâng cấp. Nếu có Vé Đổi, bạn có thể dùng vé để đổi bảng nâng cấp.")
+                    Text("Ở điểm nghỉ, chọn hồi HP hoặc nhận Vé Đổi. Sau khi chọn, nhân vật sẽ tiếp tục hành trình.")
+                }
+                GuideSection("Kết thúc và ôn lại") {
+                    Text("Hạ Fire Worm để thắng. Nếu HP của pháp sư về 0, hành trình kết thúc.")
+                    Text("Ở màn kết quả, chọn Ôn lại từ sai để xem lại nghĩa của những từ bạn đã trả lời sai.")
+                }
             }
         },
         confirmButton = { TextButton(onClick = close) { Text("Đóng") } },
     )
+}
+
+@Composable
+private fun GuideSection(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(
+            title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+            color = V4BattleColors.Gold, fontWeight = FontWeight.Bold,
+        )
+        content()
+    }
+}
+
+@Composable
+private fun GuideIntent(intent: V4EnemyIntent, explanation: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        SurvivalV4IntentMarker(intent)
+        Column(Modifier.weight(1f)) {
+            Text(intent.label, fontWeight = FontWeight.Bold)
+            Text(explanation)
+        }
+    }
 }

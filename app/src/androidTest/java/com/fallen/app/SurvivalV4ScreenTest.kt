@@ -145,7 +145,7 @@ class SurvivalV4ScreenTest {
             compose.onNodeWithTag("v4_guard").assertDoesNotExist()
             advanceBattleTime(V4UltimateAnimation.duration - V4UltimateAnimation.impact)
             compose.onNodeWithText("2/32 HP").assertIsDisplayed()
-            compose.onNodeWithText("Đỡ Đòn · +1 EN").assertIsDisplayed()
+            compose.onNodeWithText("Đỡ Đòn").assertIsDisplayed()
             compose.onNodeWithText("Bão Từ mở trận · Quái mất 30 HP").assertIsDisplayed()
             assertEquals(1, beginCalls.get())
         } finally {
@@ -182,7 +182,8 @@ class SurvivalV4ScreenTest {
             val playing = hasTestTag("v4_playback")
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
-                compose.onAllNodes(playing).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                compose.onAllNodes(playing).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
+                    compose.onAllNodesWithTag("v4_arena").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
             compose.onNodeWithTag("v4_begin").assertDoesNotExist()
@@ -413,7 +414,7 @@ class SurvivalV4ScreenTest {
             captureNode("v4_arena", "fire-ball-impact")
             advanceBattleTime(300)
             compose.onNodeWithTag("v4_playback").assertDoesNotExist()
-            compose.onNodeWithText("Ý định · Dựng khiên · 12 HP khiên").assertExists()
+            compose.onNodeWithContentDescription("Ý định của quái: Dựng khiên").assertIsDisplayed()
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -492,11 +493,11 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Tích lũy câu đúng để hồi 1 Energy.").assertIsDisplayed()
         click("v4_upgrade_C03")
         waitFor("v4_guard")
-        compose.onNodeWithText("Ý định · Tấn công · 6 sát thương").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Nếu đỡ đúng · 2 sát thương trước khiên").performScrollTo().assertIsDisplayed()
-        val firstTurnGuide = "Chọn kỹ năng theo ý định của quái"
-        compose.onNodeWithText(firstTurnGuide, substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Đỡ Đòn · 1 EN").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ý định của quái: Tấn công").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ý định ·", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("sát thương trước khiên", substring = true).assertDoesNotExist()
+        compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Đỡ Đòn").performScrollTo().assertIsDisplayed()
         click("v4_guard")
         waitFor("survival_prompt")
         waitFor("v4_arena")
@@ -514,7 +515,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("v4_guard").assertDoesNotExist()
         compose.onNodeWithTag("v4_attack").assertDoesNotExist()
-        compose.onNodeWithText(firstTurnGuide, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
 
         compose.runOnIdle { showing.value = false }
         compose.waitForIdle()
@@ -527,7 +528,6 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Ôn từ đã sai").assertIsDisplayed()
         click("survival_choice_0")
         waitFor("v4_feedback")
-        compose.onNodeWithText(firstTurnGuide, substring = true).assertDoesNotExist()
         compose.onNodeWithText("94/100 HP").assertIsDisplayed()
         compose.onNodeWithText("Thiêu Đốt · 2 tầng · 1 lượt").assertIsDisplayed()
         compose.onNodeWithText("Phân Thân · 2 đòn còn lại").assertIsDisplayed()
@@ -744,7 +744,8 @@ class SurvivalV4ScreenTest {
         val hp = hasText("94/100 HP")
         compose.waitUntil(8_000) { compose.onAllNodes(hp).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hp).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Năng lượng 1/5").performScrollTo().assertIsDisplayed()
+        val energy = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 1/5")
+        compose.onNode(energy).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("v4_playback").assertDoesNotExist()
         assertEquals(3, reads.get())
     }
@@ -888,7 +889,7 @@ class SurvivalV4ScreenTest {
             assertEquals(0, afterWrong.correct)
             assertTrue(afterWrong.heroHp < locked.heroHp)
             compose.onNodeWithText("Lượt này · Tấn Công").assertDoesNotExist()
-            compose.onNodeWithText("Ý định · Nghỉ nhịp · hồi tối đa 2 HP").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("Ý định của quái: Nghỉ nhịp").performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Bạn mất 6 HP", substring = true).assertIsDisplayed()
 
@@ -932,6 +933,10 @@ class SurvivalV4ScreenTest {
             assertTrue(checkNotNull(afterCorrect.combat).enemyHp < checkNotNull(next.combat).enemyHp)
             compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Quái mất 20 HP", substring = true).assertIsDisplayed()
+            assertTrue(afterCorrect.feedback?.events.orEmpty().any {
+                it.type == "EnemyIntentResolve" && it.kind == "REST" && it.amount > 0
+            })
+            compose.onNodeWithText("Quái hồi", substring = true).assertDoesNotExist()
 
             var run = afterCorrect
             for (attempt in 0 until 32) {
@@ -1066,10 +1071,9 @@ class SurvivalV4ScreenTest {
         val owner = UUID.randomUUID().toString()
         compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
         waitFor("v4_turn_effects")
-        compose.onNodeWithText("Nếu đỡ đúng · 1,8 sát thương trước khiên").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Bắt Bài · +20% sát thương đòn Tấn Công chính kế tiếp").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Quái mất 3 HP · Khiên quái mất 4 · Chặn 6 sát thương · Hồi 1 năng lượng").assertIsDisplayed()
+        compose.onNodeWithText("Quái mất 3 HP · Khiên quái mất 4 · Chặn 6 sát thương").assertIsDisplayed()
         compose.onNodeWithText("Phản Văn").performScrollTo().assertIsDisplayed()
     }
 
@@ -1099,7 +1103,7 @@ class SurvivalV4ScreenTest {
         assertEquals(attackBounds.width, guardBounds.width, 1f)
         assertEquals(attackBounds.left, guardBounds.left, 1f)
         val textLayouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("Đỡ Đòn · 1 EN", useUnmergedTree = true)
+        compose.onNodeWithText("Đỡ Đòn", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(textLayouts) }
         val guardLayout = textLayouts.single()
         assertEquals(1, guardLayout.lineCount)
@@ -1377,14 +1381,11 @@ class SurvivalV4ScreenTest {
                                 compose.onNodeWithTag("v4_battlefield").performScrollTo()
                                 captureNode("v4_battlefield", "boss-charge")
                             }
-                            compose.onNodeWithText("Lượt sau · 30 sát thương").performScrollTo().assertIsDisplayed()
-                            compose.onNodeWithText("Đỡ đúng ở lượt sau · 10 sát thương trước khiên")
-                                .performScrollTo().assertIsDisplayed()
+                            compose.onNodeWithContentDescription("Ý định của quái: Tích lực").performScrollTo().assertIsDisplayed()
                             captureNode(null, "boss-charge-screen")
                         } else if (run.encounter.number == 12 && run.combat?.intentDamage == 30.0) {
-                            val attack = "Ý định · Tấn công · 30 sát thương"
-                            compose.waitUntil(10_000) { compose.onAllNodes(hasText(attack)).fetchSemanticsNodes().isNotEmpty() }
-                            compose.onNodeWithText(attack).performScrollTo().assertIsDisplayed()
+                            waitFor("v4_attack")
+                            compose.onNodeWithContentDescription("Ý định của quái: Tấn công").performScrollTo().assertIsDisplayed()
                             compose.onNodeWithTag("v4_charge_warning").assertDoesNotExist()
                         }
                         clickEnabled(hasTestTag("v4_attack"))

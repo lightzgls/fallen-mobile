@@ -64,6 +64,7 @@ class RollingTopicSessionTest {
         val firstRefillStarted = CompletableDeferred<Unit>()
         val letFirstRefillFinish = CompletableDeferred<Unit>()
         val requests = mutableListOf<Int>()
+        val streaks = mutableListOf<Int>()
 
         suspend fun await(predicate: (LearningUiState) -> Boolean) =
             withTimeout(5_000) { model.state.first(predicate) }
@@ -78,8 +79,9 @@ class RollingTopicSessionTest {
 
         withContext(Dispatchers.Main) {
             model.navigate(LearningPage.TOPIC)
-            model.startTopic("food", first.releaseId, first.words) { seen ->
+            model.startTopic("food", first.releaseId, first.words) { seen, streak ->
                 requests += seen.size
+                streaks += streak
                 if (seen.size == 10) {
                     firstRefillStarted.complete(Unit)
                     letFirstRefillFinish.await()
@@ -110,6 +112,7 @@ class RollingTopicSessionTest {
         assertEquals((1..30).map(::id), secondExtension.session!!.words.map(Word::topicMeaningId))
         assertEquals((1..30).map(::id), store.cachedOfflineCollection("food")!!.words.map(Word::topicMeaningId))
         assertEquals(listOf(10, 20), requests)
+        assertEquals(listOf(7, 17), streaks)
     }
 
     @Test fun fourCardTopicRetriesAtTheEndWhenTheEarlyRefillHasNoWords() = runBlocking {
@@ -126,8 +129,9 @@ class RollingTopicSessionTest {
         }
         withContext(Dispatchers.Main) {
             model.navigate(LearningPage.TOPIC)
-            model.startTopic("camping", "pilot", words(1..4)) { seen ->
+            model.startTopic("camping", "pilot", words(1..4)) { seen, streak ->
                 assertEquals((1..4).map { "meaning-$it" }.toSet(), seen)
+                assertEquals(if (calls == 0) 1 else 0, streak)
                 calls++
                 if (calls == 1) emptyList() else words(5..14)
             }
@@ -147,5 +151,45 @@ class RollingTopicSessionTest {
         assertEquals(4, expanded.studyIndex)
         assertEquals("meaning-5", expanded.session!!.words[4].topicMeaningId)
         assertEquals(2, calls)
+    }
+
+    @Test fun missedRatingResetsFastLearnerTrialStreakForTheNextRefill() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "streak-topic-" + UUID.randomUUID()
+        val local = SQLiteLocalLearningStore(context, owner)
+        fun words(numbers: IntRange) = numbers.map { n ->
+            Word("word-$n", 1, "word-$n", meanings = listOf(Meaning("meaning-$n", "noun", "meaning-$n")))
+        }
+        val requests = mutableListOf<Int>()
+        val model = withContext(Dispatchers.Main) {
+            LearningViewModel(DemoLearningStore(), LearningGraph.get(context).history, speech, owner,
+                initialQuery = null, quick = false, localLearningStore = local)
+        }
+        withContext(Dispatchers.Main) {
+            model.navigate(LearningPage.TOPIC)
+            model.startTopic("camping", "pilot", words(1..10)) { _, streak ->
+                requests += streak
+                if (requests.size == 1) words(11..12) else emptyList()
+            }
+        }
+        suspend fun await(predicate: (LearningUiState) -> Boolean) =
+            withTimeout(5_000) { model.state.first(predicate) }
+        suspend fun rate(number: Int, choice: RatingChoice) {
+            withContext(Dispatchers.Main) {
+                if (!model.state.value.revealedOnce) model.flip()
+                model.rate(choice)
+            }
+            await { it.studyIndex == number && !it.busy }
+        }
+
+        await { it.page == LearningPage.STUDY && !it.busy }
+        for (number in 1..7) rate(number, RatingChoice.REMEMBERED)
+        await { it.session?.words?.size == 12 && !it.loadingTopicWords }
+        assertEquals(listOf(7), requests)
+
+        rate(8, RatingChoice.NOT_REMEMBERED)
+        rate(9, RatingChoice.REMEMBERED)
+        await { !it.loadingTopicWords }
+        assertEquals(listOf(7, 1), requests)
     }
 }

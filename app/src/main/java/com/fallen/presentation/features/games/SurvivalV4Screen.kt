@@ -378,14 +378,6 @@ internal fun SurvivalV4Screen(
                 Spacer(Modifier.height(arenaHeight * 1.12f))
                 SurvivalV4Rest(current, enabled) { choice -> submit { store.rest(current, choice) } }
             }
-            current.feedback?.takeUnless { arriving }?.let {
-                Surface(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    color = V4BattleColors.Night.copy(alpha = .92f), shape = MaterialTheme.shapes.medium,
-                ) {
-                    Column(Modifier.padding(10.dp)) { SurvivalV4TurnFeedback(it, current.upgrades, speech) }
-                }
-            }
         }
         return
     }
@@ -404,7 +396,6 @@ internal fun SurvivalV4Screen(
                 V4Status.CHECKPOINT -> {
                     SurvivalV4JourneyProgress(current)
                     SurvivalV4CheckpointVitals(current)
-                    current.feedback?.let { SurvivalV4TurnFeedback(it, current.upgrades, speech) }
                 }
                 V4Status.BATTLE -> Unit
                 V4Status.WON, V4Status.LOST -> key(current.id) {
@@ -759,9 +750,6 @@ private fun SurvivalV4Battle(
         Text("Chọn đòn cho lượt này", style = MaterialTheme.typography.titleMedium)
         SurvivalV4ActionButtons(combat, enabled, action)
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SurvivalV4ActiveEffects(combat)
-    }
 }
 
 @Composable
@@ -872,34 +860,6 @@ private fun SurvivalV4LockedQuestion(
                 denseBattle = dense,
             )
         }
-    }
-}
-
-@Composable
-private fun SurvivalV4ActiveEffects(combat: V4Fight) {
-    if (combat.burnStacks > 0) Text("Thiêu Đốt · ${combat.burnStacks} tầng · ${combat.burnTurns} lượt", style = MaterialTheme.typography.labelLarge)
-    if (combat.cloneCopies > 0) Text("Phân Thân · ${combat.cloneCopies} đòn còn lại", style = MaterialTheme.typography.labelLarge)
-    combat.intentRead?.let { state ->
-        val label = when (state) {
-            V4IntentRead.WAITING -> "Bắt Bài · Chờ đỡ một đòn tấn công"
-            V4IntentRead.READY -> "Bắt Bài · +20% sát thương đòn Tấn Công chính kế tiếp"
-            V4IntentRead.SPENT -> "Bắt Bài · Đã dùng trong trận này"
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-    combat.seals?.let { seals ->
-        val marks = listOfNotNull(
-            "Chiến Ấn".takeIf { seals.war },
-            "Hộ Ấn".takeIf { seals.guard },
-            "Tuệ Ấn".takeIf { seals.wisdom },
-        )
-        val label = when {
-            seals.used -> "Tam Ấn đã khai phóng"
-            marks.size == 3 -> "Tam Ấn sẵn sàng cho đòn Tấn Công kế tiếp"
-            marks.isEmpty() -> "Tam Ấn · 0/3"
-            else -> "Tam Ấn · ${marks.size}/3 · ${marks.joinToString(", ")}"
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 

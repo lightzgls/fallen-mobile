@@ -281,6 +281,8 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithTag("v4_rest_arrival_6").assertExists()
         compose.onNodeWithText("Hồi phục").assertIsDisplayed()
         compose.onNodeWithText("Nhận Vé Đổi").assertIsDisplayed()
+        compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+        compose.onNodeWithTag("v4_turn_effects").assertDoesNotExist()
     }
 
     @Test fun arrivesAtCampAfterChoosingTheUpgradeAtTheSameCheckpoint() {
@@ -529,9 +531,9 @@ class SurvivalV4ScreenTest {
         click("survival_choice_0")
         waitFor("v4_feedback")
         compose.onNodeWithText("94/100 HP").assertIsDisplayed()
-        compose.onNodeWithText("Thiêu Đốt · 2 tầng · 1 lượt").assertIsDisplayed()
-        compose.onNodeWithText("Phân Thân · 2 đòn còn lại").assertIsDisplayed()
-        compose.onNodeWithText("Tam Ấn · 2/3 · Chiến Ấn, Hộ Ấn").assertIsDisplayed()
+        compose.onNodeWithText("Thiêu Đốt ·", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Phân Thân ·", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Tam Ấn ·", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Quái mất 3 HP · Bạn mất 6 HP").assertIsDisplayed()
         compose.onNodeWithText("Đã thi triển Đỡ Đòn", substring = true).assertDoesNotExist()
@@ -1071,7 +1073,7 @@ class SurvivalV4ScreenTest {
         val owner = UUID.randomUUID().toString()
         compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
         waitFor("v4_turn_effects")
-        compose.onNodeWithText("Bắt Bài · +20% sát thương đòn Tấn Công chính kế tiếp").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bắt Bài ·", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Quái mất 3 HP · Khiên quái mất 4 · Chặn 6 sát thương").assertIsDisplayed()
         compose.onNodeWithText("Phản Văn").performScrollTo().assertIsDisplayed()

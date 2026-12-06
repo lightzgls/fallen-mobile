@@ -146,7 +146,7 @@ class SurvivalV4ScreenTest {
             advanceBattleTime(V4UltimateAnimation.duration - V4UltimateAnimation.impact)
             compose.onNodeWithText("2/32 HP").assertIsDisplayed()
             compose.onNodeWithText("Đỡ Đòn").assertIsDisplayed()
-            compose.onNodeWithText("Bão Từ mở trận · Quái mất 30 HP").assertIsDisplayed()
+            compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
             assertEquals(1, beginCalls.get())
         } finally {
             compose.mainClock.autoAdvance = true
@@ -282,7 +282,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Hồi phục").assertIsDisplayed()
         compose.onNodeWithText("Nhận Vé Đổi").assertIsDisplayed()
         compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
-        compose.onNodeWithTag("v4_turn_effects").assertDoesNotExist()
+        compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
     }
 
     @Test fun arrivesAtCampAfterChoosingTheUpgradeAtTheSameCheckpoint() {
@@ -534,8 +534,8 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Thiêu Đốt ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Phân Thân ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Tam Ấn ·", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Quái mất 3 HP · Bạn mất 6 HP").assertIsDisplayed()
+        compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Bạn mất", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Đã thi triển Đỡ Đòn", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Their journey took three days.").assertDoesNotExist()
         click("v4_explanation")
@@ -892,8 +892,8 @@ class SurvivalV4ScreenTest {
             assertTrue(afterWrong.heroHp < locked.heroHp)
             compose.onNodeWithText("Lượt này · Tấn Công").assertDoesNotExist()
             compose.onNodeWithContentDescription("Ý định của quái: Nghỉ nhịp").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Bạn mất 6 HP", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("94/100 HP").assertIsDisplayed()
+            compose.onNodeWithText("Bạn mất", substring = true).assertDoesNotExist()
 
             click("v4_attack")
             waitFor("survival_instruction")
@@ -923,7 +923,8 @@ class SurvivalV4ScreenTest {
             assertEquals(next, firebase { store.latest() })
             assertEquals(2, transport.answers.size)
             clickEnabled(hasText("Thử lại"))
-            compose.waitUntil(15_000) { compose.onNodeWithText("Chính xác").isDisplayed() }
+            val attackReady = hasTestTag("v4_attack") and isEnabled()
+            compose.waitUntil(15_000) { compose.onAllNodes(attackReady).fetchSemanticsNodes().isNotEmpty() }
             val afterCorrect = firebase { checkNotNull(store.latest()) }
             val request = unsent.request + ("commandId" to unsent.id)
             assertEquals(listOf(request, request), transport.answers.takeLast(2))
@@ -933,8 +934,11 @@ class SurvivalV4ScreenTest {
             assertEquals(2, afterCorrect.answers)
             assertEquals(1, afterCorrect.correct)
             assertTrue(checkNotNull(afterCorrect.combat).enemyHp < checkNotNull(next.combat).enemyHp)
-            compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Quái mất 20 HP", substring = true).assertIsDisplayed()
+            val enemy = checkNotNull(afterCorrect.combat)
+            val enemyHp = "${survivalV4Points(enemy.enemyHp)}/${survivalV4Points(enemy.enemyMaxHp)} HP"
+            compose.onNodeWithText(enemyHp).assertIsDisplayed()
+            compose.onNodeWithText("Chính xác").assertDoesNotExist()
+            compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
             assertTrue(afterCorrect.feedback?.events.orEmpty().any {
                 it.type == "EnemyIntentResolve" && it.kind == "REST" && it.amount > 0
             })
@@ -957,7 +961,7 @@ class SurvivalV4ScreenTest {
             compose.onNodeWithText("0/100 HP").assertIsDisplayed()
             compose.onNodeWithText("Câu trả lời cuối").performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("v4_feedback").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithTag("v4_turn_effects").assertDoesNotExist()
+            compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
             compose.onNodeWithTag("v4_attack").assertDoesNotExist()
             val previous = firebase { graph.callable().call("getSurvivalV4", mapOf("runId" to run.id)) }
             val summary = firebase { store.summary(run.id) }
@@ -1067,16 +1071,17 @@ class SurvivalV4ScreenTest {
         }
     }
 
-    @Test fun restoresGuardAndUpgradeFeedbackFromServerEvents() {
+    @Test fun restoresBattleWithoutRepeatingThePreviousTurn() {
         val backend = TestV4Callable(guardFeedback = true)
         val learning = FirebaseLearningStore(backend, null)
         val owner = UUID.randomUUID().toString()
         compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
-        waitFor("v4_turn_effects")
+        waitFor("v4_attack")
         compose.onNodeWithText("Bắt Bài ·", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("v4_turn_effects").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Quái mất 3 HP · Khiên quái mất 4 · Chặn 6 sát thương").assertIsDisplayed()
-        compose.onNodeWithText("Phản Văn").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Chính xác").assertDoesNotExist()
+        compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Phản Văn").assertDoesNotExist()
+        compose.onNodeWithTag("v4_guard").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun keepsBattleCommandsAndAnswersUsableOnANarrowScreenWithLargeText() {

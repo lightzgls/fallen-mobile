@@ -551,7 +551,7 @@ private fun SurvivalV4Result(
     run.feedback?.takeUnless { it.correct }?.let { feedback ->
         FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Text("Câu trả lời cuối", style = MaterialTheme.typography.titleMedium)
-            SurvivalV4AnswerFeedback(feedback, speech)
+            SurvivalV4Correction(feedback, speech)
         }
     }
 
@@ -743,9 +743,8 @@ private fun SurvivalV4Battle(
     }
 
     SurvivalV4CommandBoard {
-        run.feedback?.let { SurvivalV4TurnFeedback(it, run.upgrades, speech) }
-        if (run.openingUltimate != null) {
-            Text("Bão Từ mở trận · Quái mất ${survivalV4Points(run.openingUltimate.damage)} HP")
+        run.feedback?.takeUnless { it.correct }?.let { feedback ->
+            SurvivalV4Correction(feedback, speech)
         }
         Text("Chọn đòn cho lượt này", style = MaterialTheme.typography.titleMedium)
         SurvivalV4ActionButtons(combat, enabled, action)
@@ -864,57 +863,14 @@ private fun SurvivalV4LockedQuestion(
 }
 
 @Composable
-private fun SurvivalV4TurnFeedback(feedback: V4Feedback, upgrades: List<V4Upgrade>, speech: SpeechPlayer) {
-    val events = feedback.events
-    val impacts = events.filter { it.type in enemyHitEvents }
-    val effects = buildList {
-        val damage = impacts.sumOf { it.damage }
-        val shieldDamage = impacts.sumOf { it.shieldDamage }
-        val blocked = events.filter { it.type == "BlockSuccess" }.sumOf { it.amount }
-        val healed = events.filter { it.type == "HpRestored" }.sumOf { it.amount }
-        val shield = events.lastOrNull { it.type == "ShieldGranted" }?.amount ?: 0.0
-        if (damage > 0) add("Quái mất ${survivalV4Points(damage)} HP")
-        if (shieldDamage > 0) add("Khiên quái mất ${survivalV4Points(shieldDamage)}")
-        if (blocked > 0) add("Chặn ${survivalV4Points(blocked)} sát thương")
-        else if (events.any { it.type == "GuardCastSuccess" }) add("Đã thi triển Đỡ Đòn")
-        if (shield > 0) add("Tạo khiên ${survivalV4Points(shield)}")
-        if (healed > 0) add("Hồi ${survivalV4Points(healed)} HP")
-        if (events.any { it.type == "UltimateCast" }) add("Đã tung Bão Từ")
-        val intent = events.firstOrNull { it.type == "EnemyIntentResolve" }
-        val change = intent?.amount ?: 0.0
-        when (intent?.kind) {
-            "ATTACK" -> {
-                if (change > 0) add("Bạn mất ${survivalV4Points(change)} HP")
-                if (intent.shieldDamage > 0) add("Khiên bạn mất ${survivalV4Points(intent.shieldDamage)}")
-            }
-            "CHARGE" -> add("Quái đã tích lực")
-            "SHIELD" -> if (change > 0) add("Quái thêm ${survivalV4Points(change)} khiên")
-            "DRAIN" -> if (change > 0) add("Bạn mất ${change.roundToInt()} năng lượng")
-        }
-    }
-    val activated = events.mapNotNull { it.upgradeId }.distinct()
-        .mapNotNull { id -> upgrades.firstOrNull { it.id == id }?.title }
-    SurvivalV4AnswerFeedback(feedback, speech) {
-        if (effects.isNotEmpty()) {
-            Text(effects.joinToString(" · "), Modifier.testTag("v4_turn_effects"), style = MaterialTheme.typography.bodySmall)
-        }
-        if (activated.isNotEmpty()) {
-            Text(activated.joinToString(" · "), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-private fun SurvivalV4AnswerFeedback(feedback: V4Feedback, speech: SpeechPlayer, effects: @Composable () -> Unit = {}) {
-    val message = if (feedback.correct) "Chính xác" else "Đáp án · ${feedback.solution}"
+private fun SurvivalV4Correction(feedback: V4Feedback, speech: SpeechPlayer) {
     Column(
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(message, Modifier.testTag("v4_feedback"), style = MaterialTheme.typography.bodyLarge)
-        if (!feedback.correct && feedback.meaning != feedback.solution) Text(feedback.meaning)
-        effects()
-        if (!feedback.correct) feedback.explanation?.let { explanation ->
+        Text("Đáp án · ${feedback.solution}", Modifier.testTag("v4_feedback"), style = MaterialTheme.typography.bodyLarge)
+        if (feedback.meaning != feedback.solution) Text(feedback.meaning)
+        feedback.explanation?.let { explanation ->
             key(feedback) { SurvivalV4Explanation(explanation, feedback.solution, speech) }
         }
     }
@@ -938,8 +894,6 @@ private fun SurvivalV4Explanation(explanation: V4Explanation, answer: String, sp
     }
     if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
 }
-
-private val enemyHitEvents = setOf("MainAttackSuccess", "BonusHit", "CounterHit", "StatusTick", "BurnBurst", "UltimateCast")
 
 private fun voiceAvailable(speech: SpeechPlayer) =
     speech.configuration(false, false) != null || speech.configuration(true, false) != null

@@ -52,9 +52,12 @@ class SupportingUiJourneyTest {
             }
         } }
 
+        compose.onNodeWithText("Câu trả lời").assertIsDisplayed()
         compose.onNodeWithTag("game_answer")
             .assertContentDescriptionEquals("Câu trả lời")
             .assert(hasSetTextAction())
+            .performTouchInput { click() }
+            .assertIsFocused()
             .performTextInput("word")
         compose.onNodeWithTag("game_answer").assertTextEquals("word")
         compose.onNodeWithText("w").assertDoesNotExist()

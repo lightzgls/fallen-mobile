@@ -197,52 +197,53 @@ internal fun ListenAnswer(
     val scroll = rememberScrollState()
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth().testTag("game_answer")
-            .semantics { contentDescription = "Câu trả lời" }
-            .onFocusChanged { focused = it.isFocused },
-        enabled = enabled,
-        singleLine = true,
-        textStyle = TextStyle(color = Color.Transparent),
-        cursorBrush = SolidColor(Color.Transparent),
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onCheck() }),
-        decorationBox = { inner ->
-            Box {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(scroll).clearAndSetSemantics {},
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    repeat(maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)) { index ->
-                        val active = enabled && focused && index == value.selection.end
-                        val reveal = remember { BringIntoViewRequester() }
-                        LaunchedEffect(active) { if (active) reveal.bringIntoView() }
-                        val fill = when {
-                            wrong -> colors.errorContainer
-                            active -> Tint
-                            else -> colors.surfaceContainerLow
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Câu trả lời", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+        Box(Modifier.fillMaxWidth().height(48.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(scroll).clearAndSetSemantics {},
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)) { index ->
+                    val active = enabled && focused && index == value.selection.end
+                    val reveal = remember { BringIntoViewRequester() }
+                    LaunchedEffect(active) { if (active) reveal.bringIntoView() }
+                    val fill = when {
+                        wrong -> colors.errorContainer
+                        active -> Tint
+                        else -> colors.surfaceContainerLow
+                    }
+                    val outline = when {
+                        wrong -> colors.error
+                        active -> Primary
+                        else -> Rule
+                    }
+                    Box(
+                        Modifier.bringIntoViewRequester(reveal).size(35.dp, 48.dp).background(fill, shape)
+                            .border(if (active) 2.dp else 1.dp, outline, shape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        value.text.getOrNull(index)?.let {
+                            Text(it.toString(), color = if (wrong) colors.onErrorContainer else Ink, style = MaterialTheme.typography.titleMedium)
                         }
-                        val outline = when {
-                            wrong -> colors.error
-                            active -> Primary
-                            else -> Rule
-                        }
-                        Box(
-                            Modifier.bringIntoViewRequester(reveal).size(35.dp, 48.dp).background(fill, shape)
-                                .border(if (active) 2.dp else 1.dp, outline, shape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            value.text.getOrNull(index)?.let {
-                                Text(it.toString(), color = if (wrong) colors.onErrorContainer else Ink, style = MaterialTheme.typography.titleMedium)
-                            }
-                            if (active && index >= value.text.length) Box(Modifier.size(1.dp, 18.dp).background(Primary))
-                        }
+                        if (active && index >= value.text.length) Box(Modifier.size(1.dp, 18.dp).background(Primary))
                     }
                 }
-                Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) { inner() }
             }
-        },
-    )
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                modifier = modifier.fillMaxSize().testTag("game_answer")
+                    .semantics { contentDescription = "Câu trả lời" }
+                    .onFocusChanged { focused = it.isFocused },
+                enabled = enabled,
+                singleLine = true,
+                textStyle = TextStyle(color = Color.Transparent),
+                cursorBrush = SolidColor(Color.Transparent),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onCheck() }),
+                decorationBox = { inner -> inner() },
+            )
+        }
+    }
 }

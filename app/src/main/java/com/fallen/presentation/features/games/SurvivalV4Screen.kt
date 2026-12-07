@@ -226,7 +226,8 @@ internal fun SurvivalV4Screen(
             scrollState.scrollTo(0)
             playThrough(0f)
             val startNanos = onAnimationMeasured?.let { System.nanoTime() }
-            elapsed.animateTo(turn.duration.toFloat(), tween(motion.survivalV4BattleDuration(turn.duration), easing = LinearEasing)) {
+            val duration = if (preferences.survivalEffects) turn.durationWithDamage else turn.duration
+            elapsed.animateTo(duration.toFloat(), tween(motion.survivalV4BattleDuration(duration), easing = LinearEasing)) {
                 playThrough(value)
             }
             if (startNanos != null) onAnimationMeasured?.invoke(startNanos, System.nanoTime())

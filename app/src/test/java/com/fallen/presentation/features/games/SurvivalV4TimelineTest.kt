@@ -8,10 +8,30 @@ import org.junit.Test
 
 class SurvivalV4TimelineTest {
     @Test fun normalPacingLeavesMoreTimeForCombatAndTravel() {
-        assertEquals(400, SurvivalMotion.NORMAL.survivalV4BattleDuration(320))
         assertEquals(1475, SurvivalMotion.NORMAL.survivalV4BattleDuration(V4UltimateAnimation.duration))
-        assertEquals(208, SurvivalMotion.FAST.survivalV4BattleDuration(320))
-        assertEquals(0, SurvivalMotion.REDUCED.survivalV4BattleDuration(320))
+    }
+
+    @Test fun keepsDamageVisibleAfterTheBeatWithoutMovingTheNextImpact() {
+        val run = V4Run(
+            id = "pace", version = 1, status = V4Status.BATTLE, encounter = V4Encounter(1, 1, "MUSHROOM", "FOREST"),
+            heroHp = 100.0, heroMaxHp = 100.0, energy = 2, maxEnergy = 5, tokens = 0, wins = 0,
+            answers = 0, correct = 0, rest = false, restRewards = null, upgrades = emptyList(), draft = null,
+            combat = null, question = null, reviewQuestion = false, feedback = null,
+        )
+        val beats = survivalV4Beats(
+            listOf(event("MainAttackSuccess", damage = 20.0), event("EnemyIntentResolve", kind = "ATTACK", amount = 6.0)),
+            enemyDefeated = false, heroDefeated = false,
+        )
+        val (attack, reply) = beats
+        val playback = V4Playback(run, run, beats)
+        assertEquals(null, playback.damageBeatAt(attack.hitsAt - 1))
+        assertEquals(attack, playback.damageBeatAt(attack.hitsAt))
+        assertEquals(attack, playback.damageBeatAt(reply.startsAt))
+        assertEquals(150, SurvivalMotion.NORMAL.survivalV4BattleDuration(attack.damageLabelEndsAt - attack.endsAt))
+        assertEquals(null, playback.damageBeatAt(attack.damageLabelEndsAt))
+        assertEquals(reply, playback.damageBeatAt(reply.hitsAt))
+        assertEquals(reply, playback.damageBeatAt(playback.durationWithDamage - 1))
+        assertEquals(null, playback.damageBeatAt(playback.durationWithDamage))
     }
 
     @Test fun appliesHealthChangesOnlyWhenEachServerImpactLands() {
@@ -73,6 +93,9 @@ class SurvivalV4TimelineTest {
         assertEquals(V4BeatKind.DEFEAT, defeat.kind)
         assertEquals(attack.endsAt, defeat.startsAt)
         assertEquals(defeat.endsAt, travel.startsAt)
+        assertEquals(600, SurvivalMotion.NORMAL.survivalV4BattleDuration(travel.duration))
+        assertEquals(312, SurvivalMotion.FAST.survivalV4BattleDuration(travel.duration))
+        assertEquals(0, SurvivalMotion.REDUCED.survivalV4BattleDuration(travel.duration))
         val before = V4Vitals(11.0, 20.0)
         assertEquals(timeline.vitalsAt(defeat.startsAt, before), timeline.vitalsAt(travel.endsAt, before))
         val finalVictory = survivalV4Beats(events, enemyDefeated = true, heroDefeated = false)

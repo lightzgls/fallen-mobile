@@ -376,9 +376,14 @@ internal fun SurvivalV4Arena(
             scale(-1f, stanceScale, enemyPosition) {
                 drawSprite(enemyClip, enemy, enemyPosition, enemyFrame, enemyColor, enemyScale)
             }
-            if (beat != null && effects) {
-                if (ultimateFrame != null) drawUltimateExplosion(art.ultimate, enemyPosition, ultimateFrame)
-                drawBeat(beat, time, heroFeet, enemyPosition, art.fireBall, castText, impactLabels[beat])
+            if (effects) {
+                if (beat != null) {
+                    if (ultimateFrame != null) drawUltimateExplosion(art.ultimate, enemyPosition, ultimateFrame)
+                    drawBeat(beat, time, heroFeet, enemyPosition, art.fireBall, castText, impactLabels[beat]?.heal)
+                }
+                playback?.damageBeatAt(time)?.let { hit ->
+                    impactLabels[hit]?.let { drawDamageLabels(hit, time, heroFeet, enemyPosition, it) }
+                }
             }
         }
     }
@@ -459,7 +464,7 @@ private fun DrawScope.drawBeat(
     enemy: Offset,
     fireBall: FireBallArt?,
     castText: TextLayoutResult?,
-    labels: ImpactLabels?,
+    healingLabel: TextLayoutResult?,
 ) {
     val heroCenter = hero - Offset(0f, size.height * .24f)
     val enemyCenter = enemy - Offset(0f, size.height * .13f)
@@ -512,23 +517,24 @@ private fun DrawScope.drawBeat(
         drawCircle(Color(0xFFFFAB6D).copy(alpha = 1f - progress), size.height * (.14f + progress * .12f), enemyCenter,
             style = Stroke(size.height * .013f))
     }
-    if (time >= beat.hitsAt && labels != null) {
-        val target = if (beat.kind == V4BeatKind.ENEMY_ATTACK) heroCenter else enemyCenter
+    if (time >= beat.hitsAt && healingLabel != null) {
         val rise = (time - beat.hitsAt).toFloat() / (beat.endsAt - beat.hitsAt)
-        val anchor = target - Offset(0f, size.height * (.19f + rise * .1f))
-        labels.damage?.let {
-            drawImpactLabel(it, Color(0xFFFFE7AE), anchor)
-        }
-        labels.shield?.let {
-            val shieldAnchor = if (labels.damage == null) anchor else anchor + Offset(0f, size.height * .12f)
-            drawImpactLabel(it, Color(0xFF9DE8FF), shieldAnchor)
-        }
-        labels.heal?.let {
-            val green = Color(0xFF96E1B2)
-            val healed = if (beat.enemyHealing > 0) enemyCenter else heroCenter
-            if (beat.heroHealing > 0) drawV4EnemyIntent("REST", heroCenter, heroCenter, rise)
-            drawImpactLabel(it, green, healed - Offset(0f, size.height * (.20f + rise * .12f)))
-        }
+        val healed = if (beat.enemyHealing > 0) enemyCenter else heroCenter
+        if (beat.heroHealing > 0) drawV4EnemyIntent("REST", heroCenter, heroCenter, rise)
+        drawImpactLabel(healingLabel, Color(0xFF96E1B2), healed - Offset(0f, size.height * (.20f + rise * .12f)))
+    }
+}
+
+private fun DrawScope.drawDamageLabels(beat: V4Beat, time: Int, hero: Offset, enemy: Offset, labels: ImpactLabels) {
+    val toHero = beat.kind == V4BeatKind.ENEMY_ATTACK
+    val feet = if (toHero) hero else enemy
+    val headOffset = if (toHero) .24f else .13f
+    val rise = (time - beat.hitsAt).toFloat() / (beat.damageLabelEndsAt - beat.hitsAt)
+    val anchor = feet - Offset(0f, size.height * (headOffset + .19f + rise * .1f))
+    labels.damage?.let { drawImpactLabel(it, Color(0xFFFFE7AE), anchor) }
+    labels.shield?.let {
+        val shieldAnchor = if (labels.damage == null) anchor else anchor + Offset(0f, size.height * .12f)
+        drawImpactLabel(it, Color(0xFF9DE8FF), shieldAnchor)
     }
 }
 

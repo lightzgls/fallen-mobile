@@ -6,6 +6,8 @@ import kotlin.math.roundToInt
 
 internal enum class V4BeatKind { HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE, DEFEAT, VICTORY, TRAVEL }
 
+private const val damageLabelLinger = 120
+
 internal fun SurvivalMotion.survivalV4BattleDuration(timelineMs: Int): Int =
     duration(if (this == SurvivalMotion.NORMAL) timelineMs * 1.25f else timelineMs.toFloat())
 
@@ -39,6 +41,8 @@ internal data class V4Beat(
 ) {
     val endsAt get() = startsAt + duration
     val hitsAt get() = startsAt + impact
+    val hasDamageLabel get() = damageToEnemy > 0 || damageToHero > 0 || heroShieldDamage > 0 || enemyShieldDamage > 0
+    val damageLabelEndsAt get() = endsAt + damageLabelLinger
 }
 
 internal data class V4Vitals(
@@ -55,7 +59,9 @@ internal data class V4Playback(
     val beats: List<V4Beat>,
     val events: List<V4TurnEvent> = after.feedback?.events.orEmpty(),
 ) {
+    private val damageBeats = beats.filter { it.hasDamageLabel }
     val duration get() = beats.lastOrNull()?.endsAt ?: 0
+    val durationWithDamage get() = maxOf(duration, damageBeats.lastOrNull()?.damageLabelEndsAt ?: 0)
     val enemyDefeated get() = after.wins > before.wins
     val heroDefeated get() = after.status == V4Status.LOST
     val castWord = after.feedback?.takeIf { it.correct && beats.any { beat -> beat.kind == V4BeatKind.HERO_ATTACK } }
@@ -73,6 +79,8 @@ internal data class V4Playback(
     )
 
     fun beatAt(time: Int) = beats.firstOrNull { time in it.startsAt until it.endsAt }
+
+    fun damageBeatAt(time: Int) = damageBeats.lastOrNull { time in it.hitsAt until it.damageLabelEndsAt }
 
     fun castWordAt(time: Int): String? = castWord?.takeIf {
         beatAt(time)?.let { beat -> beat.kind == V4BeatKind.HERO_ATTACK && time < beat.hitsAt } == true
@@ -299,5 +307,5 @@ internal fun survivalV4Beats(
         addBeat(V4BeatKind.DEFEAT, 420, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
     }
     if (journeyWon && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.VICTORY, 680, 0)
-    if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.TRAVEL, 320, 0)
+    if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.TRAVEL, 480, 0)
 }

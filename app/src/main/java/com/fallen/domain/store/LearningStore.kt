@@ -4,6 +4,12 @@ import com.fallen.domain.model.*
 
 interface DictionaryReader {
     suspend fun search(query: String, cursor: String? = null, releaseId: String? = null): WordPage
+    suspend fun quickLookup(query: String): WordPage {
+        val page = search(query)
+        val first = page.items.firstOrNull() ?: return page
+        val full = word(first.id, first.releaseId ?: page.releaseId)
+        return page.copy(items = listOf(full) + page.items.drop(1))
+    }
     suspend fun word(id: String, releaseId: String? = null): Word
     suspend fun connections(word: Word, type: ConnectionType): List<Connection>
 }

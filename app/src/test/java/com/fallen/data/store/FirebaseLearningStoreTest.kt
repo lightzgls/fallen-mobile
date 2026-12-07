@@ -15,6 +15,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirebaseLearningStoreTest {
+    @Test fun quickLookupReturnsCompleteWordsAndAlternativesInOneRequest() = runBlocking {
+        val calls = mutableListOf<Pair<String, Map<String, Any?>>>()
+        val store = FirebaseLearningStore(LearningCallable { name, payload ->
+            calls += name to payload
+            mapOf("releaseId" to "kala-local-test", "items" to listOf(mapOf(
+                "wordId" to "photosynthesis", "wordVersion" to 2, "spelling" to "photosynthesis",
+                "meanings" to listOf(mapOf("id" to "meaning-1", "partOfSpeech" to "noun", "text" to "quang hợp")),
+            ), mapOf("wordId" to "photosynthesis-related", "version" to 1, "spelling" to "photosynthetic")))
+        }, null)
+
+        val page = store.quickLookup("photosynthesis")
+        val word = page.items.first()
+        assertEquals("quang hợp", word.meanings.single().text)
+        assertEquals(2, word.version)
+        assertEquals("kala-local-test", word.releaseId)
+        assertEquals("photosynthetic", page.items[1].spelling)
+        assertEquals(listOf("findWords" to mapOf("query" to "photosynthesis", "pageSize" to 20)), calls)
+    }
+
     @Test fun vocabularySyncResolvesImageBeforeCachingOfflineWord() = runBlocking {
         val calls = mutableListOf<String>()
         val store = FirebaseLearningStore(LearningCallable { name, _ ->

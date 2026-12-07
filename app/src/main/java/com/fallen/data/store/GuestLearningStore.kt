@@ -18,6 +18,7 @@ internal class GuestLearningStore(
 ) : LearningStore by device {
     private val prefs = context.getSharedPreferences("guest_catalog", Context.MODE_PRIVATE)
     override suspend fun search(query: String, cursor: String?, releaseId: String?) = catalog.search(query, cursor, releaseId)
+    override suspend fun quickLookup(query: String) = catalog.quickLookup(query)
     override suspend fun word(id: String, releaseId: String?) = if (id.startsWith("local:")) device.word(id) else catalog.word(id, releaseId)
     override suspend fun connections(word: Word, type: ConnectionType) = if (word.id.startsWith("local:")) emptyList() else catalog.connections(word, type)
 

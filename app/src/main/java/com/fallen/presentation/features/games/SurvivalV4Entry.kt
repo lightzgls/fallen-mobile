@@ -4,10 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import kotlinx.coroutines.Dispatchers
@@ -140,22 +144,71 @@ internal fun SurvivalV4Entry(
             SurvivalV4Guide { guideOpen = false }
         }
         if (restart && ongoing) {
-            AlertDialog(
-                onDismissRequest = { restart = false },
-                title = { Text("Bắt đầu hành trình mới?") },
-                text = { Text("Tiến độ của hành trình đang chơi sẽ được thay bằng một hành trình mới.") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            restart = false
-                            start(run)
-                        },
-                        modifier = Modifier.testTag("v4_confirm_restart"),
-                        enabled = enabled,
-                    ) { Text("Chơi mới") }
+            SurvivalV4RestartDialog(
+                enabled = enabled,
+                cancel = { restart = false },
+                confirm = {
+                    restart = false
+                    start(run)
                 },
-                dismissButton = { TextButton(onClick = { restart = false }) { Text("Hủy") } },
             )
+        }
+    }
+}
+
+@Composable
+private fun SurvivalV4RestartDialog(enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
+    val holdColors = V4KeyColors(V4BattleColors.Night, V4BattleColors.Sky, V4BattleColors.Edge, V4BattleColors.Light)
+    val newColors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
+    Dialog(onDismissRequest = cancel) {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("v4_restart_dialog")
+                .survivalV4RewardFrame(V4BattleColors.Gold)
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(44.dp).background(V4BattleColors.Night, V4KeyRim)
+                        .border(1.dp, V4BattleColors.Gold, V4KeyRim),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    V4PixelMark(V4PixelIcon.Restart, V4BattleColors.Gold, Modifier.size(22.dp))
+                }
+                Text(
+                    "Bắt đầu hành trình mới?", Modifier.weight(1f).semantics { heading() },
+                    color = V4BattleColors.Light, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            Text(
+                "Ván mới sẽ thay thế tiến độ của ván đang chơi.", color = V4BattleColors.Quiet,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val buttons: @Composable (Modifier) -> Unit = { modifier ->
+                    SurvivalV4PixelKey(
+                        modifier.testTag("v4_cancel_restart"), holdColors, true,
+                        48.dp, PaddingValues(8.dp), Arrangement.Center, cancel,
+                    ) {
+                        Text("Hủy", color = holdColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    }
+                    SurvivalV4PixelKey(
+                        modifier.testTag("v4_confirm_restart"), newColors, enabled,
+                        48.dp, PaddingValues(8.dp), Arrangement.Center, confirm,
+                    ) {
+                        Text("Chơi mới", color = newColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    }
+                }
+                if (maxWidth < 240.dp || LocalDensity.current.fontScale >= 1.45f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier) }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
+                }
+            }
         }
     }
 }

@@ -680,6 +680,10 @@ class SurvivalV4ScreenTest {
         click("v4_upgrade_C03")
         click("v4_guard")
         compose.waitUntil(8_000) { compose.onNodeWithText("Nghe từ").isDisplayed() }
+        val listeningKey = compose.onNodeWithTag("v4_listen_audio").assertIsDisplayed().assertIsEnabled()
+        assertTrue(listeningKey.fetchSemanticsNode().boundsInRoot.height >= 48f * compose.density.density)
+        repeat(4) { index -> compose.onNodeWithTag("survival_choice_$index").assertIsDisplayed() }
+        captureNode(null, "question-listen-pixel")
 
         compose.runOnIdle {
             voice = false
@@ -1205,8 +1209,14 @@ class SurvivalV4ScreenTest {
         }
         letters.indices.forEach { compose.onNodeWithTag("survival_letter_$it").assertIsDisplayed() }
         if (letters.isNotEmpty()) {
+            val firstKey = compose.onNodeWithTag("survival_letter_0")
+            compose.onNodeWithText("Ra đòn").assertIsNotEnabled()
+            firstKey.performClick().assertIsNotEnabled()
+            compose.onNodeWithText("Xóa chữ").performClick()
+            firstKey.assertIsEnabled()
             letters.indices.forEach { compose.onNodeWithTag("survival_letter_$it").performClick() }
             compose.onNodeWithText("Ra đòn").assertIsDisplayed().assertIsEnabled()
+            captureNode("v4_command_board", "question-spelling-pixel")
         }
     }
 

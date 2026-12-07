@@ -467,7 +467,7 @@ internal val V4KeyFace: Shape = SteppedCorners(2.dp)
 
 internal data class V4KeyColors(val rim: Color, val face: Color, val highlight: Color, val ink: Color)
 
-private val AttackKeyColors = V4KeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
+internal val V4AttackKeyColors = V4KeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
 private val GuardKeyColors = V4KeyColors(Color(0xFF253046), Color(0xFF465971), Color(0xFF8FA4B9), V4BattleColors.Light)
 internal val V4DisabledKeyColors = V4KeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
 
@@ -476,7 +476,7 @@ internal fun SurvivalV4CommandKey(action: V4Action, modifier: Modifier, enabled:
     val attack = action == V4Action.ATTACK
     val colors = when {
         !enabled -> V4DisabledKeyColors
-        attack -> AttackKeyColors
+        attack -> V4AttackKeyColors
         else -> GuardKeyColors
     }
     SurvivalV4PixelKey(

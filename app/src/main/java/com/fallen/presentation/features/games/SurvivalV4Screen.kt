@@ -835,7 +835,7 @@ private fun SurvivalV4LockedQuestion(
             } else {
                 Text("Thiết bị chưa có giọng đọc tiếng Anh phù hợp.")
             }
-            OutlineButton("Đổi sang chọn từ", enabled = enabled) { fallbackListening(question.id) }
+            V4ListeningFallback(enabled) { fallbackListening(question.id) }
         } else {
             val timing = remember { SurvivalResponseTime(SystemClock::elapsedRealtime) }
             if (enabled) {

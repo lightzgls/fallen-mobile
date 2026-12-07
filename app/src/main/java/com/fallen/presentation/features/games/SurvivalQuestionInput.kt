@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -118,7 +117,7 @@ internal fun SurvivalQuestionInput(
         )
     }
     if (question.challenge == SurvivalChallenge.LISTEN) {
-        ListeningPrompt(question, roundKey, enabled, speech, onListeningUnavailable)
+        ListeningPrompt(question, roundKey, enabled, speech, battleStyle, onListeningUnavailable)
     } else {
         if (battleStyle) {
             V4QuestionPrompt(question, enabled, speech, denseBattle)
@@ -197,19 +196,14 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
             },
         )
         if (canListen) {
-            val colors = if (enabled) SpeakerKeyColors else V4DisabledKeyColors
-            SurvivalV4PixelKey(
+            V4SoundKey(
                 Modifier.size(48.dp).testTag("v4_question_audio").semantics { contentDescription = "Nghe phát âm" },
-                colors, enabled, minHeight = 48.dp,
-                padding = PaddingValues(0.dp),
-                arrangement = Arrangement.Center,
+                enabled,
                 onClick = {
                     unavailable = false
                     speech.pronounceSurvivalWord(question.id, question.prompt) { unavailable = true }
                 },
-            ) {
-                V4PixelMark(V4PixelIcon.Speaker, colors.ink, Modifier.size(22.dp))
-            }
+            )
         }
     }
     if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
@@ -372,20 +366,48 @@ private fun ListeningPrompt(
     roundKey: String,
     enabled: Boolean,
     speech: SpeechPlayer,
+    battleStyle: Boolean,
     onListeningUnavailable: (() -> Unit)?,
 ) {
     val text = question.audioText ?: return
     var unavailable by rememberSaveable(roundKey) { mutableStateOf(false) }
     DisposableEffect(roundKey, speech) { onDispose { speech.stop() } }
-    OutlineButton("Nghe từ", enabled = enabled) {
+    val play = {
         unavailable = false
         speech.pronounceSurvivalWord(question.id, text) { unavailable = true }
+    }
+    if (battleStyle) {
+        V4SoundKey(Modifier.testTag("v4_listen_audio"), enabled, label = "Nghe từ", onClick = play)
+    } else {
+        OutlineButton("Nghe từ", enabled = enabled, onClick = play)
     }
     if (unavailable) {
         Text("Không phát được âm thanh. Bạn có thể thử nghe lại.")
         question.clue?.let { Text(it, Modifier.testTag("survival_clue")) }
-        onListeningUnavailable?.let { OutlineButton("Đổi sang chọn từ", enabled = enabled, onClick = it) }
+        onListeningUnavailable?.let { retry ->
+            if (battleStyle) V4ListeningFallback(enabled, retry)
+            else OutlineButton("Đổi sang chọn từ", enabled = enabled, onClick = retry)
+        }
     }
+}
+
+@Composable
+private fun V4SoundKey(modifier: Modifier, enabled: Boolean, label: String? = null, onClick: () -> Unit) {
+    val colors = if (enabled) SpeakerKeyColors else V4DisabledKeyColors
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 48.dp, padding = PaddingValues(0.dp),
+        arrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), onClick = onClick,
+    ) {
+        V4PixelMark(V4PixelIcon.Speaker, colors.ink, Modifier.size(22.dp))
+        if (label != null) {
+            Text(label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+internal fun V4ListeningFallback(enabled: Boolean, onClick: () -> Unit) {
+    V4QuestionTextKey("Đổi sang chọn từ", Modifier, AnswerKeyColors, enabled, onClick)
 }
 
 internal fun SpeechPlayer.pronounceSurvivalWord(id: String, text: String, onUnavailable: () -> Unit) {
@@ -422,12 +444,27 @@ private fun SpellingTiles(
             }
         }
     if (compactBattle) {
-        Text(
-            letters.indices.joinToString(" ") { slot -> picked.getOrNull(slot)?.let(letters::get)?.uppercase() ?: "_" },
-            spelled.background(colors.surfaceContainerLow, MaterialTheme.shapes.small).padding(vertical = 3.dp),
-            color = ink, textAlign = TextAlign.Center,
-            style = if (dense) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge,
-        )
+        FlowRow(
+            spelled,
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            letters.indices.forEach { slot ->
+                val letter = picked.getOrNull(slot)?.let(letters::get)
+                Box(
+                    Modifier.sizeIn(minWidth = if (dense) 21.dp else 26.dp, minHeight = 30.dp)
+                        .background(if (letter == null) V4BattleColors.PaperInset else V4BattleColors.Paper, V4KeyFace)
+                        .border(1.dp, V4BattleColors.Frame, V4KeyFace).padding(horizontal = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (letter == null) {
+                        Box(Modifier.size(9.dp, 1.dp).background(V4BattleColors.Edge))
+                    } else {
+                        Text(letter.uppercase(), color = ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     } else FlowRow(
         spelled,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -447,20 +484,27 @@ private fun SpellingTiles(
         }
     }
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(if (compactBattle) 0.dp else 6.dp),
+        horizontalArrangement = if (compactBattle) Arrangement.Center else Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(if (compactBattle) 2.dp else 6.dp),
     ) {
         letters.forEachIndexed { index, letter ->
             val available = index !in picked
-            Surface(
-                onClick = { if (enabled && index !in picked) picked = picked + index },
-                enabled = enabled && available,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("survival_letter_$index"),
-                shape = MaterialTheme.shapes.small,
-                color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(if (available) letter.uppercase() else "·", style = MaterialTheme.typography.titleMedium)
+            val label = if (available) letter.uppercase() else "·"
+            val pick: () -> Unit = { if (enabled && index !in picked) picked = picked + index }
+            val tile = Modifier.testTag("survival_letter_$index")
+            if (compactBattle) {
+                V4QuestionTextKey(label, tile.sizeIn(minWidth = 48.dp, maxWidth = 48.dp), AnswerKeyColors, enabled && available, pick)
+            } else {
+                Surface(
+                    onClick = pick,
+                    enabled = enabled && available,
+                    modifier = tile.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }
@@ -475,8 +519,10 @@ private fun SpellingTiles(
         }
         if (compactBattle) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton({ picked = picked.dropLast(1) }, enabled = picked.isNotEmpty()) { Text("Xóa chữ") }
-                Button(submit, Modifier.weight(1f).heightIn(min = 48.dp), enabled = complete) { Text("Ra đòn") }
+                V4QuestionTextKey("Xóa chữ", Modifier.weight(1f), SpeakerKeyColors, picked.isNotEmpty()) {
+                    picked = picked.dropLast(1)
+                }
+                V4QuestionTextKey("Ra đòn", Modifier.weight(1.35f), V4AttackKeyColors, complete, submit)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -484,6 +530,18 @@ private fun SpellingTiles(
             }
             ActionButton("Ra đòn", enabled = complete, onClick = submit)
         }
+    }
+}
+
+@Composable
+private fun V4QuestionTextKey(label: String, modifier: Modifier, palette: V4KeyColors, enabled: Boolean, onClick: () -> Unit) {
+    val colors = if (enabled) palette else V4DisabledKeyColors
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 48.dp,
+        padding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
+        arrangement = Arrangement.Center, onClick = onClick,
+    ) {
+        Text(label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     }
 }
 

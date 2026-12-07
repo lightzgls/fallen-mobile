@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -30,10 +31,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.Primary
+import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.Tint
 import com.fallen.presentation.components.White
 import com.fallen.presentation.features.learning.LearningPage
@@ -75,7 +78,10 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
     val selectedShape = RoundedCornerShape(16.dp)
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(22.dp), color = White, shadowElevation = 5.dp,
+        shape = MaterialTheme.shapes.large,
+        color = White,
+        border = BorderStroke(1.dp, Rule),
+        shadowElevation = 5.dp,
     ) {
         Row(
             Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min).padding(5.dp),
@@ -88,14 +94,20 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = 50.dp).clip(selectedShape)
                         .background(if (selected) Tint else Color.Transparent)
                         .selectable(selected, role = Role.Tab, onClick = { onSelect(tab.page) })
-                        .testTag(tab.testTag).padding(horizontal = 2.dp, vertical = 4.dp),
+                        .testTag(tab.testTag).padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     DockGlyph(tab.icon, color, selected, animation)
-                    Text(tab.label, color = color, textAlign = TextAlign.Center,
+                    Text(
+                        tab.label,
+                        color = color,
+                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

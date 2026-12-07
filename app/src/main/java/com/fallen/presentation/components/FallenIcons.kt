@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Down, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff, Edit, Camera, LogOut, Trash, Bell, Send }
+internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Down, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff, Edit, Camera, LogOut, Trash, Bell, Send, Info, Warning, Refresh }
 
 @Composable
 internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
@@ -77,6 +77,20 @@ internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, descriptio
             AppIcon.Send -> {
                 path(3f, 10f, 21f, 3f, 14f, 21f, 10.5f, 13.5f, 3f, 10f)
                 line(10.5f, 13.5f, 21f, 3f)
+            }
+            AppIcon.Info -> {
+                drawCircle(tint, 9f * u, point(12f, 12f), style = stroke)
+                drawCircle(tint, 1.1f * u, point(12f, 8f))
+                line(12f, 11.5f, 12f, 16f)
+            }
+            AppIcon.Warning -> {
+                path(12f, 3.5f, 21f, 19.5f, 3f, 19.5f, 12f, 3.5f)
+                line(12f, 9.5f, 12f, 14f)
+                drawCircle(tint, 1.1f * u, point(12f, 16.8f))
+            }
+            AppIcon.Refresh -> {
+                drawArc(tint, -45f, 275f, false, point(4f, 4f), Size(16f * u, 16f * u), style = stroke)
+                path(15.5f, 4.5f, 19.5f, 5.5f, 18.5f, 9.5f)
             }
         }
     }

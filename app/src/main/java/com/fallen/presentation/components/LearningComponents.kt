@@ -4,42 +4,55 @@ import com.fallen.presentation.features.learning.*
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +80,13 @@ internal val Rule: Color @Composable get() = MaterialTheme.colorScheme.outlineVa
 internal val Green: Color @Composable get() = LocalFallenBrandColors.current.success
 internal val SuccessSurface: Color @Composable get() = LocalFallenBrandColors.current.successSurface
 internal val White: Color @Composable get() = MaterialTheme.colorScheme.surface
+internal val SurfaceLow: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
+internal val Warning: Color @Composable get() = MaterialTheme.colorScheme.tertiary
+internal val WarningSurface: Color @Composable get() = MaterialTheme.colorScheme.tertiaryContainer
+internal val Danger: Color @Composable get() = MaterialTheme.colorScheme.error
+internal val OnDanger: Color @Composable get() = MaterialTheme.colorScheme.onError
+internal val DangerSurface: Color @Composable get() = MaterialTheme.colorScheme.errorContainer
+internal val OnDangerSurface: Color @Composable get() = MaterialTheme.colorScheme.onErrorContainer
 internal val Radius = RoundedCornerShape(24.dp)
 
 @Composable
@@ -87,18 +107,42 @@ internal fun PronounceButton(
     }
 }
 
-@Composable internal fun Header(title: String, back: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = if (back == null) 24.dp else 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
+@Composable internal fun Header(
+    title: String,
+    back: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    subtitle: String? = null,
+    compact: Boolean = false,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = if (back == null) 24.dp else 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (back != null) {
-            IconButton(onClick = back, modifier = Modifier.size(48.dp).background(White, MaterialTheme.shapes.medium)) {
+            IconButton(
+                onClick = back,
+                modifier = Modifier.size(48.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(White, MaterialTheme.shapes.medium)
+                    .border(1.dp, Rule, MaterialTheme.shapes.medium),
+            ) {
                 FallenIcon(AppIcon.Back, description = "Quay lại", tint = Primary)
             }
             Spacer(Modifier.width(12.dp))
         }
-        Text(title, Modifier.weight(1f).semantics { heading() }, color = Ink,
-            style = if (back == null) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                title,
+                Modifier.semantics { heading() },
+                color = Ink,
+                style = if (back == null && !compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         trailing?.invoke()
     }
 }
@@ -110,9 +154,11 @@ internal fun PronounceButton(
 }
 
 @Composable internal fun SectionHeading(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, color = Ink, style = MaterialTheme.typography.titleMedium)
-        if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action, color = Primary) }
+        if (action != null && onAction != null) {
+            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(action, color = Primary) }
+        }
     }
 }
 
@@ -170,14 +216,27 @@ internal fun partOfSpeechLabel(value: String): String = if ('/' in value) {
     else -> value
 }
 
-@Composable internal fun WordRow(word: Word, detail: String, onClick: () -> Unit, secondaryAction: (() -> Unit)? = null) {
-    WordListItem(word.spelling, detail, onClick, Modifier.testTag("word_${word.id}"), trailing = secondaryAction?.let { study ->
-        {
-            IconButton(onClick = study, modifier = Modifier.size(48.dp).testTag("study_from_word_${word.id}")) {
-                FallenIcon(AppIcon.Play, description = "Học từ ${word.spelling}", tint = Primary)
+@Composable internal fun WordRow(
+    word: Word,
+    detail: String,
+    onClick: () -> Unit,
+    secondaryAction: (() -> Unit)? = null,
+    showDivider: Boolean = true,
+) {
+    WordListItem(
+        word.spelling,
+        detail,
+        onClick,
+        Modifier.testTag("word_${word.id}"),
+        trailing = secondaryAction?.let { study ->
+            {
+                IconButton(onClick = study, modifier = Modifier.size(48.dp).testTag("study_from_word_${word.id}")) {
+                    FallenIcon(AppIcon.Play, description = "Học từ ${word.spelling}", tint = Primary)
+                }
             }
-        }
-    })
+        },
+        showDivider = showDivider,
+    )
 }
 
 @Composable internal fun WordListItem(
@@ -187,21 +246,57 @@ internal fun partOfSpeechLabel(value: String): String = if ('/' in value) {
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    showDivider: Boolean = true,
 ) {
     val preview = remember(spelling, detail) { wordPreview(spelling, detail).ifBlank { "Xem nghĩa và ví dụ" } }
-    Row(modifier.fillMaxWidth().heightIn(min = 72.dp)
-        .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Xem chi tiết $spelling", onClick = onClick)
-        .padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(spelling, color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 22.sp, lineHeight = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(preview, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier.fillMaxWidth().heightIn(min = 72.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Xem chi tiết $spelling", onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(spelling, color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 22.sp, lineHeight = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(preview, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            if (trailing != null) trailing()
+            else Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Muted) }
         }
-        Spacer(Modifier.width(8.dp))
-        if (trailing != null) trailing()
-        else Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Muted) }
+        if (showDivider) HorizontalDivider(color = Rule)
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
 }
+
+@Composable
+private fun RowScope.ButtonLabelContent(
+    label: String,
+    style: androidx.compose.ui.text.TextStyle,
+    loading: Boolean,
+    leadingIcon: String? = null,
+    trailingIcon: AppIcon? = null,
+) {
+    if (loading) {
+        CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+        Spacer(Modifier.width(10.dp))
+    } else if (leadingIcon != null) {
+        Asset(leadingIcon, Modifier.size(20.dp), tint = LocalContentColor.current)
+        Spacer(Modifier.width(8.dp))
+    }
+    if (trailingIcon == null || loading) {
+        Text(
+            label,
+            if (leadingIcon == null && !loading) Modifier.fillMaxWidth() else Modifier,
+            style = style,
+            textAlign = TextAlign.Center,
+        )
+    } else {
+        Text(label, Modifier.weight(1f), style = style)
+        Spacer(Modifier.width(8.dp))
+        FallenIcon(trailingIcon, Modifier.size(20.dp))
+    }
+}
+
 @Composable
 internal fun ActionButton(
     label: String,
@@ -209,26 +304,67 @@ internal fun ActionButton(
     leadingIcon: String? = null,
     enabled: Boolean = true,
     trailingIcon: AppIcon? = null,
+    loading: Boolean = false,
     onClick: () -> Unit,
 ) {
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
-        shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        colors = primaryActionColors()) {
-        if (leadingIcon != null) {
-            Asset(leadingIcon, Modifier.size(20.dp), tint = LocalContentColor.current)
-            Spacer(Modifier.width(8.dp))
-        }
-        val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-        if (trailingIcon == null) {
-            Text(
-                label, if (leadingIcon == null) Modifier.fillMaxWidth() else Modifier,
-                style = style, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-        } else {
-            Text(label, Modifier.weight(1f), style = style)
-            Spacer(Modifier.width(8.dp))
-            FallenIcon(trailingIcon, Modifier.size(20.dp))
-        }
+    Button(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        enabled = enabled && !loading,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        colors = primaryActionColors(),
+    ) {
+        ButtonLabelContent(
+            label = label,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            loading = loading,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+        )
+    }
+}
+
+@Composable
+internal fun DestructiveButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    outlined: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val active = enabled && !loading
+    val labelStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+    if (outlined) {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+            enabled = active,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, if (active) Danger else Rule),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = DangerSurface,
+                contentColor = OnDangerSurface,
+                disabledContainerColor = Rule,
+                disabledContentColor = Muted,
+            ),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        ) { ButtonLabelContent(label, labelStyle, loading) }
+    } else {
+        Button(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+            enabled = active,
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Danger,
+                contentColor = OnDanger,
+                disabledContainerColor = Rule,
+                disabledContentColor = Muted,
+            ),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        ) { ButtonLabelContent(label, labelStyle, loading) }
     }
 }
 
@@ -243,12 +379,23 @@ internal fun primaryActionColors(): ButtonColors {
     )
 }
 
-@Composable internal fun OutlineButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
-        shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Rule),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Primary),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
-        Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+@Composable internal fun OutlineButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        enabled = enabled && !loading,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, Rule),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Primary, disabledContentColor = Muted),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        ButtonLabelContent(label, MaterialTheme.typography.labelLarge, loading)
     }
 }
 internal data class RatingColors(val container: Color, val content: Color)
@@ -256,37 +403,280 @@ internal data class RatingColors(val container: Color, val content: Color)
 @Composable
 internal fun ratingColors(remembered: Boolean): RatingColors {
     val colors = MaterialTheme.colorScheme
-    return if (remembered) RatingColors(colors.primaryContainer, colors.primary)
-    else RatingColors(colors.surfaceContainer, colors.onSurfaceVariant)
+    val brand = LocalFallenBrandColors.current
+    return if (remembered) RatingColors(brand.successSurface, brand.success)
+    else RatingColors(colors.tertiaryContainer, colors.tertiary)
 }
 
 @Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = ratingColors(remembered)
-    Button(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), enabled = enabled, shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, if (enabled) colors.content else Rule),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.container, contentColor = colors.content,
-            disabledContainerColor = Rule, disabledContentColor = Muted), contentPadding = PaddingValues(10.dp)) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 56.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, if (enabled) colors.content.copy(alpha = 0.65f) else Rule),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.container,
+            contentColor = colors.content,
+            disabledContainerColor = Rule,
+            disabledContentColor = Muted,
+        ),
+        contentPadding = PaddingValues(10.dp),
+    ) {
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f) {
-            FallenIcon(if (remembered) AppIcon.Check else AppIcon.Back, Modifier.size(18.dp))
+            FallenIcon(if (remembered) AppIcon.Check else AppIcon.History, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
-@Composable internal fun EmptyState(title: String, subtitle: String) {
-    FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+
+internal enum class StatusTone { INFO, SUCCESS, WARNING, ERROR, NEUTRAL }
+
+private data class StatusPalette(
+    val container: Color,
+    val content: Color,
+    val border: Color,
+    val defaultIcon: AppIcon,
+)
+
+@Composable
+private fun statusPalette(tone: StatusTone): StatusPalette {
+    val colors = MaterialTheme.colorScheme
+    return when (tone) {
+        StatusTone.INFO -> StatusPalette(Tint, Primary, Primary.copy(alpha = 0.25f), AppIcon.Info)
+        StatusTone.SUCCESS -> StatusPalette(SuccessSurface, Green, Green.copy(alpha = 0.30f), AppIcon.Check)
+        StatusTone.WARNING -> StatusPalette(WarningSurface, Warning, Warning.copy(alpha = 0.30f), AppIcon.Warning)
+        StatusTone.ERROR -> StatusPalette(DangerSurface, OnDangerSurface, Danger.copy(alpha = 0.35f), AppIcon.Warning)
+        StatusTone.NEUTRAL -> StatusPalette(colors.surfaceContainer, Muted, Rule, AppIcon.Info)
+    }
+}
+
+@Composable
+internal fun StatusPill(
+    label: String,
+    modifier: Modifier = Modifier,
+    tone: StatusTone = StatusTone.INFO,
+    icon: AppIcon? = null,
+) {
+    val palette = statusPalette(tone)
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = palette.container,
+        border = BorderStroke(1.dp, palette.border),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (icon != null) {
+                FallenIcon(icon, Modifier.size(14.dp), tint = palette.content)
+            }
+            Text(
+                label,
+                color = palette.content,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun StatusBanner(
+    message: String,
+    modifier: Modifier = Modifier,
+    tone: StatusTone = StatusTone.INFO,
+    title: String? = null,
+    icon: AppIcon? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val palette = statusPalette(tone)
+    val semanticsModifier = if (tone == StatusTone.ERROR || tone == StatusTone.WARNING) {
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    } else Modifier
+    Surface(
+        modifier = modifier.fillMaxWidth().then(semanticsModifier),
+        shape = MaterialTheme.shapes.large,
+        color = palette.container,
+        border = BorderStroke(1.dp, palette.border),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                FallenIcon(icon ?: palette.defaultIcon, Modifier.padding(top = 2.dp).size(18.dp), tint = palette.content)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (!title.isNullOrBlank()) {
+                        Text(title, color = palette.content, style = MaterialTheme.typography.titleSmall)
+                    }
+                    Text(message, color = palette.content, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (actionLabel != null && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(actionLabel, color = palette.content, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FallenSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    inputTag: String? = null,
+    clearTag: String? = null,
+    clearDescription: String = "Xóa nội dung tìm kiếm",
+    loading: Boolean = false,
+    enabled: Boolean = true,
+    autoCorrect: Boolean = false,
+    onSearch: (() -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val shape = MaterialTheme.shapes.medium
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!label.isNullOrBlank()) {
+            Text(label, color = Ink, style = MaterialTheme.typography.labelLarge)
+        }
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .border(if (focused) 2.dp else 1.dp, if (focused) Primary else Rule, shape)
+                .background(White, shape)
+                .padding(start = 14.dp, end = if (value.isNotEmpty() || loading) 4.dp else 14.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FallenIcon(AppIcon.Search, Modifier.size(20.dp), tint = if (focused) Primary else Muted)
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(placeholder, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.fillMaxWidth()
+                        .then(if (inputTag != null) Modifier.testTag(inputTag) else Modifier)
+                        .onFocusChanged { focused = it.isFocused },
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
+                    cursorBrush = SolidColor(Primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = autoCorrect),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        keyboard?.hide()
+                        focusManager.clearFocus()
+                        onSearch?.invoke()
+                    }),
+                )
+            }
+            if (loading) {
+                CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(18.dp), color = Primary, strokeWidth = 2.dp)
+            }
+            if (value.isNotEmpty() && enabled) {
+                IconButton(
+                    onClick = { onValueChange("") },
+                    modifier = Modifier.size(48.dp).then(if (clearTag != null) Modifier.testTag(clearTag) else Modifier),
+                ) {
+                    FallenIcon(AppIcon.Close, Modifier.size(18.dp), clearDescription, tint = Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsNavRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    value: String? = null,
+    icon: AppIcon? = null,
+    enabled: Boolean = true,
+    showDivider: Boolean = true,
+) {
+    val contentAlpha = if (enabled) 1f else 0.38f
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier.fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (icon != null) {
+                FallenIcon(icon, Modifier.size(20.dp).alpha(contentAlpha), tint = Primary)
+            }
+            Column(Modifier.weight(1f).alpha(contentAlpha), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Ink, style = MaterialTheme.typography.bodyLarge)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (!value.isNullOrBlank()) {
+                Text(
+                    value,
+                    color = Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 140.dp).alpha(contentAlpha),
+                )
+            }
+            FallenIcon(AppIcon.Next, Modifier.size(18.dp).alpha(contentAlpha), tint = Muted)
+        }
+        if (showDivider) HorizontalDivider(color = Rule)
+    }
+}
+
+@Composable internal fun EmptyState(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    icon: AppIcon? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    FallenCard(modifier, color = SurfaceLow) {
+        if (icon != null) {
+            Box(Modifier.size(44.dp).background(Tint, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                FallenIcon(icon, Modifier.size(22.dp), tint = Primary)
+            }
+        }
         Text(title, color = Ink, style = MaterialTheme.typography.titleMedium)
         Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        if (actionLabel != null && onAction != null) {
+            OutlineButton(actionLabel, onClick = onAction)
+        }
     }
 }
 @Composable internal fun CenterLoading() { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Primary, modifier = Modifier.size(26.dp)) } }
 @Composable internal fun ErrorText(message: String, retry: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
-    FallenCard(color = colors.errorContainer) {
+    FallenCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.errorContainer) {
         Text(message, color = colors.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
         if (retry != null) {
             TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Thử lại", color = colors.onErrorContainer)
+                Text("Thử lại", color = colors.onErrorContainer, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

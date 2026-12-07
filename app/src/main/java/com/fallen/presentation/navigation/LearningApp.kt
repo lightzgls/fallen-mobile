@@ -254,7 +254,7 @@ internal fun LearningApp(
     }
 
     if (quick) {
-        QuickLearningPopup(uiState, viewModel, onClose, onSignIn)
+        QuickLearningPopup(uiState, viewModel, onClose)
     } else if (feature != null && firebaseStore != null && (owner != "guest" || (guestGames != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
         val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {

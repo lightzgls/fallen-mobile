@@ -1,64 +1,116 @@
 package com.fallen.presentation.features.dictionary
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.fallen.presentation.theme.FallenFont
 import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.WordForm
 import com.fallen.presentation.components.*
+import com.fallen.presentation.theme.FallenFont
 
 internal val DictionaryFont = FallenFont
 
-@Composable internal fun DictionaryEntryHeading(spelling: String, saved: Boolean, tag: String, onSave: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Text(spelling, Modifier.weight(1f), color = Ink, fontFamily = FontFamily.Serif, fontSize = 38.sp, lineHeight = 46.sp)
-        IconButton(onClick = onSave, modifier = Modifier.size(48.dp).background(Tint, RoundedCornerShape(16.dp))
-            .testTag(tag).semantics { contentDescription = if (saved) "Đã lưu" else "Lưu từ" }) {
+@Composable
+internal fun DictionaryEntryHeading(
+    spelling: String,
+    saved: Boolean,
+    tag: String,
+    enabled: Boolean = !saved,
+    onSave: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            spelling,
+            Modifier.weight(1f),
+            color = Ink,
+            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.Serif),
+        )
+        IconButton(
+            onClick = onSave,
+            enabled = enabled,
+            modifier = Modifier
+                .size(48.dp)
+                .background(if (saved) Tint else White, MaterialTheme.shapes.medium)
+                .border(1.dp, if (saved) Primary.copy(alpha = 0.35f) else Rule, MaterialTheme.shapes.medium)
+                .testTag(tag)
+                .semantics { contentDescription = if (saved) "Đã lưu" else "Lưu từ" },
+        ) {
             FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark, tint = Primary)
         }
     }
 }
 
-@Composable internal fun DictionaryMeanings(senses: List<DictionarySense>, title: String = "Nghĩa của từ", tagPrefix: String = "dictionary_sense") {
+@Composable
+internal fun DictionaryMeanings(
+    senses: List<DictionarySense>,
+    title: String = "Nghĩa của từ",
+    tagPrefix: String = "dictionary_sense",
+) {
     if (senses.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Text(title, color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-      FallenCard {
-        senses.forEachIndexed { index, sense ->
-            key(index, sense) {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("${tagPrefix}_$index"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (sense.label.isNotBlank() && (index == 0 || sense.label != senses[index - 1].label)) {
-                        Text(sense.label.uppercase(), color = Primary, fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeading(title)
+        FallenCard {
+            senses.forEachIndexed { index, sense ->
+                key(index, sense) {
+                    val newPosGroup = sense.label.isNotBlank() && (index == 0 || sense.label != senses[index - 1].label)
+                    if (index > 0 && newPosGroup) {
+                        HorizontalDivider(color = Rule)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (senses.size > 1) Text("${index + 1}.", Modifier.width(20.dp), color = Muted, fontSize = 14.sp, lineHeight = 24.sp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(sense.text, color = Ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
-                            sense.englishGlosses.forEach { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 22.sp) }
-                            sense.examples.forEach { example ->
-                                Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Paper, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (example.text.isNotBlank()) Text(example.text, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
-                                    if (example.translation.isNotBlank()) Text(example.translation, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = if (index == 0) 0.dp else 4.dp).testTag("${tagPrefix}_$index"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (newPosGroup) {
+                            StatusPill(sense.label, tone = StatusTone.INFO)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (senses.size > 1) {
+                                Text(
+                                    "${index + 1}.",
+                                    Modifier.widthIn(min = 20.dp),
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    sense.text,
+                                    color = Ink,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                )
+                                sense.englishGlosses.forEach {
+                                    Text(it, color = Muted, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                sense.examples.forEach { example ->
+                                    ExamplePassage(example.text, example.translation)
                                 }
                             }
                         }
@@ -66,14 +118,24 @@ internal val DictionaryFont = FallenFont
                 }
             }
         }
-      }
     }
 }
 
-@Composable internal fun DictionaryRelatedTabs(selected: ConnectionType, available: Set<ConnectionType> = ConnectionType.entries.toSet(), onSelect: (ConnectionType) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Từ liên quan", color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
+@Composable
+internal fun DictionaryRelatedTabs(
+    selected: ConnectionType,
+    available: Set<ConnectionType> = ConnectionType.entries.toSet(),
+    onSelect: (ConnectionType) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeading("Từ liên quan")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             listOf(
                 ConnectionType.SYNONYM to "Đồng nghĩa",
                 ConnectionType.ANTONYM to "Trái nghĩa",
@@ -81,67 +143,202 @@ internal val DictionaryFont = FallenFont
                 ConnectionType.WORD_FAMILY to "Họ từ",
             ).filter { it.first in available }.forEach { (type, label) ->
                 val active = type == selected
-                Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(type) })
-                    .testTag("relation_${type.name}")) {
-                    Text(label, Modifier.fillMaxWidth().padding(vertical = 12.dp), textAlign = TextAlign.Center,
-                        color = if (active) Primary else Muted, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (active) Primary else Rule))
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(type) })
+                        .testTag("relation_${type.name}"),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (active) Tint else White,
+                    border = BorderStroke(1.dp, if (active) Primary else Rule),
+                ) {
+                    Box(
+                        Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            color = if (active) Primary else Muted,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@Composable internal fun LocalDictionaryRelated(related: Map<ConnectionType, List<DictionaryRelatedGroup>>, entryKey: String) {
+@Composable
+internal fun LocalDictionaryRelated(
+    related: Map<ConnectionType, List<DictionaryRelatedGroup>>,
+    entryKey: String,
+    onLookupTerm: ((String) -> Unit)? = null,
+) {
     val available = remember(related) { related.filterValues { groups -> groups.any { it.text.isNotBlank() } }.keys }
     if (available.isEmpty()) return
-    var selected by androidx.compose.runtime.saveable.rememberSaveable(entryKey) { mutableStateOf(available.first()) }
+    var selected by rememberSaveable(entryKey) { mutableStateOf(available.first()) }
     val active = selected.takeIf { it in available } ?: available.first()
-    var expanded by androidx.compose.runtime.saveable.rememberSaveable(entryKey, active) { mutableStateOf(false) }
+    var expanded by rememberSaveable(entryKey, active) { mutableStateOf(false) }
     val groups = related[active].orEmpty().filter { it.text.isNotBlank() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DictionaryRelatedTabs(active, available) { selected = it }
         groups.forEach { group ->
-            if (group.label.isNotBlank()) Text(group.label, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            // Only split plain comma-separated lists; preserve structured text as supplied.
-            val entries = remember(group.text) { if ('\n' !in group.text && '(' !in group.text && ')' !in group.text && ',' in group.text) group.text.split(',').map { it.trim() }.filter { it.isNotEmpty() } else listOf(group.text) }
-            val visible = if (expanded) entries else entries.take(3)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                visible.forEach { item -> Text(item, Modifier.background(Tint, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp), color = Primary, fontSize = 13.sp, lineHeight = 20.sp, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            if (group.label.isNotBlank()) {
+                Text(group.label, color = Muted, style = MaterialTheme.typography.labelMedium)
             }
-            if (entries.size > 3 || entries.any { it.length > 100 || '\n' in it }) androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Thu gọn" else "Xem thêm", color = Primary) }
-        }
-    }
-}
-
-@Composable internal fun DictionaryWordForms(forms: List<WordForm>) {
-    if (forms.isEmpty()) return
-    FallenCard(Modifier.testTag("dictionary_word_forms")) {
-        Text("Dạng từ", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        forms.forEach { form ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                Text(form.label.replaceFirstChar { it.uppercase() }, Modifier.weight(1f), color = Muted, fontSize = 13.sp, lineHeight = 22.sp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(form.spelling, color = Ink, fontSize = 15.sp, lineHeight = 22.sp)
-                    if (form.phonetic.isNotBlank()) Text(form.phonetic, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+            // Only split plain comma-separated lists; preserve structured text as supplied.
+            val entries = remember(group.text) {
+                if ('\n' !in group.text && '(' !in group.text && ')' !in group.text && ',' in group.text) {
+                    group.text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                } else {
+                    listOf(group.text)
+                }
+            }
+            val visible = if (expanded) entries else entries.take(3)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                visible.forEach { item ->
+                    val lookupable = onLookupTerm != null && '\n' !in item && item.length <= 40
+                    if (lookupable) {
+                        Surface(
+                            onClick = { onLookupTerm(item) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.small,
+                            color = Tint,
+                            border = BorderStroke(1.dp, Primary.copy(alpha = 0.25f)),
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    item,
+                                    color = Primary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                FallenIcon(AppIcon.Search, Modifier.size(14.dp), tint = Primary)
+                            }
+                        }
+                    } else {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = SurfaceLow,
+                            border = BorderStroke(1.dp, Rule),
+                        ) {
+                            Text(
+                                item,
+                                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                color = Ink,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            if (entries.size > 3 || entries.any { it.length > 100 || '\n' in it }) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(if (expanded) "Thu gọn" else "Xem thêm", color = Primary)
                 }
             }
         }
     }
 }
 
-@Composable internal fun DictionaryUsageNotes(notes: List<String>, references: List<String>) {
-    if (notes.isNotEmpty()) FallenCard(Modifier.testTag("dictionary_usage_notes")) {
-        Text("Cách dùng", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        notes.forEach { Text(it, color = Ink, fontSize = 14.sp, lineHeight = 22.sp) }
-    }
-    if (references.isNotEmpty()) FallenCard {
-        Text("Xem thêm", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        references.forEach { Text(it, color = Primary, fontSize = 14.sp, lineHeight = 22.sp) }
+@Composable
+internal fun DictionaryWordForms(forms: List<WordForm>) {
+    if (forms.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeading("Dạng từ")
+        FallenCard(Modifier.testTag("dictionary_word_forms")) {
+            forms.forEachIndexed { index, form ->
+                if (index > 0) HorizontalDivider(color = Rule)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        form.label.replaceFirstChar { it.uppercase() },
+                        Modifier.weight(1f),
+                        color = Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(form.spelling, color = Ink, style = MaterialTheme.typography.bodyLarge)
+                        if (form.phonetic.isNotBlank()) {
+                            Text(form.phonetic, color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-@Composable internal fun DictionaryEnglishMeanings(senses: List<DictionarySense>) {
+@Composable
+internal fun DictionaryUsageNotes(
+    notes: List<String>,
+    references: List<String>,
+    onLookupTerm: ((String) -> Unit)? = null,
+) {
+    if (notes.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHeading("Cách dùng")
+            FallenCard(Modifier.testTag("dictionary_usage_notes")) {
+                notes.forEachIndexed { index, note ->
+                    if (index > 0) HorizontalDivider(color = Rule)
+                    Text(note, color = Ink, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+    if (references.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHeading("Xem thêm")
+            FallenCard(Modifier.testTag("dictionary_references")) {
+                references.forEachIndexed { index, ref ->
+                    if (index > 0) HorizontalDivider(color = Rule)
+                    val lookupable = onLookupTerm != null && ref.isNotBlank()
+                    if (lookupable) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button, onClickLabel = "Tra cứu $ref") { onLookupTerm(ref) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                ref,
+                                Modifier.weight(1f),
+                                color = Primary,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            )
+                            FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Primary)
+                        }
+                    } else {
+                        Text(ref, color = Ink, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DictionaryEnglishMeanings(senses: List<DictionarySense>) {
     DictionaryMeanings(senses, "Nghĩa tiếng Anh", "dictionary_english_sense")
 }

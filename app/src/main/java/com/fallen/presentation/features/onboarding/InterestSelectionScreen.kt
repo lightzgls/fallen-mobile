@@ -104,6 +104,10 @@ internal fun InterestSelectionFlow(
                     onPrimaryAction = {
                         if (uiState.editingExisting) {
                             controller.complete()
+                            profileStore.save(owner, profileStore.read(owner).copy(
+                                selectedTopicIds = store.read(owner).selectedTopicIds,
+                                updatedAtMillis = System.currentTimeMillis(),
+                            ))
                             onFinished()
                         } else {
                             controller.proceedToLevel()

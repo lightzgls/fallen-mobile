@@ -14,6 +14,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.data.local.InterestDraftStore
 import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.InterestDraft
+import com.fallen.domain.model.CefrLevel
+import com.fallen.domain.model.LevelSource
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.LearnerProfileStore
@@ -49,6 +51,29 @@ class InterestSelectionJourneyTest {
         override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
         override fun stop() = Unit
         override fun close() = Unit
+    }
+
+    @Test fun editingInterestsUpdatesTheProfileWithoutChangingPlacement() {
+        val owner = "settings-user"
+        val store = MemoryDraftStore()
+        val profiles = MemoryProfileStore()
+        val original = LearnerProfile(listOf("travel"), CefrLevel.B1, LevelSource.PLACEMENT_TEST,
+            placementVersion = "placement-v2", lastScorePercent = 92)
+        profiles.save(owner, original)
+        store.save(owner, InterestDraft(selectedTopicIds = listOf("travel"), completed = true))
+        var finished = false
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                InterestSelectionFlow(owner, store, speech, profiles, SamplePlacementRepository(), editingExisting = true) { finished = true }
+            }
+        }
+
+        compose.onNodeWithTag("topic_card_food").performScrollTo().performClick()
+        compose.onNodeWithTag("topic_card_travel").performScrollTo().performClick()
+        compose.onNodeWithTag("onboarding_save").assertIsDisplayed().performClick()
+        assertTrue(finished)
+        val updated = profiles.read(owner)
+        assertEquals(original.copy(selectedTopicIds = listOf("food"), updatedAtMillis = updated.updatedAtMillis), updated)
     }
 
     @Test fun multiSelectTopicsAndBackFromLevelPreserveSelections() {

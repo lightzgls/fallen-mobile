@@ -2,7 +2,6 @@ package com.fallen.data.store
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
-import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.PublishedDictionary
 import com.fallen.domain.port.RemoteMembership
 import kotlinx.coroutines.sync.Mutex
@@ -11,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 class OfflineLearningSync internal constructor(
     private val owner: String,
     private val remote: FirebaseLearningStore,
-    private val local: LocalLearningStore,
+    private val local: SQLiteLocalLearningStore,
     private val dictionary: PublishedDictionaryDatabase,
     private val signedIn: () -> Boolean,
 ) {
@@ -44,7 +43,13 @@ class OfflineLearningSync internal constructor(
         for (change in local.pendingVocabulary()) {
             if (!signedIn()) break
             try {
-                val version = remote.sendVocabularyChange(owner, change)
+                val version = try {
+                    remote.sendVocabularyChange(owner, change)
+                } catch (error: LearningException) {
+                    if (error.code != "COMMAND_REUSED" || !change.saved || !local.isRatingCommand(change.commandId)) throw error
+                    // Older builds used the same ID for a rating's vocabulary save and topic event.
+                    remote.sendVocabularyChange(owner, change.copy(commandId = ratingCommandId("saveWord", change.commandId)))
+                }
                 local.acknowledge(change, version)
             } catch (error: LearningException) {
                 if (error.code != "WORD_UNAVAILABLE" && error.code != "WORD_NOT_FOUND") throw error

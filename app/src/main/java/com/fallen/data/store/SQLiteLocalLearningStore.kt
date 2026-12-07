@@ -19,6 +19,9 @@ import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONArray
 
+internal fun ratingCommandId(kind: String, eventId: String): String =
+    UUID.nameUUIDFromBytes("$kind:$eventId".toByteArray(Charsets.UTF_8)).toString()
+
 /** Persistent, offline learning for bundled dictionary entries. */
 class SQLiteLocalLearningStore(
     context: Context,
@@ -213,6 +216,9 @@ class SQLiteLocalLearningStore(
         database.transaction(owner) { state -> commandIds.forEach(state.pendingTopicStudy::remove) }
     }
 
+    internal suspend fun isRatingCommand(commandId: String): Boolean =
+        database.read(owner, "receipts") { it.receipts[commandId]?.kind == "saveRating" }
+
     override suspend fun pendingVocabulary() = database.read(owner, "pendingVocabulary") { it.pendingVocabulary.values.toList() }
 
     override suspend fun acknowledge(change: VocabularyChange, remoteVersion: Int?) {
@@ -227,7 +233,8 @@ class SQLiteLocalLearningStore(
         var changed = false
         for (item in items) {
             val id = item.id
-            if (id in state.pendingVocabulary || item.version < (state.cloudMemberships[id] ?: 0)) continue
+            val previousCloudVersion = state.cloudMemberships[id]
+            if (id in state.pendingVocabulary || item.version < (previousCloudVersion ?: 0)) continue
             state.cloudMemberships[id] = item.version
             val current = state.memberships[id]
             if (!item.active) {
@@ -251,9 +258,16 @@ class SQLiteLocalLearningStore(
                 state.memberships[id] = Membership(true, (current?.version ?: 0) + 1, "DICTIONARY")
                 state.plans[id] = cloudPlan ?: newPlan(state)
                 changed = true
-            } else if (cloudPlan != null && cloudPlan.version > 1 && state.plans[id]?.version == 1) {
-                state.plans[id] = cloudPlan
-                changed = true
+            } else if (cloudPlan != null) {
+                val localPlan = state.plans[id]
+                val changedCycle = localPlan != null && localPlan.cycle != cloudPlan.cycle &&
+                    (!localPlan.cycle.startsWith("local-cycle:") ||
+                        (previousCloudVersion != null && item.version > previousCloudVersion))
+                if (changedCycle) current.version++
+                if (changedCycle || localPlan == null || (cloudPlan.version > 1 && localPlan.version == 1)) {
+                    state.plans[id] = cloudPlan
+                    changed = true
+                }
             }
         }
         changed
@@ -377,7 +391,7 @@ class SQLiteLocalLearningStore(
         }
     }
 
-    override suspend fun due(): DuePage = database.read(owner, "memberships", "plans", "words", action = ::due)
+    override suspend fun due(): DuePage = database.read(owner, "memberships", "plans", "words", "topicMemories", action = ::due)
 
     override suspend fun start(
         source: StudySource,
@@ -530,7 +544,7 @@ class SQLiteLocalLearningStore(
                 if (request.choice == RatingChoice.NOT_REMEMBERED && membership?.active != true) {
                     state.memberships[request.wordId] = Membership(true, (membership?.version ?: 0) + 1, "FLASHCARD")
                     state.plans[request.wordId] = newPlan(state)
-                    enqueue(state, item.word.id, request.eventId, true)
+                    enqueue(state, item.word.id, ratingCommandId("saveWord", request.eventId), true)
                 }
             }
             item.rated = true
@@ -561,7 +575,7 @@ class SQLiteLocalLearningStore(
         request: RatingRequest,
         day: String,
     ) {
-        val meaningId = word.meanings.singleOrNull()?.id ?: return
+        val meaningId = reviewWord(state, word).meanings.singleOrNull()?.id ?: return
         val now = clock()
         val remembered = request.choice == RatingChoice.REMEMBERED
         val previous = state.topicMemories[meaningId]
@@ -636,11 +650,19 @@ class SQLiteLocalLearningStore(
                 null
             } else {
                 state.words[id]?.let { word ->
-                    DueWord(word, plan.due, plan.level, plan.version, plan.cycle, membership.version)
+                    DueWord(reviewWord(state, word), plan.due, plan.level, plan.version, plan.cycle, membership.version)
                 }
             }
         }.sortedWith(compareBy({ it.dueDate }, { it.word.id }))
         return DuePage(items, day)
+    }
+
+    private fun reviewWord(state: LocalLearningState, word: Word): Word {
+        if (word.meanings.size <= 1) return word
+        val topicMeaning = word.meanings
+            .mapNotNull { meaning -> state.topicMemories[meaning.id]?.let { meaning to Instant.parse(it.learnedAt) } }
+            .maxByOrNull { it.second }?.first
+        return if (topicMeaning == null) word else word.copy(meanings = listOf(topicMeaning))
     }
 
     private fun view(session: LocalSession) = StudySession(

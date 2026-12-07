@@ -77,15 +77,22 @@ internal class TopicStore(
             val commandId = if (batch.size == 1) first.commandId else UUID.nameUUIDFromBytes(
                 batch.joinToString(",") { it.commandId }.toByteArray(Charsets.UTF_8),
             ).toString()
+            val payload = mapOf(
+                "commandId" to commandId,
+                "topicId" to first.topicId,
+                "releaseId" to first.releaseId,
+                "attempts" to batch.map { event ->
+                    mapOf("meaningId" to event.meaningId, "outcome" to event.outcome, "occurredAt" to event.occurredAt)
+                },
+            )
             try {
-                callable.call("recordTopicStudy", mapOf(
-                    "commandId" to commandId,
-                    "topicId" to first.topicId,
-                    "releaseId" to first.releaseId,
-                    "attempts" to batch.map { event ->
-                        mapOf("meaningId" to event.meaningId, "outcome" to event.outcome, "occurredAt" to event.occurredAt)
-                    },
-                ))
+                try {
+                    callable.call("recordTopicStudy", payload)
+                } catch (error: LearningException) {
+                    if (error.code != "COMMAND_REUSED" || batch.size != 1 || first.outcome != "NOT_REMEMBERED" ||
+                        !local.isRatingCommand(first.commandId)) throw error
+                    callable.call("recordTopicStudy", payload + ("commandId" to ratingCommandId("recordTopicStudy", commandId)))
+                }
             } catch (error: LearningException) {
                 // The active catalog cannot accept results for a retired release.
                 if (error.code != "RELEASE_UNAVAILABLE") throw error

@@ -3,13 +3,20 @@ package com.fallen.data.store
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.core.errors.LearningException
+import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
+import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.RatingChoice
+import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.RemoteMembership
+import com.fallen.domain.port.RemoteReviewPlan
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -41,6 +48,108 @@ class SQLiteLocalLearningStoreTest {
         } catch (error: LearningException) {
             assertEquals("CONFLICT", error.code)
         }
+    }
+
+    @Test fun forgottenTopicWordQueuesIndependentSaveAndRecallAfterReopen() = runBlocking {
+        val account = owner()
+        var now = Instant.parse("2026-11-07T12:00:00Z")
+        val local = SQLiteLocalLearningStore(app, account, clock = { now })
+        val word = Word("bank", 1, "bank", meanings = listOf(Meaning("bank-finance", "noun", "ngân hàng")))
+        val first = local.startTopic("finance", "test-release", listOf(word))
+        local.rate(RatingRequest(first.id, word.id, RatingChoice.REMEMBERED, "remember-bank", local.ratingContext(first.id, word.id)))
+
+        now = now.plus(1, ChronoUnit.DAYS)
+        val next = local.startTopic("finance", "test-release", listOf(word))
+        val rating = RatingRequest(next.id, word.id, RatingChoice.NOT_REMEMBERED, "forget-bank", local.ratingContext(next.id, word.id))
+        local.rate(rating)
+
+        val reopened = SQLiteLocalLearningStore(app, account, clock = { now })
+        assertEquals(local.rate(rating), reopened.rate(rating))
+        val recall = reopened.pendingTopicStudy().single { it.outcome == "NOT_REMEMBERED" }
+        val save = reopened.pendingVocabulary().single()
+        assertEquals(rating.eventId, recall.commandId)
+        assertEquals(ratingCommandId("saveWord", rating.eventId), save.commandId)
+        assertTrue(save.commandId != recall.commandId)
+    }
+
+    @Test fun remoteReaddInvalidatesOldReviewAndUsesNewPlan() = runBlocking {
+        val local = store(owner())
+        val word = Word("bank", 1, "bank")
+        val original = RemoteMembership(word.id, 1, true, word, RemoteReviewPlan(3, day.toString(), 4, "old-cycle"))
+        local.mergeVocabulary(listOf(original))
+        val session = local.startReview("old-review")
+        val rating = RatingRequest(session.id, word.id, RatingChoice.REMEMBERED, "old-rating", local.ratingContext(session.id, word.id))
+
+        val replacement = original.copy(version = 3, plan = RemoteReviewPlan(1, day.toString(), 1, "new-cycle"))
+        assertTrue(local.mergeVocabulary(listOf(replacement)))
+        assertFalse(local.mergeVocabulary(listOf(replacement)))
+        val due = local.due().items.single()
+        assertEquals("new-cycle", due.cycleId)
+        assertEquals(1, due.planVersion)
+        assertTrue(due.membershipVersion > checkNotNull(rating.context.membershipVersion))
+        expectConflict { local.rate(rating) }
+    }
+
+    @Test fun legacyCommandCollisionRecoversWhicheverQueueSyncedFirst() = runBlocking {
+        for (firstOperation in listOf("save", "recordTopicStudy")) {
+            val account = owner()
+            var now = Instant.parse("2026-11-07T12:00:00Z")
+            val local = SQLiteLocalLearningStore(app, account, clock = { now })
+            val word = Word("bank", 1, "bank", meanings = listOf(Meaning("bank-finance", "noun", "ngân hàng")))
+            suspend fun rate(choice: RatingChoice, id: String) {
+                val session = local.startTopic("finance", "test-release", listOf(word))
+                local.rate(RatingRequest(session.id, word.id, choice, id, local.ratingContext(session.id, word.id)))
+            }
+            rate(RatingChoice.REMEMBERED, "original-learning")
+            now = now.plus(1, ChronoUnit.DAYS)
+            rate(RatingChoice.NOT_REMEMBERED, "legacy-id")
+            LocalLearningDatabase(app).transaction(account) { state ->
+                state.pendingVocabulary[word.id] = state.pendingVocabulary.getValue(word.id).copy(commandId = "legacy-id")
+            }
+            local.save(Word("ticket", 1, "ticket"), "later-save")
+
+            val serverCommands = mutableMapOf("legacy-id" to firstOperation)
+            val callable = LearningCallable { name, input ->
+                val operation = (input["action"] as? String) ?: name
+                if (operation == "list") return@LearningCallable mapOf("items" to emptyList<Any>())
+                val id = input.getValue("commandId") as String
+                val previous = serverCommands.putIfAbsent(id, operation)
+                if (previous != null && previous != operation) throw LearningException("COMMAND_REUSED")
+                mapOf("savedWord" to mapOf("membershipVersion" to 1))
+            }
+            PublishedDictionaryDatabase(app).use { dictionary ->
+                OfflineLearningSync(account, FirebaseLearningStore(callable, null), local, dictionary) { true }.updateVocabulary()
+            }
+            TopicStore(app, callable, account, local).syncStudy()
+
+            val retriedKind = if (firstOperation == "save") "recordTopicStudy" else "saveWord"
+            assertTrue(ratingCommandId(retriedKind, "legacy-id") in serverCommands)
+            assertEquals("save", serverCommands["later-save"])
+            assertTrue(local.pendingVocabulary().isEmpty())
+            assertTrue(local.pendingTopicStudy().isEmpty())
+        }
+    }
+
+    @Test fun reviewPinsTopicMeaningAfterVocabularySyncAndRestart() = runBlocking {
+        val account = owner()
+        var now = Instant.parse("2026-11-07T12:00:00Z")
+        var today = day
+        val local = SQLiteLocalLearningStore(app, account, today = { today }, clock = { now })
+        val learned = Meaning("bank-finance", "noun", "ngân hàng")
+        val word = Word("bank", 1, "bank", meanings = listOf(learned))
+        val topic = local.startTopic("finance", "test-release", listOf(word))
+        local.rate(RatingRequest(topic.id, word.id, RatingChoice.REMEMBERED, "learn-bank", local.ratingContext(topic.id, word.id)))
+
+        now = now.plus(2, ChronoUnit.DAYS)
+        today = today.plusDays(2)
+        val fullWord = word.copy(meanings = listOf(Meaning("bank-river", "noun", "bờ sông"), learned))
+        local.mergeVocabulary(listOf(RemoteMembership(word.id, 1, true, fullWord, RemoteReviewPlan(1, today.toString(), 1, "test-cycle"))))
+        val review = local.startReview("review-bank")
+        assertEquals(listOf(learned), review.words.single().meanings)
+
+        val reopened = SQLiteLocalLearningStore(app, account, today = { today }, clock = { now })
+        reopened.rate(RatingRequest(review.id, word.id, RatingChoice.REMEMBERED, "reviewed-bank", reopened.ratingContext(review.id, word.id)))
+        assertEquals(learned.id, reopened.pendingTopicStudy().single { it.outcome == "REMEMBERED" }.meaningId)
     }
 
     @Test fun pendingOfflineRemovalSurvivesReopenAndWinsOverAnOlderCloudSnapshot() = runBlocking {

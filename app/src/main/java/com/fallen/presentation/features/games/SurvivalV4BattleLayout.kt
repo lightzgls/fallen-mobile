@@ -131,6 +131,14 @@ internal enum class V4PixelIcon(val cells: List<String>) {
         "..#######..", ".#########.", "##.......##", "#..#...#..#", ".##.....##.",
         "#..#...#..#", "##.......##", ".#########.", "..#######..",
     )),
+    Book(listOf(
+        "..###.###..", ".#...#...#.", "#....#....#", "#.##.#.##.#", "#....#....#",
+        "#.##.#.##.#", "#....#....#", ".####.####.", ".....#.....",
+    )),
+    Info(listOf(
+        "...###...", ".##...##.", ".#..#..#.", "#.......#", "#...#...#",
+        "#...#...#", ".#..#..#.", ".##...##.", "...###...",
+    )),
 }
 
 internal fun Modifier.survivalV4RewardFrame(accent: Color): Modifier {
@@ -467,6 +475,7 @@ internal fun SurvivalV4IntentMarker(intent: V4EnemyIntent, modifier: Modifier = 
 
 @Composable
 internal fun SurvivalV4CommandBoard(
+    bottomAligned: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = MaterialTheme.colorScheme.copy(
@@ -494,7 +503,7 @@ internal fun SurvivalV4CommandBoard(
                     .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp)
                     .background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), V4KeyRim)
                     .padding(horizontal = 6.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(5.dp, if (bottomAligned) Alignment.Bottom else Alignment.CenterVertically),
                 content = content,
             )
         }

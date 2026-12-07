@@ -8,6 +8,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -655,15 +657,18 @@ private fun SurvivalV4Battle(
             if (playback != null) {
                 Spacer(Modifier)
             } else {
-                SurvivalV4CommandBoard {
+                SurvivalV4CommandBoard(bottomAligned = question == null) {
                     failure()
                     if (question != null && questionKey != null) {
                         questionState.SaveableStateProvider(questionKey) {
                             SurvivalV4LockedQuestion(run, combat, question, enabled, speech, viewport < 390.dp, answer, fallbackListening)
                         }
                     } else {
-                        run.feedback?.takeUnless { it.correct }?.let { SurvivalV4Correction(it, speech) }
+                        Box(Modifier.fillMaxWidth().heightIn(min = 68.dp * LocalDensity.current.fontScale)) {
+                            run.feedback?.takeUnless { it.correct }?.let { SurvivalV4Correction(it, speech) }
+                        }
                         SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
+                        if (viewport >= 460.dp) Spacer(Modifier.height(66.dp))
                     }
                 }
             }
@@ -801,35 +806,76 @@ private fun SurvivalV4LockedQuestion(
 
 @Composable
 private fun SurvivalV4Correction(feedback: V4Feedback, speech: SpeechPlayer) {
-    Column(
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    val explanation = feedback.explanation
+    val translation = feedback.meaning.takeIf { it.isNotBlank() && !it.equals(feedback.solution, ignoreCase = true) }
+        ?: explanation?.spelling?.takeIf { it.isNotBlank() && !it.equals(feedback.solution, ignoreCase = true) }
+    var showExplanation by remember(feedback) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().testTag("v4_feedback")
+            .background(V4BattleColors.PaperInset, V4KeyRim).border(1.dp, V4BattleColors.Edge, V4KeyRim)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Đáp án · ${feedback.solution}", Modifier.testTag("v4_feedback"), style = MaterialTheme.typography.bodyLarge)
-        if (feedback.meaning != feedback.solution) Text(feedback.meaning)
-        feedback.explanation?.let { explanation ->
-            key(feedback) { SurvivalV4Explanation(explanation, feedback.solution, speech) }
+        Box(
+            Modifier.size(32.dp).background(V4BattleColors.Rune, V4KeyFace),
+            contentAlignment = Alignment.Center,
+        ) {
+            V4PixelMark(V4PixelIcon.Book, V4BattleColors.Light, Modifier.size(20.dp))
         }
+        Column(
+            Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                feedback.solution, color = V4BattleColors.Ink,
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+            )
+            translation?.let { Text(it, color = V4BattleColors.Rune, style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (explanation != null) {
+            SurvivalV4PixelKey(
+                Modifier.size(48.dp).testTag("v4_explanation").semantics { contentDescription = "Xem giải thích" },
+                V4KeyColors(V4BattleColors.Edge, V4BattleColors.Paper, V4BattleColors.Light, V4BattleColors.Rune),
+                enabled = true, minHeight = 48.dp, padding = PaddingValues(0.dp),
+                arrangement = Arrangement.Center, onClick = { showExplanation = true },
+            ) {
+                V4PixelMark(V4PixelIcon.Info, V4BattleColors.Rune, Modifier.size(20.dp))
+            }
+        }
+    }
+    if (showExplanation && explanation != null) {
+        SurvivalV4Explanation(explanation, feedback.meaning, speech) { showExplanation = false }
     }
 }
 
 @Composable
-private fun SurvivalV4Explanation(explanation: V4Explanation, answer: String, speech: SpeechPlayer) {
-    var expanded by remember { mutableStateOf(false) }
-    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp).testTag("v4_explanation")) {
-        Text(if (expanded) "Thu gọn giải thích" else "Xem giải thích")
-    }
-    if (!expanded) return
+private fun SurvivalV4Explanation(explanation: V4Explanation, meaning: String, speech: SpeechPlayer, close: () -> Unit) {
     var unavailable by remember { mutableStateOf(false) }
     DisposableEffect(speech) { onDispose { speech.stop() } }
-    val pronunciation = listOfNotNull(explanation.spelling.takeUnless { it == answer }, explanation.phonetic)
-    if (pronunciation.isNotEmpty()) Text(pronunciation.joinToString(" · "), style = MaterialTheme.typography.titleSmall)
-    if (explanation.example != null) ExamplePassage(explanation.example, explanation.exampleTranslation.orEmpty())
-    PronounceButton("Nghe từ", "v4_explanation_audio", AppIcon.Audio) {
-        unavailable = false
-        speech.pronounceSurvivalWord("v4-explanation", explanation.spelling) { unavailable = true }
-    }
-    if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
+    AlertDialog(
+        onDismissRequest = close,
+        modifier = Modifier.testTag("v4_explanation_dialog"),
+        shape = V4KeyRim,
+        containerColor = V4BattleColors.Paper,
+        title = { Text(explanation.spelling, fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(
+                Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                explanation.phonetic?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (meaning.isNotBlank() && meaning != explanation.spelling) Text(meaning)
+                explanation.example?.let { ExamplePassage(it, explanation.exampleTranslation.orEmpty()) }
+                PronounceButton("Nghe từ", "v4_explanation_audio", AppIcon.Audio) {
+                    unavailable = false
+                    speech.pronounceSurvivalWord("v4-explanation", explanation.spelling) { unavailable = true }
+                }
+                if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text("Đóng") } },
+    )
 }
 
 private fun voiceAvailable(speech: SpeechPlayer) =

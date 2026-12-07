@@ -650,6 +650,10 @@ class SurvivalV4ScreenTest {
         val commandBoard = compose.onNodeWithTag("v4_command_board").assertIsDisplayed()
         val fieldBounds = battlefield.fetchSemanticsNode().boundsInRoot
         val boardBounds = commandBoard.fetchSemanticsNode().boundsInRoot
+        val attack = compose.onNodeWithTag("v4_attack").assertIsDisplayed()
+        val guard = compose.onNodeWithTag("v4_guard").assertIsDisplayed()
+        val attackBounds = attack.fetchSemanticsNode().boundsInRoot
+        val guardBounds = guard.fetchSemanticsNode().boundsInRoot
         captureNode(null, "fixed-dock-commands")
         click("v4_guard")
         waitFor("survival_prompt")
@@ -693,6 +697,11 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Ôn từ đã sai").assertDoesNotExist()
         click("survival_choice_0")
         waitFor("v4_feedback")
+        compose.onNodeWithTag("v4_feedback").assertIsDisplayed()
+        compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
+        compose.onNodeWithText("Đáp án ·", substring = true).assertDoesNotExist()
+        assertEquals(attackBounds, attack.fetchSemanticsNode().boundsInRoot)
+        assertEquals(guardBounds, guard.fetchSemanticsNode().boundsInRoot)
         compose.onNodeWithText("94/100 HP").assertIsDisplayed()
         compose.onNodeWithText("Thiêu Đốt ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Phân Thân ·", substring = true).assertDoesNotExist()
@@ -701,14 +710,21 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Bạn mất", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Đã thi triển Đỡ Đòn", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Their journey took three days.").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Xem giải thích").assertIsDisplayed()
+        compose.onNodeWithText("Xem giải thích").assertDoesNotExist()
+        captureNode(null, "correction-tile")
         click("v4_explanation")
-        compose.onNodeWithText("journey · /ˈdʒɜːni/").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("v4_explanation_dialog").assertIsDisplayed()
+        compose.onNodeWithText("/ˈdʒɜːni/").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Their journey took three days.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Chuyến đi của họ kéo dài ba ngày.").performScrollTo().assertIsDisplayed()
         click("v4_explanation_audio")
         compose.runOnIdle { assertEquals("journey", spoken) }
-        click("v4_explanation")
+        captureNode("v4_explanation_dialog", "correction-details")
+        compose.onNodeWithText("Đóng").performClick()
         compose.onNodeWithTag("v4_explanation_audio").assertDoesNotExist()
+        assertEquals(attackBounds, attack.fetchSemanticsNode().boundsInRoot)
+        assertEquals(guardBounds, guard.fetchSemanticsNode().boundsInRoot)
     }
 
     @Test fun draftShowsUpgradeLevelsAndAnInteractionWithTheOwnedBuild() {

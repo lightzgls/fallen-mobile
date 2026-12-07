@@ -23,6 +23,7 @@ import java.time.Instant
 import java.util.UUID
 
 private const val TOPIC_REFILL_REMAINING = 3
+private const val DICTIONARY_SEARCH_TIMEOUT_MS = 8_000L
 
 enum class LearningPage { TODAY, DECKS, DECK, TOPICS, TOPIC, SEARCH, DETAIL, SAVED, DUE, STUDY, REVIEW_PRACTICE, RESULT }
 
@@ -249,7 +250,8 @@ class LearningViewModel(
                 }
 
                 val page = try {
-                    store.search(key)
+                    withTimeoutOrNull(DICTIONARY_SEARCH_TIMEOUT_MS) { store.search(key) }
+                        ?: throw LearningException("DEADLINE_EXCEEDED")
                 } catch (error: LearningException) {
                     val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
                     if (!DictionaryFallbackPolicy.useLocalResult(error.code, cached.isNotEmpty())) throw error
@@ -261,7 +263,9 @@ class LearningViewModel(
                 if (generation != searchGeneration) return@launch
                 mutable.update { it.copy(searchItems = page.items, searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
                 if (quick) page.items.firstOrNull()?.let { summary ->
-                    val full = store.word(summary.id, summary.releaseId ?: page.releaseId)
+                    val full = withTimeoutOrNull(DICTIONARY_SEARCH_TIMEOUT_MS) {
+                        store.word(summary.id, summary.releaseId ?: page.releaseId)
+                    } ?: throw LearningException("DEADLINE_EXCEEDED")
                     if (generation == searchGeneration) showQuickWord(full)
                 }
             } catch (e: Exception) {
@@ -312,10 +316,12 @@ class LearningViewModel(
         val cursor = uiState.searchCursor ?: return
         if (uiState.searching) return
         val generation = searchGeneration
-        mutable.update { it.copy(searching = true) }
-        viewModelScope.launch {
+        mutable.update { it.copy(searching = true, error = null) }
+        searchJob = viewModelScope.launch {
             try {
-                val page = store.search(uiState.query.trim(), cursor, uiState.searchRelease)
+                val page = withTimeoutOrNull(DICTIONARY_SEARCH_TIMEOUT_MS) {
+                    store.search(uiState.query.trim(), cursor, uiState.searchRelease)
+                } ?: throw LearningException("DEADLINE_EXCEEDED")
                 if (generation == searchGeneration) mutable.update { it.copy(searchItems = it.searchItems + page.items, searchCursor = page.cursor, searchRelease = page.releaseId ?: it.searchRelease, searching = false) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

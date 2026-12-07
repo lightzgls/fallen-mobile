@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.update
 
 internal enum class LevelFlowStep { CHOOSE_PATH, TAKING_TEST, TEST_RESULT }
 
+internal enum class PlacementErrorAction { START_TEST, SUBMIT_TEST, CONFIRM_MANUAL, CONFIRM_RESULT }
+
 internal data class LevelPlacementUiState(
     val step: LevelFlowStep = LevelFlowStep.CHOOSE_PATH,
     val selectedLevel: CefrLevel? = null,
@@ -28,6 +30,7 @@ internal data class LevelPlacementUiState(
     val confirmExitTest: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
+    val errorAction: PlacementErrorAction? = null,
 ) {
     val currentQuestion: PlacementQuestion? get() = testPack?.questions?.getOrNull(questionIndex)
     val totalQuestions: Int get() = testPack?.questions?.size ?: 0
@@ -51,7 +54,7 @@ internal class LevelPlacementController(
     val state: StateFlow<LevelPlacementUiState> = mutable.asStateFlow()
 
     fun selectLevel(level: CefrLevel) {
-        mutable.update { it.copy(selectedLevel = level) }
+        mutable.update { it.copy(selectedLevel = level, error = null, errorAction = null) }
     }
 
     fun confirmSelfSelectedLevel(): LearnerProfile? {
@@ -79,13 +82,19 @@ internal class LevelPlacementController(
                 answers = emptyMap(),
                 result = null,
                 confirmExitTest = false,
+                error = null,
+                errorAction = null,
             )
         }
     }
 
     fun selectOption(questionId: String, optionIndex: Int) {
         mutable.update { current ->
-            current.copy(answers = current.answers + (questionId to optionIndex), error = null)
+            current.copy(
+                answers = current.answers + (questionId to optionIndex),
+                error = null,
+                errorAction = null,
+            )
         }
     }
 
@@ -95,7 +104,7 @@ internal class LevelPlacementController(
 
     suspend fun startPlacementTestAsync() {
         if (mutable.value.loading) return
-        mutable.update { it.copy(loading = true, error = null) }
+        mutable.update { it.copy(loading = true, error = null, errorAction = null) }
         try {
             val pack = placementRepository.fetchTest()
             mutable.update {
@@ -108,23 +117,38 @@ internal class LevelPlacementController(
                     confirmExitTest = false,
                     loading = false,
                     error = null,
+                    errorAction = null,
                 )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            val fallbackPack = placementRepository.loadTest()
-            mutable.update {
-                it.copy(
-                    step = LevelFlowStep.TAKING_TEST,
-                    testPack = fallbackPack,
-                    questionIndex = 0,
-                    answers = emptyMap(),
-                    result = null,
-                    confirmExitTest = false,
-                    loading = false,
-                    error = null,
-                )
+            try {
+                val fallbackPack = placementRepository.loadTest()
+                mutable.update {
+                    it.copy(
+                        step = LevelFlowStep.TAKING_TEST,
+                        testPack = fallbackPack,
+                        questionIndex = 0,
+                        answers = emptyMap(),
+                        result = null,
+                        confirmExitTest = false,
+                        loading = false,
+                        error = null,
+                        errorAction = null,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                mutable.update {
+                    it.copy(
+                        loading = false,
+                        error = e.message?.takeIf { msg -> msg.isNotBlank() }
+                            ?: "Chưa tải được bài xếp lớp. Hãy thử lại.",
+                        errorAction = PlacementErrorAction.START_TEST,
+                    )
+                }
             }
         }
     }
@@ -133,7 +157,7 @@ internal class LevelPlacementController(
         val current = mutable.value
         val pack = current.testPack ?: return null
         if (!current.canSubmitTest || current.loading) return null
-        mutable.update { it.copy(loading = true, error = null) }
+        mutable.update { it.copy(loading = true, error = null, errorAction = null) }
         return try {
             val graded = placementRepository.gradeTest(pack, current.answers)
             mutable.update {
@@ -144,6 +168,7 @@ internal class LevelPlacementController(
                     confirmExitTest = false,
                     loading = false,
                     error = null,
+                    errorAction = null,
                 )
             }
             graded
@@ -157,6 +182,7 @@ internal class LevelPlacementController(
                     it.copy(
                         loading = false,
                         error = "Chưa chấm được bài xếp lớp trực tuyến. Hãy kiểm tra kết nối rồi thử nộp lại.",
+                        errorAction = PlacementErrorAction.SUBMIT_TEST,
                     )
                 }
                 null
@@ -168,7 +194,7 @@ internal class LevelPlacementController(
         if (mutable.value.loading) return null
         val profile = confirmSelfSelectedLevel() ?: return null
         val level = profile.level ?: return profile
-        mutable.update { it.copy(loading = true, error = null) }
+        mutable.update { it.copy(loading = true, error = null, errorAction = null) }
         try {
             placementRepository.saveSelfSelectedLevel(owner, level)
         } catch (cancelled: CancellationException) {
@@ -186,7 +212,7 @@ internal class LevelPlacementController(
         val pack = mutable.value.testPack
         val answers = mutable.value.answers
         val profile = confirmPlacementResult() ?: return null
-        mutable.update { it.copy(loading = true, error = null) }
+        mutable.update { it.copy(loading = true, error = null, errorAction = null) }
         try {
             if (pack != null) {
                 placementRepository.saveEstimatedLevel(owner, pack, answers)
@@ -204,13 +230,21 @@ internal class LevelPlacementController(
     fun nextQuestion() {
         mutable.update { current ->
             val maxIndex = (current.totalQuestions - 1).coerceAtLeast(0)
-            current.copy(questionIndex = (current.questionIndex + 1).coerceAtMost(maxIndex))
+            current.copy(
+                questionIndex = (current.questionIndex + 1).coerceAtMost(maxIndex),
+                error = null,
+                errorAction = null,
+            )
         }
     }
 
     fun previousQuestion() {
         mutable.update { current ->
-            current.copy(questionIndex = (current.questionIndex - 1).coerceAtLeast(0))
+            current.copy(
+                questionIndex = (current.questionIndex - 1).coerceAtLeast(0),
+                error = null,
+                errorAction = null,
+            )
         }
     }
 
@@ -223,7 +257,14 @@ internal class LevelPlacementController(
     }
 
     fun confirmExitTest() {
-        mutable.update { it.copy(step = LevelFlowStep.CHOOSE_PATH, confirmExitTest = false) }
+        mutable.update {
+            it.copy(
+                step = LevelFlowStep.CHOOSE_PATH,
+                confirmExitTest = false,
+                error = null,
+                errorAction = null,
+            )
+        }
     }
 
     fun submitTest(): PlacementResult? {
@@ -237,6 +278,8 @@ internal class LevelPlacementController(
                 result = graded,
                 selectedLevel = graded.level,
                 confirmExitTest = false,
+                error = null,
+                errorAction = null,
             )
         }
         return graded
@@ -262,6 +305,13 @@ internal class LevelPlacementController(
     }
 
     fun chooseLevelManuallyFromResult() {
-        mutable.update { it.copy(step = LevelFlowStep.CHOOSE_PATH, confirmExitTest = false) }
+        mutable.update {
+            it.copy(
+                step = LevelFlowStep.CHOOSE_PATH,
+                confirmExitTest = false,
+                error = null,
+                errorAction = null,
+            )
+        }
     }
 }

@@ -16,6 +16,8 @@ internal data class InterestUiState(
     val topics: List<InterestTopic> = DefaultInterestTopics,
     val selectedTopicIds: Set<String> = emptySet(),
     val editingExisting: Boolean = false,
+    val loadingTopics: Boolean = false,
+    val topicsError: String? = null,
 ) {
     val selectedCount: Int get() = selectedTopicIds.size
     val canContinue: Boolean get() = selectedCount > 0
@@ -70,6 +72,24 @@ internal class InterestSelectionController(
                 topics = newTopics,
                 selectedTopicIds = current.selectedTopicIds.filter { it in nextValid }.toSet(),
             )
+        }
+    }
+
+    suspend fun loadTopicsAsync(repository: com.fallen.domain.port.LearningTopicsRepository) {
+        mutable.update { it.copy(loadingTopics = true, topicsError = null) }
+        try {
+            replaceTopics(repository.listTopics())
+            mutable.update { it.copy(loadingTopics = false, topicsError = null) }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            mutable.update {
+                it.copy(
+                    loadingTopics = false,
+                    topicsError = e.message?.takeIf { msg -> msg.isNotBlank() }
+                        ?: "Không tải được danh sách chủ đề mới. Bạn vẫn có thể chọn chủ đề gợi ý bên dưới.",
+                )
+            }
         }
     }
 

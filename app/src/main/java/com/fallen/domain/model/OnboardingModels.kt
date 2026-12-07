@@ -34,6 +34,14 @@ internal val DefaultInterestTopics: List<InterestTopic> = listOf(
     InterestTopic("camping", "Cắm trại", "Camping", "Ngoài trời, lều trại, thiên nhiên", "a1cb1.png", 184),
 )
 
+private val topicCoverIds = setOf(
+    "food", "daily", "travel", "camping", "family", "home", "shopping", "work", "study",
+    "health", "technology", "sports", "leisure", "nature", "transport", "finance", "emotions", "culture",
+)
+
+internal fun topicCoverAsset(id: String): String? =
+    if (id in topicCoverIds) "topic-$id.jpg" else null
+
 internal fun enrichBackendTopic(id: String, title: String, index: Int): InterestTopic {
     DefaultInterestTopics.firstOrNull { it.id == id }?.let { known ->
         return known.copy(titleVi = title.ifBlank { known.titleVi })
@@ -44,7 +52,7 @@ internal fun enrichBackendTopic(id: String, title: String, index: Int): Interest
         titleVi = title.ifBlank { id },
         titleEn = id.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
         subtitle = "Chủ đề gợi ý từ hệ thống",
-        coverAsset = null,
+        coverAsset = topicCoverAsset(id),
         cardHeightDp = heights[index % heights.size],
     )
 }

@@ -25,6 +25,7 @@ import com.fallen.data.store.TopicStore
 import com.fallen.data.store.topicMeaningId
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.topicCoverAsset
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.decks.DeckDetailHero
 import com.fallen.presentation.features.decks.DeckWordRow
@@ -218,7 +219,7 @@ internal fun ColumnScope.TopicDetailScreen(
         item {
             DeckDetailHero(Deck(topic.id, displayed?.releaseId.orEmpty(), topic.title,
                 description = topicDescription(topic.id).orEmpty(), topic = "Từ vựng",
-                image = topicImage(topic.id), count = words.size)) {
+                image = topicCoverAsset(topic.id), count = words.size)) {
                 if (displayed != null) {
                     Text("Gợi ý cho trình độ ${displayed.level}", color = Muted,
                         style = MaterialTheme.typography.bodySmall)
@@ -277,12 +278,7 @@ internal fun ColumnScope.TopicDetailScreen(
 
 @Composable
 private fun TopicPhoto(topic: LearningTopic, modifier: Modifier) {
-    Asset(topicImage(topic.id), modifier, scale = ContentScale.Crop)
-}
-
-private fun topicImage(id: String): String = when (id) {
-    "food", "daily", "travel", "camping", "work" -> "topic-$id.jpg"
-    else -> "topic-daily.jpg"
+    Asset(topicCoverAsset(topic.id), modifier, scale = ContentScale.Crop)
 }
 
 private fun topicDescription(id: String): String? = when (id) {

@@ -1,6 +1,17 @@
 package com.fallen.presentation.features.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -8,10 +19,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -21,27 +35,32 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.InterestDraftStore
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.LearningTopicsRepository
@@ -50,6 +69,7 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.Asset
+import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.Ink
@@ -58,6 +78,8 @@ import com.fallen.presentation.components.OnPrimary
 import com.fallen.presentation.components.Paper
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Rule
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.components.White
 
 @Composable
@@ -75,11 +97,11 @@ internal fun InterestSelectionFlow(
         InterestSelectionController(owner, store, editingExisting)
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
+    var topicsRetryNonce by remember(owner, topicsRepository) { mutableIntStateOf(0) }
 
-    LaunchedEffect(owner, topicsRepository) {
+    LaunchedEffect(owner, topicsRepository, topicsRetryNonce) {
         if (topicsRepository != null) {
-            val fetched = topicsRepository.listTopics()
-            controller.replaceTopics(fetched)
+            controller.loadTopicsAsync(topicsRepository)
         }
     }
 
@@ -109,6 +131,11 @@ internal fun InterestSelectionFlow(
                             controller.proceedToLevel()
                         }
                     },
+                    onRetryTopics = if (topicsRepository != null) {
+                        { topicsRetryNonce++ }
+                    } else {
+                        null
+                    },
                     onBack = if (uiState.editingExisting) onFinished else null,
                 )
             }
@@ -136,34 +163,54 @@ private fun ColumnScope.InterestSelectionScreen(
     onToggleTopic: (String) -> Unit,
     onSkip: () -> Unit,
     onPrimaryAction: () -> Unit,
+    onRetryTopics: (() -> Unit)?,
     onBack: (() -> Unit)?,
 ) {
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
+
     Header(
-        title = if (uiState.editingExisting) "Sở thích học tập" else "Bước 1/2 · Sở thích",
+        title = if (uiState.editingExisting) "Sở thích học tập" else "Chọn sở thích",
         back = onBack,
         trailing = {
             if (!uiState.editingExisting) {
                 TextButton(
                     onClick = onSkip,
-                    modifier = Modifier.testTag("onboarding_skip"),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("onboarding_skip"),
                 ) {
                     Text("Bỏ qua", color = Primary)
                 }
             }
         },
+        subtitle = if (uiState.editingExisting) "Cá nhân hóa lộ trình" else "Bước 1/2 · Cá nhân hóa",
+        compact = true,
     )
+    if (!uiState.editingExisting) {
+        LinearProgressIndicator(
+            progress = { 0.5f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp),
+            color = Primary,
+            trackColor = Rule,
+        )
+    }
 
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp,
     ) {
         item(key = "header_controls", span = StaggeredGridItemSpan.FullLine) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.animateContentSize(if (reduceMotion) snap() else spring()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = "Bạn muốn học tiếng Anh theo chủ đề nào?",
                     color = Ink,
@@ -174,17 +221,48 @@ private fun ColumnScope.InterestSelectionScreen(
                     color = Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (uiState.loadingTopics) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape),
+                        color = Primary,
+                        trackColor = Rule,
+                    )
+                }
+                uiState.topicsError?.let { errorMessage ->
+                    StatusBanner(
+                        message = errorMessage,
+                        modifier = Modifier.testTag("topics_load_error"),
+                        tone = StatusTone.WARNING,
+                        title = "Chưa đồng bộ được chủ đề mới",
+                        actionLabel = if (onRetryTopics != null) "Thử lại" else null,
+                        onAction = onRetryTopics,
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
             }
         }
 
-        itemsIndexed(uiState.topics, key = { _, topic -> topic.id }) { index, topic ->
-            InterestTopicCard(
-                topic = topic,
-                paletteIndex = index,
-                selected = topic.id in uiState.selectedTopicIds,
-                onToggle = { onToggleTopic(topic.id) },
-            )
+        if (uiState.topics.isEmpty()) {
+            item(key = "topics_empty", span = StaggeredGridItemSpan.FullLine) {
+                EmptyState(
+                    title = "Chưa có chủ đề học tập",
+                    subtitle = "Không tải được danh sách chủ đề lúc này. Hãy thử tải lại.",
+                    icon = AppIcon.Decks,
+                    actionLabel = if (onRetryTopics != null) "Thử lại" else null,
+                    onAction = onRetryTopics,
+                )
+            }
+        } else {
+            itemsIndexed(uiState.topics, key = { _, topic -> topic.id }) { index, topic ->
+                InterestTopicCard(
+                    topic = topic,
+                    paletteIndex = index,
+                    selected = topic.id in uiState.selectedTopicIds,
+                    onToggle = { onToggleTopic(topic.id) },
+                )
+            }
         }
     }
 
@@ -193,6 +271,7 @@ private fun ColumnScope.InterestSelectionScreen(
         Modifier
             .fillMaxWidth()
             .background(Paper)
+            .animateContentSize(if (reduceMotion) snap() else spring())
             .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -222,46 +301,78 @@ private fun InterestTopicCard(
     selected: Boolean,
     onToggle: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = MaterialTheme.shapes.large
     val hasPhoto = !topic.coverAsset.isNullOrBlank()
+    val prefs = LocalStudyPreferences.current
+    val reduceMotion = prefs.reduceMotion
+    val haptics = LocalHapticFeedback.current
     val tonalGradient = when (paletteIndex % 3) {
         0 -> listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceContainerHigh)
         1 -> listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surfaceContainer)
         else -> listOf(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.surfaceContainerLow)
     }
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.5.dp else 1.dp,
+        animationSpec = if (reduceMotion) snap() else tween(160),
+        label = "topic_border_width",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) Primary else Rule,
+        animationSpec = if (reduceMotion) snap() else tween(160),
+        label = "topic_border_color",
+    )
+    val badgeBg by animateColorAsState(
+        targetValue = when {
+            selected -> Primary
+            hasPhoto -> Color.Black.copy(alpha = 0.45f)
+            else -> White.copy(alpha = 0.90f)
+        },
+        animationSpec = if (reduceMotion) snap() else tween(160),
+        label = "topic_badge_bg",
+    )
+    val badgeBorder by animateColorAsState(
+        targetValue = if (selected) Primary else if (hasPhoto) Color.White.copy(alpha = 0.85f) else Rule,
+        animationSpec = if (reduceMotion) snap() else tween(160),
+        label = "topic_badge_border",
+    )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(topic.cardHeightDp.dp)
+            .heightIn(min = topic.cardHeightDp.dp)
             .clip(shape)
             .border(
-                width = if (selected) 2.5.dp else 1.dp,
-                color = if (selected) Primary else Rule,
+                width = borderWidth,
+                color = borderColor,
                 shape = shape,
             )
             .toggleable(
                 value = selected,
                 role = Role.Checkbox,
-                onValueChange = { onToggle() },
+                onValueChange = {
+                    if (prefs.haptics) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onToggle()
+                },
             )
             .testTag("topic_card_${topic.id}"),
     ) {
         if (hasPhoto) {
             Asset(
                 filename = topic.coverAsset,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.matchParentSize(),
                 description = topic.titleVi,
                 scale = ContentScale.Crop,
             )
             Box(
                 Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.08f),
-                                Color.Black.copy(alpha = 0.72f),
+                                Color.Black.copy(alpha = 0.12f),
+                                Color.Black.copy(alpha = 0.78f),
                             ),
                         ),
                     ),
@@ -269,73 +380,86 @@ private fun InterestTopicCard(
         } else {
             Box(
                 Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(Brush.verticalGradient(tonalGradient)),
             )
-            Box(
-                Modifier
-                    .padding(14.dp)
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(White.copy(alpha = 0.65f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = topic.titleEn.take(2).uppercase(),
-                    color = Primary,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
         }
 
-        // Top-right selection badge
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(12.dp)
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        selected -> Primary
-                        hasPhoto -> Color.Black.copy(alpha = 0.35f)
-                        else -> White.copy(alpha = 0.75f)
-                    },
-                )
-                .border(
-                    width = 1.5.dp,
-                    color = if (selected) Primary else if (hasPhoto) Color.White.copy(alpha = 0.85f) else Rule,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                FallenIcon(icon = AppIcon.Check, modifier = Modifier.size(16.dp), tint = OnPrimary)
-            }
-        }
-
-        // Bottom bilingual labels
         Column(
             modifier = Modifier
-                .align(Alignment.BottomStart)
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = topic.cardHeightDp.dp)
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = topic.titleVi,
-                color = if (hasPhoto) Color.White else Ink,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${topic.titleEn} · ${topic.subtitle}",
-                color = if (hasPhoto) Color.White.copy(alpha = 0.86f) else Muted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                if (!hasPhoto) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(White.copy(alpha = 0.90f))
+                            .border(1.dp, Rule, MaterialTheme.shapes.small),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = topic.titleEn.take(2).uppercase(),
+                            color = Primary,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.size(1.dp))
+                }
+
+                // Top-right selection badge
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(badgeBg)
+                        .border(width = 1.5.dp, color = badgeBorder, shape = CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = selected,
+                        enter = if (reduceMotion) EnterTransition.None else fadeIn(tween(150)) + scaleIn(
+                            initialScale = 0.75f,
+                            animationSpec = tween(150),
+                        ),
+                        exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(120)),
+                    ) {
+                        FallenIcon(icon = AppIcon.Check, modifier = Modifier.size(16.dp), tint = OnPrimary)
+                    }
+                }
+            }
+
+            // Bottom bilingual labels
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = topic.titleVi,
+                    color = if (hasPhoto) Color.White else Ink,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${topic.titleEn} · ${topic.subtitle}",
+                    color = if (hasPhoto) Color.White.copy(alpha = 0.88f) else Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

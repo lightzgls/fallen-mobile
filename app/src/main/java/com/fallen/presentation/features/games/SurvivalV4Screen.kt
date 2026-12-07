@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -299,26 +300,22 @@ internal fun SurvivalV4Screen(
     }
     if (current?.status == V4Status.BATTLE) {
         SurvivalV4BattlePage(
-            scrollState, busy, ::navigateBack, questionMode = current.question != null && replay == null,
+            scrollState, busy, ::navigateBack, combatMode = true,
         ) { arenaHeight, viewport ->
-            val battle: @Composable () -> Unit = {
-                SurvivalV4Battle(
-                    current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
-                    failure = showFailure,
-                    action = { action -> submit {
-                        val lookup = history?.vocabularyLookupIds(owner).orEmpty()
-                            .filter { it.matches(publishedWordId) }.distinct()
-                        store.action(current, action, voiceAvailable(speech), lookup)
-                    } },
-                    answer = { questionId, choice, responseMs ->
-                        submit(current) { store.answer(current, questionId, choice, responseMs) }
-                    },
-                    fallbackListening = { questionId -> submit { store.fallbackListening(current, questionId) } },
-                )
-            }
-            if (questionKey != null) {
-                questionState.SaveableStateProvider(questionKey, battle)
-            } else battle()
+            SurvivalV4Battle(
+                current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
+                questionState, questionKey,
+                failure = showFailure,
+                action = { action -> submit {
+                    val lookup = history?.vocabularyLookupIds(owner).orEmpty()
+                        .filter { it.matches(publishedWordId) }.distinct()
+                    store.action(current, action, voiceAvailable(speech), lookup)
+                } },
+                answer = { questionId, choice, responseMs ->
+                    submit(current) { store.answer(current, questionId, choice, responseMs) }
+                },
+                fallbackListening = { questionId -> submit { store.fallbackListening(current, questionId) } },
+            )
         }
         return
     }
@@ -609,6 +606,8 @@ private fun SurvivalV4Battle(
     elapsed: State<Float>,
     arenaHeight: Dp,
     viewport: Dp,
+    questionState: SaveableStateHolder,
+    questionKey: String?,
     failure: @Composable () -> Unit,
     action: (V4Action) -> Unit,
     answer: (String, Any, Int?) -> Unit,
@@ -623,40 +622,37 @@ private fun SurvivalV4Battle(
     }
     val charging = combat.intent == "CHARGE" && playback == null
     val question = run.question
-    if (question != null && playback == null) {
-        SurvivalV4QuestionStage(
-            viewport, arenaHeight * 1.35f,
-            status = {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    SurvivalV4BattlePath(run)
-                    SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
-                }
-            },
-            arena = {
-                SurvivalV4Battlefield(run, artwork, motion, playback, elapsed, charging, Modifier.fillMaxSize())
-            },
-            board = {
-                SurvivalV4CommandBoard(compact = true) {
+    SurvivalV4BattleStage(
+        viewport, arenaHeight * 1.42f,
+        allowBoardOverlap = question != null && playback == null,
+        status = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                SurvivalV4BattlePath(run)
+                SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
+            }
+        },
+        arena = {
+            SurvivalV4Battlefield(run, artwork, motion, playback, elapsed, charging, Modifier.fillMaxSize())
+        },
+        board = {
+            if (playback != null) {
+                Spacer(Modifier)
+            } else {
+                SurvivalV4CommandBoard {
                     failure()
-                    SurvivalV4LockedQuestion(run, combat, question, enabled, speech, viewport < 390.dp, answer, fallbackListening)
+                    if (question != null && questionKey != null) {
+                        questionState.SaveableStateProvider(questionKey) {
+                            SurvivalV4LockedQuestion(run, combat, question, enabled, speech, viewport < 390.dp, answer, fallbackListening)
+                        }
+                    } else {
+                        run.feedback?.takeUnless { it.correct }?.let { SurvivalV4Correction(it, speech) }
+                        Text("Chọn đòn", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                        SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
+                    }
                 }
-            },
-        )
-        return
-    }
-    failure()
-    SurvivalV4BattlePath(run)
-    SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
-    SurvivalV4Battlefield(run, artwork, motion, playback, elapsed, charging, Modifier.fillMaxWidth().height(arenaHeight))
-    if (playback != null) return
-
-    SurvivalV4CommandBoard {
-        run.feedback?.takeUnless { it.correct }?.let { feedback ->
-            SurvivalV4Correction(feedback, speech)
-        }
-        Text("Chọn đòn", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        SurvivalV4ActionButtons(combat, enabled, action)
-    }
+            }
+        },
+    )
 }
 
 @Composable
@@ -692,12 +688,17 @@ private fun SurvivalV4Battlefield(
 }
 
 @Composable
-private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, action: (V4Action) -> Unit) {
+private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, roomy: Boolean, action: (V4Action) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 290.dp || LocalDensity.current.fontScale >= 1.3f
+        val prominent = roomy && !compact
         val buttons: @Composable (Modifier) -> Unit = { modifier ->
-            SurvivalV4CommandKey(V4Action.ATTACK, modifier.testTag("v4_attack"), enabled) { action(V4Action.ATTACK) }
-            SurvivalV4CommandKey(V4Action.GUARD, modifier.testTag("v4_guard"), enabled && combat.guardAvailable) { action(V4Action.GUARD) }
+            SurvivalV4CommandKey(V4Action.ATTACK, modifier.testTag("v4_attack"), enabled, prominent) {
+                action(V4Action.ATTACK)
+            }
+            SurvivalV4CommandKey(V4Action.GUARD, modifier.testTag("v4_guard"), enabled && combat.guardAvailable, prominent) {
+                action(V4Action.GUARD)
+            }
         }
         if (compact) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier) }

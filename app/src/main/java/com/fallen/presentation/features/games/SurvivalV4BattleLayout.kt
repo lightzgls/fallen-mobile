@@ -61,10 +61,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -191,7 +189,7 @@ internal fun SurvivalV4BattlePage(
     busy: Boolean,
     back: () -> Unit,
     backdrop: (@Composable () -> Unit)? = null,
-    questionMode: Boolean = false,
+    combatMode: Boolean = false,
     content: @Composable ColumnScope.(Dp, Dp) -> Unit,
 ) {
     SurvivalV4Theme {
@@ -202,7 +200,7 @@ internal fun SurvivalV4BattlePage(
             backdrop?.invoke()
             val width = minOf(maxWidth, 580.dp)
             val arenaHeight = minOf(width * .64f, maxHeight * .36f).coerceAtLeast(120.dp)
-            val compactTitle = questionMode && (maxHeight < 530.dp || LocalDensity.current.fontScale >= 1.3f)
+            val compactTitle = combatMode && (maxHeight < 530.dp || LocalDensity.current.fontScale >= 1.3f)
             Column(Modifier.widthIn(max = width).fillMaxWidth()) {
                 Box {
                     Row(
@@ -239,31 +237,37 @@ internal fun SurvivalV4BattlePage(
 }
 
 @Composable
-internal fun SurvivalV4QuestionStage(
+internal fun SurvivalV4BattleStage(
     viewport: Dp,
     arenaHeight: Dp,
+    allowBoardOverlap: Boolean,
     status: @Composable () -> Unit,
     arena: @Composable () -> Unit,
     board: @Composable () -> Unit,
 ) {
-    SubcomposeLayout(Modifier.fillMaxWidth().testTag("v4_question_stage")) { constraints ->
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
         val width = constraints.maxWidth
         val fullWidth = Constraints.fixedWidth(width)
         val height = viewport.roundToPx()
         val gap = 6.dp.roundToPx()
-        val controls = subcompose("question", board).single().measure(fullWidth)
+        val dockHeight = if (viewport < 400.dp) {
+            viewport * .54f
+        } else {
+            (viewport * .39f).coerceIn(252.dp, 312.dp)
+        }.roundToPx().coerceAtMost(height)
+        val controls = subcompose("controls", board).single().measure(fullWidth.copy(minHeight = dockHeight))
         val hud = subcompose("status", status).single().measure(fullWidth)
-        val spaceAbove = (height - controls.height - gap).coerceAtLeast(0)
-        val showHud = spaceAbove >= hud.height
-        val arenaSpace = spaceAbove - if (showHud) hud.height else 0
+        val arenaSpace = minOf(arenaHeight.roundToPx(), height - dockHeight - hud.height - gap)
         val battlefield = if (arenaSpace >= 52.dp.roundToPx()) {
-            subcompose("arena", arena).single().measure(Constraints.fixed(width, minOf(arenaSpace, arenaHeight.roundToPx())))
+            subcompose("arena", arena).single().measure(Constraints.fixed(width, arenaSpace))
         } else null
-        val layoutHeight = maxOf(height, controls.height)
+        val sceneHeight = hud.height + (battlefield?.height ?: 0) + gap
+        val layoutHeight = maxOf(height, controls.height + if (allowBoardOverlap) 0 else sceneHeight)
+        val dockTop = layoutHeight - controls.height
         layout(width, layoutHeight) {
-            if (showHud) hud.placeRelative(0, 0)
-            battlefield?.placeRelative(0, if (showHud) hud.height else 0)
-            controls.placeRelative(0, layoutHeight - controls.height)
+            if (dockTop >= hud.height) hud.placeRelative(0, 0)
+            if (dockTop > hud.height) battlefield?.placeRelative(0, hud.height)
+            controls.placeRelative(0, dockTop)
         }
     }
 }
@@ -439,7 +443,6 @@ internal fun SurvivalV4IntentMarker(intent: V4EnemyIntent, modifier: Modifier = 
 
 @Composable
 internal fun SurvivalV4CommandBoard(
-    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = MaterialTheme.colorScheme.copy(
@@ -458,21 +461,16 @@ internal fun SurvivalV4CommandBoard(
         outline = V4BattleColors.Frame,
         outlineVariant = V4BattleColors.Edge,
     )
-    val frame = if (compact) CutCornerShape(14.dp) else CommandPanelRim
-    val paper = if (compact) {
-        Modifier.background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), CutCornerShape(11.dp))
-    } else {
-        Modifier.background(V4BattleColors.Paper, V4KeyRim)
-    }
     MaterialTheme(colorScheme = palette) {
         CompositionLocalProvider(LocalContentColor provides V4BattleColors.Ink) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("v4_command_board")
-                    .background(if (compact) V4BattleColors.Frame else V4BattleColors.Rune, frame)
-                    .border(1.dp, V4BattleColors.Light, frame)
+                    .background(V4BattleColors.Rune, CommandPanelRim)
+                    .border(1.dp, V4BattleColors.Light, CommandPanelRim)
                     .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp)
-                    .then(paper).padding(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 8.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp),
+                    .background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), V4KeyRim)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
                 content = content,
             )
         }
@@ -490,24 +488,38 @@ private val GuardKeyColors = V4KeyColors(Color(0xFF253046), Color(0xFF465971), C
 internal val V4DisabledKeyColors = V4KeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
 
 @Composable
-internal fun SurvivalV4CommandKey(action: V4Action, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+internal fun SurvivalV4CommandKey(
+    action: V4Action,
+    modifier: Modifier,
+    enabled: Boolean,
+    prominent: Boolean,
+    onClick: () -> Unit,
+) {
     val attack = action == V4Action.ATTACK
     val colors = when {
         !enabled -> V4DisabledKeyColors
         attack -> V4AttackKeyColors
         else -> GuardKeyColors
     }
+    val icon = if (attack) V4PixelIcon.Blades else V4PixelIcon.Shield
+    val label: @Composable () -> Unit = {
+        Text(action.label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+    }
     SurvivalV4PixelKey(
-        modifier, colors, enabled, minHeight = 56.dp,
+        modifier, colors, enabled, minHeight = if (prominent) 112.dp else 56.dp,
         padding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
         arrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         onClick = onClick,
     ) {
-        V4PixelMark(if (attack) V4PixelIcon.Blades else V4PixelIcon.Shield, colors.ink, Modifier.size(20.dp))
-        Text(
-            action.label, color = colors.ink, style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
-        )
+        if (prominent) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                V4PixelMark(icon, colors.ink, Modifier.size(30.dp))
+                label()
+            }
+        } else {
+            V4PixelMark(icon, colors.ink, Modifier.size(20.dp))
+            label()
+        }
     }
 }
 

@@ -515,11 +515,18 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("sát thương trước khiên", substring = true).assertDoesNotExist()
         compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Đỡ Đòn").performScrollTo().assertIsDisplayed()
+        val battlefield = compose.onNodeWithTag("v4_battlefield").assertIsDisplayed()
+        val commandBoard = compose.onNodeWithTag("v4_command_board").assertIsDisplayed()
+        val fieldBounds = battlefield.fetchSemanticsNode().boundsInRoot
+        val boardBounds = commandBoard.fetchSemanticsNode().boundsInRoot
+        captureNode(null, "fixed-dock-commands")
         click("v4_guard")
         waitFor("survival_prompt")
         waitFor("v4_arena")
         compose.onNodeWithTag("v4_journey_progress").assertIsDisplayed()
         compose.onNodeWithTag("v4_arena").assertIsDisplayed()
+        assertEquals(fieldBounds, battlefield.fetchSemanticsNode().boundsInRoot)
+        assertEquals(boardBounds, commandBoard.fetchSemanticsNode().boundsInRoot)
         val options = (0..3).map { index ->
             compose.onNodeWithTag("survival_choice_$index").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
@@ -536,7 +543,7 @@ class SurvivalV4ScreenTest {
         assertTrue(speakerBounds.height >= 48f * compose.density.density && speakerBounds.width >= 48f * compose.density.density)
         speaker.performClick()
         compose.runOnIdle { assertEquals("Journey", spoken) }
-        captureNode(null, "battle-layout")
+        captureNode(null, "fixed-dock-answers")
         compose.onNodeWithContentDescription("Cài đặt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Quay lại").assertIsDisplayed()
         compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()

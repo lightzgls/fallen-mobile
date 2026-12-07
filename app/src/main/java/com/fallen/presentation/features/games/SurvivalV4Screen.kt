@@ -160,11 +160,18 @@ internal fun SurvivalV4Screen(
             ) {
                 val opening = result.openingUltimate
                 val fight = result.combat
-                if (turnFrom.status == V4Status.CHECKPOINT && opening != null && fight != null) {
-                    val before = result.copy(energy = turnFrom.energy, combat = fight.copy(enemyHp = fight.enemyHp + opening.damage))
-                    val events = listOf(opening)
-                    elapsed.snapTo(0f)
-                    playback = V4Playback(before, result, survivalV4Beats(events, false, false), events)
+                if (turnFrom.status == V4Status.CHECKPOINT && fight != null) {
+                    val bossArrival = result.encounter.enemy == "FIRE_WORM" && animate
+                    if (bossArrival || opening != null) {
+                        val before = result.copy(
+                            energy = turnFrom.energy,
+                            combat = fight.copy(enemyHp = fight.enemyHp + (opening?.damage ?: 0.0)),
+                        )
+                        val events = listOfNotNull(opening)
+                        val beats = survivalV4Beats(events, false, false, bossArrival = bossArrival)
+                        elapsed.snapTo(0f)
+                        playback = V4Playback(before, result, beats, events)
+                    }
                 } else if (result.feedback != null) {
                     val events = result.feedback.events
                     val beats = survivalV4Beats(
@@ -206,14 +213,14 @@ internal fun SurvivalV4Screen(
         val cues = survivalV4SoundCues(turn.beats, turn.after.status, correct, timed)
         var nextCue = 0
         var vibrated = false
-        val hapticAt = if (timed) turn.beats.first().hitsAt else 0
+        val hapticAt = turn.beats.firstOrNull { it.kind != V4BeatKind.BOSS_ARRIVAL }?.let { if (timed) it.hitsAt else 0 }
         fun playThrough(time: Float) {
             if (lifecycle.currentState != Lifecycle.State.RESUMED) return
             while (nextCue < cues.size && cues[nextCue].at <= time) {
                 bank?.play(cues[nextCue].resource)
                 nextCue++
             }
-            if (!vibrated && time >= hapticAt) {
+            if (!vibrated && hapticAt != null && time >= hapticAt) {
                 vibrated = true
                 if (hapticsEnabled) {
                     haptic.performHapticFeedback(if (correct) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
@@ -277,7 +284,7 @@ internal fun SurvivalV4Screen(
         } else if (code != null) {
             val message = when (code) {
                 "EMPTY_SOURCE" -> "Hãy học thêm từ để có đủ câu hỏi hợp lệ."
-                "FEATURE_UNAVAILABLE" -> "Vocabulary Survival V4 chưa mở trên máy chủ này."
+                "FEATURE_UNAVAILABLE" -> "$SurvivalV4Title chưa mở trên máy chủ này."
                 "CONFLICT", "COMMAND_REUSED" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
                 "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
                 else -> "Chưa tải được hành trình. Hãy thử lại."
@@ -383,7 +390,7 @@ internal fun SurvivalV4Screen(
         SurvivalV4BattlePage(
             scrollState, busy, ::navigateBack,
             backdrop = { SurvivalV4MapBackdrop(artwork, current.encounter.background) },
-        ) { _, _ ->
+        ) { arenaHeight, _ ->
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -391,7 +398,7 @@ internal fun SurvivalV4Screen(
                 showFailure()
                 key(current.id) {
                     SurvivalV4Result(
-                        current, store, enabled, animate && resultEntryRunId == current.id,
+                        current, store, artwork, arenaHeight, enabled, animate && resultEntryRunId == current.id,
                         restart = { submit(operation = store::start) },
                     )
                 }
@@ -400,7 +407,7 @@ internal fun SurvivalV4Screen(
         return
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-        Header("Sinh tồn từ vựng V4", ::navigateBack)
+        Header(SurvivalV4Title, ::navigateBack)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
             Modifier.fillMaxWidth().verticalScroll(scrollState).padding(20.dp),
@@ -486,6 +493,8 @@ private fun SurvivalV4CheckpointVitals(run: V4Run) {
 private fun SurvivalV4Result(
     run: V4Run,
     store: SurvivalV4Store,
+    artwork: SurvivalV4Art,
+    arenaHeight: Dp,
     enabled: Boolean,
     animateEntry: Boolean,
     restart: () -> Unit,
@@ -550,6 +559,14 @@ private fun SurvivalV4Result(
             if (won) "Đã hạ ${run.encounter.enemyName()}" else "Dừng tại ${run.encounter.enemyName()}",
             style = MaterialTheme.typography.titleMedium,
         )
+        if (won) {
+            Box(Modifier.fillMaxWidth().height(minOf(arenaHeight * .86f, 210.dp)).testTag("v4_victory_scene")) {
+                SurvivalV4Arena(
+                    run.encounter, artwork, effects = LocalStudyPreferences.current.survivalEffects,
+                    modifier = Modifier.fillMaxSize(), battleLayout = true, victoryScene = true,
+                )
+            }
+        }
         SurvivalV4JourneyProgress(run)
         Text("${run.correct}/${run.answers} câu trả lời đúng · $accuracy% chính xác")
         rewards?.let { reward ->
@@ -557,7 +574,7 @@ private fun SurvivalV4Result(
                 val xp = remember(reward.xp) {
                     NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(reward.xp)
                 }
-                Text("+$xp XP", color = accent, style = MaterialTheme.typography.titleLarge)
+                Text("+$xp XP", color = accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             }
             if (reward.firstBossDefeated) {
                 Text("Thành tích · Lần đầu hạ Fire Worm", style = MaterialTheme.typography.labelLarge)
@@ -665,6 +682,19 @@ private fun SurvivalV4Battlefield(
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
         )
+        val bossArriving by remember(playback, elapsed) {
+            derivedStateOf { playback?.beatAt(elapsed.value.toInt())?.kind == V4BeatKind.BOSS_ARRIVAL }
+        }
+        if (bossArriving) {
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = 12.dp).testTag("v4_boss_entrance")
+                    .survivalV4RewardFrame(V4BattleColors.Heart).padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Trùm cuối", color = V4BattleColors.Gold, style = MaterialTheme.typography.labelMedium)
+                Text("Fire Worm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            }
+        }
         if (playback == null && run.combat != null) {
             val offset = if (run.encounter.enemy in listOf("BAT", "FIRE_WORM")) .22f else .46f
             val intent = V4EnemyIntent.entries.firstOrNull { it.name == run.combat.intent } ?: V4EnemyIntent.ATTACK

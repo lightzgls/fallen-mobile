@@ -101,10 +101,10 @@ internal fun SurvivalV4Entry(
                         ) {
                             val title = art?.title
                             if (title != null) {
-                                Image(title, "Sinh tồn từ vựng", Modifier.fillMaxSize().semantics { heading() })
+                                Image(title, SurvivalV4Title, Modifier.fillMaxSize().semantics { heading() })
                             } else {
                                 Text(
-                                    "Sinh tồn từ vựng", Modifier.semantics { heading() },
+                                    SurvivalV4Title, Modifier.semantics { heading() },
                                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black,
                                     textAlign = TextAlign.Center,
                                 )

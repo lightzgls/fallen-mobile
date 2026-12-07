@@ -4,9 +4,11 @@ import com.fallen.R
 import com.fallen.data.local.SurvivalMotion
 import kotlin.math.roundToInt
 
-internal enum class V4BeatKind { HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE, DEFEAT, VICTORY, TRAVEL }
+internal enum class V4BeatKind { BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE, DEFEAT, VICTORY, TRAVEL }
 
 private const val damageLabelLinger = 120
+internal const val v4BossArrivalDuration = 920
+internal const val v4BossDefeatDuration = 960
 
 internal fun SurvivalMotion.survivalV4BattleDuration(timelineMs: Int): Int =
     duration(if (this == SurvivalMotion.NORMAL) timelineMs * 1.25f else timelineMs.toFloat())
@@ -165,6 +167,7 @@ internal fun survivalV4SoundCues(
     return buildList {
         for (beat in beats) {
             when (beat.kind) {
+                V4BeatKind.BOSS_ARRIVAL -> add(V4SoundCue(beat.hitsAt, R.raw.survival_counter))
                 V4BeatKind.HERO_ATTACK -> {
                     add(V4SoundCue(beat.startsAt, R.raw.survival_cast))
                     add(V4SoundCue(beat.hitsAt, R.raw.survival_strike))
@@ -227,6 +230,7 @@ internal fun survivalV4Beats(
     heroDefeated: Boolean,
     journeyContinues: Boolean = false,
     journeyWon: Boolean = false,
+    bossArrival: Boolean = false,
 ): List<V4Beat> = buildList {
     fun addBeat(
         kind: V4BeatKind,
@@ -261,6 +265,7 @@ internal fun survivalV4Beats(
             damageToEnemy = event.damage, enemyShieldDamage = event.shieldDamage,
             heroShieldGrant = shieldGrant.takeIf { enemyIntent == null })
     }
+    if (bossArrival) addBeat(V4BeatKind.BOSS_ARRIVAL, v4BossArrivalDuration, 440)
     if (primary != null) {
         val hits = events.filter { it.type == "BonusHit" || it.type == "BurnBurst" }
         addBeat(
@@ -304,7 +309,8 @@ internal fun survivalV4Beats(
         val heal = if (enemyDefeated && !heroDefeated) {
             events.filter { it.type == "HpRestored" }.sumOf { it.amount }
         } else 0.0
-        addBeat(V4BeatKind.DEFEAT, 420, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
+        val duration = if (journeyWon && enemyDefeated && !heroDefeated) v4BossDefeatDuration else 420
+        addBeat(V4BeatKind.DEFEAT, duration, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
     }
     if (journeyWon && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.VICTORY, 680, 0)
     if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.TRAVEL, 480, 0)

@@ -69,7 +69,7 @@ internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
             }
             if (onSurvivalV4 != null) {
                 OutlineButton(
-                    "Sinh tồn từ vựng V4",
+                    SurvivalV4Title,
                     modifier = Modifier.testTag("open_survival_v4"),
                     enabled = !model.waitingForWrite,
                     onClick = onSurvivalV4,

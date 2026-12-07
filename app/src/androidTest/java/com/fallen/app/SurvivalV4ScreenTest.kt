@@ -459,6 +459,121 @@ class SurvivalV4ScreenTest {
         File(folder, "v4_$name.png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
+    @Test fun playsFireWormArrivalAndDefeatBeforeTheVictoryResult() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val allowBegin = CompletableDeferred<Unit>()
+        val encounter = mapOf("number" to 12, "stage" to 4, "enemy" to "FIRE_WORM", "background" to "DESERT")
+        val fight = mapOf(
+            "enemyHp" to 92, "enemyMaxHp" to 92, "enemyShieldHp" to 0, "intent" to "ATTACK",
+            "guardAvailable" to true, "guardEnergyGain" to 1, "attackEnergyGain" to 1,
+        )
+        var state: Map<String, Any?> = mapOf(
+            "id" to "boss-finale", "version" to 11, "status" to "CHECKPOINT", "wins" to 11,
+            "encounter" to encounter, "heroHp" to 84, "heroMaxHp" to 100, "energy" to 5, "maxEnergy" to 5,
+            "answers" to 35, "correct" to 31, "tokens" to 0, "rest" to false,
+        )
+        val learning = FirebaseLearningStore(LearningCallable { name, payload ->
+            when (name) {
+                "getSurvivalV4" -> mapOf("run" to state)
+                "beginSurvivalV4Encounter" -> {
+                    assertEquals(11, payload["expectedVersion"])
+                    allowBegin.await()
+                    state = state + mapOf(
+                        "version" to 12, "status" to "BATTLE", "energy" to 0,
+                        "combat" to fight + ("enemyHp" to 62),
+                        "openingUltimate" to mapOf("type" to "UltimateCast", "amount" to 5, "damage" to 30),
+                    )
+                    state
+                }
+                "chooseSurvivalV4Action" -> {
+                    assertEquals(12, payload["expectedVersion"])
+                    state = state + mapOf(
+                        "version" to 13, "combat" to fight + mapOf("enemyHp" to 62, "action" to "ATTACK"),
+                        "openingUltimate" to null,
+                        "question" to mapOf(
+                            "id" to "boss-word", "kind" to "MEANING", "prompt" to "Journey",
+                            "options" to listOf("Chuyến đi", "Nhà ga", "Vé", "Lịch trình"),
+                            "letters" to emptyList<String>(),
+                        ),
+                    )
+                    state
+                }
+                "answerSurvivalV4" -> {
+                    assertEquals(13, payload["expectedVersion"])
+                    assertEquals(0, payload["choice"])
+                    state = state + mapOf(
+                        "version" to 14, "status" to "WON", "wins" to 12, "answers" to 36, "correct" to 32,
+                        "combat" to null, "question" to null, "energy" to 1,
+                        "feedback" to mapOf(
+                            "correct" to true, "solution" to "Chuyến đi", "meaning" to "Chuyến đi",
+                            "events" to listOf(mapOf("type" to "MainAttackSuccess", "damage" to 62)),
+                        ),
+                    )
+                    state
+                }
+                "getSurvivalV4Summary" -> mapOf(
+                    "words" to emptyList<Any>(),
+                    "bossDefeated" to true,
+                    "rewards" to mapOf("xp" to 1000, "firstBossDefeated" to true),
+                )
+                else -> error("Unexpected callable $name")
+            }
+        }, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} } }
+
+        fun waitForArenaPhase(description: String) {
+            val phase = hasTestTag("v4_arena") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
+            compose.waitUntil(8_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(phase).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+        }
+
+        waitFor("v4_advancing")
+        compose.mainClock.autoAdvance = false
+        try {
+            allowBegin.complete(Unit)
+            waitForArenaPhase("Fire Worm trồi lên từ cát")
+            advanceBattleTime(520)
+            compose.onNodeWithTag("v4_boss_entrance").assertIsDisplayed()
+            compose.onNodeWithText("92/92 HP").assertIsDisplayed()
+            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+            captureNode(null, "fire-worm-arrival")
+
+            waitForArenaPhase("Pháp sư tung Bão Từ")
+            compose.onNodeWithText("92/92 HP").assertIsDisplayed()
+            compose.onNodeWithTag("v4_boss_entrance").assertDoesNotExist()
+            advanceBattleTime(V4UltimateAnimation.impact + 40)
+            compose.onNodeWithText("62/92 HP").assertIsDisplayed()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        click("v4_attack")
+        waitFor("survival_choice_0")
+
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("survival_choice_0").performClick()
+            waitForArenaPhase("Fire Worm gục xuống")
+            advanceBattleTime(700)
+            compose.onNodeWithText("0/92 HP").assertIsDisplayed()
+            compose.onNodeWithTag("v4_victory_scene").assertDoesNotExist()
+            captureNode(null, "fire-worm-defeat")
+            waitForArenaPhase("Pháp sư ăn mừng")
+            advanceBattleTime(240)
+            compose.onNodeWithTag("v4_result_overview").assertDoesNotExist()
+            captureNode(null, "fire-worm-celebration")
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        waitFor("v4_victory_scene")
+        compose.waitUntil(8_000) { compose.onNodeWithText("+1.000 XP").isDisplayed() }
+        compose.onNodeWithText("Chiến thắng").assertIsDisplayed()
+        compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").assertIsDisplayed()
+        captureNode(null, "fire-worm-victory")
+    }
+
     @Test fun reducedMotionShowsTheCommittedResultWithoutPlayback() {
         val learning = FirebaseLearningStore(TestV4Callable(animatedVictory = true), null)
         val owner = UUID.randomUUID().toString()
@@ -1502,7 +1617,7 @@ class SurvivalV4ScreenTest {
             compose.onAllNodes(progress).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         val node = compose.onNode(progress).performScrollTo().assertIsDisplayed()
-        val header = compose.onNodeWithText("Sinh tồn từ vựng V4")
+        val header = compose.onNodeWithText("Sinh tồn từ vựng")
         assertTrue(node.fetchSemanticsNode().boundsInRoot.top >= header.fetchSemanticsNode().boundsInRoot.bottom)
     }
 

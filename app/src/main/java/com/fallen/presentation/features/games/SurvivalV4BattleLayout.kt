@@ -80,6 +80,8 @@ import com.fallen.data.local.SurvivalMotion
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 
+internal const val SurvivalV4Title = "Sinh tồn từ vựng"
+
 internal object V4BattleColors {
     val Night = Color(0xFF142033)
     val Sky = Color(0xFF233D59)
@@ -212,7 +214,7 @@ internal fun SurvivalV4BattlePage(
                     ) {
                         V4IconButton(AppIcon.Back, "Quay lại", back)
                         Text(
-                            if (compactTitle) "Sinh tồn từ vựng" else "Sinh tồn từ vựng V4",
+                            SurvivalV4Title,
                             Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center,
                             style = if (compactTitle) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,

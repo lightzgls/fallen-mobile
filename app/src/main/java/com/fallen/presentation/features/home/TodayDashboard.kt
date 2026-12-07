@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.presentation.components.*
+import com.fallen.presentation.features.games.SurvivalV4Title
 import com.fallen.presentation.features.stats.ChartDay
 import com.fallen.presentation.features.stats.StatsStore
 import java.time.LocalDate
@@ -175,5 +176,5 @@ private fun PracticeCard(title: String, description: String, icon: AppIcon, modi
 
 @Composable
 internal fun SurvivalV4Shortcut(onClick: () -> Unit) {
-    OutlineButton("Sinh tồn từ vựng V4", onClick = onClick)
+    OutlineButton(SurvivalV4Title, onClick = onClick)
 }

@@ -157,7 +157,7 @@ class SurvivalV4NavigationTest {
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 waitFor(hasText("Hôm nay"))
                 compose.onNodeWithTag("open_survival_v4").assertDoesNotExist()
-                click(hasText("Sinh tồn từ vựng V4"))
+                click(hasText("Sinh tồn từ vựng"))
                 click(hasTestTag("v4_entry_resume"))
                 waitFor(hasTestTag("v4_attack") and isEnabled())
                 compose.onNodeWithContentDescription("Quay lại").performClick()
@@ -166,7 +166,7 @@ class SurvivalV4NavigationTest {
                 waitFor(hasText("Hôm nay"))
                 compose.onNodeWithText("Trò chơi ôn từ").assertDoesNotExist()
                 assertEquals(answered, firebase { store.latest() })
-                click(hasText("Sinh tồn từ vựng V4"))
+                click(hasText("Sinh tồn từ vựng"))
                 click(hasTestTag("v4_start"))
                 waitFor(hasText("Bắt đầu hành trình mới?"))
                 click(hasText("Hủy"), scroll = false)

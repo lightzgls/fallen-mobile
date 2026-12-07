@@ -248,15 +248,16 @@ class LearningViewModel(
                     return@launch
                 }
 
-                val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
-                if (generation != searchGeneration) return@launch
-                if (cached.isNotEmpty()) {
+                val page = try {
+                    store.search(key)
+                } catch (error: LearningException) {
+                    val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
+                    if (!DictionaryFallbackPolicy.useLocalResult(error.code, cached.isNotEmpty())) throw error
+                    if (generation != searchGeneration) return@launch
                     mutable.update { it.copy(searchItems = cached, searching = false) }
                     if (quick) showQuickWord(cached.first())
                     return@launch
                 }
-
-                val page = store.search(key)
                 if (generation != searchGeneration) return@launch
                 mutable.update { it.copy(searchItems = page.items, searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
                 if (quick) page.items.firstOrNull()?.let { summary ->

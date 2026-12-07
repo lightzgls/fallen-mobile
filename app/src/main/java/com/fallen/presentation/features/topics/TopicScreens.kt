@@ -1,15 +1,19 @@
 package com.fallen.presentation.features.topics
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -17,8 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.store.LearningTopic
 import com.fallen.data.store.TopicLesson
 import com.fallen.data.store.TopicStore
@@ -42,10 +49,12 @@ internal fun ColumnScope.TopicsScreen(
     open: (LearningTopic) -> Unit,
 ) {
     var topics by remember(store) { mutableStateOf<List<LearningTopic>?>(null) }
+    var loading by remember(store) { mutableStateOf(true) }
     var failed by remember(store) { mutableStateOf(false) }
     var retry by remember(store) { mutableIntStateOf(0) }
     LaunchedEffect(store, retry, interests, signedIn) {
         failed = false
+        loading = true
         if (topics == null) topics = store.cachedTopics()
         try {
             val catalog = withTimeoutOrNull(12_000) { store.topics(interests, signedIn) }
@@ -54,58 +63,160 @@ internal fun ColumnScope.TopicsScreen(
             throw e
         } catch (_: Exception) {
             failed = true
+        } finally {
+            loading = false
         }
     }
-    Header("Chủ đề")
-    Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        val catalog = topics
-        if (catalog.isNullOrEmpty()) {
-            when {
-                failed -> ErrorText("Chưa tải được chủ đề.") { retry++ }
-                catalog == null -> CenterLoading()
-                else -> EmptyState("Chưa có chủ đề", "Hãy quay lại sau.")
-            }
-            if (failed || catalog != null) OutlineButton("Mở bộ từ", onClick = onLegacyDecks)
-        } else {
-            val (favorites, others) = catalog.partition { it.id in interests }
-            if (favorites.isNotEmpty()) {
-                Text("Theo sở thích của bạn", color = Ink, style = MaterialTheme.typography.titleMedium)
-                favorites.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { topic -> TopicTile(topic, Modifier.weight(1f), open) }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+    TopicsContent(
+        catalog = topics,
+        loading = loading,
+        failed = failed,
+        interests = interests,
+        onRetry = { retry++ },
+        onLegacyDecks = onLegacyDecks,
+        open = open,
+    )
+}
+
+@Composable
+internal fun ColumnScope.TopicsContent(
+    catalog: List<LearningTopic>?,
+    loading: Boolean,
+    failed: Boolean,
+    interests: List<String>,
+    onRetry: () -> Unit,
+    onLegacyDecks: () -> Unit,
+    open: (LearningTopic) -> Unit,
+) {
+    Header(
+        title = "Chủ đề",
+        trailing = catalog?.takeIf { it.isNotEmpty() }?.let { list ->
+            { StatusPill("${list.size} chủ đề", tone = StatusTone.NEUTRAL) }
+        },
+    )
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val columns = if (maxWidth >= 600.dp) 3 else 2
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (catalog.isNullOrEmpty()) {
+                when {
+                    failed -> {
+                        item { ErrorText("Chưa tải được chủ đề.", retry = onRetry) }
+                        item { OutlineButton("Mở bộ từ", onClick = onLegacyDecks) }
+                    }
+                    loading || catalog == null -> {
+                        item {
+                            FallenCard(color = SurfaceLow) {
+                                CenterLoading()
+                            }
+                        }
+                    }
+                    else -> {
+                        item {
+                            EmptyState(
+                                title = "Chưa có chủ đề",
+                                subtitle = "Hãy quay lại sau hoặc mở danh sách bộ từ sẵn có.",
+                                icon = AppIcon.Decks,
+                                actionLabel = "Mở bộ từ",
+                                onAction = onLegacyDecks,
+                            )
+                        }
                     }
                 }
-            }
-            if (others.isNotEmpty()) {
-                Text(if (favorites.isEmpty()) "Khám phá chủ đề" else "Chủ đề khác", color = Ink,
-                    style = MaterialTheme.typography.titleMedium)
-                Surface(Modifier.fillMaxWidth(), color = White, shape = MaterialTheme.shapes.medium) {
-                    Column {
-                        others.forEachIndexed { index, topic ->
-                            if (index > 0) HorizontalDivider(color = Rule)
-                            TopicRow(topic, open)
+            } else {
+                if (loading) {
+                    item {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                            color = Primary,
+                            trackColor = Rule,
+                        )
+                    }
+                }
+                if (failed) {
+                    item {
+                        StatusBanner(
+                            message = "Đang hiển thị danh sách chủ đề đã lưu.",
+                            tone = StatusTone.WARNING,
+                            actionLabel = "Thử lại",
+                            onAction = onRetry,
+                            modifier = Modifier.testTag("topics_offline_banner"),
+                        )
+                    }
+                }
+                val (favorites, others) = catalog.partition { it.id in interests }
+                if (favorites.isNotEmpty()) {
+                    item { SectionHeading("Theo sở thích của bạn") }
+                    val favoriteRows = favorites.chunked(columns)
+                    itemsIndexed(favoriteRows, key = { idx, row -> "fav_${idx}_${row.first().id}" }) { _, row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            row.forEach { topic ->
+                                TopicTile(topic, Modifier.weight(1f).fillMaxHeight(), open)
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+                if (others.isNotEmpty()) {
+                    item { SectionHeading(if (favorites.isEmpty()) "Khám phá chủ đề" else "Chủ đề khác") }
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = White,
+                            shape = Radius,
+                            border = BorderStroke(1.dp, Rule),
+                        ) {
+                            Column {
+                                others.forEachIndexed { index, topic ->
+                                    if (index > 0) HorizontalDivider(color = Rule)
+                                    TopicRow(topic, open)
+                                }
+                            }
                         }
                     }
                 }
             }
-            if (failed) ErrorText("Đang hiển thị danh sách đã lưu.") { retry++ }
         }
     }
 }
 
 @Composable
 private fun TopicTile(topic: LearningTopic, modifier: Modifier, open: (LearningTopic) -> Unit) {
-    Surface({ open(topic) }, modifier.testTag("topic_${topic.id}"), shape = MaterialTheme.shapes.medium, color = White) {
-        Column {
-            TopicPhoto(topic, Modifier.fillMaxWidth().aspectRatio(1.6f))
-            Column(Modifier.padding(12.dp)) {
-                Text(topic.title, color = Ink, style = MaterialTheme.typography.titleSmall)
-                topicDescription(topic.id)?.let {
-                    Text(it, color = Muted, style = MaterialTheme.typography.bodySmall, minLines = 2)
+    Surface(
+        onClick = { open(topic) },
+        modifier = modifier.testTag("topic_${topic.id}"),
+        shape = MaterialTheme.shapes.medium,
+        color = White,
+        border = BorderStroke(1.dp, Rule),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            TopicPhoto(topic, Modifier.fillMaxWidth().height(104.dp))
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    topic.title,
+                    color = Ink,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                topicDescription(topic.id)?.let { desc ->
+                    Text(
+                        desc,
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        minLines = 2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -114,15 +225,34 @@ private fun TopicTile(topic: LearningTopic, modifier: Modifier, open: (LearningT
 
 @Composable
 private fun TopicRow(topic: LearningTopic, open: (LearningTopic) -> Unit) {
-    Surface({ open(topic) }, Modifier.fillMaxWidth().testTag("topic_${topic.id}"), color = White) {
+    Surface(
+        onClick = { open(topic) },
+        modifier = Modifier.fillMaxWidth().testTag("topic_${topic.id}"),
+        color = White,
+    ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopicPhoto(topic, Modifier.size(54.dp, 45.dp).clip(MaterialTheme.shapes.extraSmall))
-            Column(Modifier.weight(1f)) {
-                Text(topic.title, color = Ink, style = MaterialTheme.typography.titleSmall)
-                topicDescription(topic.id)?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+            TopicPhoto(topic, Modifier.size(56.dp, 48.dp).clip(MaterialTheme.shapes.small))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    topic.title,
+                    color = Ink,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                topicDescription(topic.id)?.let { desc ->
+                    Text(
+                        desc,
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
         }
@@ -182,12 +312,6 @@ internal fun ColumnScope.TopicDetailScreen(
             }
         }
     }
-    val displayed = lesson
-    val words = displayed?.words.orEmpty()
-    val learned = displayed?.learnedMeaningIds.orEmpty()
-    val remaining = words.filterNot { it.topicMeaningId in learned }
-    val learnedWords = words.filter { it.topicMeaningId in learned }
-    val canReview = exhausted && remaining.isEmpty() && learnedWords.isNotEmpty()
     fun studyMore() {
         scope.launch {
             requesting = true
@@ -208,76 +332,252 @@ internal fun ColumnScope.TopicDetailScreen(
             }
         }
     }
+    TopicDetailContent(
+        topic = topic,
+        displayed = lesson,
+        loading = loading,
+        busy = busy,
+        requesting = requesting,
+        exhausted = exhausted,
+        failure = failure,
+        actionError = actionError,
+        studyError = studyError,
+        audioError = audioError,
+        onBack = onBack,
+        onRetry = { retry++ },
+        onStudyMore = ::studyMore,
+        onWord = onWord,
+        onPlay = onPlay,
+        study = study,
+    )
+}
+
+@Composable
+internal fun ColumnScope.TopicDetailContent(
+    topic: LearningTopic,
+    displayed: TopicLesson?,
+    loading: Boolean,
+    busy: Boolean,
+    requesting: Boolean,
+    exhausted: Boolean,
+    failure: String?,
+    actionError: String?,
+    studyError: String?,
+    audioError: String?,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onStudyMore: () -> Unit,
+    onWord: (Word) -> Unit,
+    onPlay: (Word) -> Unit,
+    study: (TopicLesson, Int) -> Unit,
+) {
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
+    val words = displayed?.words.orEmpty()
+    val learned = displayed?.learnedMeaningIds.orEmpty()
+    val remaining = words.filterNot { it.topicMeaningId in learned }
+    val learnedWords = words.filter { it.topicMeaningId in learned }
+    val canReview = exhausted && remaining.isEmpty() && learnedWords.isNotEmpty()
     var showAll by rememberSaveable(topic.id) { mutableStateOf(false) }
+
     Header("Chủ đề", onBack)
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth(),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .testTag("topic_detail_list"),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            DeckDetailHero(Deck(topic.id, displayed?.releaseId.orEmpty(), topic.title,
-                description = topicDescription(topic.id).orEmpty(), topic = "Từ vựng",
-                image = topicImage(topic.id), count = words.size)) {
+            DeckDetailHero(
+                Deck(
+                    id = topic.id,
+                    revisionId = displayed?.releaseId.orEmpty(),
+                    name = topic.title,
+                    description = topicDescription(topic.id).orEmpty(),
+                    topic = "Từ vựng",
+                    image = topicImage(topic.id),
+                    count = words.size,
+                ),
+            ) {
                 if (displayed != null) {
-                    Text("Gợi ý cho trình độ ${displayed.level}", color = Muted,
-                        style = MaterialTheme.typography.bodySmall)
+                    TopicHeroFooter(displayed.level, learnedWords.size, words.size, reduceMotion)
                 }
             }
+        }
+        failure?.let { err ->
+            item {
+                if (displayed != null) {
+                    StatusBanner(
+                        message = "Đang hiển thị bài đã lưu.",
+                        tone = StatusTone.WARNING,
+                        actionLabel = "Thử lại",
+                        onAction = onRetry,
+                        modifier = Modifier.testTag("topic_offline_banner"),
+                    )
+                } else {
+                    ErrorText(err, retry = onRetry)
+                }
+            }
+        }
+        if (loading && displayed == null) {
+            item { CenterLoading() }
         }
         if (displayed != null && words.isNotEmpty()) {
             item {
                 ActionButton(
-                    when {
+                    label = when {
                         canReview -> "Ôn lại từ đã học"
                         remaining.isEmpty() -> "Học thêm từ"
                         else -> "Học ngay"
                     },
-                    Modifier.testTag("start_topic"), enabled = !busy && !requesting,
+                    modifier = Modifier.testTag("start_topic"),
+                    enabled = !busy && !requesting,
+                    loading = busy || requesting,
                     onClick = {
                         when {
                             canReview -> study(displayed.copy(words = learnedWords, reviewOnly = true), 0)
-                            remaining.isEmpty() -> studyMore()
+                            remaining.isEmpty() -> onStudyMore()
                             else -> study(displayed.copy(words = remaining), 0)
                         }
                     },
                 )
             }
-            if (!canReview && learnedWords.isNotEmpty()) item {
-                TextButton(
-                    onClick = { study(displayed.copy(words = learnedWords, reviewOnly = true), 0) },
-                    enabled = !busy && !requesting,
-                ) { Text("Ôn lại từ đã học") }
+            if (!canReview && learnedWords.isNotEmpty()) {
+                item {
+                    OutlineButton(
+                        label = "Ôn lại từ đã học",
+                        modifier = Modifier.testTag("review_topic_learned"),
+                        enabled = !busy && !requesting,
+                        onClick = { study(displayed.copy(words = learnedWords, reviewOnly = true), 0) },
+                    )
+                }
             }
-            if (canReview) item {
-                Text("Bạn đã học hết các từ phù hợp hiện có.", color = Muted,
-                    style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = ::studyMore, enabled = !requesting) { Text("Kiểm tra từ mới") }
-            } else if (exhausted && remaining.isEmpty()) item {
-                Text("Chưa có thêm từ phù hợp.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            if (canReview) {
+                item {
+                    StatusBanner(
+                        message = "Bạn đã học hết các từ phù hợp hiện có.",
+                        tone = StatusTone.INFO,
+                        actionLabel = "Kiểm tra từ mới",
+                        onAction = if (!busy && !requesting) onStudyMore else null,
+                        modifier = Modifier.testTag("topic_check_more_banner"),
+                    )
+                }
+            } else if (exhausted && remaining.isEmpty()) {
+                item {
+                    StatusBanner(
+                        message = "Chưa có thêm từ phù hợp.",
+                        tone = StatusTone.INFO,
+                    )
+                }
+            }
+            actionError?.let { err ->
+                item { ErrorText(err, retry = if (!requesting) onStudyMore else null) }
+            }
+            studyError?.let { err ->
+                item { ErrorText(err) }
+            }
+            audioError?.let { err ->
+                item {
+                    StatusBanner(
+                        message = err,
+                        tone = StatusTone.WARNING,
+                        modifier = Modifier.testTag("topic_audio_error"),
+                    )
+                }
             }
             item { DeckWordsHeading("Từ vựng của bạn", displayed.total) }
-            itemsIndexed(if (showAll) words else words.take(3)) { index, word ->
-                DeckWordRow(word, { onWord(word) }, { onPlay(word) }, { if (!busy) study(displayed, index) })
+            val visibleWords = if (showAll) words else words.take(3)
+            itemsIndexed(
+                visibleWords,
+                key = { index, word -> "${word.id}:${word.meanings.firstOrNull()?.id ?: index}:$index" },
+            ) { index, word ->
+                DeckWordRow(
+                    word = word,
+                    onOpen = { onWord(word) },
+                    onPlay = { onPlay(word) },
+                    onStudy = { if (!busy && !requesting) study(displayed, index) },
+                    showDivider = index < visibleWords.lastIndex,
+                    studyEnabled = !busy && !requesting,
+                )
             }
-            if (words.size > 3) item {
-                OutlineButton(if (showAll) "Thu gọn" else "Xem danh sách từ",
-                    modifier = Modifier.testTag("deck_words_toggle"), onClick = { showAll = !showAll })
+            if (words.size > 3) {
+                item {
+                    OutlineButton(
+                        label = if (showAll) "Thu gọn" else "Xem danh sách từ",
+                        modifier = Modifier.testTag("deck_words_toggle"),
+                        onClick = { showAll = !showAll },
+                    )
                 }
+            }
         } else if (displayed != null) {
-            item { EmptyState("Chưa có từ gợi ý", "Hãy thử một chủ đề khác.") }
+            actionError?.let { err ->
+                item { ErrorText(err, retry = if (!requesting) onStudyMore else null) }
+            }
+            studyError?.let { err ->
+                item { ErrorText(err) }
+            }
+            item {
+                EmptyState(
+                    title = "Chưa có từ gợi ý",
+                    subtitle = "Hãy thử một chủ đề khác hoặc tải lại.",
+                    icon = AppIcon.Decks,
+                    actionLabel = "Tải lại",
+                    onAction = onRetry,
+                )
+            }
         }
-        if ((loading && displayed == null) || busy || requesting) item { CenterLoading() }
-        actionError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-        failure?.let { item { ErrorText(if (displayed != null) "Đang hiển thị bài đã lưu." else it) { retry++ } } }
-        studyError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-        audioError?.let { item { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) } }
+    }
+}
+
+@Composable
+private fun TopicHeroFooter(level: String, learnedCount: Int, totalCount: Int, reduceMotion: Boolean) {
+    val fraction = if (totalCount > 0) (learnedCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = if (reduceMotion) snap() else tween(260),
+        label = "topic_progress",
+    )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            StatusPill("Trình độ $level", tone = StatusTone.INFO)
+            if (totalCount > 0) {
+                StatusPill(
+                    "$learnedCount/$totalCount từ đã học",
+                    tone = if (learnedCount >= totalCount) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+                    icon = if (learnedCount >= totalCount) AppIcon.Check else null,
+                )
+            }
+        }
+        if (totalCount > 0) {
+            LinearProgressIndicator(
+                progress = { animatedFraction },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                color = Primary,
+                trackColor = Rule,
+            )
+        }
     }
 }
 
 @Composable
 private fun TopicPhoto(topic: LearningTopic, modifier: Modifier) {
-    Asset(topicImage(topic.id), modifier, scale = ContentScale.Crop)
+    Asset(
+        filename = topicImage(topic.id),
+        modifier = modifier.background(SurfaceLow),
+        scale = ContentScale.Crop,
+        fallback = {
+            Box(
+                Modifier.fillMaxSize().background(SurfaceLow),
+                contentAlignment = Alignment.Center,
+            ) {
+                FallenIcon(AppIcon.Decks, Modifier.size(28.dp), tint = Primary)
+            }
+        },
+    )
 }
 
 private fun topicImage(id: String): String = when (id) {

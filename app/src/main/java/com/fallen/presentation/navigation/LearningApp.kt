@@ -7,10 +7,15 @@ import com.fallen.presentation.features.topics.TopicsScreen
 
 import com.fallen.presentation.features.learning.*
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +70,7 @@ import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
 import com.fallen.presentation.features.srs.*
+import com.fallen.presentation.features.home.HomeShortcutCard
 import com.fallen.presentation.features.home.PracticeActions
 import com.fallen.presentation.features.home.SurvivalV4Shortcut
 import com.fallen.presentation.features.reports.ReportHistory
@@ -420,80 +426,132 @@ internal fun LearningApp(
     recommended: (@Composable () -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
-            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'tháng' M", java.util.Locale.forLanguageTag("vi"))),
-                color = Muted, style = MaterialTheme.typography.bodySmall)
-            Text("Hôm nay", color = Ink, style = MaterialTheme.typography.headlineSmall)
-        }
-        onSignIn?.let { TextButton(onClick = it) { Text("Đăng nhập", color = Primary) } }
-        onProfile?.let {
-            androidx.compose.material3.IconButton(onClick = it,
-                modifier = Modifier.background(Tint, androidx.compose.foundation.shape.CircleShape).size(44.dp)
-                    .semantics { contentDescription = "Hồ sơ" }) {
-                if (profileAvatar != null) profileAvatar() else FallenIcon(AppIcon.User, tint = Primary)
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+                Text(
+                    date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'tháng' M", java.util.Locale.forLanguageTag("vi"))),
+                    color = Muted,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Text(
+                    "Hôm nay",
+                    modifier = Modifier.semantics { heading() },
+                    color = Ink,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
             }
-        }
-        if (onSettings != null || onReports != null) {
-            Box {
-                androidx.compose.material3.IconButton(onClick = { menu = true }) { FallenIcon(AppIcon.More, description = "Tùy chọn", tint = Primary) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    onSettings?.let { DropdownMenuItem(text = { Text("Cài đặt học tập") }, onClick = { menu = false; it() }) }
-                    onReports?.let { DropdownMenuItem(text = { Text("Báo lỗi của tôi") }, onClick = { menu = false; it() }) }
+            onSignIn?.let {
+                TextButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Đăng nhập", color = Primary, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            onProfile?.let {
+                androidx.compose.material3.IconButton(
+                    onClick = it,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Tint, CircleShape)
+                        .border(1.dp, Rule, CircleShape)
+                        .semantics { contentDescription = "Hồ sơ" },
+                ) {
+                    if (profileAvatar != null) profileAvatar() else FallenIcon(AppIcon.User, tint = Primary)
+                }
+            }
+            if (onSettings != null || onReports != null) {
+                Box {
+                    androidx.compose.material3.IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
+                        FallenIcon(AppIcon.More, description = "Tùy chọn", tint = Primary)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        onSettings?.let { DropdownMenuItem(text = { Text("Cài đặt học tập") }, onClick = { menu = false; it() }) }
+                        onReports?.let { DropdownMenuItem(text = { Text("Báo lỗi của tôi") }, onClick = { menu = false; it() }) }
+                    }
                 }
             }
         }
-    }
         recommended?.invoke()
         if (dashboard != null && onGames != null && onListen != null) {
             dashboard(viewModel, localDue, onGames, onListen)
         } else {
             val due = localDue ?: 0
+            val cardColor = if (recommended == null) Tint else White
             if (due > 0) {
                 ActionButton("Ôn $due từ", onClick = { viewModel.navigate(LearningPage.DUE) })
-            } else FallenCard(color = Tint) {
-                FallenIcon(AppIcon.Decks, Modifier.size(36.dp), tint = Primary)
-                Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
-                ActionButton(if (explorePage == LearningPage.TOPICS) "Khám phá chủ đề" else "Khám phá bộ từ",
-                    onClick = { viewModel.navigate(explorePage) })
+            } else {
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = cardColor,
+                    border = if (cardColor == White) BorderStroke(1.dp, Rule) else null,
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.size(44.dp).background(if (cardColor == White) Tint else White, MaterialTheme.shapes.small),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            FallenIcon(AppIcon.Decks, Modifier.size(24.dp), tint = Primary)
+                        }
+                        Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                        Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
+                        ActionButton(
+                            if (explorePage == LearningPage.TOPICS) "Khám phá chủ đề" else "Khám phá bộ từ",
+                            onClick = { viewModel.navigate(explorePage) },
+                        )
+                    }
+                }
             }
             if (due > 0 && recentDeck != null) {
                 OutlineButton(recentDeck.name, onClick = { viewModel.openDeck(recentDeck) })
             }
             if (onGames != null && onListen != null) PracticeActions(onGames, onListen)
         }
-        onSignIn?.let { signIn ->
-            FallenCard(color = Tint) {
-                Text("Giữ lại những gì bạn đã học", color = Ink, style = MaterialTheme.typography.titleMedium)
-                Text("Từ đã lưu và tiến độ đang được giữ trên thiết bị này. Đăng nhập để gắn dữ liệu đã học với tài khoản của bạn.", color = Muted, style = MaterialTheme.typography.bodyMedium)
-                OutlineButton("Đăng nhập để đồng bộ", modifier = Modifier.testTag("guest_sign_in"), onClick = signIn)
+        if (onChat != null || onSurvival != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionHeading("Thực hành thêm")
+                onChat?.let { ChatPracticeAction(it) }
+                onSurvival?.let { SurvivalV4Shortcut(it) }
             }
         }
-        onChat?.let { ChatPracticeAction(it) }
-        onSurvival?.let { SurvivalV4Shortcut(it) }
+        onSignIn?.let { signIn ->
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = SurfaceLow,
+                border = BorderStroke(1.dp, Rule),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(36.dp).background(Tint, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                            FallenIcon(AppIcon.User, Modifier.size(18.dp), tint = Primary)
+                        }
+                        Text("Giữ lại những gì bạn đã học", color = Ink, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        "Từ đã lưu và tiến độ đang được giữ trên thiết bị này. Đăng nhập để gắn dữ liệu đã học với tài khoản của bạn.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlineButton("Đăng nhập để đồng bộ", modifier = Modifier.testTag("guest_sign_in"), onClick = signIn)
+                }
+            }
+        }
     }
 }
 
 @Composable private fun ChatPracticeAction(onClick: () -> Unit) {
-    androidx.compose.material3.Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("home_chat"),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(19.dp), color = White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Rule)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).background(Tint, androidx.compose.foundation.shape.RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                FallenIcon(AppIcon.Chat, Modifier.size(24.dp), tint = Primary)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Luyện hội thoại AI", color = Ink, style = MaterialTheme.typography.titleSmall)
-                Text("Chọn bộ từ và tình huống để luyện dùng từ.", color = Muted, style = MaterialTheme.typography.bodySmall)
-            }
-            FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)
-        }
-    }
+    HomeShortcutCard(
+        title = "Luyện hội thoại AI",
+        description = "Chọn bộ từ và tình huống để luyện dùng từ.",
+        icon = AppIcon.Chat,
+        modifier = Modifier.testTag("home_chat"),
+        onClick = onClick,
+    )
 }
 
 @Composable private fun ConfirmDialog(action: ConfirmAction, viewModel: LearningViewModel) {

@@ -1,14 +1,23 @@
 package com.fallen.presentation.features.home
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,9 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedSessionSource
@@ -32,13 +44,21 @@ import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.RecommendedSessionCache
 import com.fallen.presentation.components.ActionButton
+import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
+import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Ink
 import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Rule
+import com.fallen.presentation.components.StatusPill
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.components.SurfaceLow
 import com.fallen.presentation.components.Tint
+import com.fallen.presentation.components.Warning
+import com.fallen.presentation.components.WarningSurface
 import com.fallen.presentation.components.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,6 +162,9 @@ internal fun RecommendedSessionSection(
     )
 }
 
+internal fun estimatedRecommendedMinutes(wordCount: Int): Int =
+    ((wordCount * 35 + 59) / 60).coerceAtLeast(1)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RecommendedSessionCard(
@@ -149,8 +172,11 @@ internal fun RecommendedSessionCard(
     onStartNow: (RecommendedSession) -> Unit,
     onRefresh: () -> Unit,
 ) {
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
     FallenCard(
-        modifier = Modifier.testTag("recommended_session_card"),
+        modifier = Modifier
+            .testTag("recommended_session_card")
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else spring()),
         color = Tint,
     ) {
         Row(
@@ -159,6 +185,7 @@ internal fun RecommendedSessionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -166,104 +193,155 @@ internal fun RecommendedSessionCard(
                     text = "GỢI Ý HÔM NAY",
                     color = Primary,
                     style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 uiState.session?.let { session ->
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = White,
-                        border = BorderStroke(1.dp, Rule),
-                    ) {
-                        Text(
-                            text = session.effectiveLevel.code,
-                            color = Primary,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
+                    StatusPill(
+                        label = session.effectiveLevel.code,
+                        tone = StatusTone.INFO,
+                    )
                 }
             }
             TextButton(
                 onClick = onRefresh,
                 enabled = !uiState.loading,
-                modifier = Modifier.testTag("recommended_refresh"),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("recommended_refresh"),
             ) {
-                Text("Làm mới", color = if (uiState.loading) Muted else Primary)
+                FallenIcon(
+                    AppIcon.Refresh,
+                    Modifier.size(16.dp),
+                    tint = if (uiState.loading) Muted else Primary,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (uiState.loading && uiState.session != null) "Đang tải..." else "Làm mới",
+                    color = if (uiState.loading) Muted else Primary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
 
         val session = uiState.session
         when {
             session != null -> {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val minutes = estimatedRecommendedMinutes(session.wordCount)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = session.title,
                         color = Ink,
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "${session.topicLabel} · ${session.wordCount} từ · ~5 phút",
+                        text = "${session.topicLabel} · ${session.wordCount} từ · ~$minutes phút",
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    session.adaptationSummary?.let { adaptation ->
-                        Text(
-                            text = adaptation.reasonLabel,
-                            color = Primary,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.testTag("recommended_adaptation_badge"),
-                        )
-                    }
                 }
 
-                if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
-                    Text(
-                        text = "Đã lưu trên thiết bị · Mở được khi mất mạng",
-                        color = Primary,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("recommended_offline_badge"),
-                    )
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    session.items.take(3).forEach { item ->
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = White,
-                            border = BorderStroke(1.dp, if (item.isChallenge) Primary else Rule),
-                        ) {
-                            Text(
-                                text = if (item.isChallenge) "${item.spelling} · thử thách" else item.spelling,
-                                color = if (item.isChallenge) Primary else Ink,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                val showOfflineBadge = uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED
+                if (session.adaptationSummary != null || showOfflineBadge) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        session.adaptationSummary?.let { adaptation ->
+                            StatusPill(
+                                label = adaptation.reasonLabel,
+                                modifier = Modifier.testTag("recommended_adaptation_badge"),
+                                tone = StatusTone.INFO,
+                                icon = AppIcon.Info,
+                            )
+                        }
+                        if (showOfflineBadge) {
+                            StatusPill(
+                                label = "Đã lưu trên thiết bị · Mở được khi mất mạng",
+                                modifier = Modifier.testTag("recommended_offline_badge"),
+                                tone = if (uiState.offlineFallback) StatusTone.WARNING else StatusTone.NEUTRAL,
+                                icon = AppIcon.History,
                             )
                         }
                     }
                 }
 
+                if (session.items.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        session.items.take(3).forEach { item ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (item.isChallenge) WarningSurface else White.copy(alpha = 0.72f),
+                            ) {
+                                Text(
+                                    text = if (item.isChallenge) "${item.spelling} · thử thách" else item.spelling,
+                                    color = if (item.isChallenge) Warning else Ink,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (uiState.loading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                        color = Primary,
+                        trackColor = Rule,
+                    )
                 }
 
                 ActionButton(
                     label = "Học ngay",
                     modifier = Modifier.testTag("recommended_study_now"),
+                    trailingIcon = AppIcon.Next,
                     onClick = { onStartNow(session) },
                 )
             }
             uiState.loading -> {
-                Text(
-                    text = "Đang chuẩn bị buổi học gợi ý...",
-                    color = Ink,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Đang chuẩn bị buổi học gợi ý...",
+                        color = Ink,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.7f)
+                            .height(14.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(SurfaceLow),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.5f)
+                            .height(14.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(SurfaceLow),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                        color = Primary,
+                        trackColor = Rule,
+                    )
+                }
             }
             uiState.error != null -> {
                 ErrorText(uiState.error, retry = onRefresh)
+            }
+            else -> {
+                EmptyState(
+                    title = "Chưa có buổi học gợi ý",
+                    subtitle = "Hãy làm mới hoặc chọn một chủ đề bên dưới để bắt đầu học.",
+                    icon = AppIcon.Decks,
+                    actionLabel = "Làm mới gợi ý",
+                    onAction = onRefresh,
+                )
             }
         }
     }

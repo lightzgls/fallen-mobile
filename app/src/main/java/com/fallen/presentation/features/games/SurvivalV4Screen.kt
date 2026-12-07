@@ -727,21 +727,7 @@ private fun SurvivalV4Battle(
     SurvivalV4BattlePath(run)
     SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
     SurvivalV4Battlefield(run, artwork, motion, playback, elapsed, charging, Modifier.fillMaxWidth().height(arenaHeight))
-    if (playback != null) {
-        val animation by remember(playback, elapsed) {
-            derivedStateOf { playback.beatAt(elapsed.value.toInt())?.kind }
-        }
-        Text(
-            when (animation) {
-                V4BeatKind.ULTIMATE -> "Ultimate · Bão Từ"
-                V4BeatKind.VICTORY -> "Pháp sư chiến thắng"
-                else -> "Đang diễn ra lượt đánh"
-            },
-            Modifier.padding(horizontal = 14.dp).testTag("v4_playback"),
-            style = MaterialTheme.typography.labelMedium,
-        )
-        return
-    }
+    if (playback != null) return
 
     SurvivalV4CommandBoard {
         run.feedback?.takeUnless { it.correct }?.let { feedback ->
@@ -757,7 +743,7 @@ private fun SurvivalV4Battlefield(
     run: V4Run, artwork: SurvivalV4Art, motion: Boolean, playback: V4Playback?, elapsed: State<Float>,
     charging: Boolean, modifier: Modifier,
 ) {
-    BoxWithConstraints(modifier.testTag("v4_battlefield")) {
+    BoxWithConstraints(modifier.testTag(if (playback == null) "v4_battlefield" else "v4_playback")) {
         SurvivalV4Arena(
             run.encounter, artwork, motion, playback, elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,

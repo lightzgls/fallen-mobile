@@ -131,11 +131,14 @@ class SurvivalV4ScreenTest {
         compose.mainClock.autoAdvance = false
         try {
             allowBegin.complete(Unit)
+            val casting = hasTestTag("v4_arena") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pháp sư tung Bão Từ")
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
-                compose.onAllNodesWithTag("v4_playback").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(casting).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("Ultimate · Bão Từ").assertIsDisplayed()
+            compose.onNode(casting).assertIsDisplayed()
+            compose.onNodeWithText("Ultimate · Bão Từ").assertDoesNotExist()
             compose.onNodeWithText("32/32 HP").assertIsDisplayed()
             compose.onNodeWithTag("v4_guard").assertDoesNotExist()
             advanceBattleTime(V4UltimateAnimation.impact - 64)
@@ -189,6 +192,7 @@ class SurvivalV4ScreenTest {
             }
             compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
             compose.onNodeWithTag("v4_begin").assertDoesNotExist()
+            compose.onNodeWithText("Đang diễn ra lượt đánh").assertDoesNotExist()
             compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
             compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 2/5"))
                 .assertIsDisplayed()
@@ -411,7 +415,8 @@ class SurvivalV4ScreenTest {
             option.performClick()
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
-                compose.onAllNodesWithTag("v4_playback").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                compose.onAllNodesWithTag("v4_playback").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
+                    compose.onAllNodesWithTag("v4_arena").fetchSemanticsNodes().isNotEmpty()
             }
             advanceBattleTime(210)
             compose.onNodeWithText("100/100 HP").assertIsDisplayed()

@@ -1081,7 +1081,11 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Chính xác").assertDoesNotExist()
         compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Phản Văn").assertDoesNotExist()
-        compose.onNodeWithTag("v4_guard").performScrollTo().assertIsDisplayed()
+        val attack = compose.onNodeWithTag("v4_attack").performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val guard = compose.onNodeWithTag("v4_guard").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(attack.top, guard.top, 1f)
+        assertEquals(attack.width, guard.width, 1f)
+        assertTrue(attack.right < guard.left && guard.height >= 48f * compose.density.density)
     }
 
     @Test fun keepsBattleCommandsAndAnswersUsableOnANarrowScreenWithLargeText() {

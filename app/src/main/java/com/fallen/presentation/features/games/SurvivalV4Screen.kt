@@ -746,7 +746,7 @@ private fun SurvivalV4Battle(
         run.feedback?.takeUnless { it.correct }?.let { feedback ->
             SurvivalV4Correction(feedback, speech)
         }
-        Text("Chọn đòn cho lượt này", style = MaterialTheme.typography.titleMedium)
+        Text("Chọn đòn", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         SurvivalV4ActionButtons(combat, enabled, action)
     }
 }
@@ -788,8 +788,8 @@ private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, action: (
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 290.dp || LocalDensity.current.fontScale >= 1.3f
         val buttons: @Composable (Modifier) -> Unit = { modifier ->
-            ActionButton(V4Action.ATTACK.label, modifier.testTag("v4_attack"), enabled = enabled) { action(V4Action.ATTACK) }
-            OutlineButton(V4Action.GUARD.label, modifier.testTag("v4_guard"), enabled && combat.guardAvailable) { action(V4Action.GUARD) }
+            SurvivalV4CommandKey(V4Action.ATTACK, modifier.testTag("v4_attack"), enabled) { action(V4Action.ATTACK) }
+            SurvivalV4CommandKey(V4Action.GUARD, modifier.testTag("v4_guard"), enabled && combat.guardAvailable) { action(V4Action.GUARD) }
         }
         if (compact) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier) }

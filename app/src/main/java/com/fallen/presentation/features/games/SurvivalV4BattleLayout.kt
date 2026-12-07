@@ -1,10 +1,16 @@
 package com.fallen.presentation.features.games
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -34,6 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +50,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -48,6 +60,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -56,8 +69,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 
@@ -417,27 +434,103 @@ internal fun SurvivalV4CommandBoard(
         outline = V4BattleColors.Frame,
         outlineVariant = V4BattleColors.Edge,
     )
-    val frame = CutCornerShape(14.dp)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("v4_command_board")) {
-        MaterialTheme(colorScheme = palette) {
-            CompositionLocalProvider(LocalContentColor provides V4BattleColors.Ink) {
-                Column(
-                    Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 20.dp).background(V4BattleColors.Frame, frame)
-                        .border(1.dp, V4BattleColors.Light, frame).padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp)
-                        .background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), CutCornerShape(11.dp))
-                        .padding(horizontal = if (compact) 4.dp else 12.dp)
-                        .padding(top = if (compact) 8.dp else 24.dp, bottom = if (compact) 8.dp else 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
-                    content = content,
-                )
-            }
+    val frame = if (compact) CutCornerShape(14.dp) else CommandPanelRim
+    val paper = if (compact) {
+        Modifier.background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), CutCornerShape(11.dp))
+    } else {
+        Modifier.background(V4BattleColors.Paper, CommandInnerCorners)
+    }
+    MaterialTheme(colorScheme = palette) {
+        CompositionLocalProvider(LocalContentColor provides V4BattleColors.Ink) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("v4_command_board")
+                    .background(if (compact) V4BattleColors.Frame else V4BattleColors.Rune, frame)
+                    .border(1.dp, V4BattleColors.Light, frame)
+                    .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp)
+                    .then(paper).padding(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp),
+                content = content,
+            )
         }
-        if (compact) return@Box
-        val badge = CutCornerShape(11.dp)
-        Box(
-            Modifier.align(Alignment.TopStart).padding(start = 16.dp).size(56.dp, 40.dp)
-                .background(V4BattleColors.Rune, badge).border(1.dp, V4BattleColors.Light, badge),
-            contentAlignment = Alignment.Center,
-        ) { V4PixelMark(V4PixelIcon.Blades, V4BattleColors.Light, Modifier.size(22.dp)) }
+    }
+}
+
+private val CommandPanelRim = SteppedCorners(4.dp)
+private val CommandInnerCorners = SteppedCorners(3.dp)
+private val CommandKeyFace = SteppedCorners(2.dp)
+
+private data class CommandKeyColors(val rim: Color, val face: Color, val highlight: Color, val ink: Color)
+
+private val AttackKeyColors = CommandKeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
+private val GuardKeyColors = CommandKeyColors(Color(0xFF253046), Color(0xFF465971), Color(0xFF8FA4B9), V4BattleColors.Light)
+private val DisabledKeyColors = CommandKeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
+
+@Composable
+internal fun SurvivalV4CommandKey(action: V4Action, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    val attack = action == V4Action.ATTACK
+    val colors = when {
+        !enabled -> DisabledKeyColors
+        attack -> AttackKeyColors
+        else -> GuardKeyColors
+    }
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
+    val motion = LocalStudyPreferences.current.effectiveSurvivalMotion
+    val travel by animateDpAsState(
+        targetValue = if (pressed && motion != SurvivalMotion.REDUCED) 2.dp else 0.dp,
+        animationSpec = tween(motion.duration(90f)),
+        label = "command key press",
+    )
+    Box(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(CommandInnerCorners).background(colors.rim)
+            .clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 2.dp, top = 2.dp, end = 2.dp, bottom = 5.dp)
+                .heightIn(min = 49.dp).offset(y = travel)
+                .background(if (pressed) colors.face.copy(alpha = .88f) else colors.face, CommandKeyFace)
+                .border(if (focused) 2.dp else 1.dp, colors.highlight, CommandKeyFace).padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            V4PixelMark(if (attack) V4PixelIcon.Blades else V4PixelIcon.Shield, colors.ink, Modifier.size(20.dp))
+            Text(
+                action.label, color = colors.ink, style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+    }
+}
+
+private class SteppedCorners(private val step: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val unit = with(density) { step.roundToPx().toFloat() }.coerceAtMost(size.minDimension / 4f)
+        val width = size.width
+        val height = size.height
+        val corner = unit * 2
+        return Outline.Generic(Path().apply {
+            moveTo(corner, 0f)
+            lineTo(width - corner, 0f)
+            lineTo(width - corner, unit)
+            lineTo(width - unit, unit)
+            lineTo(width - unit, corner)
+            lineTo(width, corner)
+            lineTo(width, height - corner)
+            lineTo(width - unit, height - corner)
+            lineTo(width - unit, height - unit)
+            lineTo(width - corner, height - unit)
+            lineTo(width - corner, height)
+            lineTo(corner, height)
+            lineTo(corner, height - unit)
+            lineTo(unit, height - unit)
+            lineTo(unit, height - corner)
+            lineTo(0f, height - corner)
+            lineTo(0f, corner)
+            lineTo(unit, corner)
+            lineTo(unit, unit)
+            lineTo(corner, unit)
+            close()
+        })
     }
 }

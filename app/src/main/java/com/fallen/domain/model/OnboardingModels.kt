@@ -23,17 +23,6 @@ data class InterestDraft(
     }
 }
 
-/**
- * Canonical fallback topics matching fallen-backend's topic-catalog.json IDs and titles.
- * When online, live topics from getLearningTopics enrich/replace this catalog.
- */
-internal val DefaultInterestTopics: List<InterestTopic> = listOf(
-    InterestTopic("travel", "Du lịch", "Travel", "Sân bay, khách sạn, hỏi đường", "9b86b.png", 196),
-    InterestTopic("food", "Ăn uống", "Food", "Gọi món, hương vị, bữa ăn", "418d4.png", 204),
-    InterestTopic("daily", "Sinh hoạt hằng ngày", "Daily Life", "Thói quen, gia đình, trò chuyện", "d9128.png", 168),
-    InterestTopic("camping", "Cắm trại", "Camping", "Ngoài trời, lều trại, thiên nhiên", "a1cb1.png", 184),
-)
-
 private val topicCoverIds = setOf(
     "food", "daily", "travel", "camping", "family", "home", "shopping", "work", "study",
     "health", "technology", "sports", "leisure", "nature", "transport", "finance", "emotions", "culture",
@@ -41,6 +30,17 @@ private val topicCoverIds = setOf(
 
 internal fun topicCoverAsset(id: String): String? =
     if (id in topicCoverIds) "topic-$id.jpg" else null
+
+/**
+ * Canonical fallback topics matching fallen-backend's topic-catalog.json IDs and titles.
+ * When online, live topics from getLearningTopics enrich/replace this catalog.
+ */
+internal val DefaultInterestTopics: List<InterestTopic> = listOf(
+    InterestTopic("travel", "Du lịch", "Travel", "Sân bay, khách sạn, hỏi đường", topicCoverAsset("travel"), 196),
+    InterestTopic("food", "Ăn uống", "Food", "Gọi món, hương vị, bữa ăn", topicCoverAsset("food"), 204),
+    InterestTopic("daily", "Sinh hoạt hằng ngày", "Daily Life", "Thói quen, gia đình, trò chuyện", topicCoverAsset("daily"), 168),
+    InterestTopic("camping", "Cắm trại", "Camping", "Ngoài trời, lều trại, thiên nhiên", topicCoverAsset("camping"), 184),
+)
 
 internal fun enrichBackendTopic(id: String, title: String, index: Int): InterestTopic {
     DefaultInterestTopics.firstOrNull { it.id == id }?.let { known ->

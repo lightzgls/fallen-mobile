@@ -254,9 +254,9 @@ private fun SurvivalV4Guide(close: () -> Unit) {
                     Text("Vuốt ngang để xem các thẻ rồi chọn một nâng cấp. Nếu có Vé Đổi, bạn có thể dùng vé để đổi bảng nâng cấp.")
                     Text("Ở điểm nghỉ, chọn hồi HP hoặc nhận Vé Đổi. Sau khi chọn, nhân vật sẽ tiếp tục hành trình.")
                 }
-                GuideSection("Kết thúc và ôn lại") {
+                GuideSection("Kết thúc hành trình") {
                     Text("Hạ Fire Worm để thắng. Nếu HP của pháp sư về 0, hành trình kết thúc.")
-                    Text("Ở màn kết quả, chọn Ôn lại từ sai để xem lại nghĩa của những từ bạn đã trả lời sai.")
+                    Text("Màn kết quả hiển thị số trận thắng, số câu trả lời đúng và phần thưởng nhận được.")
                 }
             }
         },

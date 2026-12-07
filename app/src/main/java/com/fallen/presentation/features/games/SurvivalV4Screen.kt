@@ -7,12 +7,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -79,11 +80,9 @@ import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.ExamplePassage
-import com.fallen.presentation.components.FallenCard
-import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.PronounceButton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -145,8 +144,6 @@ internal fun SurvivalV4Screen(
     var busy by remember(store) { mutableStateOf(true) }
     var failureCode by remember(store) { mutableStateOf<String?>(null) }
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
-    var reviewRunId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
-    val reviewing = run?.id?.let { it == reviewRunId } == true
 
     suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null) {
         try {
@@ -199,7 +196,7 @@ internal fun SurvivalV4Screen(
     LaunchedEffect(foreground, pauseCount, busy) {
         if (!foreground || pauseCount == refreshedPause || busy) return@LaunchedEffect
         refreshedPause = pauseCount
-        if (failureCode == null && !reviewing) submit(operation = store::latest)
+        if (failureCode == null) submit(operation = store::latest)
     }
     LaunchedEffect(playback) {
         val turn = playback ?: return@LaunchedEffect
@@ -244,7 +241,6 @@ internal fun SurvivalV4Screen(
     }
     fun navigateBack() {
         when {
-            reviewing -> reviewRunId = null
             showEntry && !atEntry && !busy -> {
                 playback = null
                 enteringRest = false
@@ -327,17 +323,21 @@ internal fun SurvivalV4Screen(
         return
     }
     if (current != null && current == nextEncounter) {
-        SurvivalV4BattlePage(scrollState, busy, ::navigateBack) { arenaHeight, _ ->
+        var loading by remember(current.id, current.version) { mutableStateOf(false) }
+        LaunchedEffect(busy, code) {
+            loading = false
+            if (busy && code == null) {
+                delay(400)
+                loading = true
+            }
+        }
+        SurvivalV4BattlePage(scrollState, busy && loading && code == null, ::navigateBack) { arenaHeight, _ ->
             SurvivalV4BattlePath(current)
-            SurvivalV4Arena(
-                current.encounter, artwork, modifier = Modifier.height(arenaHeight), battleLayout = true,
-            )
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                if (code == null) {
-                    Text("Đang sang trận tiếp theo", Modifier.testTag("v4_advancing"), style = MaterialTheme.typography.labelLarge)
-                } else {
-                    showFailure()
-                }
+            Box(Modifier.fillMaxWidth().testTag("v4_advancing")) {
+                SurvivalV4Arena(current.encounter, artwork, modifier = Modifier.height(arenaHeight), battleLayout = true)
+            }
+            if (code != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { showFailure() }
             }
         }
         return
@@ -353,7 +353,7 @@ internal fun SurvivalV4Screen(
                 if (resting) {
                     SurvivalV4CampBackdrop(artwork, background, motion, arriving) { enteringRest = false }
                 } else {
-                    SurvivalV4CheckpointBackdrop(artwork, background)
+                    SurvivalV4MapBackdrop(artwork, background, Modifier.testTag("v4_draft_backdrop_$background"))
                 }
             },
         ) { arenaHeight, _ ->
@@ -382,8 +382,28 @@ internal fun SurvivalV4Screen(
         }
         return
     }
+    if (current != null && (current.status == V4Status.WON || current.status == V4Status.LOST)) {
+        SurvivalV4BattlePage(
+            scrollState, busy, ::navigateBack,
+            backdrop = { SurvivalV4MapBackdrop(artwork, current.encounter.background) },
+        ) { _, _ ->
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                showFailure()
+                key(current.id) {
+                    SurvivalV4Result(
+                        current, store, enabled, animate && resultEntryRunId == current.id,
+                        restart = { submit(operation = store::start) },
+                    )
+                }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-        Header(if (reviewing) "Ôn lại từ sai" else "Sinh tồn từ vựng V4", ::navigateBack)
+        Header("Sinh tồn từ vựng V4", ::navigateBack)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
             Modifier.fillMaxWidth().verticalScroll(scrollState).padding(20.dp),
@@ -398,15 +418,7 @@ internal fun SurvivalV4Screen(
                     SurvivalV4JourneyProgress(current)
                     SurvivalV4CheckpointVitals(current)
                 }
-                V4Status.BATTLE -> Unit
-                V4Status.WON, V4Status.LOST -> key(current.id) {
-                    SurvivalV4Result(
-                        current, store, enabled, speech, scrollState, reviewing,
-                        animateEntry = animate && resultEntryRunId == current.id,
-                        changeReview = { reviewRunId = if (it) current.id else null },
-                        restart = { submit(operation = store::start) },
-                    )
-                }
+                V4Status.BATTLE, V4Status.WON, V4Status.LOST -> Unit
             }
         }
     }
@@ -466,10 +478,10 @@ private fun SurvivalV4CheckpointVitals(run: V4Run) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LifeBar("Pháp sư", run.heroHp, run.heroMaxHp)
         }
-        Text("Năng lượng ${run.energy}/${run.maxEnergy}", style = MaterialTheme.typography.labelLarge)
-    }
-    if (run.energy == run.maxEnergy) {
-        Text("Ultimate sẵn sàng · Tự tung khi vào trận tiếp theo", style = MaterialTheme.typography.labelLarge)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Năng lượng ${run.energy}/${run.maxEnergy}", style = MaterialTheme.typography.labelLarge)
+            V4EnergyTrack(run.energy, run.maxEnergy, Modifier.fillMaxWidth().testTag("v4_checkpoint_energy"))
+        }
     }
 }
 
@@ -478,202 +490,111 @@ private fun SurvivalV4Result(
     run: V4Run,
     store: SurvivalV4Store,
     enabled: Boolean,
-    speech: SpeechPlayer,
-    scrollState: ScrollState,
-    reviewing: Boolean,
     animateEntry: Boolean,
-    changeReview: (Boolean) -> Unit,
     restart: () -> Unit,
 ) {
-    var summary by remember { mutableStateOf<V4Summary?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    val won = run.status == V4Status.WON
+    val accent = if (won) V4BattleColors.Gold else V4BattleColors.Heart
+    val accuracy = if (run.answers == 0) 0 else (100.0 * run.correct / run.answers).roundToInt()
+    var rewards by remember { mutableStateOf<V4Rewards?>(null) }
+    var loadingRewards by remember { mutableStateOf(won) }
+    var rewardFailed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    var reviewIndex by rememberSaveable { mutableIntStateOf(0) }
+    var showUpgrades by rememberSaveable { mutableStateOf(false) }
     val entrance = remember { Animatable(if (animateEntry) 0f else 1f) }
-    val entranceMs = LocalStudyPreferences.current.effectiveSurvivalMotion.duration(
-        if (run.status == V4Status.WON) 320f else 200f,
-    )
+    val entranceMs = LocalStudyPreferences.current.effectiveSurvivalMotion.duration(if (won) 320f else 200f)
+
     LaunchedEffect(entrance) {
         if (entrance.value < 1f) {
             entrance.animateTo(1f, tween(entranceMs, easing = FastOutSlowInEasing))
         }
     }
-    val words = summary?.words
-    val review = words.orEmpty().filter { it.needsReview }
-    val reviewable = review.filter { it.meaning.isNotBlank() }
-    val activeWord = reviewable.getOrNull(reviewIndex)
-    LaunchedEffect(store, run.id, retry) {
-        failed = false
-        try {
-            summary = store.summary(run.id)
-        } catch (_: LearningException) {
-            failed = true
-        }
-    }
-    if (reviewing) {
-        LaunchedEffect(reviewIndex) { scrollState.scrollTo(0) }
-        when {
-            failed -> ErrorText("Chưa tải được các từ cần ôn.") { retry++ }
-            words == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            activeWord != null -> {
-                key(reviewIndex) {
-                    SurvivalV4Recall(
-                        activeWord, reviewIndex, reviewable.size,
-                        exit = { changeReview(false) },
-                        next = {
-                            if (reviewIndex == reviewable.lastIndex) changeReview(false) else reviewIndex++
-                        },
-                    )
-                }
-            }
-            else -> Text("Không còn mục từ có nghĩa để tự ôn.")
-        }
-        if (activeWord == null || failed) {
-            OutlineButton("Về tổng kết") { changeReview(false) }
-        }
-        return
-    }
-
-    SurvivalV4ResultOverview(run, entrance.asState(), summary?.rewards)
-
-    if (words != null) {
-        Text("Từ cần ôn · ${review.size}", style = MaterialTheme.typography.titleMedium)
-    }
-    if (reviewable.isNotEmpty()) {
-        ActionButton("Ôn lại từ sai", Modifier.testTag("v4_review_start"), enabled = enabled) {
-            reviewIndex = 0
-            changeReview(true)
-        }
-        OutlineButton("Bắt đầu hành trình mới", enabled = enabled, onClick = restart)
-    } else {
-        ActionButton("Bắt đầu hành trình mới", enabled = enabled, onClick = restart)
-    }
-
-    run.feedback?.takeUnless { it.correct }?.let { feedback ->
-        FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Text("Câu trả lời cuối", style = MaterialTheme.typography.titleMedium)
-            SurvivalV4Correction(feedback, speech)
-        }
-    }
-
-    when {
-        failed -> ErrorText("Chưa tải được các từ đã luyện.") { retry++ }
-        words == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        else -> {
-            review.forEach { PracticeWord(it) }
-            val others = words.filterNot { it.needsReview }
-            if (others.isNotEmpty()) {
-                val title = if (review.isEmpty()) "Từ đã luyện" else "Từ đã luyện khác"
-                Text("$title · ${others.size}", style = MaterialTheme.typography.titleMedium)
-                others.forEach { PracticeWord(it) }
-            }
-            if (words.isEmpty()) Text("Hành trình này chưa có câu trả lời đã chấm.")
-        }
-    }
-    if (run.upgrades.isNotEmpty()) {
-        FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Text("Nâng cấp đã chọn", style = MaterialTheme.typography.titleMedium)
-            for (upgrade in run.upgrades) {
-                Text("${upgrade.title} · Cấp ${upgrade.level}", style = MaterialTheme.typography.bodyMedium)
+    if (won) {
+        LaunchedEffect(store, run.id, retry) {
+            loadingRewards = true
+            rewardFailed = false
+            try {
+                rewards = store.summary(run.id).rewards
+            } catch (_: LearningException) {
+                rewardFailed = true
+            } finally {
+                loadingRewards = false
             }
         }
     }
-}
 
-@Composable
-private fun SurvivalV4ResultOverview(run: V4Run, entrance: State<Float>, rewards: V4Rewards?) {
-    val won = run.status == V4Status.WON
-    val colors = MaterialTheme.colorScheme
-    val accuracy = if (run.answers == 0) 0 else (100.0 * run.correct / run.answers).roundToInt()
-    FallenCard(Modifier.testTag("v4_result_overview"), color = colors.surfaceContainerLow) {
+    Column(
+        Modifier.fillMaxWidth().testTag("v4_result_overview").survivalV4RewardFrame(accent).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                Modifier.size(44.dp).graphicsLayer {
+            Box(
+                Modifier.size(46.dp).graphicsLayer {
                     val progress = entrance.value
-                    val scale = if (won) .7f + .3f * progress else 1f
-                    scaleX = scale
-                    scaleY = scale
+                    scaleX = .7f + .3f * progress
+                    scaleY = scaleX
                     alpha = .4f + .6f * progress
                     translationY = (if (won) 10.dp else -6.dp).toPx() * (1f - progress)
-                }.testTag(if (won) "v4_result_victory" else "v4_result_defeat"),
-                shape = MaterialTheme.shapes.medium,
-                color = if (won) colors.primaryContainer else colors.errorContainer,
-                contentColor = if (won) colors.onPrimaryContainer else colors.onErrorContainer,
+                }.testTag(if (won) "v4_result_victory" else "v4_result_defeat")
+                    .survivalV4RewardFrame(accent),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    FallenIcon(if (won) AppIcon.Check else AppIcon.Close)
-                }
+                V4PixelMark(if (won) V4PixelIcon.Blades else V4PixelIcon.Heart, accent, Modifier.size(24.dp))
             }
             Text(
                 if (won) "Chiến thắng" else "Thất bại",
                 Modifier.weight(1f).semantics { heading() },
-                color = if (won) colors.primary else colors.error,
+                color = if (won) accent else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
             )
         }
-        if (won) {
-            Text("Đã hạ ${run.encounter.enemyName()}", style = MaterialTheme.typography.titleMedium)
-        } else if (!won) {
-            Text("Dừng tại ${run.encounter.enemyName()}", style = MaterialTheme.typography.titleMedium)
-        }
+        Text(
+            if (won) "Đã hạ ${run.encounter.enemyName()}" else "Dừng tại ${run.encounter.enemyName()}",
+            style = MaterialTheme.typography.titleMedium,
+        )
         SurvivalV4JourneyProgress(run)
         Text("${run.correct}/${run.answers} câu trả lời đúng · $accuracy% chính xác")
-        if (rewards != null && rewards.xp > 0) {
-            val xp = remember(rewards.xp) { NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(rewards.xp) }
-            Text(
-                "+$xp XP",
-                color = colors.primary,
-                style = MaterialTheme.typography.titleMedium,
-            )
+        rewards?.let { reward ->
+            if (reward.xp > 0) {
+                val xp = remember(reward.xp) {
+                    NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(reward.xp)
+                }
+                Text("+$xp XP", color = accent, style = MaterialTheme.typography.titleLarge)
+            }
+            if (reward.firstBossDefeated) {
+                Text("Thành tích · Lần đầu hạ Fire Worm", style = MaterialTheme.typography.labelLarge)
+            }
         }
-        if (rewards?.firstBossDefeated == true) {
-            Text("Thành tích · Lần đầu hạ Fire Worm", style = MaterialTheme.typography.labelLarge)
-        }
-        if (!won) LifeBar("Pháp sư", run.heroHp, run.heroMaxHp)
-    }
-}
-
-@Composable
-private fun SurvivalV4Recall(word: V4Practice, index: Int, count: Int, exit: () -> Unit, next: () -> Unit) {
-    var revealed by rememberSaveable { mutableStateOf(false) }
-    val last = index == count - 1
-    Text("Từ ${index + 1}/$count", style = MaterialTheme.typography.labelLarge)
-    FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Text(word.spelling, style = MaterialTheme.typography.headlineMedium)
-        word.example?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        if (revealed) {
-            Text(
-                word.meaning,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleMedium,
-            )
-        } else {
-            Text("Tự nhớ nghĩa của từ", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    ActionButton(
         when {
-            !revealed -> "Xem nghĩa"
-            last -> "Về tổng kết"
-            else -> "Từ tiếp theo"
-        },
-        Modifier.testTag("v4_review_action"),
-    ) {
-        if (revealed) next() else revealed = true
+            loadingRewards -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            rewardFailed -> ErrorText("Chưa tải được phần thưởng.") { retry++ }
+        }
     }
-    if (!last || !revealed) OutlineButton("Về tổng kết", onClick = exit)
-}
 
-@Composable
-private fun PracticeWord(word: V4Practice) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(word.spelling, style = MaterialTheme.typography.titleMedium)
-        if (word.meaning.isNotBlank()) Text(word.meaning, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            "${word.correct} đúng · ${word.incorrect} sai",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-        )
+    val keyColors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
+    SurvivalV4PixelKey(
+        Modifier.testTag("v4_result_restart"), keyColors, enabled, 56.dp,
+        PaddingValues(horizontal = 14.dp, vertical = 10.dp), Arrangement.Center, restart,
+    ) {
+        Text("Chơi mới", color = keyColors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+
+    if (run.upgrades.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth().survivalV4RewardFrame(V4BattleColors.Edge).padding(horizontal = 10.dp)) {
+            TextButton(onClick = { showUpgrades = !showUpgrades }) {
+                Text(if (showUpgrades) "Ẩn nâng cấp" else "Nâng cấp đã chọn")
+            }
+            if (showUpgrades) {
+                for (upgrade in run.upgrades) {
+                    Text(
+                        "${upgrade.title} · Cấp ${upgrade.level}",
+                        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
     }
 }
 

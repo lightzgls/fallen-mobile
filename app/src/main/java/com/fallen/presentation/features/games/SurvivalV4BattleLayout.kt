@@ -336,23 +336,41 @@ internal fun SurvivalV4BattleHud(run: V4Run, combat: V4Fight, vitals: V4Vitals, 
     ) {
         V4FighterCard(Modifier.weight(1f), "Pháp sư", null, artwork, vitals.heroHp, run.heroMaxHp, vitals.heroShield) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                V4PixelMark(V4PixelIcon.Bolt, V4BattleColors.Cyan, Modifier.size(12.dp))
-                Text(
-                    "${vitals.energy}/${run.maxEnergy}",
-                    Modifier.semantics { stateDescription = "Năng lượng ${vitals.energy}/${run.maxEnergy}" },
-                    color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                )
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(run.maxEnergy) { index ->
-                        Box(Modifier.weight(1f).height(8.dp).background(
-                            if (index < vitals.energy) V4BattleColors.Cyan else V4BattleColors.Track,
-                            CutCornerShape(2.dp),
-                        ))
-                    }
+                if (vitals.energy < run.maxEnergy) {
+                    V4PixelMark(V4PixelIcon.Bolt, V4BattleColors.Cyan, Modifier.size(12.dp))
+                    Text(
+                        "${vitals.energy}/${run.maxEnergy}",
+                        Modifier.semantics { stateDescription = "Năng lượng ${vitals.energy}/${run.maxEnergy}" },
+                        color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    )
                 }
+                V4EnergyTrack(vitals.energy, run.maxEnergy, Modifier.weight(1f))
             }
         }
         V4FighterCard(Modifier.weight(1f), enemyName, run.encounter.enemy, artwork, vitals.enemyHp, combat.enemyMaxHp, vitals.enemyShield) {}
+    }
+}
+
+@Composable
+internal fun V4EnergyTrack(energy: Int, capacity: Int, modifier: Modifier) {
+    val full = energy == capacity
+    val fill = if (full) V4BattleColors.Gold else V4BattleColors.Cyan
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            repeat(capacity) { index ->
+                Box(
+                    Modifier.weight(1f).height(8.dp)
+                        .background(if (index < energy) fill else V4BattleColors.Track, CutCornerShape(2.dp)),
+                )
+            }
+        }
+        if (full) {
+            Text(
+                "Bão Từ sẵn sàng",
+                Modifier.weight(1.7f, fill = false).semantics { stateDescription = "Năng lượng $energy/$capacity" },
+                color = fill, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

@@ -68,14 +68,14 @@ internal fun V4Run.restBackground(): String = when (completedMap()) {
 }
 
 @Composable
-internal fun SurvivalV4CheckpointBackdrop(artwork: SurvivalV4Art, background: String) {
+internal fun SurvivalV4MapBackdrop(artwork: SurvivalV4Art, background: String, modifier: Modifier = Modifier) {
     val image by key(background) {
         produceState<ImageBitmap?>(null, artwork) {
             value = withContext(Dispatchers.IO) { artwork.load(background.lowercase()) }
         }
     }
     Canvas(
-        Modifier.fillMaxSize().testTag("v4_draft_backdrop_$background")
+        modifier.fillMaxSize()
             .drawWithCache {
                 val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val backdrop = image

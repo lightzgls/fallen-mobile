@@ -615,7 +615,7 @@ private fun SurvivalV4Battle(
 ) {
     val combat = run.combat ?: return
     val currentVitals = V4Vitals(run.heroHp, combat.enemyHp, combat.heroShield, combat.shield, run.energy)
-    val vitals by remember(currentVitals, playback, elapsed) {
+    val vitals = remember(currentVitals, playback, elapsed) {
         derivedStateOf(structuralEqualityPolicy()) {
             playback?.vitalsAt(elapsed.value.toInt()) ?: currentVitals
         }
@@ -646,7 +646,6 @@ private fun SurvivalV4Battle(
                         }
                     } else {
                         run.feedback?.takeUnless { it.correct }?.let { SurvivalV4Correction(it, speech) }
-                        Text("Chọn đòn", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                         SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
                     }
                 }
@@ -725,7 +724,6 @@ private fun SurvivalV4LockedQuestion(
             style = if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
         )
     }
-    if (run.reviewQuestion) Text("Ôn từ đã sai", style = MaterialTheme.typography.labelMedium)
     val listening = question.challenge == SurvivalChallenge.LISTEN
     val initializing = if (listening) speech.initializing.collectAsState().value else false
     var hasListeningVoice by remember(run.id, question.id, listening, speech, initializing) {

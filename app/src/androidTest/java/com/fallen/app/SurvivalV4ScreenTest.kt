@@ -197,7 +197,11 @@ class SurvivalV4ScreenTest {
             compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
             compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 2/5"))
                 .assertIsDisplayed()
-            compose.onNodeWithText("Khiên quái 8").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Khiên quái 8").assertIsDisplayed()
+            val arena = compose.onNodeWithTag("v4_arena")
+            val arenaBounds = arena.fetchSemanticsNode().boundsInRoot
+            val damage = compose.onNodeWithContentDescription("Quái −0,2 HP · Khiên −8")
+            damage.assertDoesNotExist()
             compose.onNode(wordMagic).assertIsDisplayed()
             captureNode("v4_arena", "word-magic")
             advanceBattleTime(220)
@@ -207,9 +211,12 @@ class SurvivalV4ScreenTest {
             assertEquals(0, haptic.count.get())
             advanceBattleTime(150)
             compose.onNodeWithText("0/26 HP").assertIsDisplayed()
+            assertHealthTrack("v4_enemy_hp", 0f)
+            damage.assertIsDisplayed()
+            assertEquals(arenaBounds, arena.fetchSemanticsNode().boundsInRoot)
             compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 3/5"))
                 .assertIsDisplayed()
-            compose.onNodeWithText("Khiên quái 8").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Khiên quái 8").assertDoesNotExist()
             compose.onNode(wordMagic).assertDoesNotExist()
             assertEquals(1, haptic.count.get())
             captureNode("v4_arena", "impact")
@@ -424,11 +431,18 @@ class SurvivalV4ScreenTest {
             }
             advanceBattleTime(210)
             compose.onNodeWithText("100/100 HP").assertIsDisplayed()
+            assertHealthTrack("v4_hero_hp", 1f)
+            val damage = compose.onNodeWithContentDescription("Pháp sư −30 HP")
+            damage.assertDoesNotExist()
             captureNode("v4_arena", "fire-ball-flight")
+            captureNode(null, "hud-before-impact")
             advanceBattleTime(104)
             compose.onNodeWithText("70/100 HP").assertIsDisplayed()
+            assertHealthTrack("v4_hero_hp", .7f)
+            damage.assertIsDisplayed()
             compose.onNodeWithTag("v4_playback").assertExists()
             captureNode("v4_arena", "fire-ball-impact")
+            captureNode(null, "hud-at-impact")
             advanceBattleTime(300)
             compose.onNodeWithTag("v4_playback").assertDoesNotExist()
             compose.onNodeWithContentDescription("Ý định của quái: Dựng khiên").assertIsDisplayed()
@@ -510,6 +524,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Tích lũy câu đúng để hồi 1 Energy.").assertIsDisplayed()
         click("v4_upgrade_C03")
         waitFor("v4_guard")
+        compose.onNodeWithText("Chọn đòn").assertDoesNotExist()
         compose.onNodeWithContentDescription("Ý định của quái: Tấn công").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ý định ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sát thương trước khiên", substring = true).assertDoesNotExist()
@@ -559,7 +574,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithTag("v4_explanation").assertDoesNotExist()
         compose.onNodeWithTag("survival_clue").assertIsDisplayed()
         compose.onNodeWithText("The journey lasted all day.").assertIsDisplayed()
-        compose.onNodeWithText("Ôn từ đã sai").assertIsDisplayed()
+        compose.onNodeWithText("Ôn từ đã sai").assertDoesNotExist()
         click("survival_choice_0")
         waitFor("v4_feedback")
         compose.onNodeWithText("94/100 HP").assertIsDisplayed()
@@ -1013,7 +1028,8 @@ class SurvivalV4ScreenTest {
 
             clickEnabled(hasTestTag("v4_upgrade_${offered.first().id}"))
             clickEnabled(hasTestTag("v4_attack"))
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Ôn từ đã sai")).fetchSemanticsNodes().isNotEmpty() }
+            waitFor("survival_choice_0")
+            compose.onNodeWithText("Ôn từ đã sai").assertDoesNotExist()
             assertTrue(firebase { checkNotNull(store.latest()).reviewQuestion })
         } finally {
             firebase { graph.history.clear(owner) }
@@ -1570,6 +1586,11 @@ class SurvivalV4ScreenTest {
 
     private fun <T> firebase(operation: suspend () -> T): T = runBlocking {
         withTimeout(20_000) { operation() }
+    }
+
+    private fun assertHealthTrack(tag: String, progress: Float) {
+        val track = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(progress, track.config[SemanticsProperties.ProgressBarRangeInfo].current, .0001f)
     }
 
     private fun advanceBattleTime(timelineMs: Int) {

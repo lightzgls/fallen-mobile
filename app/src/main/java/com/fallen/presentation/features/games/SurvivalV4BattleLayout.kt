@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,18 +55,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -287,71 +289,65 @@ internal fun V4IconButton(
 
 @Composable
 internal fun SurvivalV4BattlePath(run: V4Run) {
-    val stacked = LocalDensity.current.fontScale >= 1.35f
     val label = "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12"
-    val badge: @Composable () -> Unit = {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("v4_journey_progress")
+            .semantics(mergeDescendants = true) { stateDescription = "${run.wins}/12 trận thắng" },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
-            label, Modifier.background(V4BattleColors.Gold, CutCornerShape(7.dp))
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            color = V4BattleColors.Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            label, Modifier.background(V4BattleColors.Rune, CutCornerShape(4.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
         )
-    }
-    val modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("v4_journey_progress")
-        .semantics(mergeDescendants = true) { stateDescription = "${run.wins}/12 trận thắng" }
-    if (stacked) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            badge()
-            V4PathNodes(run, Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            badge()
-            V4PathNodes(run, Modifier.weight(1f))
-        }
+        V4PathSegments(run, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun V4PathNodes(run: V4Run, modifier: Modifier) {
-    Canvas(modifier.height(22.dp)) {
-        val inset = 8.dp.toPx()
-        val length = (size.width - inset * 2f).coerceAtLeast(0f)
+private fun V4PathSegments(run: V4Run, modifier: Modifier) {
+    Canvas(modifier.height(10.dp)) {
+        val gap = minOf(3.dp.toPx(), size.width / 28f)
+        val width = (size.width - gap * 14) / 12
         val current = (run.encounter.number - 1).coerceIn(0, 11)
-        fun node(index: Int) = Offset(inset + length * index / 11, size.height / 2)
-        drawLine(V4BattleColors.Track, node(0), node(11), 3.dp.toPx(), StrokeCap.Round)
-        if (current > 0) drawLine(V4BattleColors.Gold, node(0), node(current), 3.dp.toPx(), StrokeCap.Round)
         repeat(12) { index ->
-            val position = node(index)
-            val radius = minOf(length / 25f, (if (index % 3 == 2) 5.5.dp else 4.5.dp).toPx()).coerceAtLeast(1f)
-            if (index == current) drawCircle(V4BattleColors.Gold.copy(alpha = .23f), radius + 3.dp.toPx(), position)
-            val won = index < run.wins
-            drawCircle(if (won || index == current) V4BattleColors.Gold else V4BattleColors.Night, radius, position)
-            drawCircle(if (won || index == current) V4BattleColors.Light else V4BattleColors.Edge, radius, position,
-                style = Stroke(1.dp.toPx()))
+            val height = (if (index == current) 9.dp else 4.dp).toPx()
+            val color = when {
+                index == current -> V4BattleColors.Gold
+                index < run.wins -> V4BattleColors.Gold.copy(alpha = .65f)
+                else -> V4BattleColors.Track
+            }
+            drawRect(color, Offset(index * (width + gap) + index / 3 * gap, (size.height - height) / 2),
+                Size(width, height))
         }
     }
 }
 
 @Composable
-internal fun SurvivalV4BattleHud(run: V4Run, combat: V4Fight, vitals: V4Vitals, artwork: SurvivalV4Art, enemyName: String) {
+internal fun SurvivalV4BattleHud(
+    run: V4Run, combat: V4Fight, vitals: State<V4Vitals>, artwork: SurvivalV4Art, enemyName: String,
+) {
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        V4FighterCard(Modifier.weight(1f), "Pháp sư", null, artwork, vitals.heroHp, run.heroMaxHp, vitals.heroShield) {
+        V4FighterCard(Modifier.weight(1f), "Pháp sư", null, artwork, { vitals.value.heroHp }, run.heroMaxHp, vitals.value.heroShield) {
+            val energy = vitals.value.energy
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (vitals.energy < run.maxEnergy) {
+                if (energy < run.maxEnergy) {
                     V4PixelMark(V4PixelIcon.Bolt, V4BattleColors.Cyan, Modifier.size(12.dp))
                     Text(
-                        "${vitals.energy}/${run.maxEnergy}",
-                        Modifier.semantics { stateDescription = "Năng lượng ${vitals.energy}/${run.maxEnergy}" },
+                        "$energy/${run.maxEnergy}",
+                        Modifier.semantics { stateDescription = "Năng lượng $energy/${run.maxEnergy}" },
                         color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                     )
                 }
-                V4EnergyTrack(vitals.energy, run.maxEnergy, Modifier.weight(1f))
+                V4EnergyTrack(energy, run.maxEnergy, Modifier.weight(1f))
             }
         }
-        V4FighterCard(Modifier.weight(1f), enemyName, run.encounter.enemy, artwork, vitals.enemyHp, combat.enemyMaxHp, vitals.enemyShield) {}
+        V4FighterCard(Modifier.weight(1f), enemyName, run.encounter.enemy, artwork,
+            { vitals.value.enemyHp }, combat.enemyMaxHp, vitals.value.enemyShield) {}
     }
 }
 
@@ -380,7 +376,8 @@ internal fun V4EnergyTrack(energy: Int, capacity: Int, modifier: Modifier) {
 
 @Composable
 private fun V4FighterCard(
-    modifier: Modifier, name: String, enemy: String?, artwork: SurvivalV4Art, hp: Double, maxHp: Double, shield: Double,
+    modifier: Modifier, name: String, enemy: String?, artwork: SurvivalV4Art,
+    hp: () -> Double, maxHp: Double, shield: Double,
     extra: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -401,23 +398,48 @@ private fun V4FighterCard(
                 ) { SurvivalV4Portrait(artwork, enemy, Modifier.fillMaxSize().padding(2.dp)) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, color = V4BattleColors.Quiet, style = MaterialTheme.typography.labelSmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        name, Modifier.weight(1f), color = V4BattleColors.Quiet, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (shield > 0) {
+                        val amount = survivalV4Points(shield)
+                        val label = if (enemy == null) "Khiên $amount" else "Khiên quái $amount"
+                        Row(
+                            Modifier.semantics(mergeDescendants = true) { contentDescription = label },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            V4PixelMark(V4PixelIcon.Shield, V4BattleColors.Cyan, Modifier.size(9.dp))
+                            Text(amount, color = V4BattleColors.Cyan, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     V4PixelMark(V4PixelIcon.Heart, V4BattleColors.Heart, Modifier.size(12.dp))
-                    Text("${survivalV4Points(hp)}/${survivalV4Points(maxHp)} HP",
+                    Text("${survivalV4Points(hp())}/${survivalV4Points(maxHp)} HP",
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
-                val progress = if (maxHp > 0) (hp / maxHp).coerceIn(0.0, 1.0).toFloat() else 0f
-                Box(Modifier.fillMaxWidth().height(7.dp).background(V4BattleColors.Track, CircleShape)) {
-                    Box(Modifier.fillMaxWidth(progress).height(7.dp)
-                        .background(Brush.verticalGradient(listOf(V4BattleColors.Heart, Color(0xFFD63757))), CircleShape))
-                }
+                V4HealthTrack(if (enemy == null) "v4_hero_hp" else "v4_enemy_hp", hp, maxHp)
             }
         }
         extra()
-        if (shield > 0) {
-            val label = if (enemy == null) "Khiên" else "Khiên quái"
-            Text("$label ${survivalV4Points(shield)}", color = V4BattleColors.Cyan, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun V4HealthTrack(tag: String, hp: () -> Double, maxHp: Double) {
+    val progress = { if (maxHp > 0) (hp() / maxHp).coerceIn(0.0, 1.0).toFloat() else 0f }
+    Canvas(
+        Modifier.fillMaxWidth().height(7.dp).testTag(tag)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) },
+    ) {
+        val width = size.width * progress()
+        drawRect(V4BattleColors.Track)
+        if (width > 0f) {
+            drawRect(V4BattleColors.Heart, size = Size(width, size.height))
+            drawRect(V4BattleColors.Light.copy(alpha = .32f), size = Size(width, 1.dp.toPx()))
         }
     }
 }

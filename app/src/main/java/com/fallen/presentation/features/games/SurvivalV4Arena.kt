@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
@@ -129,7 +130,12 @@ private data class Scene(
     val fireBall: FireBallArt?,
     val ultimate: SurvivalV4Clip,
 )
-private data class ImpactLabels(val damage: TextLayoutResult?, val shield: TextLayoutResult?, val heal: TextLayoutResult?)
+private data class ImpactLabels(
+    val damage: TextLayoutResult?,
+    val shield: TextLayoutResult?,
+    val heal: TextLayoutResult?,
+    val announcement: String?,
+)
 private val damageLabelStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
 private val shieldDamageLabelStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
 private val castWordShadow = Shadow(Color(0xFF211723), blurRadius = 5f)
@@ -253,12 +259,20 @@ internal fun SurvivalV4Arena(
             val damage = beat.damageToHero + beat.damageToEnemy
             val shield = beat.heroShieldDamage + beat.enemyShieldDamage
             val healing = beat.heroHealing + beat.enemyHealing
+            val damageText = if (damage > 0) "−${survivalV4Points(damage)}" else null
+            val shieldText = if (shield > 0) "Khiên −${survivalV4Points(shield)}" else null
+            val target = if (beat.kind == V4BeatKind.ENEMY_ATTACK) "Pháp sư" else "Quái"
+            val changes = listOfNotNull(damageText?.let { "$it HP" }, shieldText)
             ImpactLabels(
-                if (damage > 0) textMeasurer.measure("−${survivalV4Points(damage)}", damageLabelStyle) else null,
-                if (shield > 0) textMeasurer.measure("Khiên −${survivalV4Points(shield)}", shieldDamageLabelStyle) else null,
+                damageText?.let { textMeasurer.measure(it, damageLabelStyle) },
+                shieldText?.let { textMeasurer.measure(it, shieldDamageLabelStyle) },
                 if (healing > 0) textMeasurer.measure("+${survivalV4Points(healing)} HP", damageLabelStyle) else null,
+                if (changes.isEmpty()) null else "$target ${changes.joinToString(" · ")}",
             )
         }
+    }
+    val shownDamage by remember(playback, elapsed, effects) {
+        derivedStateOf { if (effects) playback?.damageBeatAt(elapsed?.value?.toInt() ?: 0) else null }
     }
     val travel = playback?.beats?.lastOrNull()?.takeIf { it.kind == V4BeatKind.TRAVEL }
     val guarded = playback?.events?.any { it.type == "GuardCastSuccess" } == true
@@ -297,7 +311,10 @@ internal fun SurvivalV4Arena(
             }
             .testTag(if (art == null) "v4_arena_loading" else "v4_arena")
             .semantics {
-                if (art != null) description?.let { stateDescription = it }
+                if (art != null) {
+                    description?.let { stateDescription = it }
+                    shownDamage?.let { impactLabels[it]?.announcement }?.let { contentDescription = it }
+                }
             },
     ) {
         if (art == null) return@Box
@@ -329,6 +346,10 @@ internal fun SurvivalV4Arena(
             val enemyAttack = beat?.kind == V4BeatKind.ENEMY_ATTACK
             val heroHit = beat != null && (beat.damageToHero > 0 || beat.heroShieldDamage > 0)
             val enemyHit = beat != null && (beat.damageToEnemy > 0 || beat.enemyShieldDamage > 0)
+            val hitAge = beat?.let { time - it.hitsAt } ?: -1
+            val recoil = if (effects && hitAge in 0 until 100) {
+                size.width * .022f * (1f - hitAge / 100f)
+            } else 0f
             val ultimateFrame = if (beat?.kind == V4BeatKind.ULTIMATE) {
                 V4UltimateAnimation.frameAt(time - beat.startsAt)
             } else null
@@ -344,7 +365,8 @@ internal fun SurvivalV4Arena(
             }
             val heroFrame = if (heroClip === art.wizard.ultimate && ultimateFrame != null) ultimateFrame
                 else frame(heroClip, wizard, hero, idle?.first ?: 0, progress, contact)
-            drawSprite(heroClip, wizard, heroFeet, heroFrame, actorScale = heroScale)
+            val heroPosition = if (heroHit) heroFeet - Offset(recoil, 0f) else heroFeet
+            drawSprite(heroClip, wizard, heroPosition, heroFrame, actorScale = heroScale)
             if (beat?.kind == V4BeatKind.VICTORY) {
                 if (effects) drawV4Celebration(heroFeet - Offset(0f, size.height * .39f), progress)
                 return@Canvas
@@ -360,7 +382,8 @@ internal fun SurvivalV4Arena(
                 else -> art.enemy.idle
             }
             val enemyStep = if (enemyAttack) (1f - abs(progress * 2f - 1f)) * size.width * .12f else 0f
-            val enemyPosition = enemyFeet - Offset(enemyStep, 0f)
+            val enemyRecoil = if (enemyHit) recoil else 0f
+            val enemyPosition = enemyFeet + Offset(enemyRecoil - enemyStep, 0f)
             val enemyPhase = when {
                 enemyAttack && art.fireBall != null -> wormAttackProgress(time - beat.startsAt, beat)
                 beat != null -> progress
@@ -381,7 +404,7 @@ internal fun SurvivalV4Arena(
                     if (ultimateFrame != null) drawUltimateExplosion(art.ultimate, enemyPosition, ultimateFrame)
                     drawBeat(beat, time, heroFeet, enemyPosition, art.fireBall, castText, impactLabels[beat]?.heal)
                 }
-                playback?.damageBeatAt(time)?.let { hit ->
+                shownDamage?.let { hit ->
                     impactLabels[hit]?.let { drawDamageLabels(hit, time, heroFeet, enemyPosition, it) }
                 }
             }
@@ -512,8 +535,8 @@ private fun DrawScope.drawBeat(
     }
     if (beat.kind == V4BeatKind.ENEMY_INTENT) {
         drawV4EnemyIntent(beat.intent, heroCenter, enemyCenter, relative.toFloat() / beat.duration)
-    } else if (beat.kind == V4BeatKind.STATUS) {
-        val progress = relative.toFloat() / beat.duration
+    } else if (beat.kind == V4BeatKind.STATUS && time >= beat.hitsAt) {
+        val progress = (time - beat.hitsAt).toFloat() / (beat.endsAt - beat.hitsAt)
         drawCircle(Color(0xFFFFAB6D).copy(alpha = 1f - progress), size.height * (.14f + progress * .12f), enemyCenter,
             style = Stroke(size.height * .013f))
     }

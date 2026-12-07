@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -719,10 +720,15 @@ class SurvivalV4ScreenTest {
         }
         waitFor("v4_upgrade_R01")
         compose.onNodeWithTag("v4_draft_backdrop_CAVE").assertIsDisplayed()
+        compose.onNodeWithText("Chọn nâng cấp").assertIsDisplayed()
         compose.onNodeWithText("Hiếm · Cấp 1 → 2").performScrollTo().assertIsDisplayed()
+        val primaryEffect = compose.onNode(hasTestTag("v4_upgrade_effect") and hasText("Vọng Âm gây 60% sát thương gốc."))
+        primaryEffect.performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        primaryEffect.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val effect = layouts.single().layoutInput.text
+        assertTrue(effect.spanStyles.any { effect.text.substring(it.start, it.end) == "60%" })
         compose.onNodeWithText("Hiện tại · Vọng Âm gây 45% sát thương gốc.")
-            .performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Sau khi chọn · Vọng Âm gây 60% sát thương gốc.")
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Phân Thân Ma Thuật").assertDoesNotExist()
         compose.onNodeWithText("Phản Văn").assertDoesNotExist()
@@ -734,6 +740,10 @@ class SurvivalV4ScreenTest {
         pager.performTouchInput { swipeLeft() }
         waitFor("v4_upgrade_R02")
         compose.onNodeWithText("Phân Thân Ma Thuật").assertIsDisplayed()
+        val cloneCard = hasAnyAncestor(hasTestTag("v4_upgrade_card_R02"))
+        compose.onNode(cloneCard and hasText("Hiếm · Cấp 1")).assertIsDisplayed()
+        compose.onNode(cloneCard and hasTestTag("v4_upgrade_effect")).assertIsDisplayed()
+        assertTrue(!compose.onNodeWithTag("v4_upgrade_card_R01").isDisplayed())
         pager.performTouchInput { swipeRight() }
         waitFor("v4_upgrade_R01")
         compose.onNodeWithText("Vọng Âm").assertIsDisplayed()
@@ -741,6 +751,10 @@ class SurvivalV4ScreenTest {
         waitFor("v4_upgrade_R02")
         click("v4_draft_next")
         waitFor("v4_upgrade_R05")
+        val counterCard = hasAnyAncestor(hasTestTag("v4_upgrade_card_R05"))
+        compose.onNode(counterCard and hasText("Hiếm · Cấp 1")).assertIsDisplayed()
+        compose.onNode(counterCard and hasTestTag("v4_upgrade_effect")).assertIsDisplayed()
+        assertTrue(!compose.onNodeWithTag("v4_upgrade_card_R02").isDisplayed())
         compose.onNodeWithText("Hợp với Phòng Thủ Tỉnh Táo · Chặn đòn có thể vừa hồi năng lượng vừa phản kích")
             .performScrollTo().assertIsDisplayed()
         captureNode(null, "draft-pager-third")
@@ -999,7 +1013,7 @@ class SurvivalV4ScreenTest {
                 }
             }
             click("v4_start")
-            compose.waitUntil(15_000) { compose.onNodeWithText("Chọn một nâng cấp").isDisplayed() }
+            compose.waitUntil(15_000) { compose.onNodeWithText("Chọn nâng cấp").isDisplayed() }
             val option = firebase { checkNotNull(store.latest()?.draft).options.first().id }
             click("v4_upgrade_$option")
             click("v4_attack")
@@ -1124,7 +1138,7 @@ class SurvivalV4ScreenTest {
             assertEquals(activityBefore, firebase { graph.callable().call("getDayActivity", mapOf("dayKey" to day)) })
 
             clickEnabled(hasTestTag("v4_result_restart"))
-            compose.waitUntil(15_000) { compose.onNodeWithText("Chọn một nâng cấp").isDisplayed() }
+            compose.waitUntil(15_000) { compose.onNodeWithText("Chọn nâng cấp").isDisplayed() }
             val restarted = firebase { checkNotNull(store.latest()) }
             assertTrue(restarted.id != run.id)
             assertEquals(V4Status.CHECKPOINT, restarted.status)
@@ -1818,9 +1832,13 @@ private class TestV4Callable(
                 "options" to listOf(
                     mapOf("id" to "R01", "title" to "Vọng Âm", "level" to 2, "rarity" to "RARE",
                         "description" to "Vọng Âm gây 60% sát thương gốc."),
-                    mapOf("id" to "R02", "title" to "Phân Thân Ma Thuật", "level" to 1, "rarity" to "RARE"),
+                    mapOf(
+                        "id" to "R02", "title" to "Phân Thân Ma Thuật", "level" to 1, "rarity" to "RARE",
+                        "description" to "Mỗi 3 câu đúng triệu hồi phân thân sao chép 2 đòn. Mỗi bản sao gây 30% sát thương gốc.",
+                    ),
                     mapOf(
                         "id" to "R05", "title" to "Phản Văn", "level" to 1, "rarity" to "RARE",
+                        "description" to "Chặn được đòn quái thì phản kích bằng 35% sát thương gốc.",
                         "synergies" to listOf(mapOf(
                             "title" to "Phòng Thủ Tỉnh Táo",
                             "effect" to "Chặn đòn có thể vừa hồi năng lượng vừa phản kích",

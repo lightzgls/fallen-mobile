@@ -78,7 +78,7 @@ class SurvivalV4NavigationTest {
                 compose.onNodeWithText("Cách chơi").assertIsDisplayed()
                 click(hasText("Đóng"), scroll = false)
                 click(hasTestTag("v4_entry_resume"))
-                waitFor(hasText("Chọn một nâng cấp"))
+                waitFor(hasText("Chọn nâng cấp"))
                 compose.onNodeWithTag("v4_start").assertDoesNotExist()
                 assertEquals(started, firebase { store.latest() })
                 val option = checkNotNull(started.draft).options.first()
@@ -174,7 +174,7 @@ class SurvivalV4NavigationTest {
                 click(hasTestTag("v4_start"))
                 waitFor(hasText("Bắt đầu hành trình mới?"))
                 click(hasTestTag("v4_confirm_restart"), scroll = false)
-                waitFor(hasText("Chọn một nâng cấp"))
+                waitFor(hasText("Chọn nâng cấp"))
                 val restarted = firebase { checkNotNull(store.latest()) }
                 assertTrue(restarted.id != answered.id)
                 assertEquals(0, restarted.wins)

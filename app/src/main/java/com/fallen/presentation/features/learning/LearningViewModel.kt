@@ -168,7 +168,7 @@ class LearningViewModel(
         refreshHistory()
         refreshLocalMembership()
         if (usesSampleVocabulary) syncVocabulary()
-        if (!initialQuery.isNullOrBlank()) setQuery(initialQuery)
+        if (!initialQuery.isNullOrBlank()) startSearch(initialQuery, debounce = !quick)
         else if (!quick && localLearningStore == null) refreshSaved()
     }
 
@@ -225,14 +225,16 @@ class LearningViewModel(
         }
     }
 
-    fun setQuery(query: String) {
+    fun setQuery(query: String) = startSearch(query, debounce = true)
+
+    private fun startSearch(query: String, debounce: Boolean) {
         searchJob?.cancel()
         if (quick) speech.stop()
         val generation = ++searchGeneration
         mutable.update { it.copy(query = query, searchItems = emptyList(), localSearchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, quickMatchedForm = false, wordUnavailable = false, error = null, audioError = null) }
         if (query.isBlank()) return
         searchJob = viewModelScope.launch {
-            delay(300)
+            if (debounce) delay(300)
             val key = query.trim()
             try {
                 val local = readLocal { localDictionary?.search(key) }.orEmpty()
@@ -252,8 +254,9 @@ class LearningViewModel(
                 }
 
                 val page = try {
-                    withTimeoutOrNull(DICTIONARY_SEARCH_TIMEOUT_MS) { store.search(key) }
-                        ?: throw LearningException("DEADLINE_EXCEEDED")
+                    withTimeoutOrNull(DICTIONARY_SEARCH_TIMEOUT_MS) {
+                        if (quick) store.quickLookup(key) else store.search(key)
+                    } ?: throw LearningException("DEADLINE_EXCEEDED")
                 } catch (error: LearningException) {
                     val cached = readLocal { offlineSync?.published?.search(key) }.orEmpty()
                     if (!DictionaryFallbackPolicy.useLocalResult(error.code, cached.isNotEmpty())) throw error
@@ -264,12 +267,7 @@ class LearningViewModel(
                 }
                 if (generation != searchGeneration) return@launch
                 mutable.update { it.copy(searchItems = page.items, searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
-                if (quick) page.items.firstOrNull()?.let { summary ->
-                    val full = withTimeoutOrNull(DICTIONARY_SEARCH_TIMEOUT_MS) {
-                        store.word(summary.id, summary.releaseId ?: page.releaseId)
-                    } ?: throw LearningException("DEADLINE_EXCEEDED")
-                    if (generation == searchGeneration) showQuickWord(full)
-                }
+                if (quick) page.items.firstOrNull()?.let { showQuickWord(it) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (generation == searchGeneration) fail(e, searching = true)

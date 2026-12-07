@@ -53,6 +53,7 @@ class LocalLearningJourneyTest {
             cloudSearches.incrementAndGet()
             return cloudDelegate.search(query, cursor, releaseId)
         }
+        override suspend fun quickLookup(query: String): WordPage = search(query)
         override suspend fun word(id: String, releaseId: String?): Word {
             rejectLocal(id)
             return cloudDelegate.word(id, releaseId)

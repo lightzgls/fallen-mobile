@@ -96,6 +96,8 @@ class FirebaseLearningStore internal constructor(
         val wordAsset = word.image?.removePrefix("asset://")?.takeIf { word.image.startsWith("asset://") }
         return word.copy(meanings = meanings, image = if (wordAsset == null) word.image else resolveAsset(wordAsset, context) ?: word.image)
     }
+    override suspend fun quickLookup(query: String): WordPage = search(query)
+
     override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage {
         val result = call("findWords", buildMap { put("query", query); put("pageSize", 20); cursor?.let { put("cursor", it) }; releaseId?.let { put("releaseId", it) } })
         val release = result.string("releaseId").ifEmpty { null }

@@ -516,6 +516,11 @@ class SurvivalV4ScreenTest {
         assertEquals(options[0].height, options[1].height, 1f)
         assertEquals(options[2].height, options[3].height, 1f)
         assertTrue(options[0].left < options[1].left && options[0].top < options[2].top)
+        val speaker = compose.onNodeWithContentDescription("Nghe phát âm").assertIsDisplayed().assertIsEnabled()
+        val speakerBounds = speaker.fetchSemanticsNode().boundsInRoot
+        assertTrue(speakerBounds.height >= 48f * compose.density.density && speakerBounds.width >= 48f * compose.density.density)
+        speaker.performClick()
+        compose.runOnIdle { assertEquals("Journey", spoken) }
         captureNode(null, "battle-layout")
         compose.onNodeWithContentDescription("Cài đặt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Quay lại").assertIsDisplayed()

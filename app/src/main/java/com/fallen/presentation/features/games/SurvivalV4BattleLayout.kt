@@ -113,6 +113,10 @@ internal enum class V4PixelIcon(val cells: List<String>) {
         "....####.", "...####..", "..####...", ".####....", "#######..", "...###...",
         "..###....", "..##.....", ".##......", ".#.......",
     )),
+    Speaker(listOf(
+        ".....#.......", "....##....#..", "...###..#..#.", "######...#..#", "######...#..#",
+        "######...#..#", "...###..#..#.", "....##....#..", ".....#.......",
+    )),
     Flame(listOf(
         ".....#.....", ".....##....", "....###....", "....####...", "..#.####...",
         "..######.#.", ".#########.", ".###..####.", ".##....###.", "..##..###..", "...#####...",
@@ -440,7 +444,7 @@ internal fun SurvivalV4CommandBoard(
     val paper = if (compact) {
         Modifier.background(Brush.verticalGradient(listOf(V4BattleColors.Paper, V4BattleColors.PaperInset)), CutCornerShape(11.dp))
     } else {
-        Modifier.background(V4BattleColors.Paper, CommandInnerCorners)
+        Modifier.background(V4BattleColors.Paper, V4KeyRim)
     }
     MaterialTheme(colorScheme = palette) {
         CompositionLocalProvider(LocalContentColor provides V4BattleColors.Ink) {
@@ -458,7 +462,7 @@ internal fun SurvivalV4CommandBoard(
 }
 
 private val CommandPanelRim = SteppedCorners(4.dp)
-private val CommandInnerCorners = SteppedCorners(3.dp)
+internal val V4KeyRim: Shape = SteppedCorners(3.dp)
 internal val V4KeyFace: Shape = SteppedCorners(2.dp)
 
 internal data class V4KeyColors(val rim: Color, val face: Color, val highlight: Color, val ink: Color)
@@ -510,7 +514,7 @@ internal fun SurvivalV4PixelKey(
         label = "command key press",
     )
     Box(
-        modifier.fillMaxWidth().heightIn(min = minHeight).clip(CommandInnerCorners).background(colors.rim)
+        modifier.fillMaxWidth().heightIn(min = minHeight).clip(V4KeyRim).background(colors.rim)
             .clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         propagateMinConstraints = true,
     ) {

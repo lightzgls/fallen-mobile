@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +51,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +166,10 @@ internal fun SurvivalQuestionInput(
     }
 }
 
+private val SpeakerKeyColors = V4KeyColors(
+    V4BattleColors.Rune, V4BattleColors.Frame, V4BattleColors.Edge, V4BattleColors.Light,
+)
+
 @Composable
 private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speech: SpeechPlayer, dense: Boolean) {
     val canListen = question.challenge == null && question.direction == "MEANING"
@@ -174,10 +177,11 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
     if (canListen) {
         DisposableEffect(speech) { onDispose { speech.stop() } }
     }
-    val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 54.dp).background(V4BattleColors.PaperInset, shape)
-            .border(1.dp, V4BattleColors.Frame, shape).padding(start = 12.dp, end = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 54.dp)
+            .background(V4BattleColors.Rune, V4KeyRim).padding(2.dp)
+            .background(V4BattleColors.PaperInset, V4KeyFace).border(1.dp, V4BattleColors.Light, V4KeyFace)
+            .padding(start = 10.dp, end = 4.dp, top = 1.dp, bottom = 1.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -193,22 +197,18 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
             },
         )
         if (canListen) {
-            Surface(
+            val colors = if (enabled) SpeakerKeyColors else V4DisabledKeyColors
+            SurvivalV4PixelKey(
+                Modifier.size(48.dp).testTag("v4_question_audio").semantics { contentDescription = "Nghe phát âm" },
+                colors, enabled, minHeight = 48.dp,
+                padding = PaddingValues(0.dp),
+                arrangement = Arrangement.Center,
                 onClick = {
                     unavailable = false
                     speech.pronounceSurvivalWord(question.id, question.prompt) { unavailable = true }
                 },
-                enabled = enabled, modifier = Modifier.size(48.dp).testTag("v4_question_audio"),
-                color = Color.Transparent, shape = RoundedCornerShape(10.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.size(34.dp).background(V4BattleColors.Rune, CutCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        FallenIcon(AppIcon.Audio, Modifier.size(20.dp), "Nghe phát âm", V4BattleColors.Light)
-                    }
-                }
+                V4PixelMark(V4PixelIcon.Speaker, colors.ink, Modifier.size(22.dp))
             }
         }
     }

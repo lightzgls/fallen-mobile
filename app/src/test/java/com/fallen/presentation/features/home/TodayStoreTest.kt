@@ -34,4 +34,11 @@ class TodayStoreTest {
         val today = LocalDate.of(2026, 11, 24)
         assertEquals(0, weeklyVocabularyIncrease(listOf(ChartDay(today.minusDays(7), 248), ChartDay(today, 248)), today))
     }
+
+    @Test fun estimatedRecommendedMinutesScalesWithWordCount() {
+        assertEquals(1, estimatedRecommendedMinutes(0))
+        assertEquals(5, estimatedRecommendedMinutes(8))
+        assertEquals(6, estimatedRecommendedMinutes(10))
+        assertEquals(7, estimatedRecommendedMinutes(12))
+    }
 }

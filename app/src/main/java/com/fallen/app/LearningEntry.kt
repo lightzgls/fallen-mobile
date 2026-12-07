@@ -12,6 +12,13 @@ import androidx.compose.ui.unit.dp
 import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.components.ActionButton
+import com.fallen.presentation.components.FallenCard
+import com.fallen.presentation.components.Ink
+import com.fallen.presentation.components.Muted
+import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.Paper
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
 import com.fallen.platform.tts.TtsSpeechPlayer
 import com.fallen.presentation.features.account.ProfileScreen
 import com.fallen.presentation.features.account.ProfileAvatar
@@ -94,14 +101,18 @@ internal fun LearningEntry(
     }
 
     if (mode == "choose") {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text("fallEN", style = MaterialTheme.typography.headlineLarge)
-                Text("Từ vựng, từng ngày", style = MaterialTheme.typography.titleLarge)
-                Text("Chọn môi trường để kiểm tra tra cứu và học từ.")
-                ActionButton("Dùng dữ liệu mẫu") { mode = "demo" }
-                OutlinedButton({ mode = "firebase" }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Kết nối Firebase Emulator") }
-                Text("Dữ liệu mẫu chỉ phục vụ xem thử, không đồng bộ tài khoản.", style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("fallEN", color = Ink, style = MaterialTheme.typography.headlineLarge)
+                    Text("Từ vựng, từng ngày", color = Muted, style = MaterialTheme.typography.titleLarge)
+                }
+                FallenCard {
+                    Text("Chọn môi trường để kiểm tra tra cứu và học từ.", color = Ink, style = MaterialTheme.typography.bodyLarge)
+                    ActionButton("Dùng dữ liệu mẫu") { mode = "demo" }
+                    OutlineButton("Kết nối Firebase Emulator") { mode = "firebase" }
+                }
+                Text("Dữ liệu mẫu chỉ phục vụ xem thử, không đồng bộ tài khoản.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         return
@@ -109,12 +120,17 @@ internal fun LearningEntry(
     val storeResult = remember(mode) { runCatching { if (mode == "demo") graph.demoStore else graph.firebase() } }
     val store = storeResult.getOrNull()
     if (store == null) {
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Chưa thể kết nối", style = MaterialTheme.typography.titleLarge)
-                Text(storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.")
+                Text("Chưa thể kết nối", color = Ink, style = MaterialTheme.typography.titleLarge)
+                StatusBanner(
+                    message = storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.",
+                    tone = StatusTone.ERROR,
+                )
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) ActionButton("Chọn môi trường") { mode = "choose" }
-                if (quick) TextButton(onClose) { Text("Đóng") }
+                if (quick) {
+                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đóng") }
+                }
             }
         }
         return

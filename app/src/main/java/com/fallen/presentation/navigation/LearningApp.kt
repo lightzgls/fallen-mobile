@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -340,8 +341,11 @@ internal fun LearningApp(
                 LearningPage.RESULT -> ResultScreen(uiState, viewModel)
             }
             if (survivalLookup) {
-                Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                    OutlineButton("Tiếp tục hành trình", Modifier.testTag("v4_resume"), onClick = ::resumeSurvival)
+                Column(Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = Rule)
+                    Box(Modifier.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                        OutlineButton("Tiếp tục hành trình", Modifier.testTag("v4_resume"), onClick = ::resumeSurvival)
+                    }
                 }
             } else if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.TOPICS, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
                 LearningDock(uiState.page, explorePage, viewModel::navigate)
@@ -351,15 +355,20 @@ internal fun LearningApp(
     demoFeature?.let { target ->
         AlertDialog(
             onDismissRequest = { demoFeature = null },
-            title = { Text(if (owner == "guest") "Luyện hội thoại cùng AI" else "Kết nối để luyện tập") },
-            text = { Text(if (owner == "guest") "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập." else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.") },
+            title = { Text(if (owner == "guest") "Luyện hội thoại cùng AI" else "Kết nối để luyện tập", color = Ink) },
+            text = { Text(if (owner == "guest") "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập." else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.", color = Muted) },
             confirmButton = {
-                TextButton(onClick = {
-                    demoFeature = null
-                    if (onConnectForFeature != null) onConnectForFeature.invoke(target) else onSignIn()
-                }) { Text("Đăng nhập") }
+                TextButton(
+                    onClick = {
+                        demoFeature = null
+                        if (onConnectForFeature != null) onConnectForFeature.invoke(target) else onSignIn()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Đăng nhập") }
             },
-            dismissButton = { TextButton(onClick = { demoFeature = null }) { Text("Để sau") } },
+            dismissButton = {
+                TextButton(onClick = { demoFeature = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Để sau", color = Ink) }
+            },
         )
     }
     if (showReport && reports != null && target != null) {
@@ -372,15 +381,24 @@ internal fun LearningApp(
     if (uiState.authRequired) AlertDialog(
         onDismissRequest = viewModel::dismissAuth,
         title = { Text("Cần đăng nhập", color = Ink) },
-        text = { Text("Đăng nhập để tiếp tục.") },
-        confirmButton = { TextButton(onClick = { viewModel.dismissAuth(); onSignIn() }) { Text("Đăng nhập") } },
-        dismissButton = { TextButton(onClick = viewModel::dismissAuth) { Text("Để sau") } },
+        text = { Text("Đăng nhập để tiếp tục.", color = Muted) },
+        confirmButton = {
+            TextButton(onClick = { viewModel.dismissAuth(); onSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đăng nhập") }
+        },
+        dismissButton = {
+            TextButton(onClick = viewModel::dismissAuth, modifier = Modifier.heightIn(min = 48.dp)) { Text("Để sau", color = Ink) }
+        },
     )
 }
 
 @Composable private fun DemoBanner() {
-    Row(Modifier.fillMaxWidth().background(Tint).padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Đang xem dữ liệu mẫu", color = Ink, fontSize = 12.sp)
+    Row(
+        Modifier.fillMaxWidth().background(Tint).padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FallenIcon(AppIcon.Info, Modifier.size(16.dp), tint = Primary)
+        Text("Đang xem dữ liệu mẫu", color = Ink, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -489,7 +507,15 @@ internal fun LearningApp(
     AlertDialog(
         onDismissRequest = viewModel::dismissConfirm,
         title = { Text(title, color = Ink) }, text = { Text(body, color = Muted) },
-        confirmButton = { TextButton(onClick = viewModel::confirm, modifier = Modifier.testTag("confirm_stop")) { Text(button, color = if (endingStudy) Primary else MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = viewModel::dismissConfirm) { Text(if (endingStudy) "Tiếp tục" else "Hủy", color = Ink) } },
+        confirmButton = {
+            TextButton(onClick = viewModel::confirm, modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_stop")) {
+                Text(button, color = if (endingStudy) Primary else MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = viewModel::dismissConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (endingStudy) "Tiếp tục" else "Hủy", color = Ink)
+            }
+        },
     )
 }

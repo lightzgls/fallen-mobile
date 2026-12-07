@@ -31,7 +31,7 @@ import com.fallen.data.local.Appearance
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.R
 
-internal val FallenFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->
+internal val FallenFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
     Font(R.font.inter, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 })
 

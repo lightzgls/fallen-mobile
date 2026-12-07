@@ -46,7 +46,6 @@ internal data class TopicLesson(
 internal val Word.topicMeaningId: String get() = meanings.single().id
 
 private const val STUDY_BATCH_SIZE = 10
-private const val TOPIC_LEVEL_BRIDGE_SIZE = 2
 private const val TOPIC_EARLY_TRIAL_STREAK = 3
 private const val TOPIC_DOUBLE_TRIAL_STREAK = 6
 private const val TOPIC_EARLY_TRIALS_AFTER_REGULAR = 2
@@ -274,8 +273,8 @@ internal class TopicStore(
             selected = select(fresh).ifEmpty { select(unseen) }
             if (selected.isEmpty()) {
                 // Keep the starting level and recall-based challenge policy when it
-                // has suitable words. Once that pool is exhausted, bridge with a
-                // small number from the nearest published higher level. Prefer fresh
+                // has suitable words. Once that pool is exhausted, take a batch
+                // from the nearest published higher level. Prefer fresh
                 // additions, but let prior unlearned collection words fill the bridge.
                 val nearestHigher = unseen.asSequence()
                     .map(OfflineTopicCandidate::level)
@@ -284,7 +283,7 @@ internal class TopicStore(
                 if (nearestHigher != null) {
                     val bridge = (fresh.filter { it.level == nearestHigher } + unseen.filter { it.level == nearestHigher })
                         .distinctBy { it.word.topicMeaningId }
-                    selected = bridge.take(TOPIC_LEVEL_BRIDGE_SIZE).map(OfflineTopicCandidate::word)
+                    selected = bridge.take(STUDY_BATCH_SIZE).map(OfflineTopicCandidate::word)
                 }
             }
             val additions = selected.filter { alreadyCollected.add(it.topicMeaningId) }

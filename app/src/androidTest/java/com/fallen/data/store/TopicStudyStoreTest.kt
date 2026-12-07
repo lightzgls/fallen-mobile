@@ -17,8 +17,9 @@ class TopicStudyStoreTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val owner = "topic-bridge-${UUID.randomUUID()}"
         val local = SQLiteLocalLearningStore(context, owner)
-        val items = listOf("nature-a1-1" to "A1", "nature-a1-2" to "A1", "nature-a1-3" to "A1",
-            "nature-b1-1" to "B1", "nature-b1-2" to "B1").map { (id, level) ->
+        val higher = (1..15).map { "nature-b1-" + it.toString().padStart(2, '0') }
+        val items = (listOf("nature-a1-1" to "A1", "nature-a1-2" to "A1", "nature-a1-3" to "A1") +
+            higher.map { it to "B1" }).map { (id, level) ->
             mapOf("wordId" to id, "meaningId" to id, "wordVersion" to 1, "spelling" to id,
                 "cefr" to level, "scores" to mapOf("nature" to 1.0),
                 "meaning" to mapOf("id" to id, "text" to id))
@@ -32,9 +33,13 @@ class TopicStudyStoreTest {
         val first = store.lesson("nature", "A1", emptyList(), signedIn = false)
         assertEquals(listOf("nature-a1-1", "nature-a1-2", "nature-a1-3"), first.words.map { it.meanings.single().id })
 
-        val bridge = store.lesson("nature", "A1", emptyList(), signedIn = false,
-            excludeMeaningIds = first.words.map { it.meanings.single().id }.toSet())
-        assertEquals(listOf("nature-b1-1", "nature-b1-2"), bridge.words.map { it.meanings.single().id })
+        val seen = first.words.mapTo(mutableSetOf()) { it.topicMeaningId }
+        val bridge = store.lesson("nature", "A1", emptyList(), signedIn = false, excludeMeaningIds = seen)
+        assertEquals(higher.take(10), bridge.words.map { it.topicMeaningId })
+        seen += bridge.words.map { it.topicMeaningId }
+
+        val remaining = store.lesson("nature", "A1", emptyList(), signedIn = false, excludeMeaningIds = seen)
+        assertEquals(higher.drop(10), remaining.words.map { it.topicMeaningId })
     }
 
     @Test fun emptyRunningRefillRefreshesThePublishedPackBeforeItReportsExhaustion() = runBlocking {

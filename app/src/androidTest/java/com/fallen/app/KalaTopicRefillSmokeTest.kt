@@ -34,14 +34,12 @@ class KalaTopicRefillSmokeTest {
             for (nextLevel in listOf(TopicLevel.A2, TopicLevel.B1)) {
                 val remaining = levels.count { (id, level) -> id !in seen && level == nextLevel }
                 assertEquals(topic.id, 10, remaining)
-                repeat(remaining / 2) {
-                    val next = store.lesson(topic.id, "A1", emptyList(), signedIn = false, excludeMeaningIds = seen)
-                    assertEquals(topic.id, "A1", next.level)
-                    assertEquals(topic.id, 2, next.words.size)
-                    for (card in next.words) {
-                        assertEquals(topic.id, nextLevel, levels[card.topicMeaningId])
-                        assertTrue(topic.id, seen.add(card.topicMeaningId))
-                    }
+                val next = store.lesson(topic.id, "A1", emptyList(), signedIn = false, excludeMeaningIds = seen)
+                assertEquals(topic.id, "A1", next.level)
+                assertEquals(topic.id, 10, next.words.size)
+                for (card in next.words) {
+                    assertEquals(topic.id, nextLevel, levels[card.topicMeaningId])
+                    assertTrue(topic.id, seen.add(card.topicMeaningId))
                 }
             }
             assertEquals(topic.id, 30, seen.size)

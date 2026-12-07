@@ -120,7 +120,7 @@ class SurvivalV4NavigationTest {
                 scenario.recreate()
                 waitFor(instruction)
                 waitFor(draft)
-                compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+                compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
                 assertEquals(saved, firebase { store.latest() })
                 compose.onNodeWithContentDescription("Quay lại").performClick()
                 waitFor(hasTestTag("v4_entry_resume"))
@@ -130,7 +130,7 @@ class SurvivalV4NavigationTest {
                 click(hasTestTag("v4_entry_resume"))
                 waitFor(instruction)
                 waitFor(draft)
-                compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+                compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
                 if (question.challenge != SurvivalChallenge.LISTEN) {
                     compose.onNodeWithTag("survival_prompt").performScrollTo().assertIsDisplayed()
                     compose.onNodeWithText(question.prompt).assertIsDisplayed()

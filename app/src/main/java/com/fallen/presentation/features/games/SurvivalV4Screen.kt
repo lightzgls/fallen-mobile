@@ -812,7 +812,7 @@ private fun SurvivalV4LockedQuestion(
 ) {
     combat.pendingAction?.let { selected ->
         Text(
-            "Lượt này · ${selected.label}", color = MaterialTheme.colorScheme.primary,
+            selected.label, Modifier.testTag("v4_selected_action"), color = MaterialTheme.colorScheme.primary,
             style = if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
         )
     }

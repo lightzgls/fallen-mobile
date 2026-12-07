@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -232,12 +231,23 @@ private fun AnswerCommandCard(
     dense: Boolean,
     onClick: () -> Unit,
 ) {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val card = modifier.testTag("survival_choice_$index")
+        .onGloballyPositioned { coordinates = it }
+        .semantics { state.announcement?.let { stateDescription = it } }
+    val submit = {
+        coordinates?.visibleCenter()?.let(onCastOrigin)
+        onClick()
+    }
+    if (battleStyle) {
+        V4AnswerKey(answer, index, state, enabled, card, dense, submit)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val motion = LocalStudyPreferences.current.effectiveSurvivalMotion
     val reduceMotion = motion == SurvivalMotion.REDUCED
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val pressScale by animateFloatAsState(if (pressed && !reduceMotion) .975f else 1f, tween(motion.duration(110f)), label = "command press")
     val pulse = remember { Animatable(0f) }
     LaunchedEffect(state, reduceMotion) {
@@ -250,7 +260,7 @@ private fun AnswerCommandCard(
         AnswerCardState.CORRECT -> colors.tertiaryContainer
         AnswerCardState.WRONG -> colors.errorContainer
         AnswerCardState.SELECTED -> colors.primaryContainer
-        AnswerCardState.READY -> if (battleStyle) V4BattleColors.Paper else colors.surfaceContainerHigh
+        AnswerCardState.READY -> colors.surfaceContainerHigh
         AnswerCardState.DISABLED -> colors.surfaceContainerLow
     }
     val ink = when (state) {
@@ -263,25 +273,18 @@ private fun AnswerCommandCard(
     val edge = when {
         state == AnswerCardState.CORRECT || state == AnswerCardState.WRONG -> ink
         pressed || state == AnswerCardState.SELECTED -> colors.primary
-        else -> if (battleStyle) V4BattleColors.Frame else colors.outlineVariant
+        else -> colors.outlineVariant
     }
-    val shape = if (battleStyle) RoundedCornerShape(15.dp) else MaterialTheme.shapes.medium
-    val depth = if (battleStyle) Modifier.shadow(2.dp, shape, clip = false) else Modifier
     Surface(
-        onClick = {
-            coordinates?.visibleCenter()?.let(onCastOrigin)
-            onClick()
-        },
+        onClick = submit,
         enabled = enabled, interactionSource = interactions,
-        modifier = modifier.heightIn(min = if (battleStyle) 49.dp else 59.dp).then(depth).testTag("survival_choice_$index")
-            .onGloballyPositioned { coordinates = it }
+        modifier = card.heightIn(min = 59.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
                 rotationZ = if (state == AnswerCardState.WRONG) -1.2f * pulse.value else 0f
-            }
-            .semantics { state.announcement?.let { stateDescription = it } },
-        shape = shape,
+            },
+        shape = MaterialTheme.shapes.medium,
         border = BorderStroke(if (pressed || state.announcement != null) 2.dp else 1.dp, edge),
         color = fill, contentColor = ink,
     ) {
@@ -295,39 +298,71 @@ private fun AnswerCommandCard(
                     center = Offset(0f, size.height / 2f), radius = size.width * .8f,
                 )
                 onDrawBehind {
-                    drawRect(sheen, size = if (battleStyle) size else Size(size.width, size.height / 2f))
+                    drawRect(sheen, size = Size(size.width, size.height / 2f))
                     drawLine(edge.copy(alpha = .45f), Offset(size.width - trim * 2f, size.height - stroke), Offset(size.width - trim, size.height - stroke), stroke)
                     if (pulse.value > 0f) drawRect(flare, alpha = pulse.value)
                 }
-            }.padding(horizontal = if (battleStyle) 8.dp else 13.dp, vertical = if (dense) 4.dp else if (battleStyle) 8.dp else 10.dp),
+            }.padding(horizontal = 13.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             when (state) {
                 AnswerCardState.CORRECT -> FallenIcon(AppIcon.Check, Modifier.size(17.dp))
                 AnswerCardState.WRONG -> FallenIcon(AppIcon.Close, Modifier.size(17.dp))
-                else -> if (battleStyle && !dense) {
-                    val badge = CutCornerShape(9.dp)
-                    Box(
-                        Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).background(V4BattleColors.Rune, badge)
-                            .border(1.dp, V4BattleColors.Frame, badge).padding(horizontal = 5.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(('A' + index).toString(), color = V4BattleColors.Light, fontWeight = FontWeight.ExtraBold,
-                            style = MaterialTheme.typography.labelLarge)
-                    }
-                } else if (!battleStyle) {
-                    Box(Modifier.padding(4.dp).size(8.dp).rotate(45f).border(1.5.dp, edge))
-                }
+                else -> Box(Modifier.padding(4.dp).size(8.dp).rotate(45f).border(1.5.dp, edge))
             }
             Text(
-                answer, Modifier.weight(1f), style = when {
-                    dense -> MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp)
-                    battleStyle -> MaterialTheme.typography.bodyMedium
-                    else -> MaterialTheme.typography.bodyLarge
-                },
-                fontWeight = if (battleStyle) FontWeight.Bold else null,
+                answer, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             )
         }
+    }
+}
+
+private val AnswerKeyColors = V4KeyColors(V4BattleColors.Rune, Color(0xFFF4DEC8), Color(0xFFFFF4E6), V4BattleColors.Ink)
+
+@Composable
+private fun V4AnswerKey(
+    answer: String,
+    index: Int,
+    state: AnswerCardState,
+    enabled: Boolean,
+    modifier: Modifier,
+    dense: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = MaterialTheme.colorScheme
+    val colors = when (state) {
+        AnswerCardState.READY -> AnswerKeyColors
+        AnswerCardState.DISABLED -> V4DisabledKeyColors
+        AnswerCardState.SELECTED -> AnswerKeyColors.copy(face = palette.primaryContainer, ink = palette.onPrimaryContainer)
+        AnswerCardState.CORRECT -> AnswerKeyColors.copy(face = palette.tertiaryContainer, ink = palette.onTertiaryContainer)
+        AnswerCardState.WRONG -> AnswerKeyColors.copy(face = palette.errorContainer, ink = palette.onErrorContainer)
+    }
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 49.dp,
+        padding = PaddingValues(horizontal = 6.dp, vertical = if (dense) 2.dp else 4.dp),
+        arrangement = Arrangement.spacedBy(7.dp),
+        onClick = onClick,
+    ) {
+        when (state) {
+            AnswerCardState.CORRECT -> FallenIcon(AppIcon.Check, Modifier.size(17.dp), tint = colors.ink)
+            AnswerCardState.WRONG -> FallenIcon(AppIcon.Close, Modifier.size(17.dp), tint = colors.ink)
+            else -> if (!dense) {
+                Box(
+                    Modifier.sizeIn(minWidth = 24.dp, minHeight = 24.dp)
+                        .background(colors.rim, V4KeyFace).padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        ('A' + index).toString(), color = V4BattleColors.Light,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+        Text(
+            answer, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold,
+            style = if (dense) MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp) else MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

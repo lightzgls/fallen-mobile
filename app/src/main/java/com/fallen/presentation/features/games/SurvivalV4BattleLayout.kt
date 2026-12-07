@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -457,22 +459,47 @@ internal fun SurvivalV4CommandBoard(
 
 private val CommandPanelRim = SteppedCorners(4.dp)
 private val CommandInnerCorners = SteppedCorners(3.dp)
-private val CommandKeyFace = SteppedCorners(2.dp)
+internal val V4KeyFace: Shape = SteppedCorners(2.dp)
 
-private data class CommandKeyColors(val rim: Color, val face: Color, val highlight: Color, val ink: Color)
+internal data class V4KeyColors(val rim: Color, val face: Color, val highlight: Color, val ink: Color)
 
-private val AttackKeyColors = CommandKeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
-private val GuardKeyColors = CommandKeyColors(Color(0xFF253046), Color(0xFF465971), Color(0xFF8FA4B9), V4BattleColors.Light)
-private val DisabledKeyColors = CommandKeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
+private val AttackKeyColors = V4KeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
+private val GuardKeyColors = V4KeyColors(Color(0xFF253046), Color(0xFF465971), Color(0xFF8FA4B9), V4BattleColors.Light)
+internal val V4DisabledKeyColors = V4KeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
 
 @Composable
 internal fun SurvivalV4CommandKey(action: V4Action, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
     val attack = action == V4Action.ATTACK
     val colors = when {
-        !enabled -> DisabledKeyColors
+        !enabled -> V4DisabledKeyColors
         attack -> AttackKeyColors
         else -> GuardKeyColors
     }
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 56.dp,
+        padding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+        arrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        onClick = onClick,
+    ) {
+        V4PixelMark(if (attack) V4PixelIcon.Blades else V4PixelIcon.Shield, colors.ink, Modifier.size(20.dp))
+        Text(
+            action.label, color = colors.ink, style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
+@Composable
+internal fun SurvivalV4PixelKey(
+    modifier: Modifier,
+    colors: V4KeyColors,
+    enabled: Boolean,
+    minHeight: Dp,
+    padding: PaddingValues,
+    arrangement: Arrangement.Horizontal,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val focused by interactions.collectIsFocusedAsState()
@@ -483,23 +510,19 @@ internal fun SurvivalV4CommandKey(action: V4Action, modifier: Modifier, enabled:
         label = "command key press",
     )
     Box(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(CommandInnerCorners).background(colors.rim)
+        modifier.fillMaxWidth().heightIn(min = minHeight).clip(CommandInnerCorners).background(colors.rim)
             .clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+        propagateMinConstraints = true,
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 2.dp, top = 2.dp, end = 2.dp, bottom = 5.dp)
-                .heightIn(min = 49.dp).offset(y = travel)
-                .background(if (pressed) colors.face.copy(alpha = .88f) else colors.face, CommandKeyFace)
-                .border(if (focused) 2.dp else 1.dp, colors.highlight, CommandKeyFace).padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                .offset(y = travel)
+                .background(if (pressed) colors.face.copy(alpha = .88f) else colors.face, V4KeyFace)
+                .border(if (focused) 2.dp else 1.dp, colors.highlight, V4KeyFace).padding(padding),
+            horizontalArrangement = arrangement,
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            V4PixelMark(if (attack) V4PixelIcon.Blades else V4PixelIcon.Shield, colors.ink, Modifier.size(20.dp))
-            Text(
-                action.label, color = colors.ink, style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
+            content = content,
+        )
     }
 }
 

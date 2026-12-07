@@ -510,11 +510,16 @@ class SurvivalV4ScreenTest {
         }
         assertEquals(options[0].top, options[1].top, 1f)
         assertEquals(options[2].top, options[3].top, 1f)
+        assertEquals(options[0].left, options[2].left, 1f)
+        assertEquals(options[1].left, options[3].left, 1f)
+        assertEquals(options[0].width, options[1].width, 1f)
+        assertEquals(options[0].height, options[1].height, 1f)
+        assertEquals(options[2].height, options[3].height, 1f)
         assertTrue(options[0].left < options[1].left && options[0].top < options[2].top)
         captureNode(null, "battle-layout")
         compose.onNodeWithContentDescription("Cài đặt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Quay lại").assertIsDisplayed()
-        compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("v4_guard").assertDoesNotExist()
         compose.onNodeWithTag("v4_attack").assertDoesNotExist()
         compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
@@ -703,7 +708,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Đổi sang chọn từ").performScrollTo().performClick()
         waitFor("survival_prompt")
         compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
-        compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun refreshesTheLatestSnapshotWhenResumingDuringAnEarlierRead() {
@@ -771,7 +776,7 @@ class SurvivalV4ScreenTest {
             clickEnabled(hasText("Nghe từ"))
             assertTrue("Android TTS did not complete playback", playback.await(12, TimeUnit.SECONDS))
             compose.onNodeWithText("Không phát được âm thanh. Bạn có thể thử nghe lại.").assertDoesNotExist()
-            compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+            compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
         } finally {
             compose.runOnIdle { speech.close() }
@@ -865,7 +870,7 @@ class SurvivalV4ScreenTest {
             compose.runOnIdle { showing.value = true }
             waitFor("survival_instruction")
             assertEquals(locked, firebase { store.latest() })
-            compose.onNodeWithText("Lượt này · Tấn Công").performScrollTo().assertIsDisplayed()
+            compose.onNode(hasTestTag("v4_selected_action") and hasText("Tấn Công")).performScrollTo().assertIsDisplayed()
             compose.runOnIdle { transport.interruptNextAnswer(afterCommit = true) }
             answer(question, dictionary, correct = false)
             waitForRecoveryError()
@@ -890,7 +895,7 @@ class SurvivalV4ScreenTest {
             assertEquals(1, afterWrong.answers)
             assertEquals(0, afterWrong.correct)
             assertTrue(afterWrong.heroHp < locked.heroHp)
-            compose.onNodeWithText("Lượt này · Tấn Công").assertDoesNotExist()
+            compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
             compose.onNodeWithContentDescription("Ý định của quái: Nghỉ nhịp").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("94/100 HP").assertIsDisplayed()
             compose.onNodeWithText("Bạn mất", substring = true).assertDoesNotExist()
@@ -1126,7 +1131,7 @@ class SurvivalV4ScreenTest {
             rightEdge <= guardLayout.size.width + 1f)
         guard.performClick()
         waitFor("survival_choice_0")
-        compose.onNodeWithText("Lượt này · Đỡ Đòn").assertIsDisplayed()
+        compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).assertIsDisplayed()
         compose.onNodeWithTag("survival_prompt").assertIsDisplayed()
         compose.onNodeWithTag("survival_choice_0").assertIsDisplayed()
         repeat(4) { index ->

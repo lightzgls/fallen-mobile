@@ -277,7 +277,6 @@ internal fun SurvivalV4Screen(
                 enteringRest = false
                 atEntry = true
             }
-            atEntry && mode == V4Mode.ENDLESS -> selectMode(V4Mode.JOURNEY)
             !showEntry || atEntry -> back()
         }
     }
@@ -327,7 +326,7 @@ internal fun SurvivalV4Screen(
                 }
             },
             mode = mode,
-            selectMode = { selectMode(if (mode == V4Mode.ENDLESS) V4Mode.JOURNEY else V4Mode.ENDLESS) },
+            selectMode = ::selectMode,
         )
         return
     }

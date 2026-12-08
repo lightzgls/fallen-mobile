@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -60,6 +62,10 @@ import kotlin.math.roundToInt
 
 private data class EntryArt(val forest: ImageBitmap, val title: BitmapPainter, val wizard: ImageBitmap)
 
+private val V4Mode.title: String get() = if (this == V4Mode.ENDLESS) "Vô tận" else "Hành trình"
+private val V4Mode.symbol: V4PixelIcon get() = if (this == V4Mode.ENDLESS) V4PixelIcon.Infinity else V4PixelIcon.TrailMap
+private val V4Mode.accent: Color get() = if (this == V4Mode.ENDLESS) Color(0xFFBE8CFA) else Color(0xFFE3A77C)
+
 @Composable
 internal fun SurvivalV4Entry(
     artwork: SurvivalV4Art,
@@ -71,10 +77,12 @@ internal fun SurvivalV4Entry(
     resume: () -> Unit,
     start: (V4Run?) -> Unit,
     mode: V4Mode,
-    selectMode: () -> Unit,
+    selectMode: (V4Mode) -> Unit,
 ) {
-    val ongoing = run != null && (run.status == V4Status.BATTLE || run.status == V4Status.CHECKPOINT)
-    var restart by rememberSaveable(mode) { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<V4Mode?>(null) }
+    val savedRun = run?.takeIf { it.mode == selected && mode == selected }
+    val ongoing = savedRun != null && (savedRun.status == V4Status.BATTLE || savedRun.status == V4Status.CHECKPOINT)
+    var restart by rememberSaveable { mutableStateOf(false) }
     var guideOpen by rememberSaveable { mutableStateOf(false) }
     val art by produceState<EntryArt?>(null, artwork) {
         value = withContext(Dispatchers.IO) {
@@ -118,36 +126,18 @@ internal fun SurvivalV4Entry(
                         }
                     }
                     Column(
-                        Modifier.fillMaxWidth(.94f),
+                        Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        failure()
-                        if (mode == V4Mode.ENDLESS) {
-                            Text(
-                                "Vô tận", Modifier.semantics { heading() },
-                                color = V4BattleColors.Gold, style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Black,
-                            )
+                        for (option in listOf(V4Mode.ENDLESS, V4Mode.JOURNEY)) {
+                            SurvivalV4ModeCard(option, enabled = !busy) {
+                                selected = option
+                                if (option != mode) selectMode(option)
+                            }
                         }
-                        if (ongoing) {
-                            EntryButton("Tiếp tục", "v4_entry_resume", primary = true, enabled = enabled, onClick = resume)
-                        }
-                        EntryButton("Chơi mới", "v4_start", primary = !ongoing, enabled = enabled) {
-                            if (ongoing) restart = true else start(null)
-                        }
-                        EntryButton(
-                            if (mode == V4Mode.ENDLESS) "Hành trình" else "Vô tận",
-                            "v4_entry_mode", enabled = !busy, onClick = selectMode,
-                        )
-                        EntryButton("Hướng dẫn", "v4_entry_guide", icon = AppIcon.Library) { guideOpen = true }
-                        if (run != null && !ongoing) {
-                            EntryButton("Xem kết quả", "v4_entry_resume", enabled = enabled, onClick = resume)
-                        }
-                        if (busy) {
-                            LinearProgressIndicator(
-                                Modifier.fillMaxWidth().height(2.dp), trackColor = V4BattleColors.Track,
-                            )
+                        Box(Modifier.widthIn(max = 220.dp)) {
+                            EntryButton("Hướng dẫn", "v4_entry_guide", icon = AppIcon.Library) { guideOpen = true }
                         }
                     }
                 }
@@ -158,19 +148,106 @@ internal fun SurvivalV4Entry(
         }
         if (restart && ongoing) {
             SurvivalV4RestartDialog(
+                title = if (selected == V4Mode.ENDLESS) "Chơi ván Vô tận mới?" else "Bắt đầu hành trình mới?",
                 enabled = enabled,
                 cancel = { restart = false },
                 confirm = {
                     restart = false
-                    start(run)
+                    start(savedRun)
                 },
             )
+        } else {
+            selected?.let { option ->
+                SurvivalV4ModeDialog(
+                    option, savedRun, ongoing, busy || option != mode, enabled && option == mode,
+                    failure = failure,
+                    dismiss = { selected = null; restart = false },
+                    resume = resume,
+                    start = { if (ongoing) restart = true else start(null) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SurvivalV4RestartDialog(enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
+private fun SurvivalV4ModeCard(mode: V4Mode, enabled: Boolean, open: () -> Unit) {
+    val description = if (mode == V4Mode.ENDLESS) "Chơi đến khi hết HP" else "12 trận qua 4 ải"
+    Surface(
+        onClick = open,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp).testTag("v4_mode_${mode.name.lowercase()}"),
+        color = V4BattleColors.Night.copy(alpha = .97f),
+        contentColor = V4BattleColors.Light,
+        shape = V4KeyRim,
+        border = BorderStroke(1.5.dp, mode.accent),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            V4PixelMark(mode.symbol, mode.accent, Modifier.size(46.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(mode.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                Text(description, color = V4BattleColors.Quiet, style = MaterialTheme.typography.bodySmall)
+            }
+            V4PixelMark(V4PixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun SurvivalV4ModeDialog(
+    mode: V4Mode,
+    run: V4Run?,
+    ongoing: Boolean,
+    loading: Boolean,
+    enabled: Boolean,
+    failure: @Composable () -> Unit,
+    dismiss: () -> Unit,
+    resume: () -> Unit,
+    start: () -> Unit,
+) {
+    Dialog(onDismissRequest = dismiss) {
+        Column(
+            Modifier.widthIn(max = 380.dp).fillMaxWidth().testTag("v4_mode_dialog")
+                .survivalV4RewardFrame(mode.accent)
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                V4PixelMark(mode.symbol, mode.accent, Modifier.size(36.dp))
+                Text(
+                    mode.title, Modifier.weight(1f).semantics { heading() },
+                    color = V4BattleColors.Light, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            if (loading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                failure()
+                if (ongoing) {
+                    EntryButton("Tiếp tục", "v4_entry_resume", primary = true, enabled = enabled, onClick = resume)
+                }
+                EntryButton("Chơi mới", "v4_start", primary = !ongoing, enabled = enabled, onClick = start)
+                if (run != null && !ongoing) {
+                    EntryButton("Xem kết quả", "v4_entry_resume", enabled = enabled, onClick = resume)
+                }
+            }
+            TextButton(onClick = dismiss, modifier = Modifier.testTag("v4_close_mode")) { Text("Đóng") }
+        }
+    }
+}
+
+@Composable
+private fun SurvivalV4RestartDialog(title: String, enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
     val holdColors = V4KeyColors(V4BattleColors.Night, V4BattleColors.Sky, V4BattleColors.Edge, V4BattleColors.Light)
     val newColors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
     Dialog(onDismissRequest = cancel) {
@@ -192,7 +269,7 @@ private fun SurvivalV4RestartDialog(enabled: Boolean, cancel: () -> Unit, confir
                     V4PixelMark(V4PixelIcon.Restart, V4BattleColors.Gold, Modifier.size(22.dp))
                 }
                 Text(
-                    "Bắt đầu hành trình mới?", Modifier.weight(1f).semantics { heading() },
+                    title, Modifier.weight(1f).semantics { heading() },
                     color = V4BattleColors.Light, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -264,7 +341,7 @@ private fun EntryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(tag),
-        shape = CutCornerShape(10.dp),
+        shape = V4KeyRim,
         border = BorderStroke(1.5.dp, if (primary && enabled) V4BattleColors.Gold else V4BattleColors.Edge),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (primary) V4BattleColors.Gold else V4BattleColors.Night,
@@ -296,7 +373,10 @@ private fun SurvivalV4Guide(close: () -> Unit) {
                 Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Vượt qua 12 trận và hạ Fire Worm ở cuối hành trình.")
+                GuideSection("Hai chế độ") {
+                    Text("Hành trình · Vượt qua 12 trận và hạ Fire Worm.")
+                    Text("Vô tận · Hạ Fire Worm rồi đi tiếp. Kỷ lục được ghi khi hết HP.")
+                }
                 GuideSection("Chọn đòn cho mỗi lượt") {
                     Text("Chọn Tấn Công để gây sát thương hoặc Đỡ Đòn để giảm sát thương từ đòn đánh của quái.")
                     Text("Trả lời đúng để thi triển đòn đã chọn. Nếu trả lời sai, đòn của bạn thất bại và quái vẫn thực hiện ý định của nó.")
@@ -319,10 +399,6 @@ private fun SurvivalV4Guide(close: () -> Unit) {
                 GuideSection("Nâng cấp và điểm nghỉ") {
                     Text("Vuốt ngang để xem các thẻ rồi chọn một nâng cấp. Nếu có Vé Đổi, bạn có thể dùng vé để đổi bảng nâng cấp.")
                     Text("Ở điểm nghỉ, chọn hồi HP hoặc nhận Vé Đổi. Sau khi chọn, nhân vật sẽ tiếp tục hành trình.")
-                }
-                GuideSection("Kết thúc hành trình") {
-                    Text("Hạ Fire Worm để thắng. Nếu HP của pháp sư về 0, hành trình kết thúc.")
-                    Text("Màn kết quả hiển thị số trận thắng, số câu trả lời đúng và phần thưởng nhận được.")
                 }
             }
         },

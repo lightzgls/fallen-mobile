@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.account
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,9 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -28,8 +30,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.DeletionReceipt
@@ -38,9 +48,27 @@ import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AccountProfile
 import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AvatarStore
+import com.fallen.presentation.components.ActionButton
+import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.CenterLoading
+import com.fallen.presentation.components.Danger
+import com.fallen.presentation.components.ErrorText
+import com.fallen.presentation.components.FallenCard
+import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.Ink
+import com.fallen.presentation.components.Muted
+import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.Primary
+import com.fallen.presentation.components.Radius
+import com.fallen.presentation.components.Rule
+import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.components.SurfaceLow
+import com.fallen.presentation.components.Tint
+import com.fallen.presentation.components.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.fallen.presentation.components.*
 
 private enum class ProfilePage { PROFILE, PASSWORD, DELETE }
 
@@ -63,6 +91,7 @@ internal fun ProfileScreen(
     var editing by remember { mutableStateOf(false) }
     var cancelEditRequest by remember { mutableIntStateOf(0) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(reload) {
         error = null
         try {
@@ -76,7 +105,6 @@ internal fun ProfileScreen(
     }
 
     val backToProfile = { page = ProfilePage.PROFILE }
-    val current = profile
     if (page == ProfilePage.PASSWORD) {
         ChangePasswordScreen(store, onBack = backToProfile) {
             backToProfile()
@@ -89,40 +117,143 @@ internal fun ProfileScreen(
         return
     }
 
-    AccountPage("Hồ sơ", { if (editing) cancelEditRequest++ else onBack() }) {
-        AccountError(error)
-        notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        if (current == null) {
-            if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else AccountButton("Thử lại") { reload++ }
+    ProfileContent(
+        profile = profile,
+        email = store.email,
+        hasPassword = store.hasPassword,
+        hasGoogle = store.hasGoogle,
+        editing = editing,
+        error = error,
+        notice = notice,
+        onBack = { if (editing) cancelEditRequest++ else onBack() },
+        onRetry = { reload++ },
+        onStartEdit = {
+            notice = null
+            editing = true
+        },
+        onChangePassword = { page = ProfilePage.PASSWORD },
+        onRequestSignOut = { confirmSignOut = true },
+        onRequestDelete = { page = ProfilePage.DELETE },
+    ) { current ->
+        EditProfileCard(
+            initial = current,
+            account = store,
+            avatars = avatars,
+            cancelRequest = cancelEditRequest,
+            onCancel = { editing = false },
+            onSaved = {
+                editing = false
+                notice = "Đã lưu hồ sơ."
+                reload++
+            },
+            onForceClose = {
+                editing = false
+                reload++
+            },
+        )
+    }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Đăng xuất?") },
+            text = { Text("Bạn muốn đăng xuất khỏi fallEN trên thiết bị này?") },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmSignOut = false },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Hủy") }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmSignOut = false
+                        scope.launch { store.signOut(context) }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Đăng xuất", color = Danger) }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun ProfileContent(
+    profile: AccountProfile?,
+    email: String,
+    hasPassword: Boolean,
+    hasGoogle: Boolean,
+    editing: Boolean,
+    error: String?,
+    notice: String?,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onStartEdit: () -> Unit,
+    onChangePassword: () -> Unit,
+    onRequestSignOut: () -> Unit,
+    onRequestDelete: () -> Unit,
+    editCard: @Composable (AccountProfile) -> Unit,
+) {
+    AccountPage("Hồ sơ", onBack) {
+        error?.let { ErrorText(it, retry = if (profile == null) onRetry else null) }
+        notice?.let { StatusBanner(message = it, tone = StatusTone.SUCCESS) }
+        if (profile == null) {
+            if (error == null) {
+                FallenCard(color = SurfaceLow) {
+                    CenterLoading()
+                }
+            }
+        } else if (editing) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().testTag("edit_profile_card"),
+                shape = Radius,
+                color = White,
+                border = BorderStroke(1.dp, Rule),
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    editCard(profile)
+                }
+            }
         } else {
             FallenCard(color = Tint) {
-                if (editing) {
-                    EditProfileCard(current, store, avatars, cancelEditRequest, onCancel = { editing = false }) {
-                        editing = false
-                        notice = "Đã lưu hồ sơ."
-                        reload++
-                    }
-                } else {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ProfileAvatar(current.displayName, current.avatarUrl)
-                        Column(Modifier.weight(1f)) {
-                            Text(current.displayName, color = Ink, style = MaterialTheme.typography.titleMedium)
-                            Text(store.email, color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        OutlinedButton(onClick = {
-                            notice = null
-                            editing = true
-                        }) {
-                            FallenIcon(AppIcon.Edit, Modifier.size(16.dp))
-                            Spacer(Modifier.size(5.dp))
-                            Text("Sửa hồ sơ")
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ProfileAvatar(profile.displayName, profile.avatarUrl, Modifier.size(56.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            profile.displayName,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (email.isNotBlank()) {
+                            Text(
+                                email,
+                                color = Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
+                }
+                OutlinedButton(
+                    onClick = onStartEdit,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_edit_button"),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, Rule),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = White,
+                        contentColor = Primary,
+                    ),
+                ) {
+                    FallenIcon(AppIcon.Edit, Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Sửa hồ sơ")
                 }
             }
         }
@@ -131,44 +262,54 @@ internal fun ProfileScreen(
             Surface(Modifier.fillMaxWidth(), shape = Radius, color = White) {
                 Column {
                     val methods = listOfNotNull(
-                        "Email và mật khẩu".takeIf { store.hasPassword },
-                        "Google".takeIf { store.hasGoogle },
+                        "Email và mật khẩu".takeIf { hasPassword },
+                        "Google".takeIf { hasGoogle },
                     )
                     if (methods.isNotEmpty()) {
-                        AccountRow(AppIcon.Mail, "Phương thức đăng nhập", methods.joinToString(" · "))
+                        AccountRow(
+                            icon = AppIcon.Mail,
+                            title = "Phương thức đăng nhập",
+                            subtitle = methods.joinToString(" · "),
+                            enabled = !editing,
+                        )
                         HorizontalDivider(color = Rule)
                     }
-                    if (store.hasPassword) {
-                        AccountRow(AppIcon.Lock, "Đổi mật khẩu", enabled = !editing) { page = ProfilePage.PASSWORD }
+                    if (hasPassword) {
+                        AccountRow(
+                            icon = AppIcon.Lock,
+                            title = "Đổi mật khẩu",
+                            enabled = !editing,
+                            modifier = Modifier.testTag("profile_change_password"),
+                            onClick = onChangePassword,
+                        )
                         HorizontalDivider(color = Rule)
                     }
-                    AccountRow(AppIcon.LogOut, "Đăng xuất", enabled = !editing) { confirmSignOut = true }
+                    AccountRow(
+                        icon = AppIcon.LogOut,
+                        title = "Đăng xuất",
+                        enabled = !editing,
+                        modifier = Modifier.testTag("profile_sign_out"),
+                        onClick = onRequestSignOut,
+                    )
                 }
             }
         }
-        if (current != null) Column {
-            HorizontalDivider(color = Rule)
-            TextButton(onClick = { page = ProfilePage.DELETE }, enabled = !editing) {
-                val color = if (editing) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    else MaterialTheme.colorScheme.error
-                FallenIcon(AppIcon.Trash, Modifier.size(18.dp), tint = color)
-                Spacer(Modifier.size(8.dp))
-                Text("Xóa tài khoản", color = color)
+        if (profile != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider(color = Rule)
+                TextButton(
+                    onClick = onRequestDelete,
+                    enabled = !editing,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("profile_delete_account"),
+                ) {
+                    val color = if (editing) Ink.copy(alpha = 0.38f) else Danger
+                    FallenIcon(AppIcon.Trash, Modifier.size(18.dp), tint = color)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Xóa tài khoản", color = color)
+                }
             }
         }
     }
-    if (confirmSignOut) AlertDialog(
-        onDismissRequest = { confirmSignOut = false },
-        title = { Text("Đăng xuất?") },
-        text = { Text("Bạn muốn đăng xuất khỏi fallEN trên thiết bị này?") },
-        dismissButton = { TextButton({ confirmSignOut = false }) { Text("Hủy") } },
-        confirmButton = {
-            TextButton({
-                confirmSignOut = false
-                scope.launch { store.signOut(context) }
-            }) { Text("Đăng xuất") }
-        },
-    )
 }
 
 @Composable
@@ -177,21 +318,28 @@ private fun AccountRow(
     title: String,
     subtitle: String? = null,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     val action = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    val ink = if (enabled) Ink else Ink.copy(alpha = 0.38f)
+    val contentAlpha = if (enabled) 1f else 0.38f
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).then(action).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier.fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .then(action)
+            .alpha(contentAlpha)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FallenIcon(icon, Modifier.size(20.dp), tint = if (enabled) Primary else ink)
-        Column(Modifier.weight(1f)) {
-            Text(title, color = ink, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+        FallenIcon(icon, Modifier.size(20.dp), tint = Primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Ink, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) {
+                Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
         }
-        if (onClick != null) FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = ink)
+        if (onClick != null) FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
     }
 }
 
@@ -204,35 +352,152 @@ private fun ChangePasswordScreen(store: AccountStore, onBack: () -> Unit, onChan
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var uncertain by rememberSaveable { mutableStateOf(false) }
-    AccountPage("Đổi mật khẩu", { if (!busy) onBack() }) {
-        Text("Nhập mật khẩu hiện tại để xác thực tài khoản.")
-        PasswordField("Mật khẩu hiện tại", current, !busy && !uncertain) { current = it }
-        PasswordField("Mật khẩu mới", replacement, !busy && !uncertain, supportingText = "Ít nhất 6 ký tự.") { replacement = it }
-        PasswordField("Nhập lại mật khẩu mới", confirm, !busy && !uncertain) { confirm = it }
-        AccountError(if (confirm.isNotEmpty() && confirm != replacement) "Mật khẩu nhập lại chưa khớp." else error)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        val canSave = !busy && !uncertain && current.isNotEmpty() && replacement.length >= 6 && confirm == replacement
-        AccountButton("Lưu mật khẩu", canSave) {
-            busy = true
-            error = null
-            scope.launch {
-                try {
-                    store.changePassword(current, replacement)
-                    onChanged()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    error = accountError(failure)
-                    if (failure is LearningException && failure.code == "PASSWORD_UPDATE_UNKNOWN") {
-                        uncertain = true
-                        current = ""
-                        replacement = ""
-                        confirm = ""
-                    }
-                } finally {
-                    busy = false
+
+    fun submitChange() {
+        if (busy || uncertain || current.isEmpty() || replacement.length < 6 || confirm != replacement) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                store.changePassword(current, replacement)
+                onChanged()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = accountError(failure)
+                if (failure is LearningException && failure.code == "PASSWORD_UPDATE_UNKNOWN") {
+                    uncertain = true
+                    current = ""
+                    replacement = ""
+                    confirm = ""
                 }
+            } finally {
+                busy = false
             }
+        }
+    }
+
+    ChangePasswordContent(
+        current = current,
+        replacement = replacement,
+        confirm = confirm,
+        busy = busy,
+        uncertain = uncertain,
+        error = error,
+        onCurrentChange = { current = it },
+        onReplacementChange = { replacement = it },
+        onConfirmChange = { confirm = it },
+        onBack = { if (!busy) onBack() },
+        onResetUncertain = {
+            uncertain = false
+            error = null
+        },
+        onSubmit = ::submitChange,
+    )
+}
+
+@Composable
+internal fun ChangePasswordContent(
+    current: String,
+    replacement: String,
+    confirm: String,
+    busy: Boolean,
+    uncertain: Boolean,
+    error: String?,
+    onCurrentChange: (String) -> Unit,
+    onReplacementChange: (String) -> Unit,
+    onConfirmChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onResetUncertain: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val replacementFocus = remember { FocusRequester() }
+    val confirmFocus = remember { FocusRequester() }
+    val canEdit = !busy && !uncertain
+    val mismatchError = if (confirm.isNotEmpty() && confirm != replacement) "Mật khẩu nhập lại chưa khớp." else null
+    val canSave = canEdit && current.isNotEmpty() && replacement.length >= 6 && confirm == replacement
+
+    AccountPage("Đổi mật khẩu", onBack) {
+        Text(
+            "Nhập mật khẩu hiện tại để xác thực tài khoản.",
+            color = Muted,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (uncertain) {
+            StatusBanner(
+                title = "Chưa xác nhận được kết quả",
+                message = error ?: "Chưa xác nhận được kết quả. Hãy đăng nhập lại bằng mật khẩu mới để kiểm tra.",
+                tone = StatusTone.WARNING,
+            )
+        } else if (error != null) {
+            ErrorText(error)
+        }
+        FallenPasswordField(
+            label = "Mật khẩu hiện tại",
+            value = current,
+            enabled = canEdit,
+            visibilityKey = "change_current",
+            imeAction = ImeAction.Next,
+            keyboardActions = KeyboardActions(onNext = { replacementFocus.requestFocus() }),
+            inputTag = "change_pw_current",
+            toggleTag = "change_pw_current_toggle",
+            onChange = onCurrentChange,
+        )
+        FallenPasswordField(
+            label = "Mật khẩu mới",
+            value = replacement,
+            enabled = canEdit,
+            modifier = Modifier.focusRequester(replacementFocus),
+            visibilityKey = "change_new",
+            imeAction = ImeAction.Next,
+            keyboardActions = KeyboardActions(onNext = { confirmFocus.requestFocus() }),
+            inputTag = "change_pw_new",
+            toggleTag = "change_pw_new_toggle",
+            onChange = onReplacementChange,
+        )
+        PasswordStrengthMeter(replacement)
+        FallenPasswordField(
+            label = "Nhập lại mật khẩu mới",
+            value = confirm,
+            enabled = canEdit,
+            modifier = Modifier.focusRequester(confirmFocus),
+            visibilityKey = "change_confirm",
+            error = mismatchError,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    if (canSave) onSubmit()
+                },
+            ),
+            inputTag = "change_pw_confirm",
+            toggleTag = "change_pw_confirm_toggle",
+            onChange = onConfirmChange,
+        )
+        if (uncertain) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionButton(
+                    label = "Quay lại hồ sơ",
+                    modifier = Modifier.testTag("change_pw_escape"),
+                    onClick = onBack,
+                )
+                OutlineButton(
+                    label = "Nhập lại để thử lần nữa",
+                    modifier = Modifier.testTag("change_pw_retry_unlock"),
+                    onClick = onResetUncertain,
+                )
+            }
+        } else {
+            AccountButton(
+                label = "Lưu mật khẩu",
+                enabled = canSave,
+                loading = busy,
+                modifier = Modifier.testTag("change_pw_submit"),
+                onClick = onSubmit,
+            )
         }
     }
 }

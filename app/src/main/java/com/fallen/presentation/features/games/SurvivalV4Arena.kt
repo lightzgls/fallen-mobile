@@ -230,7 +230,6 @@ internal fun SurvivalV4Arena(
     modifier: Modifier = Modifier,
     battleLayout: Boolean = false,
     victoryScene: Boolean = false,
-    enemyIntent: V4EnemyIntent? = null,
     waitingStageFrom: String? = null,
 ) {
     val enemy = enemies[encounter.enemy] ?: return
@@ -273,7 +272,6 @@ internal fun SurvivalV4Arena(
     } else null
     val textMeasurer = rememberTextMeasurer()
     val answerCast = playback?.answerCast?.takeIf { motion && effects && battleLayout }
-    val enemyPose = v4EnemyPose(encounter.enemy, enemyIntent)
     val impactLabels = remember(playback, textMeasurer, effects) {
         if (!effects) emptyMap() else playback?.beats.orEmpty().associateWith { beat ->
             val damage = beat.damageToHero + beat.damageToEnemy
@@ -300,7 +298,7 @@ internal fun SurvivalV4Arena(
     val bossDefeated = encounter.enemy == "FIRE_WORM" && (victoryScene || playback?.enemyDefeated == true)
     val victory = playback?.victory
     val bossFall = playback?.beats?.firstOrNull { it.kind == V4BeatKind.DEFEAT && bossDefeated }
-    val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, enemyPose, waitingStageFrom) {
+    val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, waitingStageFrom) {
         derivedStateOf {
             val time = elapsed?.value?.toInt() ?: 0
             val beat = playback?.beatAt(time)
@@ -318,7 +316,6 @@ internal fun SurvivalV4Arena(
                 beat?.intent == "SHIELD" -> "Quái dựng khiên"
                 beat?.intent == "DRAIN" -> "Quái hút năng lượng"
                 beat?.intent == "REST" -> "Quái hồi máu"
-                enemyPose != null -> enemyPose.description
                 answerCast != null && answerCast.beat == beat && time < answerCast.beat.hitsAt ->
                     "${answerCast.action.label} · ${answerCast.word}"
                 else -> null
@@ -461,25 +458,16 @@ internal fun SurvivalV4Arena(
 
             val stance = beat?.intent
             val stanceClip = art.intents[stance]
-            val poseClip = when (enemyPose?.clip) {
-                V4PoseClip.Windup -> art.enemy.attack
-                V4PoseClip.Intent -> art.intents[enemyIntent?.name] ?: art.enemy.idle
-                V4PoseClip.Idle -> art.enemy.idle
-                null -> null
-            }
             val enemyClip = when {
                 settling || (death && playback?.enemyDefeated == true) -> art.enemy.death
                 enemyHit && contact >= 0 -> art.enemy.hit
                 enemyAttack -> art.enemy.attack
-                poseClip != null -> poseClip
                 stanceClip != null -> stanceClip
                 else -> art.enemy.idle
             }
             val enemyStep = if (enemyAttack) (1f - abs(progress * 2f - 1f)) * size.width * .12f else 0f
             val enemyRecoil = if (enemyHit) recoil else 0f
-            val spritePixel = size.width / 384f * enemy.scale * enemyScale
-            val poseShift = enemyPose?.let { Offset(-it.advance, -it.lift) * spritePixel } ?: Offset.Zero
-            val enemyPosition = enemyFeet + Offset(enemyRecoil - enemyStep, 0f) + poseShift
+            val enemyPosition = enemyFeet + Offset(enemyRecoil - enemyStep, 0f)
             val enemyPhase = when {
                 settling -> 1f
                 death && bossDefeated -> (progress / .78f).coerceAtMost(1f)
@@ -487,22 +475,18 @@ internal fun SurvivalV4Arena(
                 beat != null -> progress
                 else -> 0f
             }
-            val lastFrame = enemyClip.image.width / enemy.width - 1
-            val enemyFrame = enemyPose?.frame?.coerceAtMost(lastFrame)
-                ?: frame(enemyClip, enemy, art.enemy, idle?.second ?: 0, enemyPhase, contact)
+            val enemyFrame = frame(enemyClip, enemy, art.enemy, idle?.second ?: 0, enemyPhase, contact)
             if (elite && !(death && playback?.enemyDefeated == true)) drawEliteMarker(enemyPosition)
             if (charging && effects) drawChargeMarker(enemyPosition)
             val stancePulse = (1f - abs(enemyPhase * 2f - 1f)).takeIf { stance != null && stanceClip == null } ?: 0f
             val stanceScale = when {
-                enemyPose != null -> enemyPose.heightScale
                 stance == "CHARGE" || stance == "DRAIN" -> 1f + stancePulse * .16f
                 else -> 1f - stancePulse * .24f
             }
-            scale(-(enemyPose?.widthScale ?: 1f), stanceScale, enemyPosition) {
+            scale(-1f, stanceScale, enemyPosition) {
                 drawSprite(enemyClip, enemy, enemyPosition, enemyFrame, enemyColor, enemyScale)
             }
             if (effects) {
-                if (enemyPose != null && enemyIntent != null) drawV4IntentPreview(enemyIntent, enemyPosition, idle?.second ?: 0)
                 if (bossFall != null && (death || settling)) {
                     val dustStart = bossFall.startsAt + bossFall.duration * .48f
                     val dustEnd = victory?.startsAt ?: bossFall.endsAt

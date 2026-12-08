@@ -186,7 +186,7 @@ class SurvivalV4ScreenTest {
         val windup = hasTestTag("v4_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm lấy đà")
         compose.onNode(wordMagic).assertDoesNotExist()
-        compose.onNode(windup).assertIsDisplayed()
+        compose.onNode(windup).assertDoesNotExist()
         captureNode("v4_arena", "ready")
         captureNode(null, "mushroom-intent-attack")
         val originalChoiceBounds = (0..3).map { index ->
@@ -284,7 +284,7 @@ class SurvivalV4ScreenTest {
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Goblin kéo kiếm ra sau")
         val resting = hasTestTag("v4_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Goblin hạ kiếm")
-        compose.onNode(windup).assertIsDisplayed()
+        compose.onNode(windup).assertDoesNotExist()
         compose.mainClock.autoAdvance = false
         try {
             answer.performClick()
@@ -303,7 +303,7 @@ class SurvivalV4ScreenTest {
             compose.mainClock.autoAdvance = true
         }
         waitFor("v4_guard")
-        compose.onNode(resting).assertIsDisplayed()
+        compose.onNode(resting).assertDoesNotExist()
         captureNode(null, "goblin-intent-rest")
     }
 
@@ -1044,7 +1044,11 @@ class SurvivalV4ScreenTest {
         var endless = battle
         val callable = object : LearningCallable {
             override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> = when (name) {
-                "getSurvivalV4" -> mapOf("run" to if (payload["mode"] == "ENDLESS") endless else journey)
+                "getSurvivalV4" -> if (payload["mode"] == "ENDLESS") {
+                    mapOf("run" to endless, "endlessRecord" to 8)
+                } else {
+                    mapOf("run" to journey)
+                }
                 "answerSurvivalV4" -> {
                     assertEquals("endless-run", payload["runId"])
                     assertEquals(5, payload["expectedVersion"])
@@ -1074,6 +1078,9 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Ải 4 · Trận 12/12").assertIsDisplayed()
         compose.onNodeWithContentDescription("Quay lại").performClick()
         click("v4_mode_endless")
+        waitFor("v4_endless_record")
+        compose.onNodeWithText("Kỷ lục cao nhất").assertIsDisplayed()
+        compose.onNodeWithText("8 trận đã vượt").assertIsDisplayed()
         click("v4_start")
         waitFor("v4_restart_dialog")
         click("v4_cancel_restart")

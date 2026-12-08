@@ -77,6 +77,7 @@ internal fun SurvivalV4Entry(
     resume: () -> Unit,
     start: (V4Run?) -> Unit,
     mode: V4Mode,
+    endlessRecord: Int?,
     selectMode: (V4Mode) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<V4Mode?>(null) }
@@ -160,6 +161,7 @@ internal fun SurvivalV4Entry(
             selected?.let { option ->
                 SurvivalV4ModeDialog(
                     option, savedRun, ongoing, busy || option != mode, enabled && option == mode,
+                    endlessRecord = endlessRecord,
                     failure = failure,
                     dismiss = { selected = null; restart = false },
                     resume = resume,
@@ -204,6 +206,7 @@ private fun SurvivalV4ModeDialog(
     ongoing: Boolean,
     loading: Boolean,
     enabled: Boolean,
+    endlessRecord: Int?,
     failure: @Composable () -> Unit,
     dismiss: () -> Unit,
     resume: () -> Unit,
@@ -233,6 +236,9 @@ private fun SurvivalV4ModeDialog(
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
                 failure()
+                if (mode == V4Mode.ENDLESS && endlessRecord != null) {
+                    SurvivalV4RecordCard(endlessRecord)
+                }
                 if (ongoing) {
                     EntryButton("Tiếp tục", "v4_entry_resume", primary = true, enabled = enabled, onClick = resume)
                 }
@@ -242,6 +248,26 @@ private fun SurvivalV4ModeDialog(
                 }
             }
             TextButton(onClick = dismiss, modifier = Modifier.testTag("v4_close_mode")) { Text("Đóng") }
+        }
+    }
+}
+
+@Composable
+private fun SurvivalV4RecordCard(wins: Int) {
+    Row(
+        Modifier.fillMaxWidth().testTag("v4_endless_record")
+            .background(V4BattleColors.Night.copy(alpha = .62f), V4KeyRim)
+            .border(1.dp, V4BattleColors.Gold.copy(alpha = .5f), V4KeyRim).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(26.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Kỷ lục cao nhất", color = V4BattleColors.Quiet, style = MaterialTheme.typography.labelMedium)
+            Text(
+                if (wins > 0) "$wins trận đã vượt" else "Chưa có kỷ lục",
+                color = V4BattleColors.Gold, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            )
         }
     }
 }

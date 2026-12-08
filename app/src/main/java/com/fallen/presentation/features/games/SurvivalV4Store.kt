@@ -87,6 +87,7 @@ internal data class V4Practice(
 internal data class V4Rewards(val firstBossDefeated: Boolean)
 internal data class V4Summary(val words: List<V4Practice>, val bossDefeated: Boolean, val rewards: V4Rewards?)
 internal data class V4EndlessResult(val record: Int, val newRecord: Boolean)
+internal data class V4SavedMode(val run: V4Run?, val endlessRecord: Int?)
 
 internal data class V4Run(
     val id: String,
@@ -127,10 +128,14 @@ internal class SurvivalV4Store(
 ) {
     private val receipts = CommandReceipts(callable)
 
-    suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? {
+    suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run
+
+    suspend fun latestMode(mode: V4Mode): V4SavedMode {
         val response = callable.call("getSurvivalV4", mode.request())
         if ("run" !in response) invalidResponse()
-        return response["run"]?.let { decode(it.asMap()) }
+        val run = response["run"]?.let { decode(it.asMap()) }
+        val record = (response["endlessRecord"] as? Number)?.toInt()
+        return V4SavedMode(run, record)
     }
 
     suspend fun summary(runId: String): V4Summary {
@@ -150,14 +155,14 @@ internal class SurvivalV4Store(
         return V4Summary(words, response["bossDefeated"] == true, rewards)
     }
 
-    suspend fun recover(mode: V4Mode = V4Mode.JOURNEY): V4Run? {
+    suspend fun recover(mode: V4Mode): V4SavedMode {
         val pending = journal.pending()
         try {
             if (pending != null) resolve(pending, recovering = true)
         } catch (error: LearningException) {
             if (error.code !in setOf("CONFLICT", "COMMAND_REUSED", "EMPTY_SOURCE")) throw error
         }
-        return latest(mode)
+        return latestMode(mode)
     }
 
     suspend fun start(mode: V4Mode = V4Mode.JOURNEY): V4Run =

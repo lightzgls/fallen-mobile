@@ -456,12 +456,7 @@ private fun V4FighterCard(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    V4PixelMark(V4PixelIcon.Heart, V4BattleColors.Heart, Modifier.size(12.dp))
-                    Text("${survivalV4Points(hp())}/${survivalV4Points(maxHp)} HP",
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                }
-                V4HealthTrack(if (enemy == null) "v4_hero_hp" else "v4_enemy_hp", hp, maxHp)
+                V4HealthReadout(if (enemy == null) "v4_hero_hp" else "v4_enemy_hp", hp, maxHp)
             }
         }
         extra()
@@ -469,7 +464,14 @@ private fun V4FighterCard(
 }
 
 @Composable
-private fun V4HealthTrack(tag: String, hp: () -> Double, maxHp: Double) {
+internal fun V4HealthReadout(tag: String, hp: () -> Double, maxHp: Double) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        V4PixelMark(V4PixelIcon.Heart, V4BattleColors.Heart, Modifier.size(12.dp))
+        Text(
+            "${survivalV4Points(hp())}/${survivalV4Points(maxHp)} HP",
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+        )
+    }
     val progress = { if (maxHp > 0) (hp() / maxHp).coerceIn(0.0, 1.0).toFloat() else 0f }
     Canvas(
         Modifier.fillMaxWidth().height(7.dp).testTag(tag)

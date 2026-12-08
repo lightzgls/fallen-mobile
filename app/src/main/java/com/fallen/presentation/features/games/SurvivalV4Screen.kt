@@ -144,6 +144,7 @@ internal fun SurvivalV4Screen(
         }
     }
     var run by remember(store) { mutableStateOf<V4Run?>(null) }
+    var endlessRecord by remember(store) { mutableStateOf<Int?>(null) }
     var busy by remember(store) { mutableStateOf(true) }
     var failureCode by remember(store) { mutableStateOf<String?>(null) }
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
@@ -199,6 +200,7 @@ internal fun SurvivalV4Screen(
                 }
             }
             run = result
+            result?.endlessResult?.let { endlessRecord = it.record }
             failureCode = null
         } catch (failure: LearningException) {
             failureCode = failure.code
@@ -213,11 +215,17 @@ internal fun SurvivalV4Screen(
         scope.launch { load(operation, turnFrom, selectedOption) }
     }
 
-    LaunchedEffect(store) { load({ store.recover(mode) }) }
+    suspend fun refresh(recover: Boolean = true): V4Run? {
+        val saved = if (recover) store.recover(mode) else store.latestMode(mode)
+        if (mode == V4Mode.ENDLESS) endlessRecord = saved.endlessRecord ?: saved.run?.endlessResult?.record
+        return saved.run
+    }
+
+    LaunchedEffect(store) { load({ refresh() }) }
     LaunchedEffect(foreground, pauseCount, busy) {
         if (!foreground || pauseCount == refreshedPause || busy) return@LaunchedEffect
         refreshedPause = pauseCount
-        if (failureCode == null) submit { store.latest(mode) }
+        if (failureCode == null) submit { refresh(recover = false) }
     }
     LaunchedEffect(playback) {
         val turn = playback ?: return@LaunchedEffect
@@ -267,7 +275,7 @@ internal fun SurvivalV4Screen(
         submit {
             run = null
             mode = next
-            store.recover(next)
+            refresh()
         }
     }
     fun navigateBack() {
@@ -312,7 +320,7 @@ internal fun SurvivalV4Screen(
                 "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
                 else -> "Chưa tải được hành trình. Hãy thử lại."
             }
-            ErrorText(message, if (busy) null else ({ submit(nextEncounter) { store.recover(mode) } }))
+            ErrorText(message, if (busy) null else ({ submit(nextEncounter) { refresh() } }))
         }
     }
     if (atEntry) {
@@ -326,6 +334,7 @@ internal fun SurvivalV4Screen(
                 }
             },
             mode = mode,
+            endlessRecord = endlessRecord,
             selectMode = ::selectMode,
         )
         return
@@ -402,7 +411,7 @@ internal fun SurvivalV4Screen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (code != null) showFailure()
-                Surface(color = V4BattleColors.Night.copy(alpha = .88f), shape = MaterialTheme.shapes.medium) {
+                Surface(color = V4BattleColors.Night.copy(alpha = .88f), shape = V4KeyRim) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SurvivalV4JourneyProgress(current)
                         SurvivalV4CheckpointVitals(current)
@@ -521,10 +530,10 @@ private fun SurvivalV4CheckpointVitals(run: V4Run) {
     Row(
         Modifier.fillMaxWidth().testTag("v4_checkpoint_vitals").semantics(mergeDescendants = true) { },
         horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            LifeBar("Pháp sư", run.heroHp, run.heroMaxHp)
+            V4HealthReadout("v4_checkpoint_hp", { run.heroHp }, run.heroMaxHp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("Năng lượng ${run.energy}/${run.maxEnergy}", style = MaterialTheme.typography.labelLarge)
@@ -754,7 +763,6 @@ private fun SurvivalV4Battlefield(
             run.encounter, artwork, motion, playback?.takeIf { motion && it.duration > 0 }, elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
-            enemyIntent = intent,
             waitingStageFrom = waitingStageFrom,
             victoryScene = won,
         )
@@ -900,13 +908,6 @@ private fun voiceAvailable(speech: SpeechPlayer) =
     speech.configuration(false, false) != null || speech.configuration(true, false) != null
 
 private val publishedWordId = Regex("[A-Za-z0-9_-]{1,160}")
-
-@Composable
-private fun LifeBar(label: String, hp: Double, maxHp: Double) {
-    Text(label, style = MaterialTheme.typography.labelMedium)
-    Text("${survivalV4Points(hp)}/${survivalV4Points(maxHp)} HP", style = MaterialTheme.typography.bodyMedium)
-    LinearProgressIndicator(progress = { (hp / maxHp).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-}
 
 internal fun survivalV4Points(value: Double): String {
     val hundredths = (value * 100).roundToLong()

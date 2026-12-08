@@ -139,6 +139,10 @@ internal enum class V4PixelIcon(val cells: List<String>) {
         "##.....##", "###...###", ".###.###.", "..#####..", "...###...",
         "..#####..", ".###.###.", "###...###", "##.....##",
     )),
+    Laurel(listOf(
+        "......#......", ".....###.....", "..#..###..#..", ".##.#####.##.", "...#######...",
+        "##...###...##", ".##...#...##.", "..##..#..##..", "...#######...", ".....###.....",
+    )),
     Restart(listOf(
         ".....###...", ".#..##.##..", ".#.##...##.", ".###.....##", ".#####...##",
         ".........##", ".........##", "##......##.", ".##....##..", "..######...",
@@ -257,6 +261,7 @@ internal fun SurvivalV4BattleStage(
     viewport: Dp,
     arenaHeight: Dp,
     allowBoardOverlap: Boolean,
+    minimumArenaHeight: Dp = 0.dp,
     status: @Composable () -> Unit,
     arena: @Composable () -> Unit,
     board: @Composable () -> Unit,
@@ -274,6 +279,7 @@ internal fun SurvivalV4BattleStage(
         val controls = subcompose("controls", board).single().measure(fullWidth.copy(minHeight = dockHeight))
         val hud = subcompose("status", status).single().measure(fullWidth)
         val arenaSpace = minOf(arenaHeight.roundToPx(), height - dockHeight - hud.height - gap)
+            .coerceAtLeast(minimumArenaHeight.roundToPx())
         val battlefield = if (arenaSpace >= 52.dp.roundToPx()) {
             subcompose("arena", arena).single().measure(Constraints.fixed(width, arenaSpace))
         } else null

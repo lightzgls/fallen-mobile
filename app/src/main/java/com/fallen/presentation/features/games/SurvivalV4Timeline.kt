@@ -5,12 +5,14 @@ import com.fallen.data.local.SurvivalMotion
 import kotlin.math.roundToInt
 
 internal enum class V4BeatKind {
-    STAGE_TRAVEL, BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE, DEFEAT, VICTORY, TRAVEL,
+    STAGE_TRAVEL, BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE,
+    DEFEAT, BOSS_SETTLE, VICTORY, TRAVEL,
 }
 
 private const val damageLabelLinger = 120
 internal const val v4BossArrivalDuration = 920
 internal const val v4BossDefeatDuration = 960
+internal const val v4BossSettleDuration = 280
 internal const val v4StageTravelDuration = 1120
 
 internal fun SurvivalMotion.survivalV4BattleDuration(timelineMs: Int): Int =
@@ -73,6 +75,7 @@ internal data class V4Playback(
 ) {
     private val damageBeats = beats.filter { it.hasDamageLabel }
     val stageTravel = beats.firstOrNull()?.takeIf { it.kind == V4BeatKind.STAGE_TRAVEL }
+    val victory = beats.lastOrNull()?.takeIf { it.kind == V4BeatKind.VICTORY }
     val answerReveal = before.question?.let { question ->
         val miss = after.feedback?.takeUnless { it.correct || it.solution.isBlank() } ?: return@let null
         val correctOption = question.options.indexOf(miss.solution)
@@ -223,7 +226,7 @@ internal fun survivalV4SoundCues(
                     add(V4SoundCue(beat.hitsAt, sound))
                 }
                 V4BeatKind.VICTORY -> add(V4SoundCue(beat.startsAt, R.raw.survival_victory))
-                V4BeatKind.STAGE_TRAVEL, V4BeatKind.TRAVEL -> Unit
+                V4BeatKind.STAGE_TRAVEL, V4BeatKind.BOSS_SETTLE, V4BeatKind.TRAVEL -> Unit
             }
         }
     }
@@ -339,6 +342,9 @@ internal fun survivalV4Beats(
         val duration = if (journeyWon && enemyDefeated && !heroDefeated) v4BossDefeatDuration else 420
         addBeat(V4BeatKind.DEFEAT, duration, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
     }
-    if (journeyWon && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.VICTORY, 680, 0)
+    if (journeyWon && enemyDefeated && !heroDefeated) {
+        addBeat(V4BeatKind.BOSS_SETTLE, v4BossSettleDuration, 0)
+        addBeat(V4BeatKind.VICTORY, 680, 0)
+    }
     if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.TRAVEL, 480, 0)
 }

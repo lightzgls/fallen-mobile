@@ -261,7 +261,7 @@ internal fun SurvivalV4Arena(
             }
         }
     }
-    val idleFrames = if (motion && playback == null) {
+    val idleFrames = if (motion && playback == null && !victoryScene) {
         val tick = rememberInfiniteTransition(label = "Battle idle")
         val idleTime = tick.animateFloat(0f, 20160f, infiniteRepeatable(tween(20160, easing = LinearEasing)), label = "Idle time")
         remember(idleTime, enemy) {
@@ -298,6 +298,8 @@ internal fun SurvivalV4Arena(
     val stageTravel = playback?.stageTravel
     val guarded = playback?.events?.any { it.type == "GuardCastSuccess" } == true
     val bossDefeated = encounter.enemy == "FIRE_WORM" && (victoryScene || playback?.enemyDefeated == true)
+    val victory = playback?.victory
+    val bossFall = playback?.beats?.firstOrNull { it.kind == V4BeatKind.DEFEAT && bossDefeated }
     val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, enemyPose, waitingStageFrom) {
         derivedStateOf {
             val time = elapsed?.value?.toInt() ?: 0
@@ -306,9 +308,10 @@ internal fun SurvivalV4Arena(
                 beat?.kind == V4BeatKind.STAGE_TRAVEL -> "Đang sang ải ${encounter.stage}"
                 waitingStageFrom != null -> "Chuẩn bị sang ải ${encounter.stage}"
                 travel != null && time >= travel.startsAt -> "Tiến sang trận tiếp theo"
-                victoryScene || beat?.kind == V4BeatKind.VICTORY -> "Pháp sư ăn mừng"
+                victoryScene || (victory != null && time >= victory.startsAt) -> "Pháp sư ăn mừng"
                 beat?.kind == V4BeatKind.BOSS_ARRIVAL -> "Fire Worm trồi lên từ cát"
                 bossDefeated && beat?.kind == V4BeatKind.DEFEAT -> "Fire Worm gục xuống"
+                beat?.kind == V4BeatKind.BOSS_SETTLE -> "Bụi đang lắng sau khi Fire Worm gục"
                 beat?.kind == V4BeatKind.ULTIMATE -> "Pháp sư tung Bão Từ"
                 beat?.kind == V4BeatKind.GUARD || (beat?.kind == V4BeatKind.ENEMY_ATTACK && guarded) -> "Pháp sư đỡ đòn"
                 beat?.intent == "CHARGE" -> "Quái tích lực"
@@ -363,7 +366,7 @@ internal fun SurvivalV4Arena(
             val idle = idleFrames?.value
             val time = elapsed?.value?.toInt() ?: 0
             val ground = size.height * .92f
-            val heroFeet = Offset(size.width * if (victoryScene) .37f else v4HeroPosition, ground)
+            val heroFeet = Offset(size.width * v4HeroPosition, ground)
             val hero = art.wizard.actor
             val scaleLimit = size.height / size.width * 2.6f
             val heroScale = if (battleLayout) wizardBattleScale(size.width, size.height) else 1f
@@ -398,7 +401,8 @@ internal fun SurvivalV4Arena(
                 return@Canvas
             }
             val beat = playback?.beatAt(time)
-            val celebrating = victoryScene || beat?.kind == V4BeatKind.VICTORY
+            val celebrating = victoryScene || (victory != null && time >= victory.startsAt)
+            val settling = beat?.kind == V4BeatKind.BOSS_SETTLE
             val progress = if (beat != null) (time - beat.startsAt).toFloat() / beat.duration else 0f
             val contact = if (beat != null) (time - beat.hitsAt).toFloat() / (beat.endsAt - beat.hitsAt).coerceAtLeast(1) else -1f
             val death = beat?.kind == V4BeatKind.DEFEAT
@@ -425,7 +429,7 @@ internal fun SurvivalV4Arena(
                 else -> hero.idle
             }
             val heroFrame = if (heroClip === art.wizard.ultimate && ultimateFrame != null) ultimateFrame
-                else frame(heroClip, wizard, hero, idle?.first ?: 0, progress, contact)
+                else frame(heroClip, wizard, hero, idle?.first ?: 0, if (celebrating && beat == null) 1f else progress, contact)
             val heroPosition = if (heroHit) heroFeet - Offset(recoil, 0f) else heroFeet
             drawSprite(heroClip, wizard, heroPosition, heroFrame, actorScale = heroScale)
             if (celebrating) {
@@ -435,8 +439,8 @@ internal fun SurvivalV4Arena(
                         drawSprite(fallen, enemy, enemyFeet, fallen.image.width / enemy.width - 1, actorScale = enemyScale)
                     }
                 }
-                if (effects) {
-                    drawV4Celebration(heroFeet - Offset(0f, size.height * .39f), if (victoryScene) .38f else progress)
+                if (effects && beat?.kind == V4BeatKind.VICTORY) {
+                    drawV4Celebration(heroFeet - Offset(0f, size.height * .39f), progress)
                 }
                 return@Canvas
             }
@@ -464,7 +468,7 @@ internal fun SurvivalV4Arena(
                 null -> null
             }
             val enemyClip = when {
-                death && playback?.enemyDefeated == true -> art.enemy.death
+                settling || (death && playback?.enemyDefeated == true) -> art.enemy.death
                 enemyHit && contact >= 0 -> art.enemy.hit
                 enemyAttack -> art.enemy.attack
                 poseClip != null -> poseClip
@@ -477,6 +481,7 @@ internal fun SurvivalV4Arena(
             val poseShift = enemyPose?.let { Offset(-it.advance, -it.lift) * spritePixel } ?: Offset.Zero
             val enemyPosition = enemyFeet + Offset(enemyRecoil - enemyStep, 0f) + poseShift
             val enemyPhase = when {
+                settling -> 1f
                 death && bossDefeated -> (progress / .78f).coerceAtMost(1f)
                 enemyAttack && art.fireBall != null -> wormAttackProgress(time - beat.startsAt, beat)
                 beat != null -> progress
@@ -498,8 +503,13 @@ internal fun SurvivalV4Arena(
             }
             if (effects) {
                 if (enemyPose != null && enemyIntent != null) drawV4IntentPreview(enemyIntent, enemyPosition, idle?.second ?: 0)
-                if (death && bossDefeated && progress >= .48f) {
-                    drawV4BossDust(enemyPosition, (progress - .48f) / .52f)
+                if (bossFall != null && (death || settling)) {
+                    val dustStart = bossFall.startsAt + bossFall.duration * .48f
+                    val dustEnd = victory?.startsAt ?: bossFall.endsAt
+                    if (time >= dustStart) {
+                        val dust = ((time - dustStart) / (dustEnd - dustStart)).coerceIn(0f, 1f)
+                        drawV4BossDust(enemyPosition, dust, 1f - dust * dust)
+                    }
                 }
                 if (beat != null) {
                     if (ultimateFrame != null) drawUltimateExplosion(art.ultimate, enemyPosition, ultimateFrame)

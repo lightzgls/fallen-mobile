@@ -279,10 +279,12 @@ class SurvivalV4TimelineTest {
             heroDefeated = false,
             journeyWon = true,
         )
-        val (_, defeat, celebration) = timeline
+        val (_, defeat, settle, celebration) = timeline
         assertEquals(V4BeatKind.DEFEAT, defeat.kind)
+        assertEquals(V4BeatKind.BOSS_SETTLE, settle.kind)
         assertEquals(V4BeatKind.VICTORY, celebration.kind)
-        assertEquals(defeat.endsAt, celebration.startsAt)
+        assertEquals(defeat.endsAt, settle.startsAt)
+        assertEquals(settle.endsAt, celebration.startsAt)
         val cues = survivalV4SoundCues(timeline, V4Status.WON, correct = true, animate = true)
         assertEquals(V4SoundCue(defeat.startsAt, R.raw.survival_vanish), cues[cues.lastIndex - 1])
         assertEquals(V4SoundCue(celebration.startsAt, R.raw.survival_victory), cues.last())

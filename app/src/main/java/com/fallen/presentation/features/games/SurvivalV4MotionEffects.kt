@@ -196,7 +196,7 @@ internal fun DrawScope.drawV4Celebration(center: Offset, progress: Float) {
     }
 }
 
-internal fun DrawScope.drawV4BossDust(ground: Offset, progress: Float) {
+internal fun DrawScope.drawV4BossDust(ground: Offset, progress: Float, opacity: Float = 1f) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
     for (index in 0..15) {
         val direction = if (index % 2 == 0) -1 else 1
@@ -205,7 +205,7 @@ internal fun DrawScope.drawV4BossDust(ground: Offset, progress: Float) {
         val x = direction * unit * (7f + travel * (19f + index))
         val y = -unit * (4f + (28f + index % 4 * 4f) * sin(travel * PI.toFloat()))
         val color = if (index % 3 == 0) ember else gold
-        pixel(ground + Offset(x, y), unit * (if (index % 3 == 0) 3f else 2f), color.copy(alpha = 1f - travel))
+        pixel(ground + Offset(x, y), unit * (if (index % 3 == 0) 3f else 2f), color.copy(alpha = (1f - travel) * opacity))
     }
 }
 

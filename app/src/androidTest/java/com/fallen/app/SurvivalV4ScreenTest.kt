@@ -632,9 +632,11 @@ class SurvivalV4ScreenTest {
         File(folder, "v4_$name.png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
-    @Test fun playsFireWormArrivalAndDefeatBeforeTheVictoryResult() {
+    @Test fun keepsTheFireWormArenaForTheVictoryBanner() {
         assumeTrue(ValueAnimator.areAnimatorsEnabled())
         val allowBegin = CompletableDeferred<Unit>()
+        val allowSummary = CompletableDeferred<Unit>()
+        val summaryCalls = AtomicInteger()
         val encounter = mapOf("number" to 12, "stage" to 4, "enemy" to "FIRE_WORM", "background" to "DESERT")
         val fight = mapOf(
             "enemyHp" to 92, "enemyMaxHp" to 92, "enemyShieldHp" to 0, "intent" to "ATTACK",
@@ -684,11 +686,15 @@ class SurvivalV4ScreenTest {
                     )
                     state
                 }
-                "getSurvivalV4Summary" -> mapOf(
-                    "words" to emptyList<Any>(),
-                    "bossDefeated" to true,
-                    "rewards" to mapOf("xp" to 1000, "firstBossDefeated" to true),
-                )
+                "getSurvivalV4Summary" -> {
+                    summaryCalls.incrementAndGet()
+                    allowSummary.await()
+                    mapOf(
+                        "words" to emptyList<Any>(),
+                        "bossDefeated" to true,
+                        "rewards" to mapOf("xp" to 1000, "firstBossDefeated" to true),
+                    )
+                }
                 else -> error("Unexpected callable $name")
             }
         }, null)
@@ -724,6 +730,9 @@ class SurvivalV4ScreenTest {
         }
         click("v4_attack")
         waitFor("survival_choice_0")
+        val arena = compose.onNodeWithTag("v4_arena")
+        val arenaBounds = arena.fetchSemanticsNode().boundsInRoot
+        val victory = compose.onNodeWithTag("v4_victory_scene")
 
         compose.mainClock.autoAdvance = false
         try {
@@ -731,20 +740,34 @@ class SurvivalV4ScreenTest {
             waitForArenaPhase("Fire Worm gục xuống")
             advanceBattleTime(700)
             compose.onNodeWithText("0/92 HP").assertIsDisplayed()
-            compose.onNodeWithTag("v4_victory_scene").assertDoesNotExist()
-            captureNode(null, "fire-worm-defeat")
+            victory.assertDoesNotExist()
+            assertEquals(arenaBounds, arena.fetchSemanticsNode().boundsInRoot)
+            captureNode(null, "fire-worm-outro-fall")
+            waitForArenaPhase("Bụi đang lắng sau khi Fire Worm gục")
+            advanceBattleTime(100)
+            victory.assertDoesNotExist()
+            compose.onNodeWithText("Chiến thắng").assertDoesNotExist()
+            captureNode(null, "fire-worm-outro-dust")
             waitForArenaPhase("Pháp sư ăn mừng")
-            advanceBattleTime(240)
+            advanceBattleTime(260)
+            victory.assertIsDisplayed()
+            assertEquals(arenaBounds, victory.fetchSemanticsNode().boundsInRoot)
+            compose.onNodeWithText("Chiến thắng").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Huy hiệu chiến thắng").assertIsDisplayed()
+            compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
             compose.onNodeWithTag("v4_result_overview").assertDoesNotExist()
-            captureNode(null, "fire-worm-celebration")
+            captureNode(null, "fire-worm-outro-banner")
         } finally {
             compose.mainClock.autoAdvance = true
+            allowSummary.complete(Unit)
         }
-        waitFor("v4_victory_scene")
+        waitFor("v4_result_restart")
         compose.waitUntil(8_000) { compose.onNodeWithText("+1.000 XP").isDisplayed() }
         compose.onNodeWithText("Chiến thắng").assertIsDisplayed()
         compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").assertIsDisplayed()
-        captureNode(null, "fire-worm-victory")
+        assertEquals(arenaBounds, arena.fetchSemanticsNode().boundsInRoot)
+        assertEquals(1, summaryCalls.get())
+        captureNode(null, "fire-worm-outro-victory")
     }
 
     @Test fun reducedMotionShowsTheCommittedResultWithoutPlayback() {

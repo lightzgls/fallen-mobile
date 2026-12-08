@@ -86,8 +86,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -251,7 +249,7 @@ internal fun SurvivalV4Screen(
                 playThrough(value)
             }
             if (startNanos != null) onAnimationMeasured?.invoke(startNanos, System.nanoTime())
-            if (turn.after.status == V4Status.WON || turn.after.status == V4Status.LOST) {
+            if (turn.after.status == V4Status.LOST) {
                 resultEntryRunId = turn.after.id
             }
         } else {
@@ -322,13 +320,24 @@ internal fun SurvivalV4Screen(
         return
     }
     val waitingStageFrom = nextEncounter?.takeIf { animate && current == it }?.stageDepartureBackground()
-    if (current != null && (current.status == V4Status.BATTLE || waitingStageFrom != null)) {
+    if (current != null && (current.status == V4Status.BATTLE || current.status == V4Status.WON || waitingStageFrom != null)) {
+        val winner = run?.takeIf { it.status == V4Status.WON }
+        val award = winner?.let { rememberV4VictoryAward(it.id, store) }
         SurvivalV4BattlePage(
             scrollState, busy, ::navigateBack, combatMode = true,
         ) { arenaHeight, viewport ->
             SurvivalV4Battle(
                 current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
                 questionState, questionKey, waitingStageFrom,
+                victoryXp = award?.rewards?.xp ?: 0,
+                victoryBoard = if (winner != null) {
+                    {
+                        SurvivalV4Result(
+                            winner, enabled, animateEntry = false, victoryAward = award,
+                            restart = { submit(operation = store::start) },
+                        )
+                    }
+                } else null,
                 failure = showFailure,
                 action = { action -> submit {
                     val lookup = history?.vocabularyLookupIds(owner).orEmpty()
@@ -403,11 +412,11 @@ internal fun SurvivalV4Screen(
         }
         return
     }
-    if (current != null && (current.status == V4Status.WON || current.status == V4Status.LOST)) {
+    if (current?.status == V4Status.LOST) {
         SurvivalV4BattlePage(
             scrollState, busy, ::navigateBack,
             backdrop = { SurvivalV4MapBackdrop(artwork, current.encounter.background) },
-        ) { arenaHeight, _ ->
+        ) { _, _ ->
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -415,7 +424,7 @@ internal fun SurvivalV4Screen(
                 showFailure()
                 key(current.id) {
                     SurvivalV4Result(
-                        current, store, artwork, arenaHeight, enabled, animate && resultEntryRunId == current.id,
+                        current, enabled, animate && resultEntryRunId == current.id,
                         restart = { submit(operation = store::start) },
                     )
                 }
@@ -509,97 +518,59 @@ private fun SurvivalV4CheckpointVitals(run: V4Run) {
 @Composable
 private fun SurvivalV4Result(
     run: V4Run,
-    store: SurvivalV4Store,
-    artwork: SurvivalV4Art,
-    arenaHeight: Dp,
     enabled: Boolean,
     animateEntry: Boolean,
+    victoryAward: V4VictoryAward? = null,
     restart: () -> Unit,
 ) {
     val won = run.status == V4Status.WON
     val accent = if (won) V4BattleColors.Gold else V4BattleColors.Heart
     val accuracy = if (run.answers == 0) 0 else (100.0 * run.correct / run.answers).roundToInt()
-    var rewards by remember { mutableStateOf<V4Rewards?>(null) }
-    var loadingRewards by remember { mutableStateOf(won) }
-    var rewardFailed by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
     var showUpgrades by rememberSaveable { mutableStateOf(false) }
     val entrance = remember { Animatable(if (animateEntry) 0f else 1f) }
-    val entranceMs = LocalStudyPreferences.current.effectiveSurvivalMotion.duration(if (won) 320f else 200f)
+    val entranceMs = LocalStudyPreferences.current.effectiveSurvivalMotion.duration(200f)
 
     LaunchedEffect(entrance) {
         if (entrance.value < 1f) {
             entrance.animateTo(1f, tween(entranceMs, easing = FastOutSlowInEasing))
         }
     }
-    if (won) {
-        LaunchedEffect(store, run.id, retry) {
-            loadingRewards = true
-            rewardFailed = false
-            try {
-                rewards = store.summary(run.id).rewards
-            } catch (_: LearningException) {
-                rewardFailed = true
-            } finally {
-                loadingRewards = false
-            }
-        }
-    }
-
     Column(
         Modifier.fillMaxWidth().testTag("v4_result_overview").survivalV4RewardFrame(accent).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(46.dp).graphicsLayer {
-                    val progress = entrance.value
-                    scaleX = .7f + .3f * progress
-                    scaleY = scaleX
-                    alpha = .4f + .6f * progress
-                    translationY = (if (won) 10.dp else -6.dp).toPx() * (1f - progress)
-                }.testTag(if (won) "v4_result_victory" else "v4_result_defeat")
-                    .survivalV4RewardFrame(accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                V4PixelMark(if (won) V4PixelIcon.Blades else V4PixelIcon.Heart, accent, Modifier.size(24.dp))
-            }
-            Text(
-                if (won) "Chiến thắng" else "Thất bại",
-                Modifier.weight(1f).semantics { heading() },
-                color = if (won) accent else MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
-        Text(
-            if (won) "Đã hạ ${run.encounter.enemyName()}" else "Dừng tại ${run.encounter.enemyName()}",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (won) {
-            Box(Modifier.fillMaxWidth().height(minOf(arenaHeight * .86f, 210.dp)).testTag("v4_victory_scene")) {
-                SurvivalV4Arena(
-                    run.encounter, artwork, effects = LocalStudyPreferences.current.survivalEffects,
-                    modifier = Modifier.fillMaxSize(), battleLayout = true, victoryScene = true,
+        if (!won) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(46.dp).graphicsLayer {
+                        val progress = entrance.value
+                        scaleX = .7f + .3f * progress
+                        scaleY = scaleX
+                        alpha = .4f + .6f * progress
+                        translationY = -6.dp.toPx() * (1f - progress)
+                    }.testTag("v4_result_defeat").survivalV4RewardFrame(accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    V4PixelMark(V4PixelIcon.Heart, accent, Modifier.size(24.dp))
+                }
+                Text(
+                    "Thất bại", Modifier.weight(1f).semantics { heading() },
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
+            Text("Dừng tại ${run.encounter.enemyName()}", style = MaterialTheme.typography.titleMedium)
         }
         SurvivalV4JourneyProgress(run)
         Text("${run.correct}/${run.answers} câu trả lời đúng · $accuracy% chính xác")
-        rewards?.let { reward ->
-            if (reward.xp > 0) {
-                val xp = remember(reward.xp) {
-                    NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(reward.xp)
-                }
-                Text("+$xp XP", color = accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        if (victoryAward != null) {
+            if (victoryAward.rewards?.firstBossDefeated == true) {
+                Text("Thành tích · Lần đầu hạ Fire Worm", color = accent, style = MaterialTheme.typography.labelLarge)
             }
-            if (reward.firstBossDefeated) {
-                Text("Thành tích · Lần đầu hạ Fire Worm", style = MaterialTheme.typography.labelLarge)
+            when {
+                victoryAward.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                victoryAward.failed -> ErrorText("Chưa tải được phần thưởng.", victoryAward.retry)
             }
-        }
-        when {
-            loadingRewards -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            rewardFailed -> ErrorText("Chưa tải được phần thưởng.") { retry++ }
         }
     }
 
@@ -643,6 +614,8 @@ private fun SurvivalV4Battle(
     questionState: SaveableStateHolder,
     questionKey: String?,
     waitingStageFrom: String?,
+    victoryXp: Int,
+    victoryBoard: (@Composable () -> Unit)?,
     failure: @Composable () -> Unit,
     action: (V4Action) -> Unit,
     answer: (String, Any, Int?) -> Unit,
@@ -662,6 +635,8 @@ private fun SurvivalV4Battle(
     val gathering by remember(cast, elapsed) { derivedStateOf { cast?.gatheringAt(elapsed.value.toInt()) == true } }
     val travel = playback?.stageTravel
     val travelling by remember(travel, elapsed) { derivedStateOf { travel != null && elapsed.value < travel.endsAt } }
+    val won = run.status == V4Status.WON
+    val closingBattle = won || playback?.after?.status == V4Status.WON
     var stagePosition by remember { mutableStateOf(Offset.Zero) }
     var answerOrigin by remember(questionKey) { mutableStateOf<Offset?>(null) }
     var bookPosition by remember(run.id, run.encounter.number, viewport, arenaHeight) { mutableStateOf<Offset?>(null) }
@@ -675,6 +650,7 @@ private fun SurvivalV4Battle(
         SurvivalV4BattleStage(
             viewport, arenaHeight * 1.42f,
             allowBoardOverlap = showQuestion,
+            minimumArenaHeight = if (closingBattle && !showQuestion) 116.dp else 0.dp,
             status = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     SurvivalV4BattlePath(run)
@@ -683,14 +659,22 @@ private fun SurvivalV4Battle(
             },
             arena = {
                 SurvivalV4Battlefield(
-                    run, artwork, motion, playback, elapsed, charging, waitingStageFrom,
+                    run, artwork, motion, playback, elapsed, charging, waitingStageFrom, victoryXp,
                     Modifier.fillMaxSize().then(if (spellEffects) {
                         Modifier.onGloballyPositioned { bookPosition = it.positionInRoot() + v4WizardBookOffset(it.size) }
                     } else Modifier),
                 )
             },
             board = {
-                if (waitingStageFrom != null) {
+                if (won && victoryBoard != null) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        failure()
+                        victoryBoard()
+                    }
+                } else if (waitingStageFrom != null) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { failure() }
                 } else if (playback != null && !showQuestion) {
                     Spacer(Modifier)
@@ -722,7 +706,7 @@ private fun SurvivalV4Battle(
 @Composable
 private fun SurvivalV4Battlefield(
     run: V4Run, artwork: SurvivalV4Art, motion: Boolean, playback: V4Playback?, elapsed: State<Float>,
-    charging: Boolean, waitingStageFrom: String?, modifier: Modifier,
+    charging: Boolean, waitingStageFrom: String?, victoryXp: Int, modifier: Modifier,
 ) {
     val tag = when {
         playback != null -> "v4_playback"
@@ -730,6 +714,7 @@ private fun SurvivalV4Battlefield(
         else -> "v4_battlefield"
     }
     BoxWithConstraints(modifier.testTag(tag)) {
+        val won = run.status == V4Status.WON
         val intent = run.combat?.takeIf { playback == null }?.let { fight ->
             V4EnemyIntent.entries.firstOrNull { it.name == fight.intent } ?: V4EnemyIntent.ATTACK
         }
@@ -739,7 +724,23 @@ private fun SurvivalV4Battlefield(
             modifier = Modifier.fillMaxSize(), battleLayout = true,
             enemyIntent = intent,
             waitingStageFrom = waitingStageFrom,
+            victoryScene = won,
         )
+        val victoryBeat = playback?.victory
+        val showVictory by remember(won, victoryBeat, elapsed) {
+            derivedStateOf { won || (victoryBeat != null && elapsed.value >= victoryBeat.startsAt) }
+        }
+        if (showVictory) {
+            val compact = maxHeight < 170.dp || maxWidth < 310.dp
+            Box(Modifier.matchParentSize().testTag("v4_victory_scene"), contentAlignment = Alignment.TopCenter) {
+                SurvivalV4VictoryBanner(
+                    victoryXp, compact, entrance = {
+                        if (won || victoryBeat == null) 1f else (elapsed.value - victoryBeat.startsAt) / 240f
+                    },
+                    modifier = Modifier.padding(top = if (compact) 6.dp else 14.dp, start = 12.dp, end = 12.dp),
+                )
+            }
+        }
         val bossArriving by remember(playback, elapsed) {
             derivedStateOf { playback?.beatAt(elapsed.value.toInt())?.kind == V4BeatKind.BOSS_ARRIVAL }
         }

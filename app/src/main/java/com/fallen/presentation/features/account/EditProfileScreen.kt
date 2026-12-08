@@ -4,21 +4,25 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +42,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.uncertainCallableWrites
@@ -45,11 +57,18 @@ import com.fallen.data.store.AccountProfile
 import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AvatarDraft
 import com.fallen.data.store.AvatarStore
-import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.Asset
+import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.OnPrimary
+import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.Primary
+import com.fallen.presentation.components.Rule
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.components.White
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +82,9 @@ internal fun ProfileAvatar(
     modifier: Modifier = Modifier.size(48.dp),
     preview: ImageBitmap? = null,
     description: String? = "Ảnh đại diện",
+    onClick: (() -> Unit)? = null,
+    clickEnabled: Boolean = true,
+    showEditBadge: Boolean = false,
 ) {
     val initials = remember(displayName) {
         displayName.trim().split(Regex("\\s+")).take(2)
@@ -72,20 +94,49 @@ internal fun ProfileAvatar(
         if (initials.isBlank()) FallenIcon(AppIcon.User, Modifier.size(22.dp), tint = Primary)
         else Text(initials, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
     }
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
+            enabled = clickEnabled,
+            role = Role.Button,
+            onClickLabel = "Chọn ảnh đại diện",
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
     Box(
-        modifier.clip(CircleShape).background(
-            lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, 0.16f),
-        ),
+        modifier = modifier.then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (preview != null) {
-            Image(preview, "Ảnh đại diện xem trước", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        } else if (avatarUrl != null) {
-            key(avatarUrl) {
-                Asset(avatarUrl, Modifier.matchParentSize(), description, ContentScale.Crop, fallback = fallback)
+        Box(
+            Modifier.matchParentSize()
+                .clip(CircleShape)
+                .background(
+                    lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, 0.16f),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (preview != null) {
+                Image(preview, "Ảnh đại diện xem trước", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            } else if (avatarUrl != null) {
+                key(avatarUrl) {
+                    Asset(avatarUrl, Modifier.matchParentSize(), description, ContentScale.Crop, fallback = fallback)
+                }
+            } else {
+                fallback()
             }
-        } else {
-            fallback()
+        }
+        if (showEditBadge) {
+            Box(
+                Modifier.align(Alignment.BottomEnd)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Primary)
+                    .border(1.5.dp, White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                FallenIcon(AppIcon.Camera, Modifier.size(13.dp), tint = OnPrimary)
+            }
         }
     }
 }
@@ -98,6 +149,7 @@ internal fun EditProfileCard(
     cancelRequest: Int,
     onCancel: () -> Unit,
     onSaved: () -> Unit,
+    onForceClose: () -> Unit = onCancel,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -115,9 +167,12 @@ internal fun EditProfileCard(
     val canEdit = !busy && saveId == null
 
     fun cancel() {
-        if (canEdit) {
-            if (dirty) discard = true else onCancel()
+        if (busy) return
+        if (saveId != null) {
+            onForceClose()
+            return
         }
+        if (dirty) discard = true else onCancel()
     }
 
     LaunchedEffect(cancelRequest) {
@@ -148,90 +203,227 @@ internal fun EditProfileCard(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfileAvatar(
-                name,
-                profile.avatarUrl.takeUnless { useDefault },
-                Modifier.size(68.dp),
-                preview,
-            )
-            Column {
-                OutlinedButton({ pick.launch("image/*") }, enabled = canEdit) {
-                    FallenIcon(AppIcon.Camera, Modifier.size(16.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text("Chọn ảnh")
+    fun submitSave() {
+        if (busy || name.isBlank() || (!dirty && saveId == null)) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                val chosen = selected
+                val assetId = chosen?.let { avatars.upload(it) } ?: profile.avatarAssetId.takeUnless { useDefault }
+                val mode = when {
+                    chosen != null -> "CUSTOM"
+                    useDefault -> "DEFAULT"
+                    else -> profile.avatarMode
                 }
-                if (selected != null || (profile.avatarMode != "DEFAULT" && !useDefault)) {
-                    TextButton({
-                        selected = null
-                        preview = null
-                        useDefault = profile.avatarMode != "DEFAULT"
-                    }, enabled = canEdit) { Text("Dùng ảnh mặc định") }
-                }
-            }
-        }
-        OutlinedTextField(
-            name, { name = it.take(50) }, Modifier.fillMaxWidth(), enabled = canEdit,
-            label = { Text("Tên hiển thị") }, singleLine = true,
-        )
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        AccountError(error)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::cancel, enabled = canEdit) { Text("Hủy") }
-            val saveLabel = when {
-                busy -> "Đang xử lý…"
-                saveId != null -> "Thử lại"
-                else -> "Lưu thay đổi"
-            }
-            ActionButton(saveLabel, modifier = Modifier.weight(1f),
-                enabled = !busy && dirty && name.isNotBlank()) {
-                busy = true
-                error = null
-                scope.launch {
+                val id = saveId ?: UUID.randomUUID().toString().also { saveId = it }
+                account.saveProfile(id, profile.version, name.trim(), mode, assetId)
+                onSaved()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                val code = (failure as? LearningException)?.code
+                if (code !in uncertainCallableWrites) saveId = null
+                if (code == "CONFLICT") {
                     try {
-                        val chosen = selected
-                        val assetId = chosen?.let { avatars.upload(it) } ?: profile.avatarAssetId.takeUnless { useDefault }
-                        val mode = when {
-                            chosen != null -> "CUSTOM"
-                            useDefault -> "DEFAULT"
-                            else -> profile.avatarMode
-                        }
-                        val id = saveId ?: UUID.randomUUID().toString().also { saveId = it }
-                        account.saveProfile(id, profile.version, name.trim(), mode, assetId)
-                        onSaved()
+                        profile = account.profile()
+                        error = "Hồ sơ đã được cập nhật ở nơi khác. Kiểm tra rồi lưu lại."
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (failure: Exception) {
-                        val code = (failure as? LearningException)?.code
-                        if (code !in uncertainCallableWrites) saveId = null
-                        if (code == "CONFLICT") {
-                            try {
-                                profile = account.profile()
-                                error = "Hồ sơ đã được cập nhật ở nơi khác. Kiểm tra rồi lưu lại."
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (refreshFailure: Exception) {
-                                error = accountError(refreshFailure)
-                            }
-                        } else {
-                            error = accountError(failure)
-                        }
-                    } finally {
-                        busy = false
+                    } catch (refreshFailure: Exception) {
+                        error = accountError(refreshFailure)
                     }
+                } else {
+                    error = accountError(failure)
                 }
+            } finally {
+                busy = false
             }
         }
     }
+
+    EditProfileCardContent(
+        displayName = name,
+        avatarUrl = profile.avatarUrl.takeUnless { useDefault },
+        avatarPreview = preview,
+        canResetAvatar = selected != null || (profile.avatarMode != "DEFAULT" && !useDefault),
+        dirty = dirty,
+        busy = busy,
+        uncertainSave = saveId != null,
+        error = error,
+        onNameChange = { name = it.take(50) },
+        onPickAvatar = { if (canEdit) pick.launch("image/*") },
+        onUseDefaultAvatar = {
+            selected = null
+            preview = null
+            useDefault = profile.avatarMode != "DEFAULT"
+        },
+        onCancel = ::cancel,
+        onForceClose = onForceClose,
+        onSave = ::submitSave,
+    )
+
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
             title = { Text("Bỏ thay đổi?") },
             text = { Text("Các thay đổi hồ sơ chưa được lưu.") },
-            confirmButton = { TextButton(onCancel) { Text("Bỏ thay đổi") } },
-            dismissButton = { TextButton({ discard = false }) { Text("Tiếp tục chỉnh sửa") } },
+            confirmButton = {
+                TextButton(
+                    onClick = onCancel,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Bỏ thay đổi") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { discard = false },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Tiếp tục chỉnh sửa") }
+            },
         )
+    }
+}
+
+@Composable
+internal fun EditProfileCardContent(
+    displayName: String,
+    avatarUrl: String?,
+    avatarPreview: ImageBitmap?,
+    canResetAvatar: Boolean,
+    dirty: Boolean,
+    busy: Boolean,
+    uncertainSave: Boolean,
+    error: String?,
+    onNameChange: (String) -> Unit,
+    onPickAvatar: () -> Unit,
+    onUseDefaultAvatar: () -> Unit,
+    onCancel: () -> Unit,
+    onForceClose: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val canEdit = !busy && !uncertainSave
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val compactRow = LocalDensity.current.fontScale < 1.3f && !uncertainSave
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileAvatar(
+                displayName = displayName,
+                avatarUrl = avatarUrl,
+                modifier = Modifier.size(68.dp).testTag("edit_profile_avatar"),
+                preview = avatarPreview,
+                onClick = onPickAvatar,
+                clickEnabled = canEdit,
+                showEditBadge = canEdit,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedButton(
+                    onClick = onPickAvatar,
+                    enabled = canEdit,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("edit_profile_pick_avatar"),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, Rule),
+                ) {
+                    FallenIcon(AppIcon.Camera, Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Chọn ảnh")
+                }
+                if (canResetAvatar) {
+                    TextButton(
+                        onClick = onUseDefaultAvatar,
+                        enabled = canEdit,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Dùng ảnh mặc định") }
+                }
+            }
+        }
+        AccountTextField(
+            label = "Tên hiển thị",
+            value = displayName,
+            enabled = canEdit,
+            leadingIcon = AppIcon.User,
+            error = if (dirty && displayName.isBlank()) "Tên hiển thị không được để trống." else null,
+            supportingText = "${displayName.length}/50",
+            keyboardType = KeyboardType.Text,
+            capitalization = KeyboardCapitalization.Words,
+            autoCorrectEnabled = true,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    if (canEdit && dirty && displayName.isNotBlank()) onSave()
+                },
+            ),
+            inputTag = "edit_profile_name_input",
+            onChange = onNameChange,
+        )
+        if (uncertainSave) {
+            StatusBanner(
+                title = "Chưa xác nhận được kết quả lưu",
+                message = error ?: "Kết nối bị gián đoạn khi lưu hồ sơ. Bạn có thể thử kiểm tra lại hoặc đóng để giữ trạng thái hiện tại.",
+                tone = StatusTone.WARNING,
+            )
+        } else if (error != null) {
+            ErrorText(error)
+        }
+        if (uncertainSave) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionButton(
+                    label = if (busy) "Đang kiểm tra…" else "Thử lại",
+                    enabled = !busy,
+                    loading = busy,
+                    modifier = Modifier.testTag("edit_profile_save"),
+                    onClick = onSave,
+                )
+                OutlineButton(
+                    label = "Đóng & giữ trạng thái hiện tại",
+                    enabled = !busy,
+                    modifier = Modifier.testTag("edit_profile_escape"),
+                    onClick = onForceClose,
+                )
+            }
+        } else if (compactRow) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlineButton(
+                    label = "Hủy",
+                    modifier = Modifier.weight(1f).testTag("edit_profile_cancel"),
+                    enabled = canEdit,
+                    onClick = onCancel,
+                )
+                ActionButton(
+                    label = if (busy) "Đang lưu…" else "Lưu thay đổi",
+                    modifier = Modifier.weight(1f).testTag("edit_profile_save"),
+                    enabled = !busy && dirty && displayName.isNotBlank(),
+                    loading = busy,
+                    onClick = onSave,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionButton(
+                    label = if (busy) "Đang lưu…" else "Lưu thay đổi",
+                    enabled = !busy && dirty && displayName.isNotBlank(),
+                    loading = busy,
+                    modifier = Modifier.testTag("edit_profile_save"),
+                    onClick = onSave,
+                )
+                OutlineButton(
+                    label = "Hủy",
+                    enabled = canEdit,
+                    modifier = Modifier.testTag("edit_profile_cancel"),
+                    onClick = onCancel,
+                )
+            }
+        }
     }
 }
 

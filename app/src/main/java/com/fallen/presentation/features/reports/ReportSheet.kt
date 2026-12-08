@@ -2,17 +2,20 @@ package com.fallen.presentation.features.reports
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,17 +28,32 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.presentation.components.CenterLoading
+import com.fallen.presentation.components.ErrorText
+import com.fallen.presentation.components.FallenCard
+import com.fallen.presentation.components.Ink
+import com.fallen.presentation.components.Muted
+import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.components.SurfaceLow
+import com.fallen.presentation.components.Tint
 import com.fallen.presentation.features.account.AccountButton
-import com.fallen.presentation.features.account.AccountError
+import com.fallen.presentation.features.account.accountFieldColors
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
-import com.fallen.presentation.components.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +67,7 @@ internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -
     var description by rememberSaveable { mutableStateOf("") }
     var commandId by rememberSaveable { mutableStateOf<String?>(null) }
     var sent by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(target, reload) {
         error = null
         try {
@@ -60,59 +79,164 @@ internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -
         }
     }
 
-    ModalBottomSheet(onDismissRequest = { if (!busy && commandId == null) onClose() }) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text("Báo lỗi học liệu", style = MaterialTheme.typography.titleLarge)
-            AccountError(error)
-            when {
-                sent -> {
-                    Text("Đã gửi báo lỗi. Bạn có thể theo dõi kết quả trong lịch sử.")
-                    AccountButton("Xem báo lỗi của tôi", onClick = onHistory)
-                    OutlinedButton(onClose) { Text("Đóng") }
-                }
-                title == null -> {
-                    if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else AccountButton("Thử lại") { reload++ }
-                }
-                else -> {
-                    Text(title.orEmpty(), style = MaterialTheme.typography.headlineMedium)
-                    val editable = !busy && commandId == null
-                    FallenCard {
-                        SectionHeading("Loại vấn đề")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ReportCategory.entries.forEach { item ->
-                                FilterChip(category == item, { category = item }, { Text(item.title) }, enabled = editable)
-                            }
-                        }
+    ModalBottomSheet(onDismissRequest = { if (!busy) onClose() }) {
+        ReportSheetContent(
+            title = title,
+            category = category,
+            description = description,
+            busy = busy,
+            hasPendingCommand = commandId != null,
+            sent = sent,
+            error = error,
+            onCategoryChange = { category = it },
+            onDescriptionChange = { description = it.take(1000) },
+            onRetryLoad = { reload++ },
+            onSubmit = {
+                val id = commandId ?: UUID.randomUUID().toString().also { commandId = it }
+                busy = true
+                error = null
+                scope.launch {
+                    try {
+                        store.submit(id, target, category, description.trim())
+                        commandId = null
+                        sent = true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        if ((failure as? LearningException)?.code !in uncertainCallableWrites) commandId = null
+                        error = reportError(failure)
+                    } finally {
+                        busy = false
                     }
-                    OutlinedTextField(
-                        description, { description = it.take(1000) }, Modifier.fillMaxWidth(), enabled = editable,
-                        label = { Text("Mô tả vấn đề") }, supportingText = { Text("${description.length} / 1000 ký tự") },
-                        minLines = 3,
+                }
+            },
+            onHistory = onHistory,
+            onClose = onClose,
+        )
+    }
+}
+
+@Composable
+internal fun ReportSheetContent(
+    title: String?,
+    category: ReportCategory,
+    description: String,
+    busy: Boolean,
+    hasPendingCommand: Boolean,
+    sent: Boolean,
+    error: String?,
+    onCategoryChange: (ReportCategory) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onRetryLoad: () -> Unit,
+    onSubmit: () -> Unit,
+    onHistory: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    Column(
+        Modifier.fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            "Báo lỗi học liệu",
+            Modifier.semantics { heading() },
+            color = Ink,
+            style = MaterialTheme.typography.titleLarge,
+        )
+        if (hasPendingCommand && !sent) {
+            StatusBanner(
+                title = "Chưa xác nhận được kết quả gửi",
+                message = error ?: "Kết nối bị gián đoạn khi gửi báo lỗi. Bạn có thể thử lại hoặc đóng bảng này.",
+                tone = StatusTone.WARNING,
+            )
+        } else if (error != null) {
+            ErrorText(error, retry = if (title == null) onRetryLoad else null)
+        }
+        when {
+            sent -> {
+                StatusBanner(
+                    title = "Đã gửi báo lỗi",
+                    message = "Cảm ơn bạn đã góp ý. Bạn có thể theo dõi kết quả xử lý trong lịch sử báo lỗi.",
+                    tone = StatusTone.SUCCESS,
+                )
+                AccountButton("Xem báo lỗi của tôi", modifier = Modifier.testTag("report_history_button"), onClick = onHistory)
+                OutlineButton("Đóng", modifier = Modifier.testTag("report_close_button"), onClick = onClose)
+            }
+            title == null -> {
+                if (error == null) {
+                    FallenCard(color = SurfaceLow) {
+                        CenterLoading()
+                    }
+                }
+            }
+            else -> {
+                FallenCard(color = Tint) {
+                    Text(
+                        title,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.titleLarge,
                     )
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    AccountButton(if (commandId == null) "Gửi báo lỗi" else "Thử lại", !busy && description.isNotBlank()) {
-                        val id = commandId ?: UUID.randomUUID().toString().also { commandId = it }
-                        busy = true
-                        error = null
-                        scope.launch {
-                            try {
-                                store.submit(id, target, category, description.trim())
-                                commandId = null
-                                sent = true
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                if ((failure as? LearningException)?.code !in uncertainCallableWrites) commandId = null
-                                error = reportError(failure)
-                            } finally {
-                                busy = false
-                            }
+                }
+                val editable = !busy && !hasPendingCommand
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeading("Loại vấn đề")
+                    FlowRow(
+                        Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ReportCategory.entries.forEach { item ->
+                            FilterChip(
+                                selected = category == item,
+                                onClick = { onCategoryChange(item) },
+                                label = { Text(item.title) },
+                                enabled = editable,
+                            )
                         }
                     }
+                }
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { onDescriptionChange(it.take(1000)) },
+                    modifier = Modifier.fillMaxWidth().testTag("report_description_input"),
+                    enabled = editable,
+                    label = { Text("Mô tả vấn đề") },
+                    placeholder = { Text("Mô tả ngắn nội dung cần chỉnh sửa…", color = Muted) },
+                    supportingText = { Text("${description.length} / 1000 ký tự") },
+                    minLines = 3,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = accountFieldColors(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        autoCorrectEnabled = true,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        },
+                    ),
+                )
+                AccountButton(
+                    label = if (hasPendingCommand) "Thử lại" else "Gửi báo lỗi",
+                    enabled = !busy && (hasPendingCommand || description.isNotBlank()),
+                    loading = busy,
+                    modifier = Modifier.testTag("report_submit_button"),
+                    onClick = onSubmit,
+                )
+                if (hasPendingCommand) {
+                    OutlineButton(
+                        label = "Đóng",
+                        enabled = !busy,
+                        modifier = Modifier.testTag("report_escape_close"),
+                        onClick = onClose,
+                    )
                 }
             }
         }

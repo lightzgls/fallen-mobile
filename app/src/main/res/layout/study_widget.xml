@@ -7,20 +7,25 @@
         <TextView android:id="@+id/widget_title" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:text="fallEN" android:textStyle="bold" android:textSize="12sp" />
         <TextView android:id="@+id/widget_label" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="TỪ ĐÃ LƯU" android:textSize="10sp" />
+            android:layout_height="wrap_content" android:text="TỪ ĐÃ LƯU" android:textSize="12sp" />
     </LinearLayout>
     <LinearLayout android:layout_width="1dp" android:layout_height="8dp" />
     <TextView android:id="@+id/widget_word" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:fontFamily="serif"
-        android:textSize="28sp" android:maxLines="1" android:ellipsize="end" />
+        android:textSize="28sp"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="16sp"
+        android:autoSizeMaxTextSize="28sp"
+        android:autoSizeStepGranularity="2sp"
+        android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/widget_meaning" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp"
+        android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="14sp"
         android:maxLines="2" android:ellipsize="end" />
     <LinearLayout android:id="@+id/widget_extra" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"
         android:paddingTop="10dp">
         <TextView android:id="@+id/widget_extra_label" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="10sp" android:textStyle="bold" />
+            android:layout_height="wrap_content" android:textSize="12sp" android:textStyle="bold" />
         <TextView android:id="@+id/widget_extra_text" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp"
             android:maxLines="4" android:ellipsize="end" />
@@ -30,6 +35,6 @@
         <TextView android:id="@+id/widget_rule" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="1dp" android:layout_marginEnd="10dp" />
         <TextView android:id="@+id/widget_status" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" />
+            android:layout_height="wrap_content" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

@@ -9,7 +9,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
-import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import com.fallen.R
 import com.fallen.app.MainActivity
@@ -21,9 +21,31 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
 import org.json.JSONArray
-import android.view.View
+import org.json.JSONObject
+
+internal data class WidgetPalette(
+    val foreground: Int,
+    val secondary: Int,
+    val accent: Int,
+    val rule: Int,
+)
+
+internal fun widgetPalette(dark: Boolean): WidgetPalette = if (dark) {
+    WidgetPalette(
+        foreground = Color.rgb(245, 242, 235),
+        secondary = Color.rgb(181, 195, 216),
+        accent = Color.rgb(167, 185, 255),
+        rule = Color.rgb(67, 85, 112),
+    )
+} else {
+    WidgetPalette(
+        foreground = Color.rgb(26, 41, 68),
+        secondary = Color.rgb(83, 97, 122),
+        accent = Color.rgb(48, 75, 196),
+        rule = Color.rgb(228, 223, 214),
+    )
+}
 
 class StudyWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
@@ -124,58 +146,68 @@ class StudyWidget : AppWidgetProvider() {
             val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
             val height = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
             val width = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
-            val layout = when {
-                height < 80 || width < 110 -> R.layout.study_widget_tiny
-                height < 140 -> R.layout.study_widget_compact
-                else -> R.layout.study_widget
-            }
-            manager.updateAppWidget(id, views(context, dark, owner, status, word, layout, height))
-        }
-    }
-
-    private fun views(context: Context, dark: Boolean, owner: String?, status: String, word: WidgetWord?, layout: Int, height: Int): RemoteViews {
-        val foreground = if (dark) Color.rgb(231, 238, 232) else Color.rgb(32, 57, 46)
-        val secondary = if (dark) Color.rgb(181, 200, 185) else Color.rgb(82, 104, 91)
-        val accent = if (dark) Color.rgb(170, 213, 183) else Color.rgb(36, 91, 67)
-        val intent = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(MainActivity.WIDGET, true)
-            .putExtra(MainActivity.WORD, word?.id)
-            .putExtra(MainActivity.OWNER, owner)
-        val open = PendingIntent.getActivity(context, 9, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return RemoteViews(context.packageName, layout).apply {
-            setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-            setTextViewText(R.id.widget_word, word?.word ?: status)
-            if (word == null) setTextViewTextSize(R.id.widget_word, TypedValue.COMPLEX_UNIT_SP, if (layout == R.layout.study_widget) 18f else 14f)
-            setTextViewText(R.id.widget_meaning, word?.firstMeaning.orEmpty())
-            setTextViewText(R.id.widget_status, if (word == null) "Mở fallEN ↗" else if (status == "Dữ liệu gần nhất") status else "Xem từ ↗")
-            setTextColor(R.id.widget_word, foreground)
-            setTextColor(R.id.widget_meaning, secondary)
-            setTextColor(R.id.widget_label, secondary)
-            setTextColor(R.id.widget_title, accent)
-            setTextColor(R.id.widget_status, accent)
-            setInt(R.id.widget_rule, "setBackgroundColor", secondary)
-            if (layout == R.layout.study_widget) {
-                val extra = word?.additionalContent()?.takeIf { height >= 200 }
-                setViewVisibility(R.id.widget_extra_label, if (extra == null) View.GONE else View.VISIBLE)
-                setViewVisibility(R.id.widget_extra_text, if (extra == null) View.GONE else View.VISIBLE)
-                setTextViewText(R.id.widget_extra_label, extra?.first.orEmpty())
-                setTextViewText(R.id.widget_extra_text, extra?.second.orEmpty())
-                setInt(R.id.widget_extra_text, "setMaxLines", ((height - 150) / 18).coerceIn(2, 16))
-                setTextColor(R.id.widget_extra_label, accent)
-                setTextColor(R.id.widget_extra_text, secondary)
-            }
-            setOnClickPendingIntent(R.id.widget_root, open)
+            val layout = selectWidgetLayout(width, height)
+            manager.updateAppWidget(id, buildWidgetViews(context, dark, owner, status, word, layout, height))
         }
     }
 
     companion object {
+        internal fun selectWidgetLayout(widthDp: Int, heightDp: Int): Int = when {
+            heightDp < 80 || widthDp < 110 -> R.layout.study_widget_tiny
+            heightDp < 140 -> R.layout.study_widget_compact
+            else -> R.layout.study_widget
+        }
+
+        internal fun buildWidgetViews(
+            context: Context,
+            dark: Boolean,
+            owner: String?,
+            status: String,
+            word: WidgetWord?,
+            layout: Int,
+            height: Int,
+        ): RemoteViews {
+            val palette = widgetPalette(dark)
+            val intent = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.WIDGET, true)
+                .putExtra(MainActivity.WORD, word?.id)
+                .putExtra(MainActivity.OWNER, owner)
+            val open = PendingIntent.getActivity(context, 9, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            return RemoteViews(context.packageName, layout).apply {
+                setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
+                setTextViewText(R.id.widget_word, word?.word ?: status)
+                setInt(R.id.widget_word, "setMaxLines", if (word == null) 2 else 1)
+                setTextViewText(R.id.widget_meaning, word?.firstMeaning.orEmpty())
+                setTextViewText(R.id.widget_status, if (word == null) "Mở fallEN ↗" else if (status == "Dữ liệu gần nhất") status else "Xem từ ↗")
+                setTextColor(R.id.widget_word, palette.foreground)
+                setTextColor(R.id.widget_meaning, palette.secondary)
+                setTextColor(R.id.widget_label, palette.secondary)
+                setTextColor(R.id.widget_title, palette.accent)
+                setTextColor(R.id.widget_status, palette.accent)
+                setInt(R.id.widget_rule, "setBackgroundColor", palette.rule)
+                if (layout == R.layout.study_widget) {
+                    val extra = word?.additionalContent()?.takeIf { height >= 200 }
+                    setViewVisibility(R.id.widget_extra_label, if (extra == null) View.GONE else View.VISIBLE)
+                    setViewVisibility(R.id.widget_extra_text, if (extra == null) View.GONE else View.VISIBLE)
+                    setTextViewText(R.id.widget_extra_label, extra?.first.orEmpty())
+                    setTextViewText(R.id.widget_extra_text, extra?.second.orEmpty())
+                    setInt(R.id.widget_extra_text, "setMaxLines", ((height - 150) / 18).coerceIn(2, 16))
+                    setTextColor(R.id.widget_extra_label, palette.accent)
+                    setTextColor(R.id.widget_extra_text, palette.secondary)
+                }
+                setOnClickPendingIntent(R.id.widget_root, open)
+            }
+        }
+
         internal fun refresh(context: Context) {
             val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, StudyWidget::class.java))
             if (ids.isEmpty()) return
-            context.sendBroadcast(Intent(context, StudyWidget::class.java)
-                .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+            context.sendBroadcast(
+                Intent(context, StudyWidget::class.java)
+                    .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+            )
         }
     }
 }

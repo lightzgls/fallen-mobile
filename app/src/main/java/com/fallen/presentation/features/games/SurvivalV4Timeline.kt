@@ -55,7 +55,7 @@ internal data class V4Vitals(
     val energy: Int = 0,
 )
 
-internal data class V4MushroomCast(val word: String, val action: V4Action, val beat: V4Beat) {
+internal data class V4AnswerCast(val word: String, val action: V4Action, val beat: V4Beat) {
     val releaseAt = if (beat.kind == V4BeatKind.GUARD) beat.hitsAt else beat.startsAt + beat.impact * 3 / 5
     fun gatheringAt(time: Int) = time in beat.startsAt until releaseAt
 }
@@ -83,15 +83,13 @@ internal data class V4Playback(
     val durationWithDamage get() = maxOf(duration, damageBeats.lastOrNull()?.damageLabelEndsAt ?: 0)
     val enemyDefeated get() = after.wins > before.wins
     val heroDefeated get() = after.status == V4Status.LOST
-    val castWord = after.feedback?.takeIf { it.correct && beats.any { beat -> beat.kind == V4BeatKind.HERO_ATTACK } }
-        ?.solution?.trim()?.takeIf(String::isNotEmpty)
-    val mushroomCast = after.feedback?.takeIf { before.encounter.enemy == "MUSHROOM" && it.correct }
+    val answerCast = before.question?.let { after.feedback?.takeIf { it.correct } }
         ?.solution?.trim()?.takeIf(String::isNotEmpty)?.let { word ->
             val attack = beats.firstOrNull { it.kind == V4BeatKind.HERO_ATTACK }
-            if (attack != null) V4MushroomCast(word, V4Action.ATTACK, attack)
+            if (attack != null) V4AnswerCast(word, V4Action.ATTACK, attack)
             else if (events.any { it.type == "GuardCastSuccess" }) {
                 beats.firstOrNull { it.kind == V4BeatKind.GUARD || it.kind == V4BeatKind.ENEMY_ATTACK }
-                    ?.let { V4MushroomCast(word, V4Action.GUARD, it) }
+                    ?.let { V4AnswerCast(word, V4Action.GUARD, it) }
             } else null
         }
     private val lastEnemyImpact = if (enemyDefeated) beats.lastOrNull { it.damageToEnemy > 0 }?.hitsAt else null
@@ -109,10 +107,6 @@ internal data class V4Playback(
     fun beatAt(time: Int) = beats.firstOrNull { time in it.startsAt until it.endsAt }
 
     fun damageBeatAt(time: Int) = damageBeats.lastOrNull { time in it.hitsAt until it.damageLabelEndsAt }
-
-    fun castWordAt(time: Int): String? = castWord?.takeIf {
-        beatAt(time)?.let { beat -> beat.kind == V4BeatKind.HERO_ATTACK && time < beat.hitsAt } == true
-    }
 
     fun vitalsAt(time: Int): V4Vitals {
         val vitals = beats.vitalsAt(time, initialVitals)

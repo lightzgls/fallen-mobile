@@ -37,7 +37,7 @@ private val V4Action.spellColor get() = if (this == V4Action.ATTACK) violet else
 
 @Composable
 internal fun SurvivalV4AnswerFlight(
-    cast: V4MushroomCast,
+    cast: V4AnswerCast,
     elapsed: State<Float>,
     source: Offset?,
     book: Offset,
@@ -87,24 +87,37 @@ internal fun SurvivalV4AnswerFlight(
     }
 }
 
-internal fun DrawScope.drawV4MushroomIntent(intent: String, feet: Offset, frame: Int) {
+internal fun DrawScope.drawV4IntentPreview(intent: V4EnemyIntent, feet: Offset, frame: Int) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
-    if (intent == "ATTACK") {
-        for (index in 0..2) {
-            val point = feet - Offset((8 + index * 7) * unit, (1 + (frame + index) % 3) * unit)
-            pixel(point, unit * 2f, ember)
-            pixel(point - Offset(unit * 2f, unit), unit, paleGold)
+    val center = feet - Offset(0f, size.height * .13f)
+    when (intent) {
+        V4EnemyIntent.ATTACK -> {
+            for (index in 0..2) {
+                val point = feet - Offset((8 + index * 7) * unit, (1 + (frame + index) % 3) * unit)
+                pixel(point, unit * 2f, ember)
+                pixel(point - Offset(unit * 2f, unit), unit, paleGold)
+            }
         }
-    } else if (intent == "REST") {
-        for (index in 0..2) {
-            val rise = (frame + index * 4) % 12
-            val point = feet + Offset((index - 1) * unit * 10f, -unit * (27f + rise))
-            pixelStar(point, unit, leaf.copy(alpha = 1f - rise / 17f))
+        V4EnemyIntent.REST -> {
+            for (index in 0..2) {
+                val rise = (frame + index * 4) % 12
+                val point = feet + Offset((index - 1) * unit * 10f, -unit * (27f + rise))
+                pixelStar(point, unit, leaf.copy(alpha = 1f - rise / 17f))
+            }
         }
+        V4EnemyIntent.SHIELD -> drawV4EnemyIntent("SHIELD", center, center, .92f)
+        V4EnemyIntent.DRAIN -> {
+            for (index in 0..2) {
+                val step = (frame + index * 3) % 9
+                val point = center - Offset(unit * (14f + step * 3f), unit * (index - 1) * 5f)
+                pixelStar(point, unit, violet.copy(alpha = 1f - step / 12f))
+            }
+        }
+        V4EnemyIntent.CHARGE -> drawV4EnemyIntent("CHARGE", center, center, (frame % 8) / 8f)
     }
 }
 
-internal fun DrawScope.drawV4MushroomSpell(cast: V4MushroomCast, time: Int, book: Offset, enemy: Offset, shield: Offset) {
+internal fun DrawScope.drawV4AnswerSpell(cast: V4AnswerCast, time: Int, book: Offset, enemy: Offset, shield: Offset) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
     val color = cast.action.spellColor
     val sinceRelease = time - cast.releaseAt

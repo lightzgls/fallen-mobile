@@ -642,17 +642,17 @@ private fun SurvivalV4Battle(
     }
     val charging = combat.intent == "CHARGE" && playback == null
     val question = run.question
-    val mushroomEffects = run.encounter.enemy == "MUSHROOM" && motion && LocalStudyPreferences.current.survivalEffects
-    val cast = playback?.mushroomCast?.takeIf { mushroomEffects }
+    val spellEffects = motion && LocalStudyPreferences.current.survivalEffects
+    val cast = playback?.answerCast?.takeIf { spellEffects }
     val gathering by remember(cast, elapsed) { derivedStateOf { cast?.gatheringAt(elapsed.value.toInt()) == true } }
     var stagePosition by remember { mutableStateOf(Offset.Zero) }
     var answerOrigin by remember(questionKey) { mutableStateOf<Offset?>(null) }
-    var bookPosition by remember(run.id, viewport, arenaHeight) { mutableStateOf<Offset?>(null) }
+    var bookPosition by remember(run.id, run.encounter.number, viewport, arenaHeight) { mutableStateOf<Offset?>(null) }
     val answerReveal = playback?.answerReveal ?: if (gathering && question != null) {
         playback?.selectedOption?.takeIf { it in question.options.indices }?.let { SurvivalAnswerReveal.Choices(it) }
     } else null
     val showQuestion = question != null && (playback == null || answerReveal != null || gathering)
-    Box(Modifier.fillMaxWidth().then(if (mushroomEffects) {
+    Box(Modifier.fillMaxWidth().then(if (spellEffects) {
         Modifier.onGloballyPositioned { stagePosition = it.positionInRoot() }
     } else Modifier)) {
         SurvivalV4BattleStage(
@@ -667,7 +667,7 @@ private fun SurvivalV4Battle(
             arena = {
                 SurvivalV4Battlefield(
                     run, artwork, motion, playback, elapsed, charging,
-                    Modifier.fillMaxSize().then(if (mushroomEffects) {
+                    Modifier.fillMaxSize().then(if (spellEffects) {
                         Modifier.onGloballyPositioned { bookPosition = it.positionInRoot() + v4WizardBookOffset(it.size) }
                     } else Modifier),
                 )
@@ -682,7 +682,7 @@ private fun SurvivalV4Battle(
                             questionState.SaveableStateProvider(questionKey) {
                                 SurvivalV4LockedQuestion(
                                     run, question, enabled, speech, viewport < 390.dp, answerReveal,
-                                    { if (mushroomEffects) answerOrigin = it - stagePosition }, answer, fallbackListening,
+                                    { if (spellEffects) answerOrigin = it - stagePosition }, answer, fallbackListening,
                                 )
                             }
                         } else {
@@ -706,11 +706,14 @@ private fun SurvivalV4Battlefield(
     charging: Boolean, modifier: Modifier,
 ) {
     BoxWithConstraints(modifier.testTag(if (playback == null) "v4_battlefield" else "v4_playback")) {
+        val intent = run.combat?.takeIf { playback == null }?.let { fight ->
+            V4EnemyIntent.entries.firstOrNull { it.name == fight.intent } ?: V4EnemyIntent.ATTACK
+        }
         SurvivalV4Arena(
             run.encounter, artwork, motion, playback?.takeIf { motion && it.duration > 0 }, elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
-            mushroomIntent = run.combat?.intent?.takeIf { playback == null && run.encounter.enemy == "MUSHROOM" },
+            enemyIntent = intent,
         )
         val bossArriving by remember(playback, elapsed) {
             derivedStateOf { playback?.beatAt(elapsed.value.toInt())?.kind == V4BeatKind.BOSS_ARRIVAL }
@@ -725,9 +728,8 @@ private fun SurvivalV4Battlefield(
                 Text("Fire Worm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             }
         }
-        if (playback == null && run.combat != null) {
+        if (intent != null) {
             val offset = if (run.encounter.enemy in listOf("BAT", "FIRE_WORM")) .22f else .46f
-            val intent = V4EnemyIntent.entries.firstOrNull { it.name == run.combat.intent } ?: V4EnemyIntent.ATTACK
             SurvivalV4IntentMarker(
                 intent,
                 Modifier.offset(x = maxWidth * .76f - 19.5.dp, y = maxHeight * offset)

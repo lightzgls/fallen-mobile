@@ -268,7 +268,7 @@ class SurvivalV4ScreenTest {
         }
     }
 
-    @Test fun mushroomGuardGathersTheAnswerBeforeBlockingAndSettling() {
+    @Test fun goblinGuardGathersTheAnswerBeforeBlockingAndSettling() {
         assumeTrue(ValueAnimator.areAnimatorsEnabled())
         val learning = FirebaseLearningStore(TestV4Callable(successfulGuard = true), null)
         val owner = UUID.randomUUID().toString()
@@ -281,9 +281,9 @@ class SurvivalV4ScreenTest {
         waitFor("survival_choice_1")
         val answer = compose.onNodeWithTag("survival_choice_1").performScrollTo()
         val windup = hasTestTag("v4_arena") and
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm lấy đà")
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Goblin kéo kiếm ra sau")
         val resting = hasTestTag("v4_arena") and
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm thu mình")
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Goblin hạ kiếm")
         compose.onNode(windup).assertIsDisplayed()
         compose.mainClock.autoAdvance = false
         try {
@@ -291,20 +291,20 @@ class SurvivalV4ScreenTest {
             waitForAnimatedPhase("v4_answer_to_book")
             advanceBattleTime(92)
             compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
-            captureNode(null, "mushroom-guard-flight")
+            captureNode(null, "goblin-guard-flight")
             advanceBattleTime(138)
             compose.onNodeWithTag("v4_answer_to_book").assertDoesNotExist()
             compose.onNodeWithText("100/100 HP").assertIsDisplayed()
-            captureNode(null, "mushroom-pixel-shield")
+            captureNode(null, "goblin-pixel-shield")
             advanceBattleTime(100)
             compose.onNodeWithText("98/100 HP").assertIsDisplayed()
-            captureNode(null, "mushroom-shield-impact")
+            captureNode(null, "goblin-shield-impact")
         } finally {
             compose.mainClock.autoAdvance = true
         }
         waitFor("v4_guard")
         compose.onNode(resting).assertIsDisplayed()
-        captureNode(null, "mushroom-intent-rest")
+        captureNode(null, "goblin-intent-rest")
     }
 
     @Test fun restoresHealthDuringVictoryBeforeShowingTheRestChoices() {
@@ -2092,7 +2092,9 @@ private class TestV4Callable(
 
     private fun baseState(version: Int): Map<String, Any?> = mapOf(
         "id" to "test-run", "version" to version, "status" to "CHECKPOINT",
-        "encounter" to mapOf("number" to 1, "stage" to 1, "enemy" to "MUSHROOM", "background" to "FOREST"),
+        "encounter" to mapOf(
+            "number" to 1, "stage" to 1, "enemy" to if (successfulGuard) "GOBLIN" else "MUSHROOM", "background" to "FOREST",
+        ),
         "heroHp" to 100, "heroMaxHp" to 100, "energy" to 2, "maxEnergy" to 5,
         "tokens" to 0, "wins" to 0, "answers" to 0, "correct" to 0, "rest" to false,
     )

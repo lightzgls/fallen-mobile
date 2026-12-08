@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -150,7 +149,6 @@ private data class ImpactLabels(
 )
 private val damageLabelStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
 private val shieldDamageLabelStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
-private val castWordShadow = Shadow(Color(0xFF211723), blurRadius = 5f)
 
 internal class SurvivalV4Art(private val assets: AssetManager) {
     private val bitmaps = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
@@ -230,7 +228,7 @@ internal fun SurvivalV4Arena(
     modifier: Modifier = Modifier,
     battleLayout: Boolean = false,
     victoryScene: Boolean = false,
-    mushroomIntent: String? = null,
+    enemyIntent: V4EnemyIntent? = null,
 ) {
     val enemy = enemies[encounter.enemy] ?: return
     val enemyColor = enemyColors[encounter.enemy]
@@ -265,11 +263,8 @@ internal fun SurvivalV4Arena(
         }
     } else null
     val textMeasurer = rememberTextMeasurer()
-    val mushroomCast = playback?.mushroomCast?.takeIf { motion && effects && battleLayout }
-    val castWord = playback?.castWord?.takeIf { motion && effects }
-    val castText = remember(castWord, mushroomCast, textMeasurer) {
-        castWord?.takeIf { mushroomCast == null }?.let { textMeasurer.measure(it, damageLabelStyle, softWrap = false, maxLines = 1) }
-    }
+    val answerCast = playback?.answerCast?.takeIf { motion && effects && battleLayout }
+    val enemyPose = v4EnemyPose(encounter.enemy, enemyIntent)
     val impactLabels = remember(playback, textMeasurer, effects) {
         if (!effects) emptyMap() else playback?.beats.orEmpty().associateWith { beat ->
             val damage = beat.damageToHero + beat.damageToEnemy
@@ -293,7 +288,7 @@ internal fun SurvivalV4Arena(
     val travel = playback?.beats?.lastOrNull()?.takeIf { it.kind == V4BeatKind.TRAVEL }
     val guarded = playback?.events?.any { it.type == "GuardCastSuccess" } == true
     val bossDefeated = encounter.enemy == "FIRE_WORM" && (victoryScene || playback?.enemyDefeated == true)
-    val description by remember(castWord, playback, elapsed, travel, victoryScene, bossDefeated, mushroomIntent) {
+    val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, enemyPose) {
         derivedStateOf {
             val time = elapsed?.value?.toInt() ?: 0
             val beat = playback?.beatAt(time)
@@ -308,9 +303,10 @@ internal fun SurvivalV4Arena(
                 beat?.intent == "SHIELD" -> "Quái dựng khiên"
                 beat?.intent == "DRAIN" -> "Quái hút năng lượng"
                 beat?.intent == "REST" -> "Quái hồi máu"
-                mushroomIntent == "ATTACK" -> "Quái Nấm lấy đà"
-                mushroomIntent == "REST" -> "Quái Nấm thu mình"
-                else -> castWord?.let { playback?.castWordAt(time) }?.let { "Tấn Công · $it" }
+                enemyPose != null -> enemyPose.description
+                answerCast != null && answerCast.beat == beat && time < answerCast.beat.hitsAt ->
+                    "${answerCast.action.label} · ${answerCast.word}"
+                else -> null
             }
         }
     }
@@ -380,7 +376,7 @@ internal fun SurvivalV4Arena(
                 death && playback?.heroDefeated == true -> hero.death
                 celebrating -> art.wizard.victory
                 ultimateFrame != null -> if (ultimateFrame in 1..8) art.wizard.ultimate else hero.idle
-                mushroomCast?.gatheringAt(time) == true -> hero.idle
+                answerCast?.gatheringAt(time) == true -> hero.idle
                 beat?.kind == V4BeatKind.GUARD || (enemyAttack && guarded) -> art.wizard.guard
                 enemyAttack && contact >= 0 && heroHit -> hero.hit
                 heroAttack -> hero.attack
@@ -417,51 +413,57 @@ internal fun SurvivalV4Arena(
                 return@Canvas
             }
 
-            val stance = beat?.intent ?: "CHARGE".takeIf { charging && playback == null }
+            val stance = beat?.intent
             val stanceClip = art.intents[stance]
-            val windingUp = mushroomIntent == "ATTACK"
-            val resting = mushroomIntent == "REST"
+            val poseClip = when (enemyPose?.clip) {
+                V4PoseClip.Windup -> art.enemy.attack
+                V4PoseClip.Intent -> art.intents[enemyIntent?.name] ?: art.enemy.idle
+                V4PoseClip.Idle -> art.enemy.idle
+                null -> null
+            }
             val enemyClip = when {
                 death && playback?.enemyDefeated == true -> art.enemy.death
                 enemyHit && contact >= 0 -> art.enemy.hit
-                enemyAttack || windingUp -> art.enemy.attack
+                enemyAttack -> art.enemy.attack
+                poseClip != null -> poseClip
                 stanceClip != null -> stanceClip
                 else -> art.enemy.idle
             }
             val enemyStep = if (enemyAttack) (1f - abs(progress * 2f - 1f)) * size.width * .12f else 0f
             val enemyRecoil = if (enemyHit) recoil else 0f
-            val enemyPosition = enemyFeet + Offset(enemyRecoil - enemyStep - if (windingUp) size.width * .017f else 0f, 0f)
+            val spritePixel = size.width / 384f * enemy.scale * enemyScale
+            val poseShift = enemyPose?.let { Offset(-it.advance, -it.lift) * spritePixel } ?: Offset.Zero
+            val enemyPosition = enemyFeet + Offset(enemyRecoil - enemyStep, 0f) + poseShift
             val enemyPhase = when {
                 death && bossDefeated -> (progress / .78f).coerceAtMost(1f)
                 enemyAttack && art.fireBall != null -> wormAttackProgress(time - beat.startsAt, beat)
                 beat != null -> progress
-                stanceClip != null && idle == null -> .5f
-                stanceClip != null -> ((idle?.second ?: 0) % 8) / 8f
                 else -> 0f
             }
-            val enemyFrame = if (windingUp) 2 else frame(enemyClip, enemy, art.enemy, idle?.second ?: 0, enemyPhase, contact)
+            val lastFrame = enemyClip.image.width / enemy.width - 1
+            val enemyFrame = enemyPose?.frame?.coerceAtMost(lastFrame)
+                ?: frame(enemyClip, enemy, art.enemy, idle?.second ?: 0, enemyPhase, contact)
             if (elite && !(death && playback?.enemyDefeated == true)) drawEliteMarker(enemyPosition)
             if (charging && effects) drawChargeMarker(enemyPosition)
             val stancePulse = (1f - abs(enemyPhase * 2f - 1f)).takeIf { stance != null && stanceClip == null } ?: 0f
             val stanceScale = when {
-                windingUp -> .91f
-                resting -> .78f
+                enemyPose != null -> enemyPose.heightScale
                 stance == "CHARGE" || stance == "DRAIN" -> 1f + stancePulse * .16f
                 else -> 1f - stancePulse * .24f
             }
-            scale(-1f, stanceScale, enemyPosition) {
+            scale(-(enemyPose?.widthScale ?: 1f), stanceScale, enemyPosition) {
                 drawSprite(enemyClip, enemy, enemyPosition, enemyFrame, enemyColor, enemyScale)
             }
             if (effects) {
-                if (mushroomIntent != null) drawV4MushroomIntent(mushroomIntent, enemyPosition, idle?.second ?: 0)
+                if (enemyPose != null && enemyIntent != null) drawV4IntentPreview(enemyIntent, enemyPosition, idle?.second ?: 0)
                 if (death && bossDefeated && progress >= .48f) {
                     drawV4BossDust(enemyPosition, (progress - .48f) / .52f)
                 }
                 if (beat != null) {
                     if (ultimateFrame != null) drawUltimateExplosion(art.ultimate, enemyPosition, ultimateFrame)
                     drawBeat(
-                        beat, time, heroFeet, enemyPosition, art.fireBall, castText, impactLabels[beat]?.heal,
-                        mushroomCast?.takeIf { it.beat == beat },
+                        beat, time, heroFeet, enemyPosition, art.fireBall, impactLabels[beat]?.heal,
+                        answerCast?.takeIf { it.beat == beat },
                     )
                 }
                 shownDamage?.let { hit ->
@@ -546,40 +548,33 @@ private fun DrawScope.drawBeat(
     hero: Offset,
     enemy: Offset,
     fireBall: FireBallArt?,
-    castText: TextLayoutResult?,
     healingLabel: TextLayoutResult?,
-    mushroomCast: V4MushroomCast?,
+    answerCast: V4AnswerCast?,
 ) {
     val heroCenter = hero - Offset(0f, size.height * .24f)
     val enemyCenter = enemy - Offset(0f, size.height * .13f)
     val relative = time - beat.startsAt
-    val mushroomGuard = mushroomCast?.action == V4Action.GUARD
+    val answerGuard = answerCast?.action == V4Action.GUARD
     val shieldCenter = heroCenter + Offset(size.width * .072f, 0f)
-    if (beat.guarded && !mushroomGuard) {
+    if (beat.guarded && !answerGuard) {
         val color = Color(0xFF9DE8FF)
         val radius = size.height * .19f
         drawCircle(color.copy(alpha = .22f), radius, heroCenter)
         drawCircle(color.copy(alpha = .87f), radius, heroCenter, style = Stroke(size.height * .012f))
     }
-    if (mushroomCast != null && time >= mushroomCast.releaseAt) {
-        drawV4MushroomSpell(mushroomCast, time, wizardBookOffset(size.width, size.height), enemyCenter, shieldCenter)
+    if (answerCast != null && time >= answerCast.releaseAt) {
+        drawV4AnswerSpell(answerCast, time, wizardBookOffset(size.width, size.height), enemyCenter, shieldCenter)
     }
     val flames = fireBall?.takeIf { beat.kind == V4BeatKind.ENEMY_ATTACK }
     val projectile = when (beat.kind) {
-        V4BeatKind.HERO_ATTACK -> if (mushroomCast == null) Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD)) else null
+        V4BeatKind.HERO_ATTACK -> if (answerCast == null) Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD)) else null
         V4BeatKind.COUNTER -> Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD))
-        V4BeatKind.ENEMY_ATTACK -> Triple(enemyCenter, if (mushroomGuard) shieldCenter else heroCenter, Color(0xFFFFC190))
+        V4BeatKind.ENEMY_ATTACK -> Triple(enemyCenter, if (answerGuard) shieldCenter else heroCenter, Color(0xFFFFC190))
         else -> null
     }
     if (projectile != null) {
         val (from, to, color) = projectile
         val launch = (beat.impact * .6f).toInt()
-        val word = castText?.takeIf { beat.kind == V4BeatKind.HERO_ATTACK && relative < beat.impact }
-        if (word != null) {
-            val progress = ((relative - launch).toFloat() / (beat.impact - launch)).coerceIn(0f, 1f)
-            val center = from + (to - from) * progress
-            drawCastWord(word, center, progress, color)
-        }
         if (relative in launch until beat.impact) {
             val travel = (relative - launch).toFloat() / (beat.impact - launch)
             if (flames != null) {
@@ -632,16 +627,6 @@ private fun DrawScope.drawFireBallFrame(clip: SurvivalV4Clip, center: Offset, pr
     val frames = clip.image.width / fireBallSprite.width
     val frame = (progress * frames).toInt().coerceIn(0, frames - 1)
     drawSprite(clip, fireBallSprite, center, frame)
-}
-
-private fun DrawScope.drawCastWord(label: TextLayoutResult, center: Offset, progress: Float, color: Color) {
-    val anchor = center + Offset(size.width * .10f, -size.height * .24f) * (1f - progress)
-    val textFit = minOf(1f, size.width * .40f / label.size.width, size.height * .12f / label.size.height)
-    val factor = textFit * (1f - .65f * progress)
-    val position = anchor - Offset(label.size.width / 2f, label.size.height / 2f)
-    scale(factor, pivot = anchor) {
-        drawText(label, color, topLeft = position, alpha = 1f - progress, shadow = castWordShadow)
-    }
 }
 
 private fun DrawScope.drawImpactLabel(

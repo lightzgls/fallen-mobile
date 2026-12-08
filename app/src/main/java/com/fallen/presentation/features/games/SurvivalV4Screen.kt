@@ -82,8 +82,10 @@ import com.fallen.domain.port.HistoryStore
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.Header
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -164,15 +166,24 @@ internal fun SurvivalV4Screen(
                 val fight = result.combat
                 if (turnFrom.status == V4Status.CHECKPOINT && fight != null) {
                     val bossArrival = result.encounter.enemy == "FIRE_WORM" && animate
-                    if (bossArrival || opening != null) {
+                    val stageFrom = turnFrom.stageDepartureBackground()?.takeIf { animate }
+                    if (stageFrom != null) withContext(Dispatchers.IO) {
+                        artwork.load(stageFrom.lowercase())
+                        artwork.load(result.encounter.background.lowercase())
+                    }
+                    if (bossArrival || opening != null || stageFrom != null) {
                         val before = result.copy(
                             energy = turnFrom.energy,
                             combat = fight.copy(enemyHp = fight.enemyHp + (opening?.damage ?: 0.0)),
                         )
                         val events = listOfNotNull(opening)
-                        val beats = survivalV4Beats(events, false, false, bossArrival = bossArrival)
+                        val beats = survivalV4Beats(
+                            events, false, false, bossArrival = bossArrival, stageArrival = stageFrom != null,
+                        )
                         elapsed.snapTo(0f)
-                        playback = V4Playback(before, result, beats, events)
+                        if (foreground && pauseCount == refreshedPause) {
+                            playback = V4Playback(before, result, beats, events, stageFrom = stageFrom)
+                        }
                     }
                 } else if (result.feedback != null) {
                     val events = result.feedback.events
@@ -215,7 +226,9 @@ internal fun SurvivalV4Screen(
         val cues = survivalV4SoundCues(turn.beats, turn.after.status, correct, timed)
         var nextCue = 0
         var vibrated = false
-        val hapticAt = turn.beats.firstOrNull { it.kind != V4BeatKind.BOSS_ARRIVAL }?.let { if (timed) it.hitsAt else 0 }
+        val hapticAt = turn.beats.firstOrNull {
+            it.kind != V4BeatKind.BOSS_ARRIVAL && it.kind != V4BeatKind.STAGE_TRAVEL
+        }?.let { if (timed) it.hitsAt else 0 }
         fun playThrough(time: Float) {
             if (lifecycle.currentState != Lifecycle.State.RESUMED) return
             while (nextCue < cues.size && cues[nextCue].at <= time) {
@@ -308,13 +321,14 @@ internal fun SurvivalV4Screen(
         )
         return
     }
-    if (current?.status == V4Status.BATTLE) {
+    val waitingStageFrom = nextEncounter?.takeIf { animate && current == it }?.stageDepartureBackground()
+    if (current != null && (current.status == V4Status.BATTLE || waitingStageFrom != null)) {
         SurvivalV4BattlePage(
             scrollState, busy, ::navigateBack, combatMode = true,
         ) { arenaHeight, viewport ->
             SurvivalV4Battle(
                 current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
-                questionState, questionKey,
+                questionState, questionKey, waitingStageFrom,
                 failure = showFailure,
                 action = { action -> submit {
                     val lookup = history?.vocabularyLookupIds(owner).orEmpty()
@@ -628,23 +642,26 @@ private fun SurvivalV4Battle(
     viewport: Dp,
     questionState: SaveableStateHolder,
     questionKey: String?,
+    waitingStageFrom: String?,
     failure: @Composable () -> Unit,
     action: (V4Action) -> Unit,
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
-    val combat = run.combat ?: return
-    val currentVitals = V4Vitals(run.heroHp, combat.enemyHp, combat.heroShield, combat.shield, run.energy)
+    val combat = run.combat
+    val currentVitals = V4Vitals(run.heroHp, combat?.enemyHp ?: 0.0, combat?.heroShield ?: 0.0, combat?.shield ?: 0.0, run.energy)
     val vitals = remember(currentVitals, playback, elapsed, motion) {
         derivedStateOf(structuralEqualityPolicy()) {
             playback?.vitalsAt(if (motion) elapsed.value.toInt() else playback.duration) ?: currentVitals
         }
     }
-    val charging = combat.intent == "CHARGE" && playback == null
+    val charging = combat?.intent == "CHARGE" && playback == null
     val question = run.question
     val spellEffects = motion && LocalStudyPreferences.current.survivalEffects
     val cast = playback?.answerCast?.takeIf { spellEffects }
     val gathering by remember(cast, elapsed) { derivedStateOf { cast?.gatheringAt(elapsed.value.toInt()) == true } }
+    val travel = playback?.stageTravel
+    val travelling by remember(travel, elapsed) { derivedStateOf { travel != null && elapsed.value < travel.endsAt } }
     var stagePosition by remember { mutableStateOf(Offset.Zero) }
     var answerOrigin by remember(questionKey) { mutableStateOf<Offset?>(null) }
     var bookPosition by remember(run.id, run.encounter.number, viewport, arenaHeight) { mutableStateOf<Offset?>(null) }
@@ -661,19 +678,21 @@ private fun SurvivalV4Battle(
             status = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     SurvivalV4BattlePath(run)
-                    SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
+                    SurvivalV4BattleHud(run, combat.takeUnless { travelling }, vitals, artwork, run.encounter.enemyName())
                 }
             },
             arena = {
                 SurvivalV4Battlefield(
-                    run, artwork, motion, playback, elapsed, charging,
+                    run, artwork, motion, playback, elapsed, charging, waitingStageFrom,
                     Modifier.fillMaxSize().then(if (spellEffects) {
                         Modifier.onGloballyPositioned { bookPosition = it.positionInRoot() + v4WizardBookOffset(it.size) }
                     } else Modifier),
                 )
             },
             board = {
-                if (playback != null && !showQuestion) {
+                if (waitingStageFrom != null) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { failure() }
+                } else if (playback != null && !showQuestion) {
                     Spacer(Modifier)
                 } else {
                     SurvivalV4CommandBoard(bottomAligned = question == null) {
@@ -685,7 +704,7 @@ private fun SurvivalV4Battle(
                                     { if (spellEffects) answerOrigin = it - stagePosition }, answer, fallbackListening,
                                 )
                             }
-                        } else {
+                        } else if (combat != null) {
                             SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
                             if (viewport >= 460.dp) Spacer(Modifier.height(66.dp))
                         }
@@ -703,9 +722,14 @@ private fun SurvivalV4Battle(
 @Composable
 private fun SurvivalV4Battlefield(
     run: V4Run, artwork: SurvivalV4Art, motion: Boolean, playback: V4Playback?, elapsed: State<Float>,
-    charging: Boolean, modifier: Modifier,
+    charging: Boolean, waitingStageFrom: String?, modifier: Modifier,
 ) {
-    BoxWithConstraints(modifier.testTag(if (playback == null) "v4_battlefield" else "v4_playback")) {
+    val tag = when {
+        playback != null -> "v4_playback"
+        waitingStageFrom != null -> "v4_advancing"
+        else -> "v4_battlefield"
+    }
+    BoxWithConstraints(modifier.testTag(tag)) {
         val intent = run.combat?.takeIf { playback == null }?.let { fight ->
             V4EnemyIntent.entries.firstOrNull { it.name == fight.intent } ?: V4EnemyIntent.ATTACK
         }
@@ -714,6 +738,7 @@ private fun SurvivalV4Battlefield(
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
             enemyIntent = intent,
+            waitingStageFrom = waitingStageFrom,
         )
         val bossArriving by remember(playback, elapsed) {
             derivedStateOf { playback?.beatAt(elapsed.value.toInt())?.kind == V4BeatKind.BOSS_ARRIVAL }

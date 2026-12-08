@@ -4,11 +4,14 @@ import com.fallen.R
 import com.fallen.data.local.SurvivalMotion
 import kotlin.math.roundToInt
 
-internal enum class V4BeatKind { BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE, DEFEAT, VICTORY, TRAVEL }
+internal enum class V4BeatKind {
+    STAGE_TRAVEL, BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE, DEFEAT, VICTORY, TRAVEL,
+}
 
 private const val damageLabelLinger = 120
 internal const val v4BossArrivalDuration = 920
 internal const val v4BossDefeatDuration = 960
+internal const val v4StageTravelDuration = 1120
 
 internal fun SurvivalMotion.survivalV4BattleDuration(timelineMs: Int): Int =
     duration(if (this == SurvivalMotion.NORMAL) timelineMs * 1.25f else timelineMs.toFloat())
@@ -66,8 +69,10 @@ internal data class V4Playback(
     val beats: List<V4Beat>,
     val events: List<V4TurnEvent> = after.feedback?.events.orEmpty(),
     val selectedOption: Int? = null,
+    val stageFrom: String? = null,
 ) {
     private val damageBeats = beats.filter { it.hasDamageLabel }
+    val stageTravel = beats.firstOrNull()?.takeIf { it.kind == V4BeatKind.STAGE_TRAVEL }
     val answerReveal = before.question?.let { question ->
         val miss = after.feedback?.takeUnless { it.correct || it.solution.isBlank() } ?: return@let null
         val correctOption = question.options.indexOf(miss.solution)
@@ -218,7 +223,7 @@ internal fun survivalV4SoundCues(
                     add(V4SoundCue(beat.hitsAt, sound))
                 }
                 V4BeatKind.VICTORY -> add(V4SoundCue(beat.startsAt, R.raw.survival_victory))
-                V4BeatKind.TRAVEL -> Unit
+                V4BeatKind.STAGE_TRAVEL, V4BeatKind.TRAVEL -> Unit
             }
         }
     }
@@ -251,6 +256,7 @@ internal fun survivalV4Beats(
     journeyContinues: Boolean = false,
     journeyWon: Boolean = false,
     bossArrival: Boolean = false,
+    stageArrival: Boolean = false,
 ): List<V4Beat> = buildList {
     fun addBeat(
         kind: V4BeatKind,
@@ -285,6 +291,7 @@ internal fun survivalV4Beats(
             damageToEnemy = event.damage, enemyShieldDamage = event.shieldDamage,
             heroShieldGrant = shieldGrant.takeIf { enemyIntent == null })
     }
+    if (stageArrival) addBeat(V4BeatKind.STAGE_TRAVEL, v4StageTravelDuration, 0)
     if (bossArrival) addBeat(V4BeatKind.BOSS_ARRIVAL, v4BossArrivalDuration, 440)
     if (primary != null) {
         val hits = events.filter { it.type == "BonusHit" || it.type == "BurnBurst" }

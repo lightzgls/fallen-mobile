@@ -405,6 +405,115 @@ class SurvivalV4ScreenTest {
         }
     }
 
+    @Test fun crossesFromForestIntoTheCave() = assertStageDeparture(3, "CAVE", "BAT")
+
+    @Test fun crossesFromTheCaveToTheBeachBeforeTheCarriedUltimate() =
+        assertStageDeparture(6, "BEACH", "SEA_SLIME", carryUltimate = true)
+
+    @Test fun crossesFromTheBeachIntoTheDesert() = assertStageDeparture(9, "DESERT", "WALKING_CACTUS")
+
+    @Test fun reducedMotionOpensTheNextStageImmediately() = assertStageDeparture(3, "CAVE", "BAT", reducedMotion = true)
+
+    private fun assertStageDeparture(
+        wins: Int,
+        background: String,
+        enemy: String,
+        carryUltimate: Boolean = false,
+        reducedMotion: Boolean = false,
+    ) {
+        if (!reducedMotion) assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val stage = wins / 3 + 1
+        val resting = mapOf(
+            "id" to "stage-$background", "version" to 1, "status" to "CHECKPOINT",
+            "wins" to wins, "heroHp" to 68, "heroMaxHp" to 100, "energy" to if (carryUltimate) 5 else 2,
+            "maxEnergy" to 5, "tokens" to 0, "answers" to wins * 3, "correct" to wins * 3, "rest" to true,
+            "encounter" to mapOf("number" to wins + 1, "stage" to stage, "enemy" to enemy, "background" to background),
+            "restRewards" to mapOf("healedHp" to 88, "ticketsAfter" to 1, "maxTickets" to 2),
+        )
+        val departing = resting + mapOf("version" to 2, "rest" to false, "heroHp" to 88)
+        val fight = departing + mapOf(
+            "version" to 3, "status" to "BATTLE", "energy" to if (carryUltimate) 0 else 2,
+            "combat" to mapOf(
+                "enemyHp" to if (carryUltimate) 10 else 40, "enemyMaxHp" to 40, "enemyShieldHp" to 0, "intent" to "ATTACK",
+                "guardAvailable" to true,
+            ),
+            "openingUltimate" to if (carryUltimate) mapOf("type" to "UltimateCast", "amount" to 5, "damage" to 30) else null,
+        )
+        val allowBegin = CompletableDeferred<Unit>()
+        val beginCalls = AtomicInteger()
+        var state: Map<String, Any?> = resting
+        val callable = LearningCallable { name, payload ->
+            when (name) {
+                "getSurvivalV4" -> mapOf("run" to state)
+                "chooseSurvivalV4Rest" -> {
+                    assertEquals("HEAL", payload["choice"])
+                    assertEquals(1, payload["expectedVersion"])
+                    departing.also { state = it }
+                }
+                "beginSurvivalV4Encounter" -> {
+                    assertEquals(2, payload["expectedVersion"])
+                    beginCalls.incrementAndGet()
+                    allowBegin.await()
+                    fight.also { state = it }
+                }
+                else -> error("Unexpected callable $name")
+            }
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme {
+                CompositionLocalProvider(LocalStudyPreferences provides StudyPreferences(reduceMotion = reducedMotion)) {
+                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                }
+            }
+        }
+        val travel = hasTestTag("v4_arena") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang sang ải $stage")
+        val heal = compose.onNodeWithText("Hồi phục")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasText("Hồi phục")).fetchSemanticsNodes().isNotEmpty() }
+        heal.performScrollTo().assertIsDisplayed()
+        val capture = "stage-${background.lowercase()}"
+        compose.mainClock.autoAdvance = false
+        try {
+            heal.performClick()
+            waitForAnimatedPhase("v4_advancing")
+            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+            allowBegin.complete(Unit)
+            if (!reducedMotion) {
+                compose.waitUntil(10_000) {
+                    compose.mainClock.advanceTimeByFrame()
+                    compose.onAllNodes(travel).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNode(travel).assertIsDisplayed()
+                compose.onNodeWithTag("v4_enemy_hp").assertDoesNotExist()
+                captureNode("v4_arena", "$capture-start")
+                advanceBattleTime(460)
+                compose.onNode(travel).assertIsDisplayed()
+                captureNode("v4_arena", "$capture-middle")
+                advanceBattleTime(450)
+                compose.onNode(travel).assertIsDisplayed()
+                compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+                captureNode("v4_arena", "$capture-arriving")
+                advanceBattleTime(270)
+                compose.onNode(travel).assertDoesNotExist()
+                if (carryUltimate) {
+                    compose.onNodeWithText("40/40 HP").assertIsDisplayed()
+                    compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+                    advanceBattleTime(570)
+                    compose.onNodeWithText("10/40 HP").assertIsDisplayed()
+                }
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        waitFor("v4_attack")
+        compose.onNodeWithTag("v4_attack").assertIsEnabled()
+        compose.onNode(travel).assertDoesNotExist()
+        compose.onNodeWithText("88/100 HP").assertIsDisplayed()
+        assertEquals(1, beginCalls.get())
+    }
+
     private fun waitForAnimatedPhase(tag: String) = compose.waitUntil(10_000) {
         compose.mainClock.advanceTimeByFrame()
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()

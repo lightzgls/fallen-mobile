@@ -61,6 +61,9 @@ private val effectNumbers = Regex("""\d+(?:[.,]\d+)?%?""")
 private fun V4Run.completedMap(): String =
     stageBackgrounds.getOrNull((wins.coerceAtLeast(1) - 1) / 3) ?: encounter.background
 
+internal fun V4Run.stageDepartureBackground(): String? =
+    completedMap().takeIf { wins > 0 && it != encounter.background }
+
 internal fun V4Run.draftBackground(): String {
     return draft?.background?.takeIf { it in stageBackgrounds } ?: completedMap()
 }

@@ -57,8 +57,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private data class Sprite(
     val file: String,
@@ -229,10 +231,17 @@ internal fun SurvivalV4Arena(
     battleLayout: Boolean = false,
     victoryScene: Boolean = false,
     enemyIntent: V4EnemyIntent? = null,
+    waitingStageFrom: String? = null,
 ) {
     val enemy = enemies[encounter.enemy] ?: return
     val enemyColor = enemyColors[encounter.enemy]
     val elite = encounter.enemy.endsWith("_ELITE")
+    val stageFrom = playback?.stageFrom ?: waitingStageFrom
+    val departure by key(stageFrom) {
+        produceState<ImageBitmap?>(null, artwork) {
+            value = stageFrom?.let { withContext(Dispatchers.IO) { artwork.load(it.lowercase()) } }
+        }
+    }
     val scene by key(artwork, encounter.background, enemy) {
         produceState<Scene?>(null) {
             value = withContext(Dispatchers.IO) {
@@ -286,13 +295,16 @@ internal fun SurvivalV4Arena(
         derivedStateOf { if (effects) playback?.damageBeatAt(elapsed?.value?.toInt() ?: 0) else null }
     }
     val travel = playback?.beats?.lastOrNull()?.takeIf { it.kind == V4BeatKind.TRAVEL }
+    val stageTravel = playback?.stageTravel
     val guarded = playback?.events?.any { it.type == "GuardCastSuccess" } == true
     val bossDefeated = encounter.enemy == "FIRE_WORM" && (victoryScene || playback?.enemyDefeated == true)
-    val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, enemyPose) {
+    val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, enemyPose, waitingStageFrom) {
         derivedStateOf {
             val time = elapsed?.value?.toInt() ?: 0
             val beat = playback?.beatAt(time)
             when {
+                beat?.kind == V4BeatKind.STAGE_TRAVEL -> "Đang sang ải ${encounter.stage}"
+                waitingStageFrom != null -> "Chuẩn bị sang ải ${encounter.stage}"
                 travel != null && time >= travel.startsAt -> "Tiến sang trận tiếp theo"
                 victoryScene || beat?.kind == V4BeatKind.VICTORY -> "Pháp sư ăn mừng"
                 beat?.kind == V4BeatKind.BOSS_ARRIVAL -> "Fire Worm trồi lên từ cát"
@@ -319,10 +331,22 @@ internal fun SurvivalV4Arena(
                 val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val backdrop = art?.background
                 val crop = backdrop?.let { arenaCrop(it, destination) }
+                val origin = departure
+                val originCrop = origin?.let { arenaCrop(it, destination) }
                 onDrawBehind {
-                    if (backdrop != null && crop != null) {
-                        drawImage(backdrop, srcOffset = crop.topLeft, srcSize = crop.size,
-                            dstSize = destination, filterQuality = FilterQuality.None)
+                    val time = elapsed?.value ?: 0f
+                    val entering = stageTravel != null && time < stageTravel.endsAt
+                    when {
+                        origin != null && originCrop != null && entering && backdrop != null && crop != null -> {
+                            val progress = (time - stageTravel.startsAt) / stageTravel.duration
+                            drawV4StagePan(origin, originCrop, backdrop, crop, destination, progress)
+                        }
+                        origin != null && originCrop != null && (waitingStageFrom != null || entering) ->
+                            drawImage(origin, srcOffset = originCrop.topLeft, srcSize = originCrop.size,
+                                dstSize = destination, filterQuality = FilterQuality.None)
+                        waitingStageFrom == null && backdrop != null && crop != null ->
+                            drawImage(backdrop, srcOffset = crop.topLeft, srcSize = crop.size,
+                                dstSize = destination, filterQuality = FilterQuality.None)
                     }
                 }
             }
@@ -347,6 +371,25 @@ internal fun SurvivalV4Arena(
                 val magnification = if (enemy.file == "mushroom" || enemy.file.startsWith("goblin")) 1.62f else 1.4f
                 minOf(magnification, scaleLimit)
             } else 1f
+            val enemyFeet = Offset(size.width * .76f, if (enemy.file == "bat") ground * .8f else ground)
+            if (waitingStageFrom != null) {
+                drawSprite(hero.idle, wizard, heroFeet, 0, actorScale = heroScale)
+                return@Canvas
+            }
+            if (stageTravel != null && time < stageTravel.endsAt) {
+                val progress = (time - stageTravel.startsAt).toFloat() / stageTravel.duration
+                val stride = sin(v4StageEase(progress / .9f) * PI.toFloat()) * size.width * .15f
+                val walking = progress < .9f
+                val clip = if (walking) art.wizard.run else hero.idle
+                val frame = if (walking) (time / 83) % (clip.image.width / wizard.width) else 0
+                drawSprite(clip, wizard, heroFeet + Offset(stride, 0f), frame, actorScale = heroScale)
+                val arrival = v4StageEase((progress - .81f) / .19f)
+                if (arrival > 0f) {
+                    val position = enemyFeet + Offset(size.width * .38f * (1f - arrival), 0f)
+                    drawSprite(art.enemy.idle, enemy, position, 0, enemyColor, enemyScale)
+                }
+                return@Canvas
+            }
             if (travel != null && time >= travel.startsAt) {
                 val progress = ((time - travel.startsAt).toFloat() / travel.duration).coerceAtMost(1f)
                 val feet = heroFeet + Offset(size.width * .85f * progress, 0f)
@@ -354,7 +397,6 @@ internal fun SurvivalV4Arena(
                 drawSprite(art.wizard.run, wizard, feet, frame, actorScale = heroScale)
                 return@Canvas
             }
-            val enemyFeet = Offset(size.width * .76f, if (enemy.file == "bat") ground * .8f else ground)
             val beat = playback?.beatAt(time)
             val celebrating = victoryScene || beat?.kind == V4BeatKind.VICTORY
             val progress = if (beat != null) (time - beat.startsAt).toFloat() / beat.duration else 0f

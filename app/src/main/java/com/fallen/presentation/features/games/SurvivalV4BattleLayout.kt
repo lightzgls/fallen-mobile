@@ -340,7 +340,7 @@ private fun V4PathSegments(run: V4Run, modifier: Modifier) {
 
 @Composable
 internal fun SurvivalV4BattleHud(
-    run: V4Run, combat: V4Fight, vitals: State<V4Vitals>, artwork: SurvivalV4Art, enemyName: String,
+    run: V4Run, combat: V4Fight?, vitals: State<V4Vitals>, artwork: SurvivalV4Art, enemyName: String,
 ) {
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp),
@@ -360,8 +360,12 @@ internal fun SurvivalV4BattleHud(
                 V4EnergyTrack(energy, run.maxEnergy, Modifier.weight(1f))
             }
         }
-        V4FighterCard(Modifier.weight(1f), enemyName, run.encounter.enemy, artwork,
-            { vitals.value.enemyHp }, combat.enemyMaxHp, vitals.value.enemyShield) {}
+        if (combat != null) {
+            V4FighterCard(Modifier.weight(1f), enemyName, run.encounter.enemy, artwork,
+                { vitals.value.enemyHp }, combat.enemyMaxHp, vitals.value.enemyShield) {}
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 

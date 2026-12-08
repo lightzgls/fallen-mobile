@@ -70,6 +70,7 @@ internal data class OfflineTopicPack(
     val candidates: List<OfflineTopicCandidate>,
     val includesHarder: Boolean = false,
     val recentSearchOrder: List<String> = emptyList(),
+    val indexedMeaningCount: Int = 0,
 )
 
 internal data class OfflineTopic(

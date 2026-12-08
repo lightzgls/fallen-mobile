@@ -1,146 +1,362 @@
 package com.fallen.presentation.features.study
 
-import com.fallen.presentation.features.learning.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Switch
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.launch
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.domain.model.*
-import com.fallen.domain.store.*
-import com.fallen.domain.port.*
+import androidx.compose.ui.unit.dp
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import com.fallen.presentation.features.learning.*
+import kotlinx.coroutines.launch
 
-@Composable internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+@Composable
+internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+    val session = uiState.session ?: return
+    val motion = remember(session.id, session.words.getOrNull(uiState.studyIndex)?.id, uiState.studyIndex) {
+        FlashcardMotionController()
+    }
+    CompositionLocalProvider(LocalFlashcardMotionController provides motion) {
+        StudyContent(
+            uiState = uiState,
+            motion = motion,
+            onBack = viewModel::back,
+            onAskEnd = viewModel::askEnd,
+            onToggleAutoRead = viewModel::setAutoRead,
+            onFlip = viewModel::flip,
+            onRetryRating = viewModel::retryRating,
+            onEndSession = viewModel::endSession,
+            onResolveConflict = viewModel::resolveConflict,
+            onRetryTopicWords = viewModel::retryTopicWords,
+            deckContent = { deckModifier ->
+                FlashcardDeck(uiState, viewModel, deckModifier)
+            },
+        )
+    }
+}
+
+@Composable
+internal fun ColumnScope.StudyContent(
+    uiState: LearningUiState,
+    motion: FlashcardMotionController,
+    onBack: () -> Unit,
+    onAskEnd: () -> Unit,
+    onToggleAutoRead: (Boolean) -> Unit,
+    onFlip: () -> Unit,
+    onRetryRating: () -> Unit,
+    onEndSession: () -> Unit,
+    onResolveConflict: () -> Unit,
+    onRetryTopicWords: () -> Unit,
+    deckContent: @Composable (Modifier) -> Unit,
+) {
     val session = uiState.session ?: return
     val word = session.words.getOrNull(uiState.studyIndex)
+    val prefs = LocalStudyPreferences.current
+    val reduceMotion = prefs.reduceMotion
+    val haptics = LocalHapticFeedback.current
     var options by rememberSaveable(session.id) { mutableStateOf(false) }
-    Header(if (session.srs) "Ôn tập · Bước 1/2" else "Thẻ từ", viewModel::back, trailing = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = viewModel::askEnd, modifier = Modifier.testTag("stop_study")) { Text("Dừng", color = Primary) }
-            if (!session.srs) Box {
-                TextButton(onClick = { options = true }, modifier = Modifier.testTag("study_options").semantics { contentDescription = "Tùy chọn buổi học" }) { FallenIcon(AppIcon.Settings, tint = Muted) }
-                DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
-                    DropdownMenuItem(text = { Text("Tự đọc từ mới") },
-                        onClick = { viewModel.setAutoRead(!uiState.autoRead) },
-                        trailingIcon = { Switch(checked = uiState.autoRead, onCheckedChange = { viewModel.setAutoRead(it) }, modifier = Modifier.testTag("auto_read")) })
+
+    Header(
+        title = if (session.srs) "Ôn tập · Bước 1/2" else "Thẻ từ",
+        back = onBack,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = onAskEnd,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("stop_study"),
+                ) {
+                    Text("Dừng", color = Primary, style = MaterialTheme.typography.labelLarge)
+                }
+                if (!session.srs) {
+                    Box {
+                        IconButton(
+                            onClick = { options = true },
+                            modifier = Modifier.size(48.dp).testTag("study_options"),
+                        ) {
+                            FallenIcon(AppIcon.Settings, description = "Tùy chọn buổi học", tint = Muted)
+                        }
+                        DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Tự đọc từ mới") },
+                                onClick = { onToggleAutoRead(!uiState.autoRead) },
+                                trailingIcon = {
+                                    Switch(
+                                        checked = uiState.autoRead,
+                                        onCheckedChange = onToggleAutoRead,
+                                        modifier = Modifier.testTag("auto_read"),
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
             }
-        }
-    })
+        },
+    )
+
+    val totalCards = session.words.size.coerceAtLeast(1)
+    val progressTarget = if (session.source.isTopic) {
+        (uiState.studyIndex.toFloat() / totalCards).coerceIn(0f, 1f)
+    } else {
+        ((uiState.studyIndex + 1f) / totalCards).coerceIn(0f, 1f)
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressTarget,
+        animationSpec = if (reduceMotion) snap() else tween(240),
+        label = "study_progress",
+    )
+
     if (session.source.isTopic) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Đã học ${uiState.studyIndex} thẻ", color = Muted, fontSize = 12.sp)
-            Text(
-                "${session.words.size} thẻ trong phiên",
-                modifier = Modifier.testTag("topic_session_size"),
-                color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Đã học ${uiState.studyIndex} thẻ",
+                    color = Muted,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Text(
+                    "${session.words.size} thẻ trong phiên",
+                    modifier = Modifier.testTag("topic_session_size"),
+                    color = Primary,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                color = Primary,
+                trackColor = Rule,
             )
         }
-    } else Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f).height(3.dp).background(Rule)) {
-            Box(Modifier.fillMaxWidth((uiState.studyIndex + 1f) / session.words.size.coerceAtLeast(1)).height(3.dp).background(Primary))
+    } else {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .semantics { contentDescription = "Thẻ ${uiState.studyIndex + 1} trên ${session.words.size}" },
+                color = Primary,
+                trackColor = Rule,
+            )
+            Text(
+                "${uiState.studyIndex + 1} / ${session.words.size}",
+                color = Muted,
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
-        Text("${uiState.studyIndex + 1} / ${session.words.size}", color = Muted, fontSize = 12.sp)
     }
+
     if (word == null) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (uiState.loadingTopicWords || uiState.busy) {
-                    CircularProgressIndicator()
-                    Text(if (uiState.awaitingResult) "Đang lưu kết quả" else "Đang tìm từ tiếp theo", color = Muted)
-                } else if (uiState.awaitingResult) {
-                    ErrorText(uiState.error ?: "Chưa lưu được kết quả buổi học.", viewModel::endSession)
-                } else {
-                    Text(
-                        if (uiState.topicWordsError == null) "Chưa có thêm từ phù hợp" else "Chưa tải được từ tiếp theo",
-                        color = Ink, style = MaterialTheme.typography.titleMedium,
-                    )
-                    OutlineButton("Tải lại gợi ý", onClick = viewModel::retryTopicWords)
+            FallenCard(color = SurfaceLow) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (uiState.loadingTopicWords || uiState.busy) {
+                        CircularProgressIndicator(color = Primary)
+                        Text(
+                            if (uiState.awaitingResult) "Đang lưu kết quả" else "Đang tìm từ tiếp theo",
+                            color = Muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else if (uiState.awaitingResult) {
+                        ErrorText(uiState.error ?: "Chưa lưu được kết quả buổi học.", onEndSession)
+                    } else {
+                        Text(
+                            if (uiState.topicWordsError == null) "Chưa có thêm từ phù hợp" else "Chưa tải được từ tiếp theo",
+                            color = Ink,
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        OutlineButton("Tải lại gợi ý", onClick = onRetryTopicWords)
+                    }
                 }
             }
         }
         return
     }
-    val motion = remember(session.id, word.id, uiState.studyIndex) { FlashcardMotionController() }
-    CompositionLocalProvider(LocalFlashcardMotionController provides motion) {
-    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
-        FlashcardDeck(uiState, viewModel, Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight())
+
+    Box(
+        Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        deckContent(Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight())
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         val canFlip = !motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
-        if (!uiState.revealedOnce) {
-            ActionButton("Xem nghĩa", modifier = Modifier.testTag("flip_card"), enabled = canFlip, onClick = viewModel::flip)
-        } else {
-            TextButton(onClick = viewModel::flip, enabled = canFlip, modifier = Modifier.align(Alignment.End).testTag("flip_card")) {
-                Text(if (uiState.flipped) "Xem mặt trước" else "Lật thẻ", color = Muted)
+        fun triggerFlip() {
+            if (prefs.haptics) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            onFlip()
+        }
+        // Keep control zone height constant before and after reveal so the card deck never jumps.
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!uiState.revealedOnce) {
+                Text(
+                    "Chạm vào thẻ để lật xem nghĩa",
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                TextButton(
+                    onClick = ::triggerFlip,
+                    enabled = canFlip,
+                    modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = 48.dp).testTag("flip_card"),
+                ) {
+                    Text(
+                        if (uiState.flipped) "Xem mặt trước" else "Lật thẻ",
+                        color = Muted,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
+
         val canRate = uiState.revealedOnce && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
-        if (uiState.revealedOnce) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RatingButton("Chưa nhớ", canRate && motion.isEligible && !motion.isLocked && (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.NOT_REMEMBERED), remembered = false, modifier = Modifier.weight(1f).testTag("rate_not_remembered")) { motion.request(RatingChoice.NOT_REMEMBERED) }
-            RatingButton("Đã nhớ", canRate && motion.isEligible && !motion.isLocked && (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.REMEMBERED), remembered = true, modifier = Modifier.weight(1f).testTag("rate_remembered")) { motion.request(RatingChoice.REMEMBERED) }
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!uiState.revealedOnce) {
+                ActionButton(
+                    "Xem nghĩa",
+                    modifier = Modifier.testTag("flip_card"),
+                    enabled = canFlip,
+                    onClick = ::triggerFlip,
+                )
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RatingButton(
+                        label = "Chưa nhớ",
+                        enabled = canRate && motion.isEligible && !motion.isLocked &&
+                            (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.NOT_REMEMBERED),
+                        remembered = false,
+                        modifier = Modifier.weight(1f).testTag("rate_not_remembered"),
+                    ) { motion.request(RatingChoice.NOT_REMEMBERED) }
+                    RatingButton(
+                        label = "Đã nhớ",
+                        enabled = canRate && motion.isEligible && !motion.isLocked &&
+                            (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.REMEMBERED),
+                        remembered = true,
+                        modifier = Modifier.weight(1f).testTag("rate_remembered"),
+                    ) { motion.request(RatingChoice.REMEMBERED) }
+                }
+            }
         }
-        uiState.pendingRating?.let { if (uiState.error != null && !uiState.conflict) Text("Thử lại đánh giá", Modifier.clickable { viewModel.retryRating() }, color = Primary, fontSize = 13.sp) }
-        if (uiState.awaitingResult && uiState.error != null) Text("Thử lại kết thúc buổi học", Modifier.clickable { viewModel.endSession() }, color = Primary, fontSize = 13.sp)
-        if (uiState.conflict) Text("Kết thúc buổi này và tải lại danh sách", Modifier.clickable { viewModel.resolveConflict() }, color = Primary, fontSize = 13.sp)
-        uiState.notice?.let { Text(it, color = Green, fontSize = 12.sp) }
-        uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
-        uiState.audioError?.let { Text("Phát âm: $it", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
-    }
+
+        when {
+            uiState.conflict -> StatusBanner(
+                message = uiState.error ?: "Dữ liệu học đã thay đổi.",
+                tone = StatusTone.ERROR,
+                actionLabel = "Kết thúc buổi này và tải lại danh sách",
+                onAction = onResolveConflict,
+                modifier = Modifier.testTag("study_conflict_banner"),
+            )
+            uiState.awaitingResult && uiState.error != null -> StatusBanner(
+                message = uiState.error,
+                tone = StatusTone.ERROR,
+                actionLabel = "Thử lại kết thúc buổi học",
+                onAction = onEndSession,
+                modifier = Modifier.testTag("study_end_error_banner"),
+            )
+            uiState.pendingRating != null && uiState.error != null -> StatusBanner(
+                message = uiState.error,
+                tone = StatusTone.ERROR,
+                actionLabel = "Thử lại đánh giá",
+                onAction = onRetryRating,
+                modifier = Modifier.testTag("study_rating_error_banner"),
+            )
+            uiState.error != null -> StatusBanner(
+                message = uiState.error,
+                tone = StatusTone.ERROR,
+                modifier = Modifier.testTag("study_error_banner"),
+            )
+        }
+        uiState.notice?.let {
+            StatusBanner(
+                message = it,
+                tone = StatusTone.SUCCESS,
+                modifier = Modifier.testTag("study_notice_banner"),
+            )
+        }
+        uiState.audioError?.let {
+            StatusBanner(
+                message = "Phát âm: $it",
+                tone = StatusTone.WARNING,
+                modifier = Modifier.testTag("study_audio_error_banner"),
+            )
+        }
     }
 }
 
 private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionController> { error("Flashcard motion controller missing") }
 
-@Composable internal fun Flashcard(
+@Composable
+internal fun Flashcard(
     word: Word,
     uiState: LearningUiState,
     viewModel: LearningViewModel,
@@ -150,7 +366,9 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     val motion = LocalFlashcardMotionController.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val reduceMotion = LocalStudyPreferences.current.reduceMotion
+    val prefs = LocalStudyPreferences.current
+    val reduceMotion = prefs.reduceMotion
+    val haptics = LocalHapticFeedback.current
     val offsetX = remember(word.id, uiState.studyIndex) { Animatable(0f) }
     val flipAngle = remember(word.id, uiState.studyIndex) { Animatable(0f) }
     var dragDistance by remember(word.id, uiState.studyIndex) { mutableFloatStateOf(0f) }
@@ -173,7 +391,10 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
         if (!motion.beginAnimation()) return@LaunchedEffect
         val direction = if (choice == RatingChoice.NOT_REMEMBERED) -1f else 1f
         if (!reduceMotion) {
-            offsetX.animateTo(direction * maxOf(cardSize.width.toFloat() * 1.35f, with(density) { 220.dp.toPx() }), spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+            offsetX.animateTo(
+                direction * maxOf(cardSize.width.toFloat() * 1.35f, with(density) { 220.dp.toPx() }),
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+            )
         }
         motion.consume(choice)
         viewModel.rate(choice)
@@ -196,6 +417,11 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
         ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
     val swipeDirection = ratingForSwipe(visualOffset, swipeThreshold, motion.isEligible)
         ?.takeIf { uiState.pendingRating == null || uiState.pendingRating.choice == it }
+    LaunchedEffect(swipeDirection, isDragging) {
+        if (isDragging && swipeDirection != null && prefs.haptics) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
     val frame = if (swipeDirection == null) Rule else ratingColors(swipeDirection == RatingChoice.REMEMBERED).content
     val canFlip = !motion.isLocked && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
     fun finishDrag(cancelled: Boolean) {
@@ -215,7 +441,8 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
     // Keep touch coordinates outside the translating/rotating card. In particular, the
     // back face must not reverse the direction of a physical left/right swipe.
     Box(
-        modifier.onSizeChanged { cardSize = it }
+        modifier
+            .onSizeChanged { cardSize = it }
             .pointerInput(word.id, uiState.studyIndex, swipeThreshold) {
                 detectHorizontalDragGestures(
                     onDragStart = {
@@ -237,7 +464,8 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
             },
     ) {
         Column(
-            Modifier.matchParentSize()
+            Modifier
+                .matchParentSize()
                 .graphicsLayer {
                     translationX = visualOffset
                     rotationZ = tiltDegrees
@@ -248,14 +476,28 @@ private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionC
                 }
                 .testTag("study_card_surface")
                 .shadow(5.dp, shape)
-                .clip(shape).background(if (faceIsBack) White else frontColor)
+                .clip(shape)
+                .background(if (faceIsBack) White else frontColor)
                 .border(if (swipeDirection == null) 1.dp else 2.dp, frame, shape)
-                .clickable(enabled = canFlip, role = Role.Button,
-                    onClickLabel = if (faceIsBack) "Xem mặt trước" else "Xem nghĩa", onClick = viewModel::flip)
+                .clickable(
+                    enabled = canFlip,
+                    role = Role.Button,
+                    onClickLabel = if (faceIsBack) "Xem mặt trước" else "Xem nghĩa",
+                ) {
+                    if (prefs.haptics) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    viewModel.flip()
+                }
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            FlashcardFace(word, uiState, viewModel, faceIsBack,
-                Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f })
+            FlashcardFace(
+                word,
+                uiState,
+                viewModel,
+                faceIsBack,
+                Modifier.fillMaxSize().graphicsLayer { rotationY = if (faceIsBack) 180f else 0f },
+            )
         }
         if (preview != null) {
             SwipeFeedback(preview, swipeDirection != null, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
@@ -273,56 +515,23 @@ private fun SwipeFeedback(choice: RatingChoice, ready: Boolean, modifier: Modifi
         shape = MaterialTheme.shapes.medium,
         color = colors.container,
         contentColor = colors.content,
+        border = BorderStroke(1.dp, colors.content.copy(alpha = 0.45f)),
         shadowElevation = 2.dp,
     ) {
-        Text(
-            if (ready) "Thả để chấm · $label" else label,
+        Row(
             Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
-
-@Composable internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
-    val result = uiState.result ?: return
-    val topicStudy = uiState.session?.source?.isTopic == true
-    val recommended = uiState.session?.id?.let(viewModel::isRecommendedSession) == true
-    if (!topicStudy && !recommended && viewModel.reviewPractice == null && uiState.session?.srs != true) {
-        StandardResultScreen(uiState, viewModel)
-        return
-    }
-    Header("Kết quả", viewModel::back)
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        FallenCard(color = Tint) {
-            FallenIcon(AppIcon.Check, Modifier.size(32.dp), tint = Primary)
-            Text(
-                if (topicStudy || recommended) "Đã học ${result.rated} thẻ" else "Đã ôn ${result.rated} / ${result.planned} từ",
-                color = Ink, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 30.sp, lineHeight = 38.sp,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FallenIcon(
+                if (remembered) AppIcon.Check else AppIcon.History,
+                Modifier.size(16.dp),
+                tint = colors.content,
             )
-            Text("${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ", color = Primary, fontSize = 16.sp)
-            Text("Tiến độ đã được lưu.", color = Muted, fontSize = 14.sp)
+            Text(
+                if (ready) "Thả để chấm · $label" else label,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
-        val practice = viewModel.reviewPractice?.result()
-        if (practice != null) FallenCard {
-            Text(practice.mode.title, color = Ink, fontWeight = FontWeight.SemiBold)
-            Text("${practice.correct}/${practice.total} từ đúng lần đầu", color = Primary)
-            if (practice.answered < practice.total) {
-                Text("${practice.total - practice.answered} từ chưa trả lời", color = Muted)
-            }
-        }
-        val needsReview = (result.forgottenWordIds + practice?.needsPractice.orEmpty()).distinct()
-        if (needsReview.isNotEmpty()) SectionHeading("Cần ôn thêm")
-        needsReview.forEach { id ->
-            val word = uiState.session?.words?.find { it.id == id }
-            val label = if (id in result.forgottenWordIds) "Chưa nhớ" else "Luyện lại"
-            if (word != null) WordRow(word, "$label · Xem chi tiết", onClick = { viewModel.openWord(word, LearningPage.RESULT) })
-        }
-    }
-    Box(Modifier.fillMaxWidth().padding(24.dp)) {
-        ActionButton(
-            if (topicStudy) "Về chủ đề" else "Về hôm nay",
-            modifier = Modifier.testTag("results_done"),
-            onClick = { if (topicStudy) viewModel.back() else viewModel.navigate(LearningPage.TODAY) },
-        )
     }
 }

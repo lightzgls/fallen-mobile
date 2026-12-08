@@ -174,7 +174,6 @@ internal fun SurvivalV4Entry(
 
 @Composable
 private fun SurvivalV4ModeCard(mode: V4Mode, enabled: Boolean, open: () -> Unit) {
-    val description = if (mode == V4Mode.ENDLESS) "Chơi đến khi hết HP" else "12 trận qua 4 ải"
     Surface(
         onClick = open,
         enabled = enabled,
@@ -190,10 +189,10 @@ private fun SurvivalV4ModeCard(mode: V4Mode, enabled: Boolean, open: () -> Unit)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             V4PixelMark(mode.symbol, mode.accent, Modifier.size(46.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(mode.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                Text(description, color = V4BattleColors.Quiet, style = MaterialTheme.typography.bodySmall)
-            }
+            Text(
+                mode.title, Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+            )
             V4PixelMark(V4PixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
         }
     }

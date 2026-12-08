@@ -495,7 +495,9 @@ class SurvivalV4ScreenTest {
                 compose.onNode(travel).assertIsDisplayed()
                 compose.onNodeWithTag("v4_attack").assertDoesNotExist()
                 captureNode("v4_arena", "$capture-arriving")
-                advanceBattleTime(270)
+                advanceBattleTime(400)
+                captureNode("v4_arena", "$capture-portal-exit")
+                advanceBattleTime(550)
                 compose.onNode(travel).assertDoesNotExist()
                 if (carryUltimate) {
                     compose.onNodeWithText("40/40 HP").assertIsDisplayed()

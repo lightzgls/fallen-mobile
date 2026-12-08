@@ -13,7 +13,7 @@ private const val damageLabelLinger = 120
 internal const val v4BossArrivalDuration = 920
 internal const val v4BossDefeatDuration = 960
 internal const val v4BossSettleDuration = 280
-internal const val v4StageTravelDuration = 1120
+internal const val v4StageTravelDuration = 1800
 
 internal fun SurvivalMotion.survivalV4BattleDuration(timelineMs: Int): Int =
     duration(if (this == SurvivalMotion.NORMAL) timelineMs * 1.25f else timelineMs.toFloat())

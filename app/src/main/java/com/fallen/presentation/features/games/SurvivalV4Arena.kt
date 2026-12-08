@@ -339,7 +339,7 @@ internal fun SurvivalV4Arena(
                     when {
                         origin != null && originCrop != null && entering && backdrop != null && crop != null -> {
                             val progress = (time - stageTravel.startsAt) / stageTravel.duration
-                            drawV4StagePan(origin, originCrop, backdrop, crop, destination, progress)
+                            drawV4PortalBackdrop(origin, originCrop, backdrop, crop, destination, progress)
                         }
                         origin != null && originCrop != null && (waitingStageFrom != null || entering) ->
                             drawImage(origin, srcOffset = originCrop.topLeft, srcSize = originCrop.size,
@@ -378,16 +378,31 @@ internal fun SurvivalV4Arena(
             }
             if (stageTravel != null && time < stageTravel.endsAt) {
                 val progress = (time - stageTravel.startsAt).toFloat() / stageTravel.duration
-                val stride = sin(v4StageEase(progress / .9f) * PI.toFloat()) * size.width * .15f
-                val walking = progress < .9f
+                val arrived = progress >= .5f
+                val portalFeet = Offset(size.width * if (arrived) .13f else .55f, ground)
+                val opening = if (arrived) (1f - progress) / .16f else progress / .12f
+                val portalHeight = minOf(size.height * .72f, size.width * .42f)
+                drawV4Portal(portalFeet, portalHeight, opening, time)
+                val walk = if (arrived) v4StageEase((progress - .58f) / .26f)
+                    else v4StageEase((progress - .12f) / .27f)
+                val feet = if (arrived) portalFeet + (heroFeet - portalFeet) * walk
+                    else heroFeet + (portalFeet - heroFeet) * walk
+                val materialize = if (arrived) v4StageEase((progress - .55f) / .1f)
+                    else 1f - v4StageEase((progress - .31f) / .1f)
+                val walking = if (arrived) progress < .84f else progress > .12f
                 val clip = if (walking) art.wizard.run else hero.idle
-                val frame = if (walking) (time / 83) % (clip.image.width / wizard.width) else 0
-                drawSprite(clip, wizard, heroFeet + Offset(stride, 0f), frame, actorScale = heroScale)
-                val arrival = v4StageEase((progress - .81f) / .19f)
+                val frame = if (walking) (time / 105) % (clip.image.width / wizard.width) else 0
+                if (materialize > 0f) {
+                    scale(materialize, 1f, feet) {
+                        drawSprite(clip, wizard, feet, frame, actorScale = heroScale)
+                    }
+                }
+                val arrival = v4StageEase((progress - .86f) / .14f)
                 if (arrival > 0f) {
                     val position = enemyFeet + Offset(size.width * .38f * (1f - arrival), 0f)
                     drawSprite(art.enemy.idle, enemy, position, 0, enemyColor, enemyScale)
                 }
+                drawV4PortalFlash(progress)
                 return@Canvas
             }
             if (travel != null && time >= travel.startsAt) {

@@ -55,6 +55,11 @@ internal data class V4Vitals(
     val energy: Int = 0,
 )
 
+internal data class V4MushroomCast(val word: String, val action: V4Action, val beat: V4Beat) {
+    val releaseAt = if (beat.kind == V4BeatKind.GUARD) beat.hitsAt else beat.startsAt + beat.impact * 3 / 5
+    fun gatheringAt(time: Int) = time in beat.startsAt until releaseAt
+}
+
 internal data class V4Playback(
     val before: V4Run,
     val after: V4Run,
@@ -70,7 +75,7 @@ internal data class V4Playback(
             question.challenge == SurvivalChallenge.SPELLING -> SurvivalAnswerReveal.Spelling(miss.solution)
             selectedOption != null && selectedOption in question.options.indices &&
                 correctOption >= 0 && selectedOption != correctOption ->
-                SurvivalAnswerReveal.Choices(selectedOption, correctOption)
+                SurvivalAnswerReveal.Choices(correctOption, wrongIndex = selectedOption)
             else -> null
         }
     }
@@ -80,6 +85,15 @@ internal data class V4Playback(
     val heroDefeated get() = after.status == V4Status.LOST
     val castWord = after.feedback?.takeIf { it.correct && beats.any { beat -> beat.kind == V4BeatKind.HERO_ATTACK } }
         ?.solution?.trim()?.takeIf(String::isNotEmpty)
+    val mushroomCast = after.feedback?.takeIf { before.encounter.enemy == "MUSHROOM" && it.correct }
+        ?.solution?.trim()?.takeIf(String::isNotEmpty)?.let { word ->
+            val attack = beats.firstOrNull { it.kind == V4BeatKind.HERO_ATTACK }
+            if (attack != null) V4MushroomCast(word, V4Action.ATTACK, attack)
+            else if (events.any { it.type == "GuardCastSuccess" }) {
+                beats.firstOrNull { it.kind == V4BeatKind.GUARD || it.kind == V4BeatKind.ENEMY_ATTACK }
+                    ?.let { V4MushroomCast(word, V4Action.GUARD, it) }
+            } else null
+        }
     private val lastEnemyImpact = if (enemyDefeated) beats.lastOrNull { it.damageToEnemy > 0 }?.hitsAt else null
     private val initialVitals = V4Vitals(
         before.heroHp,

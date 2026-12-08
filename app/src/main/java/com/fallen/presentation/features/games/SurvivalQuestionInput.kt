@@ -67,7 +67,7 @@ import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.OutlineButton
 
 internal sealed interface SurvivalAnswerReveal {
-    data class Choices(val selectedIndex: Int, val correctIndex: Int) : SurvivalAnswerReveal
+    data class Choices(val correctIndex: Int, val wrongIndex: Int? = null) : SurvivalAnswerReveal
     data class Spelling(val solution: String) : SurvivalAnswerReveal
 }
 
@@ -151,7 +151,7 @@ internal fun SurvivalQuestionInput(
         val spacing = if (compactBattle) 5.dp else 8.dp
         val markedChoices = answerReveal as? SurvivalAnswerReveal.Choices
         val correctIndex = markedChoices?.correctIndex ?: feedback?.correctIndex
-        val wrongIndex = markedChoices?.selectedIndex ?: feedback?.selected
+        val wrongIndex = markedChoices?.wrongIndex ?: feedback?.selected
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             question.options.chunked(columns).forEachIndexed { row, options ->
                 val rowSize = if (columns == 2) Modifier.heightIn(min = 49.dp).height(IntrinsicSize.Min) else Modifier

@@ -50,8 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -639,39 +642,62 @@ private fun SurvivalV4Battle(
     }
     val charging = combat.intent == "CHARGE" && playback == null
     val question = run.question
-    val answerReveal = playback?.answerReveal
-    SurvivalV4BattleStage(
-        viewport, arenaHeight * 1.42f,
-        allowBoardOverlap = question != null && (playback == null || answerReveal != null),
-        status = {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                SurvivalV4BattlePath(run)
-                SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
-            }
-        },
-        arena = {
-            SurvivalV4Battlefield(run, artwork, motion, playback, elapsed, charging, Modifier.fillMaxSize())
-        },
-        board = {
-            if (playback != null && answerReveal == null) {
-                Spacer(Modifier)
-            } else {
-                SurvivalV4CommandBoard(bottomAligned = question == null) {
-                    failure()
-                    if (question != null && questionKey != null) {
-                        questionState.SaveableStateProvider(questionKey) {
-                            SurvivalV4LockedQuestion(
-                                run, question, enabled, speech, viewport < 390.dp, answerReveal, answer, fallbackListening,
-                            )
+    val mushroomEffects = run.encounter.enemy == "MUSHROOM" && motion && LocalStudyPreferences.current.survivalEffects
+    val cast = playback?.mushroomCast?.takeIf { mushroomEffects }
+    val gathering by remember(cast, elapsed) { derivedStateOf { cast?.gatheringAt(elapsed.value.toInt()) == true } }
+    var stagePosition by remember { mutableStateOf(Offset.Zero) }
+    var answerOrigin by remember(questionKey) { mutableStateOf<Offset?>(null) }
+    var bookPosition by remember(run.id, viewport, arenaHeight) { mutableStateOf<Offset?>(null) }
+    val answerReveal = playback?.answerReveal ?: if (gathering && question != null) {
+        playback?.selectedOption?.takeIf { it in question.options.indices }?.let { SurvivalAnswerReveal.Choices(it) }
+    } else null
+    val showQuestion = question != null && (playback == null || answerReveal != null || gathering)
+    Box(Modifier.fillMaxWidth().then(if (mushroomEffects) {
+        Modifier.onGloballyPositioned { stagePosition = it.positionInRoot() }
+    } else Modifier)) {
+        SurvivalV4BattleStage(
+            viewport, arenaHeight * 1.42f,
+            allowBoardOverlap = showQuestion,
+            status = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    SurvivalV4BattlePath(run)
+                    SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
+                }
+            },
+            arena = {
+                SurvivalV4Battlefield(
+                    run, artwork, motion, playback, elapsed, charging,
+                    Modifier.fillMaxSize().then(if (mushroomEffects) {
+                        Modifier.onGloballyPositioned { bookPosition = it.positionInRoot() + v4WizardBookOffset(it.size) }
+                    } else Modifier),
+                )
+            },
+            board = {
+                if (playback != null && !showQuestion) {
+                    Spacer(Modifier)
+                } else {
+                    SurvivalV4CommandBoard(bottomAligned = question == null) {
+                        failure()
+                        if (question != null && questionKey != null) {
+                            questionState.SaveableStateProvider(questionKey) {
+                                SurvivalV4LockedQuestion(
+                                    run, question, enabled, speech, viewport < 390.dp, answerReveal,
+                                    { if (mushroomEffects) answerOrigin = it - stagePosition }, answer, fallbackListening,
+                                )
+                            }
+                        } else {
+                            SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
+                            if (viewport >= 460.dp) Spacer(Modifier.height(66.dp))
                         }
-                    } else {
-                        SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
-                        if (viewport >= 460.dp) Spacer(Modifier.height(66.dp))
                     }
                 }
-            }
-        },
-    )
+            },
+        )
+        val book = bookPosition
+        if (gathering && cast != null && book != null) {
+            SurvivalV4AnswerFlight(cast, elapsed, answerOrigin, book - stagePosition, Modifier.matchParentSize())
+        }
+    }
 }
 
 @Composable
@@ -684,6 +710,7 @@ private fun SurvivalV4Battlefield(
             run.encounter, artwork, motion, playback?.takeIf { motion && it.duration > 0 }, elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
+            mushroomIntent = run.combat?.intent?.takeIf { playback == null && run.encounter.enemy == "MUSHROOM" },
         )
         val bossArriving by remember(playback, elapsed) {
             derivedStateOf { playback?.beatAt(elapsed.value.toInt())?.kind == V4BeatKind.BOSS_ARRIVAL }
@@ -758,6 +785,7 @@ private fun SurvivalV4LockedQuestion(
     speech: SpeechPlayer,
     dense: Boolean,
     answerReveal: SurvivalAnswerReveal?,
+    onCastOrigin: (Offset) -> Unit,
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
@@ -797,6 +825,7 @@ private fun SurvivalV4LockedQuestion(
                 speech = speech,
                 select = { answer(question.id, it, timing.elapsed()) },
                 spell = { answer(question.id, it, timing.elapsed()) },
+                onCastOrigin = onCastOrigin,
                 onListeningUnavailable = { fallbackListening(question.id) },
                 battleStyle = true,
                 compactBattle = true,

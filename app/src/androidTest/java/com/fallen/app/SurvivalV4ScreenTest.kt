@@ -183,8 +183,15 @@ class SurvivalV4ScreenTest {
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tấn Công · Chuyến đi")
         val travel = hasTestTag("v4_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tiến sang trận tiếp theo")
+        val windup = hasTestTag("v4_arena") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm lấy đà")
         compose.onNode(wordMagic).assertDoesNotExist()
+        compose.onNode(windup).assertIsDisplayed()
         captureNode("v4_arena", "ready")
+        captureNode(null, "mushroom-intent-attack")
+        val originalChoiceBounds = (0..3).map { index ->
+            compose.onNodeWithTag("survival_choice_$index").fetchSemanticsNode().boundsInRoot
+        }
         val choice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
         compose.mainClock.autoAdvance = false
         try {
@@ -195,7 +202,11 @@ class SurvivalV4ScreenTest {
                 compose.onAllNodes(playing).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
                     compose.onAllNodesWithTag("v4_arena").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
+            compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
+            originalChoiceBounds.forEachIndexed { index, bounds ->
+                val choiceTile = compose.onNodeWithTag("survival_choice_$index").assertIsNotEnabled()
+                assertEquals(bounds, choiceTile.fetchSemanticsNode().boundsInRoot)
+            }
             compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
             compose.onNodeWithTag("v4_begin").assertDoesNotExist()
             compose.onNodeWithText("Đang diễn ra lượt đánh").assertDoesNotExist()
@@ -208,13 +219,18 @@ class SurvivalV4ScreenTest {
             val damage = compose.onNodeWithContentDescription("Quái −0,2 HP · Khiên −8")
             damage.assertDoesNotExist()
             compose.onNode(wordMagic).assertIsDisplayed()
-            captureNode("v4_arena", "word-magic")
-            advanceBattleTime(220)
+            advanceBattleTime(112)
+            compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
+            captureNode(null, "mushroom-answer-flight")
+            advanceBattleTime(108)
+            compose.onNodeWithTag("v4_answer_to_book").assertDoesNotExist()
+            compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
             compose.onNode(wordMagic).assertIsDisplayed()
             compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
-            captureNode("v4_arena", "word-flight")
+            advanceBattleTime(40)
+            captureNode(null, "mushroom-spell-shot")
             assertEquals(0, haptic.count.get())
-            advanceBattleTime(150)
+            advanceBattleTime(110)
             compose.onNodeWithText("0/26 HP").assertIsDisplayed()
             assertHealthTrack("v4_enemy_hp", 0f)
             damage.assertIsDisplayed()
@@ -225,6 +241,7 @@ class SurvivalV4ScreenTest {
             compose.onNode(wordMagic).assertDoesNotExist()
             assertEquals(1, haptic.count.get())
             captureNode("v4_arena", "impact")
+            captureNode(null, "mushroom-spell-impact")
             advanceBattleTime(200)
             captureNode("v4_arena", "lingering-damage")
             advanceBattleTime(280)
@@ -249,6 +266,45 @@ class SurvivalV4ScreenTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
+    }
+
+    @Test fun mushroomGuardGathersTheAnswerBeforeBlockingAndSettling() {
+        assumeTrue(ValueAnimator.areAnimatorsEnabled())
+        val learning = FirebaseLearningStore(TestV4Callable(successfulGuard = true), null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent {
+            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} }
+        }
+        click("v4_start")
+        click("v4_upgrade_C03")
+        click("v4_guard")
+        waitFor("survival_choice_1")
+        val answer = compose.onNodeWithTag("survival_choice_1").performScrollTo()
+        val windup = hasTestTag("v4_arena") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm lấy đà")
+        val resting = hasTestTag("v4_arena") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm thu mình")
+        compose.onNode(windup).assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        try {
+            answer.performClick()
+            waitForAnimatedPhase("v4_answer_to_book")
+            advanceBattleTime(92)
+            compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
+            captureNode(null, "mushroom-guard-flight")
+            advanceBattleTime(138)
+            compose.onNodeWithTag("v4_answer_to_book").assertDoesNotExist()
+            compose.onNodeWithText("100/100 HP").assertIsDisplayed()
+            captureNode(null, "mushroom-pixel-shield")
+            advanceBattleTime(100)
+            compose.onNodeWithText("98/100 HP").assertIsDisplayed()
+            captureNode(null, "mushroom-shield-impact")
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        waitFor("v4_guard")
+        compose.onNode(resting).assertIsDisplayed()
+        captureNode(null, "mushroom-intent-rest")
     }
 
     @Test fun restoresHealthDuringVictoryBeforeShowingTheRestChoices() {
@@ -1866,6 +1922,7 @@ private class TestV4Callable(
     private val draftWithSynergy: Boolean = false,
     private val result: V4Status? = null,
     private val animatedVictory: Boolean = false,
+    private val successfulGuard: Boolean = false,
 ) : LearningCallable {
     private var version = if (fullRest || guardFeedback || draftWithSynergy || result != null || animatedVictory) 1 else 0
     private var state: Map<String, Any?>? = when {
@@ -1984,8 +2041,20 @@ private class TestV4Callable(
             }
             "answerSurvivalV4" -> {
                 assertEquals("q1", payload["questionId"])
-                assertEquals(0, payload["choice"])
-                if (animatedVictory) mapOf(
+                assertEquals(if (successfulGuard) 1 else 0, payload["choice"])
+                if (successfulGuard) mapOf(
+                    "status" to "BATTLE", "heroHp" to 98, "answers" to 1, "correct" to 1, "energy" to 3,
+                    "combat" to combat + ("intent" to "REST"),
+                    "feedback" to mapOf(
+                        "correct" to true, "solution" to "Chuyến đi",
+                        "events" to listOf(
+                            mapOf("type" to "GuardCastSuccess"),
+                            mapOf("type" to "EnemyIntentResolve", "kind" to "ATTACK", "change" to 2),
+                            mapOf("type" to "BlockSuccess", "preventedDamage" to 4),
+                            mapOf("type" to "EnergyGained", "amount" to 1),
+                        ),
+                    ),
+                ) else if (animatedVictory) mapOf(
                     "wins" to 1, "answers" to 1, "correct" to 1, "energy" to 3,
                     "encounter" to mapOf("number" to 2, "stage" to 1, "enemy" to "GOBLIN", "background" to "FOREST"),
                     "feedback" to mapOf(

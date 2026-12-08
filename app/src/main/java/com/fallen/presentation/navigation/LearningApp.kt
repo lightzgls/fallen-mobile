@@ -331,7 +331,9 @@ internal fun LearningApp(
                             onPlay = { viewModel.speak(it, uiState.britishAccent) },
                         ) { lesson, index ->
                             viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index), reviewOnly = lesson.reviewOnly) { seen ->
-                                topics.lesson(id, topicLevel, topicInterests, owner != "guest", seen).words
+                                topics.lesson(
+                                    id, topicLevel, topicInterests, owner != "guest", seen, refreshPackIfEmpty = true,
+                                ).words
                             }
                         }
                     } else LaunchedEffect(Unit) { viewModel.navigate(LearningPage.TOPICS) }

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
@@ -42,21 +43,35 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
     val review = state.session?.srs == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         key(back) {
+            val scroll = rememberScrollState()
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val viewportHeight = maxHeight
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxSize().verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                 ) {
                     if (back) FlashcardAnswer(word, review)
                     else FlashcardPrompt(word, withContext = !review, viewportHeight = viewportHeight)
                 }
             }
+            if (back && scroll.canScrollForward) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FallenIcon(AppIcon.Down, Modifier.size(14.dp), tint = Muted)
+                    Text("Cuộn để xem thêm", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
         if (back && state.studyIndex == 0) {
             Text(
-                "← Chưa nhớ · Đã nhớ →", Modifier.fillMaxWidth().testTag("study_swipe_hint"),
-                color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                "← Chưa nhớ · Đã nhớ →",
+                Modifier.fillMaxWidth().testTag("study_swipe_hint"),
+                color = Muted,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
             )
         }
         FlashcardTools(word, state, model)
@@ -70,7 +85,8 @@ private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningVi
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
         Column(
-            Modifier.weight(1f, fill = false)
+            Modifier
+                .weight(1f, fill = false)
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(MaterialTheme.shapes.small)
                 .testTag("study_pronunciation")
@@ -89,23 +105,29 @@ private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningVi
             Text("Giữ để nghe chậm", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
         }
         key(word.id) {
-            FlashcardBookmark(word.id in state.savedWordIds) { model.saveWord(word, "FLASHCARD") }
+            FlashcardBookmark(
+                saved = word.id in state.savedWordIds,
+                enabled = !state.busy,
+            ) { model.saveWord(word, "FLASHCARD") }
         }
     }
 }
 
 @Composable
-private fun FlashcardBookmark(saved: Boolean, onSave: () -> Unit) {
+private fun FlashcardBookmark(saved: Boolean, enabled: Boolean, onSave: () -> Unit) {
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val markScale = remember { Animatable(1f) }
     var saveRequested by remember { mutableStateOf(false) }
-    LaunchedEffect(saved) {
+    LaunchedEffect(saved, reduceMotion) {
         markScale.snapTo(1f)
-        if (saved && saveRequested) {
+        if (saved && saveRequested && !reduceMotion) {
             saveRequested = false
             markScale.animateTo(1f, keyframes {
                 durationMillis = 280
                 1.2f at 110
             })
+        } else {
+            saveRequested = false
         }
     }
     IconButton(
@@ -113,6 +135,7 @@ private fun FlashcardBookmark(saved: Boolean, onSave: () -> Unit) {
             if (!saved) saveRequested = true
             onSave()
         },
+        enabled = enabled,
         modifier = Modifier.size(48.dp).testTag("study_save"),
         colors = IconButtonDefaults.iconButtonColors(
             containerColor = if (saved) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
@@ -146,7 +169,9 @@ private fun ColumnScope.FlashcardPrompt(
         FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 164.dp), word.spelling, review = false)
     }
     val wordStyle = when {
-        !withContext -> MaterialTheme.typography.displayLarge
+        word.spelling.length >= 22 -> MaterialTheme.typography.headlineSmall
+        word.spelling.length >= 14 -> if (largeText) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
+        !withContext -> if (largeText) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge
         largeText -> MaterialTheme.typography.displaySmall
         else -> MaterialTheme.typography.displayMedium
     }
@@ -156,13 +181,22 @@ private fun ColumnScope.FlashcardPrompt(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            word.spelling, color = MaterialTheme.colorScheme.onPrimaryContainer, fontFamily = FontFamily.Serif,
+            word.spelling,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontFamily = FontFamily.Serif,
             style = wordStyle,
             textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
-        if (word.phonetic.isNotBlank()) Text(
-            word.phonetic, color = Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-        )
+        if (word.phonetic.isNotBlank()) {
+            Text(
+                word.phonetic,
+                color = Muted,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
         FlashcardCaption(sentence)
     }
 }
@@ -171,8 +205,13 @@ private fun ColumnScope.FlashcardPrompt(
 private fun FlashcardCaption(sentence: String) {
     if (sentence.isBlank()) return
     Text(
-        sentence, Modifier.fillMaxWidth(), color = Ink, style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        sentence,
+        Modifier.fillMaxWidth(),
+        color = Ink,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -193,8 +232,11 @@ private fun FlashcardAnswer(word: Word, review: Boolean) {
             val label = partOfSpeechLabel(meaning.partOfSpeech)
             if (label.isNotBlank()) Text(label, color = Primary, style = MaterialTheme.typography.labelLarge)
             val definition = wordPreview(word.spelling, meaning.text).ifBlank { meaning.text }
-            Text(definition, color = Ink,
-                style = if (index == 0) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyLarge)
+            Text(
+                definition,
+                color = Ink,
+                style = if (index == 0) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyLarge,
+            )
             if (index == 0) {
                 val example = meaning.examples.firstOrNull()
                 ExamplePassage(example?.text ?: meaning.example, example?.translation ?: meaning.translation)
@@ -211,7 +253,8 @@ private fun ColumnScope.FlashcardImage(image: String, height: Dp, spelling: Stri
     val imageRatio = 3f / 2f
     Asset(
         image,
-        Modifier.align(Alignment.CenterHorizontally)
+        Modifier
+            .align(Alignment.CenterHorizontally)
             .width(height * imageRatio)
             .aspectRatio(imageRatio)
             .clip(MaterialTheme.shapes.medium)

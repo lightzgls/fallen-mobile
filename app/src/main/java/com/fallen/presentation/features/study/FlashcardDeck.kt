@@ -15,12 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.presentation.components.Rule
+import com.fallen.presentation.components.SurfaceLow
 import com.fallen.presentation.components.Tint
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
@@ -32,6 +34,7 @@ internal fun FlashcardDeck(state: LearningUiState, model: LearningViewModel, mod
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val shape = MaterialTheme.shapes.extraLarge
     val frontColor = Tint
+    val backPreviewBase = SurfaceLow
     // Reserve the full depth even on the last card, keeping the study area steady.
     Box(modifier.padding(bottom = 28.dp).testTag("study_card_stack")) {
         val lastVisibleIndex = minOf(state.studyIndex + 2, session.words.lastIndex)
@@ -42,19 +45,25 @@ internal fun FlashcardDeck(state: LearningUiState, model: LearningViewModel, mod
                     animationSpec = tween(if (reduceMotion) 0 else 260, easing = FastOutSlowInEasing),
                     label = "flashcard_stack_depth",
                 )
-                Box(Modifier.matchParentSize().graphicsLayer {
-                    scaleX = 1f - depth * 0.045f
-                    translationY = 12.dp.toPx() * depth
-                }) {
+                Box(
+                    Modifier.matchParentSize().graphicsLayer {
+                        scaleX = 1f - depth * 0.045f
+                        translationY = 12.dp.toPx() * depth
+                        if (index != state.studyIndex) {
+                            alpha = (1f - depth * 0.14f).coerceIn(0.65f, 1f)
+                        }
+                    },
+                ) {
                     if (index == state.studyIndex) {
                         Flashcard(session.words[index], state, model, frontColor, Modifier.matchParentSize().testTag("study_card"))
                     } else {
+                        val previewColor = lerp(frontColor, backPreviewBase, (depth * 0.35f).coerceIn(0f, 0.7f))
                         Box(
                             Modifier.matchParentSize()
                                 .clearAndSetSemantics { testTag = "study_card_preview" }
                                 .shadow(2.dp, shape)
                                 .clip(shape)
-                                .background(frontColor)
+                                .background(previewColor)
                                 .border(1.dp, Rule, shape),
                         )
                     }

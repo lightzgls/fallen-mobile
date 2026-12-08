@@ -178,6 +178,14 @@ class SQLiteLocalLearningStore(
         }
     }
 
+    internal suspend fun lastStudyTopicId(): String? =
+        database.read(owner, "meta") { it.lastStudyTopicId }
+            ?: database.read(owner, "sessions", "sessionItems") { state ->
+                state.sessions.values.filter { it.source.isTopic }
+                    .maxByOrNull { it.id.substringAfterLast(':').toLongOrNull() ?: 0 }
+                    ?.source?.deckId?.removePrefix("topic:")
+            }
+
     internal suspend fun learnedTopicMeaningIds(): Set<String> =
         database.read(owner, "topicMemories") { it.topicMemories.keys.toSet() }
 
@@ -425,6 +433,7 @@ class SQLiteLocalLearningStore(
         database.transaction(owner) { state ->
             if (words.isEmpty()) throw LearningException("EMPTY_SOURCE")
             val source = StudySource("topic:$topicId", releaseId)
+            state.lastStudyTopicId = topicId
             val items = words.map { word ->
                 state.words.putIfAbsent(word.id, word)
                 SessionItem(word, membershipVersion = state.memberships[word.id]?.version ?: 0)

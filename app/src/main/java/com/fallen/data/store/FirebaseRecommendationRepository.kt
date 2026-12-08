@@ -30,6 +30,7 @@ internal class FirebaseRecommendationRepository(
     private val lookupHistory: HistoryStore? = null,
     private val learnedMeanings: suspend (String) -> Set<String> = { emptySet() },
     private val encounteredMeanings: (String) -> Set<String> = { emptySet() },
+    private val activeStudyTopic: suspend (String) -> String? = { null },
 ) : LearningTopicsRepository, RecommendationRepository {
 
     override suspend fun listTopics(
@@ -82,6 +83,7 @@ internal class FirebaseRecommendationRepository(
         val topicId = normalizedInterests.firstOrNull()
             ?: serverTopics.firstOrNull()?.id
             ?: "travel"
+        val activeTopicId = activeStudyTopic(owner)?.takeIf { it in validTopicIds }
         val requestedLevel = profile.level ?: CefrLevel.A1
         val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
         val localLearned = learnedMeanings(owner) + feedback.rememberedMeaningIds + encounteredMeanings(owner)
@@ -93,6 +95,7 @@ internal class FirebaseRecommendationRepository(
             "getLearningTopicRecommendations",
             buildMap {
                 put("topicId", topicId)
+                activeTopicId?.let { put("activeTopicId", it) }
                 put("cefrLevel", requestedLevel.code)
                 put("interestTopicIds", normalizedInterests)
                 put("useLearningProgress", isSignedIn)

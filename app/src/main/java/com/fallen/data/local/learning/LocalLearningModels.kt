@@ -100,6 +100,7 @@ internal class LocalLearningState {
     val pendingVocabulary = linkedMapOf<String, VocabularyChange>()
     val cloudMemberships = linkedMapOf<String, Int>()
     var serial = 0L
+    var lastStudyTopicId: String? = null
 
     fun nextId(prefix: String): String = "$prefix:${++serial}"
 }

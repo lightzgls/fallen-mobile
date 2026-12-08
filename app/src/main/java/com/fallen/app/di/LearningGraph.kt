@@ -196,6 +196,9 @@ class LearningGraph(private val context: Context) {
                 encounteredMeanings = {
                     if (BuildConfig.USE_FIREBASE_EMULATORS) adaptiveFeedback.encountered(it) else emptySet()
                 },
+                activeStudyTopic = {
+                    if (BuildConfig.USE_FIREBASE_EMULATORS) localLearning(it).lastStudyTopicId() else null
+                },
             )
         }
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(

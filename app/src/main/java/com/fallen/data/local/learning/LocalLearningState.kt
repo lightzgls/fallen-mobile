@@ -12,6 +12,7 @@ import java.time.LocalDate
 internal object LocalLearningCodec {
     fun encode(state: LocalLearningState): String = JSONObject().apply {
         put("serial", state.serial)
+        state.lastStudyTopicId?.let { put("lastStudyTopicId", it) }
         put("deckSources", map(state.deckSources) { content -> JSONObject().put("source", source(content.source)).put("words", JSONArray().apply { content.words.forEach { put(word(it)) } }) })
         put("rememberedDays", map(state.rememberedDays) { it })
         put("activityDays", map(state.activityDays) { it })
@@ -58,6 +59,7 @@ internal object LocalLearningCodec {
         if (json == null) return state
         val source = JSONObject(json)
         state.serial = source.optLong("serial")
+        state.lastStudyTopicId = source.optString("lastStudyTopicId").takeIf(String::isNotBlank)
         values(source.optJSONObject("deckSources")) { key, value ->
             val obj = value as JSONObject
             val words = mutableListOf<Word>()

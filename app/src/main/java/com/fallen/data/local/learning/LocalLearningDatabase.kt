@@ -122,8 +122,8 @@ internal class LocalLearningDatabase(context: Context) {
         val root = JSONObject(json)
         val result = linkedMapOf<Pair<String, String>, String>()
         root.keys().forEach { collectionName ->
-            if (collectionName == "serial") {
-                result["meta" to "serial"] = JSONObject().put("value", root.getLong("serial")).toString()
+            if (collectionName == "serial" || collectionName == "lastStudyTopicId") {
+                result["meta" to collectionName] = JSONObject().put("value", root.get(collectionName)).toString()
             } else {
                 val collection = root.getJSONObject(collectionName)
                 collection.keys().forEach { key ->

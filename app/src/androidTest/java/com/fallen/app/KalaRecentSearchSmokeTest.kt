@@ -49,6 +49,7 @@ class KalaRecentSearchSmokeTest {
             callable = graph.callable(), lookupHistory = guestHistory,
             learnedMeanings = { excluded },
             encounteredMeanings = { graph.adaptiveFeedback.encountered(testOwner) },
+            activeStudyTopic = { graph.localLearning(testOwner).lastStudyTopicId() },
         )
         suspend fun lookUp(query: String) {
             withContext(Dispatchers.Main) { model.setQuery(query) }
@@ -92,6 +93,17 @@ class KalaRecentSearchSmokeTest {
             assertEquals(setOf("food", "technology", "shopping"), counts.keys)
             assertEquals(listOf(3, 3, 4), counts.values.sorted())
             assertEquals(10, mixed.items.map { it.wordId }.distinct().size)
+
+            val shopping = topicStore.lesson("shopping", "A1", emptyList(), signedIn = false)
+            assertTrue(shopping.words.isNotEmpty())
+            val learner = graph.localLearning(testOwner)
+            assertEquals(null, learner.lastStudyTopicId())
+            learner.startTopic("shopping", shopping.releaseId, shopping.words)
+            assertEquals("shopping", graph.localLearning(testOwner).lastStudyTopicId())
+            assertEquals(null, graph.localLearning(testOwner + "-other").lastStudyTopicId())
+            val anchored = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            assertEquals("shopping", anchored.items.first().topicId)
+            assertTrue(anchored.items.none { it.meaningId in excluded || it.meaningId == seen })
         } finally {
             history.clear(testOwner)
             graph.adaptiveFeedback.clear(testOwner)

@@ -692,7 +692,7 @@ class SurvivalV4ScreenTest {
                     mapOf(
                         "words" to emptyList<Any>(),
                         "bossDefeated" to true,
-                        "rewards" to mapOf("xp" to 1000, "firstBossDefeated" to true),
+                        "rewards" to mapOf("firstBossDefeated" to true),
                     )
                 }
                 else -> error("Unexpected callable $name")
@@ -762,7 +762,8 @@ class SurvivalV4ScreenTest {
             allowSummary.complete(Unit)
         }
         waitFor("v4_result_restart")
-        compose.waitUntil(8_000) { compose.onNodeWithText("+1.000 XP").isDisplayed() }
+        compose.waitUntil(8_000) { compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").isDisplayed() }
+        compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
         compose.onNodeWithText("Chiến thắng").assertIsDisplayed()
         compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").assertIsDisplayed()
         assertEquals(arenaBounds, arena.fetchSemanticsNode().boundsInRoot)
@@ -1032,7 +1033,8 @@ class SurvivalV4ScreenTest {
             FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_result_restart")
-        compose.waitUntil(8_000) { compose.onNodeWithText("+1.000 XP").isDisplayed() }
+        compose.waitUntil(8_000) { compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").isDisplayed() }
+        compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
         compose.onNodeWithTag("v4_result_victory").assertIsDisplayed()
         compose.onNodeWithText("Đã hạ Fire Worm").assertIsDisplayed()
         compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").assertIsDisplayed()
@@ -1851,11 +1853,11 @@ class SurvivalV4ScreenTest {
             captureNode("v4_journey_progress", "journey-won")
             val summary = firebase { store.summary(run.id) }
             assertTrue(summary.bossDefeated)
-            assertEquals(1000, summary.rewards?.xp)
             assertEquals(true, summary.rewards?.firstBossDefeated)
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("+1.000 XP")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("+1.000 XP").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").performScrollTo().assertIsDisplayed()
+            val achievement = hasText("Thành tích · Lần đầu hạ Fire Worm")
+            compose.waitUntil(10_000) { compose.onAllNodes(achievement).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
+            compose.onNode(achievement).performScrollTo().assertIsDisplayed()
             val practiced = summary.words
             assertTrue(practiced.isNotEmpty())
             assertTrue(practiced.none { it.needsReview })
@@ -2123,7 +2125,7 @@ private class TestV4Callable(
     override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> {
         if (name == "getSurvivalV4") return mapOf("run" to state)
         if (name == "getSurvivalV4Summary" && result == V4Status.WON) return mapOf(
-            "rewards" to mapOf("xp" to 1000, "firstBossDefeated" to true),
+            "rewards" to mapOf("firstBossDefeated" to true),
             "words" to listOf(
                 mapOf("spelling" to "book", "meaning" to "Sách", "correct" to 1, "incorrect" to 1, "needsReview" to false),
                 mapOf(

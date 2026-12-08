@@ -83,7 +83,7 @@ internal data class V4Practice(
     val example: String?,
 )
 
-internal data class V4Rewards(val xp: Int, val firstBossDefeated: Boolean)
+internal data class V4Rewards(val firstBossDefeated: Boolean)
 internal data class V4Summary(val words: List<V4Practice>, val bossDefeated: Boolean, val rewards: V4Rewards?)
 
 internal data class V4Run(
@@ -134,7 +134,7 @@ internal class SurvivalV4Store(
             )
         }
         val rewards = response["rewards"]?.asMap()?.let {
-            V4Rewards(it.integer("xp"), it.flag("firstBossDefeated"))
+            V4Rewards(it.flag("firstBossDefeated"))
         }
         return V4Summary(words, response["bossDefeated"] == true, rewards)
     }

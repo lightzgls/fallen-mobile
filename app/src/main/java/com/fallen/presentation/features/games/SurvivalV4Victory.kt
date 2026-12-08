@@ -32,8 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
-import java.text.NumberFormat
-import java.util.Locale
 
 internal data class V4VictoryAward(
     val rewards: V4Rewards?,
@@ -64,7 +62,6 @@ internal fun rememberV4VictoryAward(runId: String, store: SurvivalV4Store): V4Vi
 
 @Composable
 internal fun SurvivalV4VictoryBanner(
-    xp: Int,
     compact: Boolean,
     entrance: () -> Float,
     modifier: Modifier = Modifier,
@@ -102,10 +99,6 @@ internal fun SurvivalV4VictoryBanner(
             )
             if (!compact) {
                 Text("Đã hạ Fire Worm", color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium)
-            }
-            if (xp > 0) {
-                val amount = remember(xp) { NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(xp) }
-                Text("+$amount XP", color = gold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

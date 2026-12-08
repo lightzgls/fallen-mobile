@@ -329,7 +329,6 @@ internal fun SurvivalV4Screen(
             SurvivalV4Battle(
                 current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
                 questionState, questionKey, waitingStageFrom,
-                victoryXp = award?.rewards?.xp ?: 0,
                 victoryBoard = if (winner != null) {
                     {
                         SurvivalV4Result(
@@ -614,7 +613,6 @@ private fun SurvivalV4Battle(
     questionState: SaveableStateHolder,
     questionKey: String?,
     waitingStageFrom: String?,
-    victoryXp: Int,
     victoryBoard: (@Composable () -> Unit)?,
     failure: @Composable () -> Unit,
     action: (V4Action) -> Unit,
@@ -659,7 +657,7 @@ private fun SurvivalV4Battle(
             },
             arena = {
                 SurvivalV4Battlefield(
-                    run, artwork, motion, playback, elapsed, charging, waitingStageFrom, victoryXp,
+                    run, artwork, motion, playback, elapsed, charging, waitingStageFrom,
                     Modifier.fillMaxSize().then(if (spellEffects) {
                         Modifier.onGloballyPositioned { bookPosition = it.positionInRoot() + v4WizardBookOffset(it.size) }
                     } else Modifier),
@@ -706,7 +704,7 @@ private fun SurvivalV4Battle(
 @Composable
 private fun SurvivalV4Battlefield(
     run: V4Run, artwork: SurvivalV4Art, motion: Boolean, playback: V4Playback?, elapsed: State<Float>,
-    charging: Boolean, waitingStageFrom: String?, victoryXp: Int, modifier: Modifier,
+    charging: Boolean, waitingStageFrom: String?, modifier: Modifier,
 ) {
     val tag = when {
         playback != null -> "v4_playback"
@@ -734,7 +732,7 @@ private fun SurvivalV4Battlefield(
             val compact = maxHeight < 170.dp || maxWidth < 310.dp
             Box(Modifier.matchParentSize().testTag("v4_victory_scene"), contentAlignment = Alignment.TopCenter) {
                 SurvivalV4VictoryBanner(
-                    victoryXp, compact, entrance = {
+                    compact, entrance = {
                         if (won || victoryBeat == null) 1f else (elapsed.value - victoryBeat.startsAt) / 240f
                     },
                     modifier = Modifier.padding(top = if (compact) 6.dp else 14.dp, start = 12.dp, end = 12.dp),

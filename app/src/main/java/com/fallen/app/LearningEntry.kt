@@ -37,6 +37,7 @@ import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
 import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.features.learning.LearningViewModel
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.features.onboarding.LevelPlacementFlow
 import com.fallen.presentation.features.reports.ReportStore
@@ -319,7 +320,26 @@ internal fun LearningEntry(
         ) else null
     }
     val explorePage = if (topics == null) LearningPage.DECKS else LearningPage.TOPICS
+    val exploreLabel = if (explorePage == LearningPage.TOPICS) "Chủ đề" else "Bộ từ"
     key(mode, owner, guestClaimRevision) {
+        var hasRecommendedSession by remember { mutableStateOf(false) }
+        val hasTodayDashboard = today != null || (owner == "guest" && mode == "firebase")
+        val recommendedTodaySlot: (@Composable (LearningViewModel, Boolean, Boolean) -> Unit)? = if (quick) null else { model, hasDueReviews, compactUnavailable ->
+            val learningState by model.state.collectAsStateWithLifecycle()
+            val queryRevision by graph.history.recentQueryRevision.collectAsStateWithLifecycle()
+            RecommendedSessionSection(
+                owner = owner,
+                profileStore = graph.learnerProfiles,
+                repository = graph.recommendationRepository(mode),
+                cache = graph.recommendedSessionCache,
+                feedbackStore = graph.adaptiveFeedback,
+                refreshKey = learningState.adaptiveFeedbackVersion + if (BuildConfig.USE_FIREBASE_EMULATORS) queryRevision else 0,
+                onStartNow = model::startRecommendedSession,
+                hasDueReviews = hasDueReviews,
+                compactUnavailable = compactUnavailable,
+                onSessionAvailabilityChanged = { hasRecommendedSession = it },
+            )
+        }
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
                 if (mode == "firebase" && owner == "guest") graph.guestStore else store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
@@ -349,23 +369,39 @@ internal fun LearningEntry(
                 adaptiveFeedback = graph.adaptiveFeedback,
                 topicStudyOutbox = graph.topicStudyOutbox.takeIf { mode == "firebase" && owner != "guest" },
                 topicStudySync = graph.topicStudySync(owner).takeIf { mode == "firebase" && owner != "guest" },
-                recommendedContent = if (quick) null else { model ->
-                    val learningState by model.state.collectAsStateWithLifecycle()
-                    val queryRevision by graph.history.recentQueryRevision.collectAsStateWithLifecycle()
-                    RecommendedSessionSection(
-                        owner = owner,
-                        profileStore = graph.learnerProfiles,
-                        repository = graph.recommendationRepository(mode),
-                        cache = graph.recommendedSessionCache,
-                        feedbackStore = graph.adaptiveFeedback,
-                        refreshKey = learningState.adaptiveFeedbackVersion + if (BuildConfig.USE_FIREBASE_EMULATORS) queryRevision else 0,
-                        onStartNow = model::startRecommendedSession,
-                    )
+                recommendedContent = if (hasTodayDashboard || recommendedTodaySlot == null) null else { model ->
+                    recommendedTodaySlot(model, false, false)
                 },
                 todayContent = today?.let { dashboard ->
-                    { model, localDue -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, { statisticsDay = it.toString() }, localDue) }
+                    { model, localDue, practiceSlot ->
+                        TodayDashboard(
+                            store = dashboard,
+                            onReview = { model.navigate(LearningPage.DUE) },
+                            onExplore = { model.navigate(explorePage) },
+                            onStatistics = { statisticsDay = it.toString() },
+                            localDue = localDue,
+                            exploreLabel = exploreLabel,
+                            practiceSlot = practiceSlot,
+                            recommendedSlot = recommendedTodaySlot?.let { slot ->
+                                { hasDue, compactUnavailable -> slot(model, hasDue, compactUnavailable) }
+                            },
+                            hasRecommendedSession = hasRecommendedSession,
+                        )
+                    }
                 } ?: if (owner == "guest" && mode == "firebase") {
-                    { model, _ -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }) }
+                    { model, _, practiceSlot ->
+                        GuestTodayDashboard(
+                            store = graph.localLearning("guest"),
+                            onReview = { model.navigate(LearningPage.DUE) },
+                            onExplore = { model.navigate(explorePage) },
+                            exploreLabel = exploreLabel,
+                            practiceSlot = practiceSlot,
+                            recommendedSlot = recommendedTodaySlot?.let { slot ->
+                                { hasDue, compactUnavailable -> slot(model, hasDue, compactUnavailable) }
+                            },
+                            hasRecommendedSession = hasRecommendedSession,
+                        )
+                    }
                 } else null,
                 onLaunch = launch?.let { target ->
                     { model ->

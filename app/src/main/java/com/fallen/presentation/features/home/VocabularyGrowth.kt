@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -56,79 +57,192 @@ internal fun VocabularyGrowth(
     failed: Boolean,
     onRetry: () -> Unit,
     onStatistics: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false,
 ) {
     val days = remember(history, today) {
         history?.filter { !it.date.isBefore(today.withDayOfMonth(1)) && !it.date.isAfter(today) }?.sortedBy { it.date }
     }
     val increase = history?.let { weeklyVocabularyIncrease(it, today) }
+    val reduceMotion = LocalStudyPreferences.current.reduceMotion
+    var expanded by rememberSaveable(initiallyExpanded) { mutableStateOf(initiallyExpanded) }
     Surface(
-        modifier = Modifier.fillMaxWidth().testTag("home_growth"),
+        modifier = modifier.fillMaxWidth().testTag("home_growth"),
         shape = MaterialTheme.shapes.large,
         color = White,
         border = BorderStroke(1.dp, Rule),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (total == 0) "Vốn từ của bạn bắt đầu từ đây" else "Vốn từ của bạn đang lớn lên",
-                color = Muted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    total.toString(),
-                    color = Ink,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-1.5).sp,
-                    ),
-                )
-                Text(
-                    "từ đã học",
-                    Modifier.padding(bottom = 10.dp),
-                    color = Ink,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            when {
-                increase != null && increase > 0 -> StatusPill(
-                    label = "+$increase từ trong 7 ngày qua",
-                    tone = StatusTone.SUCCESS,
-                    icon = AppIcon.Check,
-                )
-                total == 0 -> Text(
-                    "Học từ đầu tiên để bắt đầu hành trình.",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tháng ${today.monthValue}", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelMedium)
-                if (onStatistics != null) {
-                    TextButton(onClick = onStatistics, modifier = Modifier.heightIn(min = 48.dp)) {
-                        FallenIcon(AppIcon.Stats, Modifier.size(16.dp), tint = Primary)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Thống kê", color = Primary, style = MaterialTheme.typography.labelLarge)
+        Column(
+            Modifier
+                .padding(20.dp)
+                .animateContentSize(if (reduceMotion) snap() else spring()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        if (total == 0) "Vốn từ của bạn bắt đầu từ đây" else "Vốn từ tích lũy",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            total.toString(),
+                            color = Ink,
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-1).sp,
+                            ),
+                        )
+                        Text(
+                            "từ đã học",
+                            Modifier.padding(bottom = 6.dp),
+                            color = Ink,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    when {
+                        increase != null && increase > 0 -> StatusPill(
+                            label = "+$increase từ trong 7 ngày qua",
+                            tone = StatusTone.SUCCESS,
+                            icon = AppIcon.Check,
+                        )
+                        total == 0 -> Text(
+                            "Học từ đầu tiên để bắt đầu hành trình.",
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Surface(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier
+                        .heightIn(min = 56.dp)
+                        .testTag("home_growth_toggle")
+                        .semantics { contentDescription = if (expanded) "Thu gọn biểu đồ" else "Xem biểu đồ theo ngày" },
+                    shape = MaterialTheme.shapes.small,
+                    color = SurfaceLow,
+                    border = BorderStroke(1.dp, Rule),
+                ) {
+                    Column(
+                        Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        VocabularySparkline(days = days, modifier = Modifier.size(width = 84.dp, height = 28.dp))
+                        Text(
+                            if (expanded) "Thu gọn ▴" else "Biểu đồ ▾",
+                            color = Primary,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                     }
                 }
             }
-            when {
-                failed -> StatusBanner(
-                    message = "Chưa tải được biểu đồ tiến độ.",
-                    tone = StatusTone.ERROR,
-                    actionLabel = "Tải lại biểu đồ",
-                    onAction = onRetry,
-                )
-                days == null -> Box(Modifier.fillMaxWidth().height(196.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = Primary, strokeWidth = 2.dp)
+
+            if (onStatistics != null || (failed && !expanded)) {
+                HorizontalDivider(color = Rule)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Tháng ${today.monthValue} · tổng $total từ",
+                        Modifier.weight(1f),
+                        color = Muted,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    if (failed && !expanded) {
+                        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Tải lại biểu đồ", color = Primary, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else if (onStatistics != null) {
+                        TextButton(onClick = onStatistics, modifier = Modifier.heightIn(min = 48.dp)) {
+                            FallenIcon(AppIcon.Stats, Modifier.size(16.dp), tint = Primary)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Thống kê", color = Primary, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
-                days.isEmpty() -> EmptyState(
-                    title = "Chưa có dữ liệu tháng này",
-                    subtitle = "Hoàn thành một lượt học để bắt đầu vẽ biểu đồ tăng trưởng.",
-                    icon = AppIcon.Stats,
-                )
-                else -> VocabularyLineChart(days, today)
+            }
+
+            if (expanded) {
+                if (onStatistics == null && !failed) {
+                    HorizontalDivider(color = Rule)
+                    Text("Tháng ${today.monthValue}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                }
+                when {
+                    failed -> StatusBanner(
+                        message = "Chưa tải được biểu đồ tiến độ.",
+                        tone = StatusTone.ERROR,
+                        actionLabel = "Tải lại biểu đồ",
+                        onAction = onRetry,
+                    )
+                    days == null -> Box(Modifier.fillMaxWidth().height(196.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(24.dp), color = Primary, strokeWidth = 2.dp)
+                    }
+                    days.isEmpty() -> EmptyState(
+                        title = "Chưa có dữ liệu tháng này",
+                        subtitle = "Hoàn thành một lượt học để bắt đầu vẽ biểu đồ tăng trưởng.",
+                        icon = AppIcon.Stats,
+                    )
+                    else -> VocabularyLineChart(days, today)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun VocabularySparkline(days: List<ChartDay>?, modifier: Modifier = Modifier) {
+    val primary = Primary
+    val surfaceColor = White
+    val rule = Rule
+    Canvas(modifier.testTag("home_growth_sparkline")) {
+        if (days.isNullOrEmpty()) {
+            val y = size.height * 0.65f
+            drawLine(rule, Offset(2f, y), Offset(size.width - 2f, y), 2.dp.toPx(), cap = StrokeCap.Round)
+            return@Canvas
+        }
+        val minCount = days.minOf { it.learnedCount }
+        val maxCount = days.maxOf { it.learnedCount }
+        val range = (maxCount - minCount).coerceAtLeast(1)
+        val pad = 3.dp.toPx()
+        val w = (size.width - pad * 2).coerceAtLeast(1f)
+        val h = (size.height - pad * 2).coerceAtLeast(1f)
+        fun pt(i: Int, count: Int): Offset {
+            val x = if (days.size == 1) pad + w / 2f else pad + (i.toFloat() / days.lastIndex) * w
+            val norm = if (maxCount == minCount) 0.5f else (count - minCount).toFloat() / range
+            val y = pad + h - norm * h
+            return Offset(x, y)
+        }
+        val line = Path().apply {
+            days.forEachIndexed { index, day ->
+                val p = pt(index, day.learnedCount)
+                if (index == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+            }
+        }
+        if (days.size > 1) {
+            val area = Path().apply {
+                addPath(line)
+                lineTo(pt(days.lastIndex, days.last().learnedCount).x, size.height - pad)
+                lineTo(pt(0, days.first().learnedCount).x, size.height - pad)
+                close()
+            }
+            drawPath(
+                area,
+                Brush.verticalGradient(
+                    colors = listOf(primary.copy(alpha = 0.22f), primary.copy(alpha = 0.02f)),
+                    startY = pad,
+                    endY = size.height - pad,
+                ),
+            )
+            drawPath(line, primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        val lastPt = pt(days.lastIndex, days.last().learnedCount)
+        drawCircle(surfaceColor, 3.8.dp.toPx(), lastPt)
+        drawCircle(primary, 2.5.dp.toPx(), lastPt)
     }
 }
 

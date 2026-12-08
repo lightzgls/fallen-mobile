@@ -75,8 +75,10 @@ class ClearUiJourneyTest {
             }
         }
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_choose_practice").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_chart").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_toggle").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("+3 từ trong 7 ngày qua").assertExists()
+        compose.onNodeWithTag("home_growth_toggle").performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_chart").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home_growth_chart").performScrollTo().performTouchInput { click(centerLeft) }
         compose.onNodeWithTag("home_growth_selection").assertTextEquals("1 tháng 11 · tổng 9 từ đã học")
         compose.onNodeWithTag("home_next_action").performScrollTo().performClick()

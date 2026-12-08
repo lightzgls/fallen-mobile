@@ -34,6 +34,7 @@ import com.fallen.domain.model.RecommendedWordItem
 import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.home.RecommendedSessionCard
 import com.fallen.presentation.features.home.RecommendedSessionUiState
+import com.fallen.presentation.features.home.TodayPrioritizedActions
 import com.fallen.presentation.features.home.VocabularyGrowth
 import com.fallen.presentation.features.stats.ChartDay
 import com.fallen.presentation.features.stats.StatsScreen
@@ -148,11 +149,19 @@ class TodayStatsUxTest {
 
         compose.onNodeWithText("1250").assertIsDisplayed()
         compose.onNodeWithText("+7 từ trong 7 ngày qua").assertIsDisplayed()
+        compose.onNodeWithTag("home_growth_toggle").assertIsDisplayed()
+        compose.onNodeWithTag("home_growth_sparkline", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("home_growth_chart").assertDoesNotExist()
+
+        val toggleBounds = compose.onNodeWithTag("home_growth_toggle").fetchSemanticsNode().boundsInRoot
+        assertTrue("Growth toggle height >= 48dp", toggleBounds.height >= 47.5f * densityDp)
         val statsBounds = compose.onNodeWithText("Thống kê").fetchSemanticsNode().boundsInRoot
         assertTrue("Stats button height >= 48dp", statsBounds.height >= 47.5f * densityDp)
         compose.onNodeWithText("Thống kê").performClick()
         assertEquals(1, statsClicks)
 
+        compose.onNodeWithTag("home_growth_toggle").performClick()
+        compose.onNodeWithTag("home_growth_chart").assertIsDisplayed()
         compose.onNodeWithTag("home_growth_selection").assertTextEquals("Hôm nay · tổng 1250 từ đã học")
         compose.onNodeWithTag("home_growth_chart").performTouchInput { swipeLeft() }
         compose.onNodeWithTag("home_growth_selection").assertTextEquals("1 tháng 11 · tổng 1231 từ đã học")
@@ -308,5 +317,85 @@ class TodayStatsUxTest {
         assertEquals(1, matches)
         assertEquals(0, listens)
         assertEquals(0, chats)
+    }
+
+    @Test fun dynamicTodayHierarchyPutsSinglePrimaryCtaAndCompactsUnavailableRecommendation() {
+        val sampleSession = RecommendedSession(
+            id = "rec-dyn",
+            title = "Du lịch hằng ngày",
+            topicId = "travel",
+            topicLabel = "Du lịch",
+            level = CefrLevel.A2,
+            releaseId = "r1",
+            items = listOf(
+                RecommendedWordItem(
+                    wordId = "w1",
+                    wordVersion = 1,
+                    releaseId = "r1",
+                    spelling = "itinerary",
+                    meaningId = "m1",
+                    partOfSpeech = "noun",
+                    meaningText = "lịch trình",
+                    level = CefrLevel.A2,
+                    isChallenge = true,
+                ),
+            ),
+            generatedAtMillis = 1000L,
+            effectiveLevel = CefrLevel.A2,
+        )
+        var due by mutableIntStateOf(5)
+        var recState by mutableStateOf(RecommendedSessionUiState(session = sampleSession))
+        val densityDp = compose.density.density
+
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    TodayPrioritizedActions(
+                        due = due,
+                        learned = 12,
+                        exploreLabel = "Chủ đề",
+                        onReview = {},
+                        onExplore = {},
+                        hasRecommendedSession = recState.session != null,
+                        recommendedSlot = { hasDue, compactUnavailable ->
+                            RecommendedSessionCard(
+                                uiState = recState,
+                                onStartNow = {},
+                                onRefresh = {},
+                                hasDueReviews = hasDue,
+                                compactUnavailable = compactUnavailable,
+                            )
+                        },
+                        practiceSlot = {
+                            PracticeModeSection(onMatch = {}, onListen = {}, onChat = null, onSurvival = null)
+                        },
+                    )
+                }
+            }
+        }
+
+        // Case 1: due > 0 -> ReviewAction is primary above compact "GỢI Ý THÊM"
+        val reviewTop = compose.onNodeWithTag("home_next_action").fetchSemanticsNode().boundsInRoot.top
+        val recStudyNode = compose.onNodeWithTag("recommended_study_now").fetchSemanticsNode()
+        assertTrue("Recommended button height >= 48dp", recStudyNode.boundsInRoot.height >= 47.5f * densityDp)
+        compose.onNodeWithText("GỢI Ý THÊM").assertIsDisplayed()
+        assertTrue("Review CTA appears above secondary recommendation when due > 0", reviewTop < recStudyNode.boundsInRoot.top)
+
+        // Case 2: due == 0 & hasSession -> Recommendation is primary above compact ReviewAction
+        due = 0
+        compose.onNodeWithText("GỢI Ý HÔM NAY").assertIsDisplayed()
+        val recPrimaryTop = compose.onNodeWithTag("recommended_study_now").fetchSemanticsNode().boundsInRoot.top
+        val compactExploreNode = compose.onNodeWithTag("home_next_action").fetchSemanticsNode()
+        assertTrue("Compact explore CTA height >= 48dp", compactExploreNode.boundsInRoot.height >= 47.5f * densityDp)
+        assertTrue("Primary recommendation appears above compact review when due == 0", recPrimaryTop < compactExploreNode.boundsInRoot.top)
+
+        // Case 3: due == 0 & error -> ReviewAction is primary above PracticeModeSection above compact retry strip
+        recState = RecommendedSessionUiState(error = "Mất kết nối.")
+        val exploreTop = compose.onNodeWithTag("home_next_action").fetchSemanticsNode().boundsInRoot.top
+        val practiceTop = compose.onNodeWithTag("home_choose_practice").fetchSemanticsNode().boundsInRoot.top
+        val retryNode = compose.onNodeWithTag("recommended_refresh").fetchSemanticsNode()
+        assertTrue("Retry button height >= 48dp", retryNode.boundsInRoot.height >= 47.5f * densityDp)
+        assertTrue("Explore CTA above practice card", exploreTop < practiceTop)
+        assertTrue("Practice card above compact error strip", practiceTop < retryNode.boundsInRoot.top)
     }
 }

@@ -26,8 +26,10 @@ internal fun PracticeModeSection(
     if (onMatch == null && onListen == null && onChat == null && onSurvival == null) return
     var showSheet by rememberSaveable { mutableStateOf(false) }
 
-    OutlineButton(
-        label = "Chọn cách luyện tập",
+    HomeShortcutCard(
+        title = "Chọn cách luyện tập",
+        description = "Nối nghĩa, Nghe điền từ, Hội thoại AI, Sinh tồn",
+        icon = AppIcon.Grid,
         modifier = modifier.testTag("home_choose_practice"),
         onClick = { showSheet = true },
     )

@@ -101,7 +101,7 @@ internal fun LearningApp(
     onProfile: (() -> Unit)? = null,
     profileAvatar: (@Composable () -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    todayContent: (@Composable (LearningViewModel, Int?) -> Unit)? = null,
+    todayContent: (@Composable (LearningViewModel, Int?, @Composable () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportStore? = null,
     guestGames: GameRepository? = null,
@@ -423,7 +423,7 @@ internal fun LearningApp(
     explorePage: LearningPage,
     onSettings: (() -> Unit)?,
     onReports: (() -> Unit)?,
-    dashboard: (@Composable (LearningViewModel, Int?) -> Unit)?,
+    dashboard: (@Composable (LearningViewModel, Int?, @Composable () -> Unit) -> Unit)?,
     recommended: (@Composable () -> Unit)? = null,
     requiresSignInForConnected: Boolean = false,
 ) {
@@ -477,10 +477,19 @@ internal fun LearningApp(
                 }
             }
         }
-        recommended?.invoke()
+        val practiceSlot: @Composable () -> Unit = {
+            PracticeModeSection(
+                onMatch = onGames,
+                onListen = onListen,
+                onChat = onChat,
+                onSurvival = onSurvival,
+                requiresSignInForConnected = requiresSignInForConnected,
+            )
+        }
         if (dashboard != null) {
-            dashboard(viewModel, localDue)
+            dashboard(viewModel, localDue, practiceSlot)
         } else {
+            recommended?.invoke()
             val due = localDue ?: 0
             val cardColor = if (recommended == null) Tint else White
             if (due > 0) {
@@ -511,14 +520,8 @@ internal fun LearningApp(
             if (due > 0 && recentDeck != null) {
                 OutlineButton(recentDeck.name, onClick = { viewModel.openDeck(recentDeck) })
             }
+            practiceSlot()
         }
-        PracticeModeSection(
-            onMatch = onGames,
-            onListen = onListen,
-            onChat = onChat,
-            onSurvival = onSurvival,
-            requiresSignInForConnected = requiresSignInForConnected,
-        )
         onSignIn?.let { signIn ->
             androidx.compose.material3.Surface(
                 modifier = Modifier.fillMaxWidth(),

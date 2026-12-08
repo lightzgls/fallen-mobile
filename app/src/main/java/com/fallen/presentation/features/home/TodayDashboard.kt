@@ -30,6 +30,10 @@ internal fun GuestTodayDashboard(
     store: SQLiteLocalLearningStore,
     onReview: () -> Unit,
     onExplore: () -> Unit,
+    exploreLabel: String = "Chủ đề",
+    practiceSlot: (@Composable () -> Unit)? = null,
+    recommendedSlot: (@Composable (hasDueReviews: Boolean, compactUnavailable: Boolean) -> Unit)? = null,
+    hasRecommendedSession: Boolean = false,
 ) {
     var remembered by remember(store) { mutableStateOf<Map<String, String>?>(null) }
     var due by remember(store) { mutableIntStateOf(0) }
@@ -62,7 +66,16 @@ internal fun GuestTodayDashboard(
         )
     }
     VocabularyGrowth(today, remembered?.size ?: 0, history, failed, { retry++ }, null)
-    ReviewAction(due, remembered?.size ?: 0, onReview, onExplore)
+    TodayPrioritizedActions(
+        due = due,
+        learned = remembered?.size ?: 0,
+        exploreLabel = exploreLabel,
+        onReview = onReview,
+        onExplore = onExplore,
+        hasRecommendedSession = hasRecommendedSession,
+        recommendedSlot = recommendedSlot,
+        practiceSlot = practiceSlot,
+    )
 }
 
 internal data class Dashboard(val date: LocalDate, val due: Int, val remembered: Int)
@@ -93,6 +106,10 @@ internal fun TodayDashboard(
     onExplore: () -> Unit,
     onStatistics: (LocalDate) -> Unit,
     localDue: Int? = null,
+    exploreLabel: String = "Chủ đề",
+    practiceSlot: (@Composable () -> Unit)? = null,
+    recommendedSlot: (@Composable (hasDueReviews: Boolean, compactUnavailable: Boolean) -> Unit)? = null,
+    hasRecommendedSession: Boolean = false,
 ) {
     var data by remember(store) { mutableStateOf<Dashboard?>(null) }
     var error by remember(store) { mutableStateOf(false) }
@@ -137,13 +154,27 @@ internal fun TodayDashboard(
                     onRetry = { historyRetry++ },
                     onStatistics = { onStatistics(dashboard.date) },
                 )
-                ReviewAction(localDue ?: dashboard.due, dashboard.remembered, onReview, onExplore)
+                val effectiveDue = localDue ?: dashboard.due
+                TodayPrioritizedActions(
+                    due = effectiveDue,
+                    learned = dashboard.remembered,
+                    exploreLabel = exploreLabel,
+                    onReview = onReview,
+                    onExplore = onExplore,
+                    hasRecommendedSession = hasRecommendedSession,
+                    recommendedSlot = recommendedSlot,
+                    practiceSlot = practiceSlot,
+                )
             }
             error -> {
                 ErrorText("Chưa tải được dữ liệu hôm nay.") { retry++ }
+                practiceSlot?.invoke()
+                recommendedSlot?.invoke(false, true)
             }
             else -> {
                 DashboardLoadingPlaceholder()
+                practiceSlot?.invoke()
+                recommendedSlot?.invoke(false, true)
             }
         }
     }
@@ -163,7 +194,7 @@ private fun DashboardLoadingPlaceholder() {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(120.dp)
+                .height(64.dp)
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
@@ -176,11 +207,111 @@ private fun DashboardLoadingPlaceholder() {
 }
 
 @Composable
-private fun ReviewAction(due: Int, learned: Int, onReview: () -> Unit, onExplore: () -> Unit) {
+internal fun TodayPrioritizedActions(
+    due: Int,
+    learned: Int,
+    exploreLabel: String,
+    onReview: () -> Unit,
+    onExplore: () -> Unit,
+    hasRecommendedSession: Boolean,
+    recommendedSlot: (@Composable (hasDueReviews: Boolean, compactUnavailable: Boolean) -> Unit)?,
+    practiceSlot: (@Composable () -> Unit)?,
+) {
+    val movableRec = remember(recommendedSlot) {
+        recommendedSlot?.let { slot ->
+            movableContentOf<Boolean, Boolean> { hasDue, compactUnavailable ->
+                slot(hasDue, compactUnavailable)
+            }
+        }
+    }
+    when {
+        due > 0 -> {
+            ReviewAction(due, learned, onReview, onExplore, exploreLabel = exploreLabel)
+            if (hasRecommendedSession) {
+                movableRec?.invoke(true, true)
+            }
+            practiceSlot?.invoke()
+            if (!hasRecommendedSession) {
+                movableRec?.invoke(true, true)
+            }
+        }
+        hasRecommendedSession -> {
+            movableRec?.invoke(false, true)
+            ReviewAction(due, learned, onReview, onExplore, compactWhenDone = true, exploreLabel = exploreLabel)
+            practiceSlot?.invoke()
+        }
+        else -> {
+            ReviewAction(due, learned, onReview, onExplore, exploreLabel = exploreLabel)
+            practiceSlot?.invoke()
+            movableRec?.invoke(false, true)
+        }
+    }
+}
+
+@Composable
+private fun ReviewAction(
+    due: Int,
+    learned: Int,
+    onReview: () -> Unit,
+    onExplore: () -> Unit,
+    compactWhenDone: Boolean = false,
+    exploreLabel: String = "Chủ đề",
+) {
     val (statusLabel, statusTone) = when {
         due > 0 -> "Cần ôn tập" to StatusTone.WARNING
         learned == 0 -> "Khởi động" to StatusTone.INFO
         else -> "Hoàn thành" to StatusTone.SUCCESS
+    }
+    if (compactWhenDone && due == 0) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = White,
+            border = BorderStroke(1.dp, Rule),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatusPill(label = statusLabel, tone = statusTone)
+                        Text(
+                            if (learned == 0) "Sẵn sàng bắt đầu" else "Hôm nay đã ôn xong",
+                            color = Ink,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    Text(
+                        "Chọn thêm từ theo ${exploreLabel.lowercase()}",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Surface(
+                    onClick = onExplore,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("home_next_action"),
+                    shape = MaterialTheme.shapes.medium,
+                    color = SurfaceLow,
+                    border = BorderStroke(1.dp, Rule),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(exploreLabel, color = Primary, style = MaterialTheme.typography.labelLarge)
+                        FallenIcon(AppIcon.Next, Modifier.size(16.dp), tint = Primary)
+                    }
+                }
+            }
+        }
+        return
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),

@@ -65,7 +65,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.LocalStudyPreferences
@@ -83,7 +82,6 @@ import com.fallen.presentation.components.Danger
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Green
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.Ink
 import com.fallen.presentation.components.Muted
@@ -98,7 +96,6 @@ import com.fallen.presentation.components.StatusPill
 import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.components.SurfaceLow
 import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.Warning
 import com.fallen.presentation.components.White
 import kotlinx.coroutines.launch
 
@@ -773,76 +770,6 @@ private fun PlacementResultScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
-                        }
-                    }
-                }
-            }
-
-            FallenCard {
-                SectionHeading("Điểm theo kỹ năng")
-                result.skillScores.forEach { (skill, score) ->
-                    val isPriority = skill in result.prioritySkills
-                    val barColor = when {
-                        isPriority -> Warning
-                        score >= 70 -> Green
-                        else -> Primary
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FlowRow(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(skill.titleVi, color = Ink, style = MaterialTheme.typography.bodyLarge)
-                                if (isPriority) {
-                                    StatusPill(label = "Ưu tiên ôn", tone = StatusTone.WARNING)
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "$score%",
-                                color = barColor,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { (score / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape),
-                            color = barColor,
-                            trackColor = Rule,
-                        )
-                    }
-                }
-            }
-
-            FallenCard {
-                SectionHeading("Phần cần ưu tiên")
-                if (result.prioritySkills.isEmpty()) {
-                    StatusBanner(
-                        message = "Các kỹ năng đều đạt kết quả tốt. Bạn sẵn sàng bắt đầu lộ trình phù hợp.",
-                        tone = StatusTone.SUCCESS,
-                        icon = AppIcon.Check,
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        result.prioritySkills.forEach { skill ->
-                            StatusPill(
-                                label = skill.titleVi,
-                                tone = StatusTone.WARNING,
-                                icon = AppIcon.Warning,
-                            )
                         }
                     }
                 }

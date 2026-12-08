@@ -100,19 +100,12 @@ internal class FirebasePlacementRepository(
         val totalQuestions = pack.questions.size
         val totalCorrect = levelCounts.values.sum()
         val scorePercent = if (totalQuestions == 0) 0 else (totalCorrect * 100) / totalQuestions
-        val prioritySkills = if (level == CefrLevel.B1) {
-            emptyList()
-        } else {
-            listOf(PlacementSkill.VOCABULARY_IN_CONTEXT)
-        }
         return PlacementResult(
             level = level,
             version = resolvedVersion,
             totalCorrect = totalCorrect,
             totalQuestions = totalQuestions,
             scorePercent = scorePercent,
-            skillScores = mapOf(PlacementSkill.VOCABULARY_IN_CONTEXT to scorePercent),
-            prioritySkills = prioritySkills,
             levelCorrectCounts = levelCounts,
         )
     }

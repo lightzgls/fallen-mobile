@@ -18,7 +18,6 @@ data class LearnerProfile(
     val selectedTopicIds: List<String> = emptyList(),
     val level: CefrLevel? = null,
     val levelSource: LevelSource? = null,
-    val prioritySkills: List<PlacementSkill> = emptyList(),
     val placementVersion: String? = null,
     val lastScorePercent: Int? = null,
     val updatedAtMillis: Long = 0L,
@@ -42,7 +41,6 @@ data class PlacementQuestion(
 data class PlacementThresholds(
     val a2MinPercent: Int = 45,
     val b1MinPercent: Int = 75,
-    val weakSkillMaxPercent: Int = 60,
 )
 
 data class PlacementTestPack(
@@ -59,8 +57,6 @@ data class PlacementResult(
     val totalCorrect: Int,
     val totalQuestions: Int,
     val scorePercent: Int,
-    val skillScores: Map<PlacementSkill, Int>,
-    val prioritySkills: List<PlacementSkill>,
     val levelCorrectCounts: Map<CefrLevel, Int> = emptyMap(),
 )
 
@@ -74,31 +70,12 @@ internal object PlacementScorer {
             scorePercent >= pack.thresholds.a2MinPercent -> CefrLevel.A2
             else -> CefrLevel.A1
         }
-        val skillScores = linkedMapOf<PlacementSkill, Int>()
-        for (skill in PlacementSkill.entries) {
-            val items = pack.questions.filter { it.skill == skill }
-            if (items.isNotEmpty()) {
-                val hits = items.count { question -> answers[question.id] == question.correctIndex }
-                skillScores[skill] = (hits * 100) / items.size
-            }
-        }
-        val weak = skillScores.filterValues { it <= pack.thresholds.weakSkillMaxPercent }
-            .entries
-            .sortedBy { it.value }
-            .map { it.key }
-        val prioritySkills = if (weak.isNotEmpty() || scorePercent == 100) {
-            weak
-        } else {
-            listOfNotNull(skillScores.minByOrNull { it.value }?.key)
-        }
         return PlacementResult(
             level = level,
             version = pack.version,
             totalCorrect = correct,
             totalQuestions = total,
             scorePercent = scorePercent,
-            skillScores = skillScores,
-            prioritySkills = prioritySkills,
         )
     }
 }

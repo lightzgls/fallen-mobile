@@ -28,12 +28,20 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
@@ -48,16 +56,27 @@ internal fun ListenGameRound(
     onStop: () -> Unit,
 ) {
     val question = round.questions.single()
+    val maxLength = remember(question.id, question.spelling, question.alternatives) {
+        listenAnswerMaxLength(question)
+    }
     val voice = model.playback
     val focus = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
+    val hapticsEnabled = LocalStudyPreferences.current.haptics
     val inputFocus = remember(round.id) { FocusRequester() }
-    var input by remember(round.id) { mutableStateOf(TextFieldValue(model.answer)) }
+    var input by remember(round.id) { mutableStateOf(TextFieldValue(model.answer.take(maxLength))) }
+    var overflowWarning by remember(round.id) { mutableStateOf(false) }
     var audioError by remember(round.id) { mutableStateOf<String?>(null) }
     val saved = model.roundSaved
     val canCheck = canAct && !saved && model.answer.isNotBlank()
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    LaunchedEffect(saved) { if (saved) focus.clearFocus() }
+    LaunchedEffect(saved) {
+        if (saved) {
+            focus.clearFocus()
+            overflowWarning = false
+        }
+    }
 
     fun play(slow: Boolean) {
         val config = voice ?: return
@@ -69,9 +88,13 @@ internal fun ListenGameRound(
         if (!canCheck) return
         if (model.wrong) {
             input = TextFieldValue()
-            model.type("")
+            overflowWarning = false
+            model.type("", maxLength)
             inputFocus.requestFocus()
-        } else model.checkAnswer()
+        } else {
+            overflowWarning = false
+            model.checkAnswer()
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding()) {
@@ -111,13 +134,58 @@ internal fun ListenGameRound(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     key(round.id) {
                         ListenAnswer(
-                            input, question.spelling.length, canAct && !saved, model.wrong,
-                            Modifier.focusRequester(inputFocus), ::check,
+                            value = input,
+                            length = maxLength,
+                            enabled = canAct && !saved,
+                            wrong = model.wrong,
+                            modifier = Modifier.focusRequester(inputFocus),
+                            onCheck = ::check,
+                            enforceMaxLength = true,
+                            overflowWarning = overflowWarning && !saved,
                         ) { value ->
-                            if (value.text.length <= 300) {
+                            val raw = value.text
+                            if (raw.length > maxLength) {
+                                val nextText = if (input.text.length == maxLength && raw.length == maxLength + 1) {
+                                    input.text
+                                } else {
+                                    raw.take(maxLength)
+                                }
+                                val cursor = if (nextText == input.text) {
+                                    input.selection.end.coerceIn(0, nextText.length)
+                                } else {
+                                    value.selection.end.coerceIn(0, nextText.length)
+                                }
+                                input = TextFieldValue(nextText, TextRange(cursor))
+                                if (nextText != model.answer) model.type(nextText, maxLength)
+                                if (!overflowWarning && hapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                }
+                                overflowWarning = true
+                            } else {
                                 input = value
-                                if (value.text != model.answer) model.type(value.text)
+                                if (raw != model.answer) model.type(raw, maxLength)
+                                if (raw.length < maxLength) overflowWarning = false
                             }
+                        }
+                    }
+                    if (overflowWarning && !saved) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(colors.errorContainer, MaterialTheme.shapes.small)
+                                .border(1.dp, colors.error.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                                .testTag("listen_overflow_warning"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FallenIcon(AppIcon.Warning, Modifier.size(16.dp), tint = colors.error)
+                            Text(
+                                text = "Đã đạt tối đa $maxLength chữ cái, không thể nhập thêm.",
+                                color = colors.onErrorContainer,
+                                style = typography.labelMedium,
+                            )
                         }
                     }
                     if (saved) {
@@ -176,12 +244,19 @@ internal fun ListenAnswer(
     wrong: Boolean,
     modifier: Modifier,
     onCheck: () -> Unit,
+    enforceMaxLength: Boolean = false,
+    overflowWarning: Boolean = false,
     onChange: (TextFieldValue) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
+    val slotCount = if (enforceMaxLength) {
+        length.coerceAtLeast(1)
+    } else {
+        maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)
+    }
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -195,29 +270,42 @@ internal fun ListenAnswer(
         decorationBox = { inner ->
             Box {
                 Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)) { index ->
+                    repeat(slotCount) { index ->
                         val active = enabled && focused && index == value.selection.end
+                        val isOverflowSlot = enforceMaxLength && overflowWarning && !wrong && index == slotCount - 1
                         val reveal = remember { BringIntoViewRequester() }
-                        LaunchedEffect(active) { if (active) reveal.bringIntoView() }
+                        LaunchedEffect(active, isOverflowSlot) { if (active || isOverflowSlot) reveal.bringIntoView() }
                         val fill = when {
-                            wrong -> colors.errorContainer
+                            wrong || isOverflowSlot -> colors.errorContainer
                             active -> Tint
                             else -> colors.surfaceContainerLow
                         }
                         val outline = when {
-                            wrong -> colors.error
+                            wrong || isOverflowSlot -> colors.error
                             active -> Primary
                             else -> Rule
                         }
-                        Box(
-                            Modifier.bringIntoViewRequester(reveal).size(35.dp, 48.dp).background(fill, shape)
-                                .border(if (active) 2.dp else 1.dp, outline, shape),
-                            contentAlignment = Alignment.Center,
-                        ) {
+                        val slotModifier = Modifier
+                            .bringIntoViewRequester(reveal)
+                            .size(35.dp, 48.dp)
+                            .background(fill, shape)
+                            .border(if (active || isOverflowSlot) 2.dp else 1.dp, outline, shape)
+                            .testTag("listen_slot_$index")
+                            .then(
+                                if (isOverflowSlot) Modifier.semantics { stateDescription = "Đã đạt giới hạn ký tự" }
+                                else Modifier
+                            )
+                        Box(slotModifier, contentAlignment = Alignment.Center) {
                             value.text.getOrNull(index)?.let {
-                                Text(it.toString(), color = if (wrong) colors.onErrorContainer else Ink, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    it.toString(),
+                                    color = if (wrong || isOverflowSlot) colors.onErrorContainer else Ink,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                             }
-                            if (active && index >= value.text.length) Box(Modifier.size(1.dp, 18.dp).background(Primary))
+                            if (!isOverflowSlot && active && index >= value.text.length) {
+                                Box(Modifier.size(1.dp, 18.dp).background(Primary))
+                            }
                         }
                     }
                 }

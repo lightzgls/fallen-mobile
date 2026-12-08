@@ -115,9 +115,9 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         }
     }
 
-    fun type(value: String) {
+    fun type(value: String, maxLength: Int = 300) {
         if (busy || retry != null) return
-        answer = value.take(300)
+        answer = clampListenAnswer(value, maxLength)
         wrong = false
     }
 
@@ -249,3 +249,9 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
 
 internal fun normalizeGameAnswer(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC)
     .trim().replace(Regex("[\\s\\p{Z}]+"), " ").lowercase(Locale.ENGLISH)
+
+internal fun listenAnswerMaxLength(question: GameQuestion): Int =
+    maxOf(question.spelling.length, question.alternatives.maxOfOrNull { it.length } ?: 0).coerceAtLeast(1)
+
+internal fun clampListenAnswer(value: String, maxLength: Int = 300): String =
+    value.take(maxLength.coerceIn(1, 300))

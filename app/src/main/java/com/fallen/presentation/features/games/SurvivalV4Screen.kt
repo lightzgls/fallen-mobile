@@ -148,7 +148,7 @@ internal fun SurvivalV4Screen(
     var failureCode by remember(store) { mutableStateOf<String?>(null) }
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
 
-    suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null) {
+    suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null, selectedOption: Int? = null) {
         try {
             val result = operation()
             val previous = run
@@ -184,7 +184,7 @@ internal fun SurvivalV4Screen(
                         journeyWon = result.status == V4Status.WON,
                     )
                     elapsed.snapTo(0f)
-                    playback = V4Playback(turnFrom, result, beats)
+                    playback = V4Playback(turnFrom, result, beats, selectedOption = selectedOption)
                 }
             }
             run = result
@@ -196,10 +196,10 @@ internal fun SurvivalV4Screen(
         }
     }
 
-    fun submit(turnFrom: V4Run? = null, operation: suspend () -> V4Run?) {
+    fun submit(turnFrom: V4Run? = null, selectedOption: Int? = null, operation: suspend () -> V4Run?) {
         if (busy || playback != null) return
         busy = true
-        scope.launch { load(operation, turnFrom) }
+        scope.launch { load(operation, turnFrom, selectedOption) }
     }
 
     LaunchedEffect(store) { load(store::recover) }
@@ -291,7 +291,7 @@ internal fun SurvivalV4Screen(
                 "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
                 else -> "Chưa tải được hành trình. Hãy thử lại."
             }
-            ErrorText(message, if (busy) null else ({ submit(nextEncounter, store::recover) }))
+            ErrorText(message, if (busy) null else ({ submit(nextEncounter, operation = store::recover) }))
         }
     }
     if (atEntry) {
@@ -321,7 +321,7 @@ internal fun SurvivalV4Screen(
                     store.action(current, action, voiceAvailable(speech), lookup)
                 } },
                 answer = { questionId, choice, responseMs ->
-                    submit(current) { store.answer(current, questionId, choice, responseMs) }
+                    submit(current, selectedOption = choice as? Int) { store.answer(current, questionId, choice, responseMs) }
                 },
                 fallbackListening = { questionId -> submit { store.fallbackListening(current, questionId) } },
             )
@@ -641,9 +641,17 @@ private fun SurvivalV4Battle(
     }
     val charging = combat.intent == "CHARGE" && playback == null
     val question = run.question
+    val wrongAnswer = playback?.after?.feedback?.takeUnless { it.correct }
+    val selectedOption = playback?.selectedOption
+    val answerReveal = if (question != null && wrongAnswer != null && selectedOption != null) {
+        val correctOption = question.options.indexOf(wrongAnswer.solution)
+        if (correctOption >= 0 && selectedOption in question.options.indices && correctOption != selectedOption) {
+            SurvivalAnswerReveal(selectedOption, correctOption)
+        } else null
+    } else null
     SurvivalV4BattleStage(
         viewport, arenaHeight * 1.42f,
-        allowBoardOverlap = question != null && playback == null,
+        allowBoardOverlap = question != null && (playback == null || answerReveal != null),
         status = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 SurvivalV4BattlePath(run)
@@ -654,14 +662,16 @@ private fun SurvivalV4Battle(
             SurvivalV4Battlefield(run, artwork, motion, playback, elapsed, charging, Modifier.fillMaxSize())
         },
         board = {
-            if (playback != null) {
+            if (playback != null && answerReveal == null) {
                 Spacer(Modifier)
             } else {
                 SurvivalV4CommandBoard(bottomAligned = question == null) {
                     failure()
                     if (question != null && questionKey != null) {
                         questionState.SaveableStateProvider(questionKey) {
-                            SurvivalV4LockedQuestion(run, question, enabled, speech, viewport < 390.dp, answer, fallbackListening)
+                            SurvivalV4LockedQuestion(
+                                run, question, enabled, speech, viewport < 390.dp, answerReveal, answer, fallbackListening,
+                            )
                         }
                     } else {
                         Box(Modifier.fillMaxWidth().heightIn(min = 68.dp * LocalDensity.current.fontScale)) {
@@ -759,6 +769,7 @@ private fun SurvivalV4LockedQuestion(
     enabled: Boolean,
     speech: SpeechPlayer,
     dense: Boolean,
+    answerReveal: SurvivalAnswerReveal?,
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
@@ -773,7 +784,7 @@ private fun SurvivalV4LockedQuestion(
         }
     }
     key(run.id, question.id, question.challenge) {
-        if (listening && (initializing || !hasListeningVoice)) {
+        if (answerReveal == null && listening && (initializing || !hasListeningVoice)) {
             if (initializing) {
                 Text("Đang chuẩn bị giọng đọc tiếng Anh.")
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -802,6 +813,7 @@ private fun SurvivalV4LockedQuestion(
                 battleStyle = true,
                 compactBattle = true,
                 denseBattle = dense,
+                answerReveal = answerReveal,
             )
         }
     }
@@ -815,16 +827,17 @@ private fun SurvivalV4Correction(feedback: V4Feedback, speech: SpeechPlayer) {
     var showExplanation by remember(feedback) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().testTag("v4_feedback")
+            .semantics { stateDescription = "Đáp án đúng" }
             .background(V4BattleColors.PaperInset, V4KeyRim).border(1.dp, V4BattleColors.Edge, V4KeyRim)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(32.dp).background(V4BattleColors.Rune, V4KeyFace),
+            Modifier.size(32.dp).background(V4CorrectKeyColors.rim, V4KeyFace),
             contentAlignment = Alignment.Center,
         ) {
-            V4PixelMark(V4PixelIcon.Book, V4BattleColors.Light, Modifier.size(20.dp))
+            V4PixelMark(V4PixelIcon.Check, V4BattleColors.Light, Modifier.size(20.dp))
         }
         Column(
             Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },

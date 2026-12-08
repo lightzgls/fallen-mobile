@@ -702,9 +702,39 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithTag("survival_clue").assertIsDisplayed()
         compose.onNodeWithText("The journey lasted all day.").assertIsDisplayed()
         compose.onNodeWithText("Ôn từ đã sai").assertDoesNotExist()
-        click("survival_choice_0")
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            val wrongChoice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
+            val revealedWrong = hasTestTag("survival_choice_0") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đáp án sai")
+            val revealedCorrect = hasTestTag("survival_choice_1") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đáp án đúng")
+            compose.mainClock.autoAdvance = false
+            try {
+                wrongChoice.performClick()
+                waitForAnimatedPhase("v4_playback")
+                compose.onNode(revealedWrong).assertIsDisplayed().assertIsNotEnabled()
+                compose.onNode(revealedCorrect).assertIsDisplayed().assertIsNotEnabled()
+                options.forEachIndexed { index, bounds ->
+                    val choice = compose.onNodeWithTag("survival_choice_$index").assertIsNotEnabled()
+                    assertEquals(bounds, choice.fetchSemanticsNode().boundsInRoot)
+                }
+                compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
+                compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+                advanceBattleTime(320)
+                compose.onNodeWithText("94/100 HP").assertIsDisplayed()
+                compose.onNode(revealedCorrect).assertIsDisplayed()
+                captureNode(null, "wrong-answer-counter")
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+        } else {
+            click("survival_choice_0")
+        }
         waitFor("v4_feedback")
-        compose.onNodeWithTag("v4_feedback").assertIsDisplayed()
+        compose.onNode(hasTestTag("v4_feedback") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đáp án đúng"))
+            .assertIsDisplayed()
+        compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
         compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
         compose.onNodeWithText("Đáp án ·", substring = true).assertDoesNotExist()
         assertEquals(attackBounds, attack.fetchSemanticsNode().boundsInRoot)

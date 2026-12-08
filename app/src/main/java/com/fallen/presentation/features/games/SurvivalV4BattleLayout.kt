@@ -131,9 +131,13 @@ internal enum class V4PixelIcon(val cells: List<String>) {
         "..#######..", ".#########.", "##.......##", "#..#...#..#", ".##.....##.",
         "#..#...#..#", "##.......##", ".#########.", "..#######..",
     )),
-    Book(listOf(
-        "..###.###..", ".#...#...#.", "#....#....#", "#.##.#.##.#", "#....#....#",
-        "#.##.#.##.#", "#....#....#", ".####.####.", ".....#.....",
+    Check(listOf(
+        ".........##", "........###", ".......###.", "......###..", "##...###...",
+        "###.###....", ".#####.....", "..###......", "...#.......",
+    )),
+    Cross(listOf(
+        "##.....##", "###...###", ".###.###.", "..#####..", "...###...",
+        "..#####..", ".###.###.", "###...###", "##.....##",
     )),
     Info(listOf(
         "...###...", ".##...##.", ".#..#..#.", "#.......#", "#...#...#",
@@ -526,6 +530,7 @@ internal val V4KeyFace: Shape = SteppedCorners(2.dp)
 internal data class V4KeyColors(val rim: Color, val face: Color, val highlight: Color, val ink: Color)
 
 internal val V4AttackKeyColors = V4KeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
+internal val V4CorrectKeyColors = V4KeyColors(Color(0xFF72532E), Color(0xFFFFE1A4), Color(0xFFFFF1C9), Color(0xFF442F19))
 private val GuardKeyColors = V4KeyColors(Color(0xFF253046), Color(0xFF465971), Color(0xFF8FA4B9), V4BattleColors.Light)
 internal val V4DisabledKeyColors = V4KeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
 internal val V4Action.commandColors get() = if (this == V4Action.ATTACK) V4AttackKeyColors else GuardKeyColors

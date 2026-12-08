@@ -66,6 +66,8 @@ import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.OutlineButton
 
+internal data class SurvivalAnswerReveal(val selectedIndex: Int, val correctIndex: Int)
+
 @Composable
 internal fun SurvivalQuestionInput(
     question: SurvivalQuestion,
@@ -81,6 +83,7 @@ internal fun SurvivalQuestionInput(
     battleStyle: Boolean = false,
     compactBattle: Boolean = false,
     denseBattle: Boolean = false,
+    answerReveal: SurvivalAnswerReveal? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val instruction = when (question.challenge) {
@@ -105,6 +108,7 @@ internal fun SurvivalQuestionInput(
             style = if (denseBattle) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge)
         if (example != null) TextButton(
             onClick = { showingExample = true },
+            enabled = enabled || answerReveal == null,
             contentPadding = PaddingValues(horizontal = 8.dp),
         ) { Text("Ví dụ", style = MaterialTheme.typography.labelSmall) }
     }
@@ -141,6 +145,8 @@ internal fun SurvivalQuestionInput(
         val compact = maxWidth < 275.dp || LocalDensity.current.fontScale >= 1.3f
         val columns = if (compactBattle) 2 else if (compact || question.options.any { it.length > 46 }) 1 else 2
         val spacing = if (compactBattle) 5.dp else 8.dp
+        val correctIndex = answerReveal?.correctIndex ?: feedback?.correctIndex
+        val wrongIndex = answerReveal?.selectedIndex ?: feedback?.selected
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             question.options.chunked(columns).forEachIndexed { row, options ->
                 val rowSize = if (columns == 2) Modifier.heightIn(min = 49.dp).height(IntrinsicSize.Min) else Modifier
@@ -148,10 +154,10 @@ internal fun SurvivalQuestionInput(
                     options.forEachIndexed { column, option ->
                         val index = row * columns + column
                         val state = when (index) {
-                            feedback?.correctIndex -> AnswerCardState.CORRECT
-                            feedback?.selected -> AnswerCardState.WRONG
+                            correctIndex -> AnswerCardState.CORRECT
+                            wrongIndex -> AnswerCardState.WRONG
                             selected -> AnswerCardState.SELECTED
-                            else -> if (enabled) AnswerCardState.READY else AnswerCardState.DISABLED
+                            else -> if (enabled || answerReveal != null) AnswerCardState.READY else AnswerCardState.DISABLED
                         }
                         val commandSize = if (columns == 2) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxWidth()
                         AnswerCommandCard(option, index, state, enabled, commandSize, onCastOrigin, battleStyle, denseBattle) {
@@ -312,6 +318,7 @@ private fun AnswerCommandCard(
 }
 
 private val AnswerKeyColors = V4KeyColors(V4BattleColors.Rune, Color(0xFFF4DEC8), Color(0xFFFFF4E6), V4BattleColors.Ink)
+private val WrongAnswerKeyColors = V4KeyColors(Color(0xFF783A35), Color(0xFFF1C0B5), Color(0xFFFFDDD1), Color(0xFF572925))
 
 @Composable
 private fun V4AnswerKey(
@@ -328,8 +335,8 @@ private fun V4AnswerKey(
         AnswerCardState.READY -> AnswerKeyColors
         AnswerCardState.DISABLED -> V4DisabledKeyColors
         AnswerCardState.SELECTED -> AnswerKeyColors.copy(face = palette.primaryContainer, ink = palette.onPrimaryContainer)
-        AnswerCardState.CORRECT -> AnswerKeyColors.copy(face = palette.tertiaryContainer, ink = palette.onTertiaryContainer)
-        AnswerCardState.WRONG -> AnswerKeyColors.copy(face = palette.errorContainer, ink = palette.onErrorContainer)
+        AnswerCardState.CORRECT -> V4CorrectKeyColors
+        AnswerCardState.WRONG -> WrongAnswerKeyColors
     }
     SurvivalV4PixelKey(
         modifier, colors, enabled, minHeight = 49.dp,
@@ -337,15 +344,20 @@ private fun V4AnswerKey(
         arrangement = Arrangement.spacedBy(7.dp),
         onClick = onClick,
     ) {
-        when (state) {
-            AnswerCardState.CORRECT -> FallenIcon(AppIcon.Check, Modifier.size(17.dp), tint = colors.ink)
-            AnswerCardState.WRONG -> FallenIcon(AppIcon.Close, Modifier.size(17.dp), tint = colors.ink)
-            else -> if (!dense) {
-                Box(
-                    Modifier.sizeIn(minWidth = 24.dp, minHeight = 24.dp)
-                        .background(colors.rim, V4KeyFace).padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+        val mark = when (state) {
+            AnswerCardState.CORRECT -> V4PixelIcon.Check
+            AnswerCardState.WRONG -> V4PixelIcon.Cross
+            else -> null
+        }
+        if (mark != null || !dense) {
+            val badgeSize = if (dense) 16.dp else 24.dp
+            Box(
+                Modifier.size(badgeSize).background(colors.rim, V4KeyFace),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (mark != null) {
+                    V4PixelMark(mark, V4BattleColors.Light, Modifier.size(if (dense) 11.dp else 15.dp))
+                } else {
                     Text(
                         ('A' + index).toString(), color = V4BattleColors.Light,
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,

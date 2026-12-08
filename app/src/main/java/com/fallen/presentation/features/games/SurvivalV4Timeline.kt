@@ -60,6 +60,7 @@ internal data class V4Playback(
     val after: V4Run,
     val beats: List<V4Beat>,
     val events: List<V4TurnEvent> = after.feedback?.events.orEmpty(),
+    val selectedOption: Int? = null,
 ) {
     private val damageBeats = beats.filter { it.hasDamageLabel }
     val duration get() = beats.lastOrNull()?.endsAt ?: 0

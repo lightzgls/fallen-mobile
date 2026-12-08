@@ -661,7 +661,7 @@ private fun SurvivalV4Battle(
                     failure()
                     if (question != null && questionKey != null) {
                         questionState.SaveableStateProvider(questionKey) {
-                            SurvivalV4LockedQuestion(run, combat, question, enabled, speech, viewport < 390.dp, answer, fallbackListening)
+                            SurvivalV4LockedQuestion(run, question, enabled, speech, viewport < 390.dp, answer, fallbackListening)
                         }
                     } else {
                         Box(Modifier.fillMaxWidth().heightIn(min = 68.dp * LocalDensity.current.fontScale)) {
@@ -708,6 +708,16 @@ private fun SurvivalV4Battlefield(
                 Modifier.offset(x = maxWidth * .76f - 19.5.dp, y = maxHeight * offset)
                     .semantics { contentDescription = "Ý định của quái: ${intent.label}" },
             )
+            run.combat.pendingAction?.takeIf { run.question != null }?.let { action ->
+                val colors = action.commandColors
+                val heroHead = maxHeight * .92f - minOf(maxWidth * .29f, maxHeight * .61f)
+                SurvivalV4BattleMarker(
+                    action.commandIcon, colors.face, colors.highlight, colors.ink,
+                    Modifier.offset(x = maxWidth * v4HeroPosition - 19.5.dp, y = (heroHead - 45.dp).coerceAtLeast(0.dp))
+                        .testTag("v4_selected_action")
+                        .semantics { contentDescription = "Đòn đã chọn: ${action.label}" },
+                )
+            }
         }
         if (charging) {
             Surface(
@@ -745,7 +755,6 @@ private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, roomy: Bo
 @Composable
 private fun SurvivalV4LockedQuestion(
     run: V4Run,
-    combat: V4Fight,
     question: SurvivalQuestion,
     enabled: Boolean,
     speech: SpeechPlayer,
@@ -753,12 +762,6 @@ private fun SurvivalV4LockedQuestion(
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
-    combat.pendingAction?.let { selected ->
-        Text(
-            selected.label, Modifier.testTag("v4_selected_action"), color = MaterialTheme.colorScheme.primary,
-            style = if (dense) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
-        )
-    }
     val listening = question.challenge == SurvivalChallenge.LISTEN
     val initializing = if (listening) speech.initializing.collectAsState().value else false
     var hasListeningVoice by remember(run.id, question.id, listening, speech, initializing) {

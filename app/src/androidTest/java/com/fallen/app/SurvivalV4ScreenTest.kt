@@ -176,6 +176,9 @@ class SurvivalV4ScreenTest {
         waitFor("survival_choice_0")
         waitFor("v4_arena")
         compose.onNodeWithTag("v4_arena").performScrollTo()
+        compose.onNodeWithContentDescription("Đòn đã chọn: Tấn Công").assertIsDisplayed()
+        compose.onNodeWithText("Tấn Công").assertDoesNotExist()
+        captureNode(null, "hero-attack-question")
         val wordMagic = hasTestTag("v4_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tấn Công · Chuyến đi")
         val travel = hasTestTag("v4_arena") and
@@ -193,6 +196,7 @@ class SurvivalV4ScreenTest {
                     compose.onAllNodesWithTag("v4_arena").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
+            compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
             compose.onNodeWithTag("v4_begin").assertDoesNotExist()
             compose.onNodeWithText("Đang diễn ra lượt đánh").assertDoesNotExist()
             compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
@@ -650,6 +654,7 @@ class SurvivalV4ScreenTest {
         val commandBoard = compose.onNodeWithTag("v4_command_board").assertIsDisplayed()
         val fieldBounds = battlefield.fetchSemanticsNode().boundsInRoot
         val boardBounds = commandBoard.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
         val attack = compose.onNodeWithTag("v4_attack").assertIsDisplayed()
         val guard = compose.onNodeWithTag("v4_guard").assertIsDisplayed()
         val attackBounds = attack.fetchSemanticsNode().boundsInRoot
@@ -681,7 +686,9 @@ class SurvivalV4ScreenTest {
         captureNode(null, "fixed-dock-answers")
         compose.onNodeWithContentDescription("Cài đặt").assertDoesNotExist()
         compose.onNodeWithContentDescription("Quay lại").assertIsDisplayed()
-        compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Đòn đã chọn: Đỡ Đòn").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Đỡ Đòn").assertDoesNotExist()
+        captureNode(null, "hero-guard-question")
         compose.onNodeWithTag("v4_guard").assertDoesNotExist()
         compose.onNodeWithTag("v4_attack").assertDoesNotExist()
         compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
@@ -880,7 +887,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Đổi sang chọn từ").performScrollTo().performClick()
         waitFor("survival_prompt")
         compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
-        compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Đòn đã chọn: Đỡ Đòn").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun refreshesTheLatestSnapshotWhenResumingDuringAnEarlierRead() {
@@ -948,7 +955,7 @@ class SurvivalV4ScreenTest {
             clickEnabled(hasText("Nghe từ"))
             assertTrue("Android TTS did not complete playback", playback.await(12, TimeUnit.SECONDS))
             compose.onNodeWithText("Không phát được âm thanh. Bạn có thể thử nghe lại.").assertDoesNotExist()
-            compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("Đòn đã chọn: Đỡ Đòn").performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
         } finally {
             compose.runOnIdle { speech.close() }
@@ -1042,7 +1049,7 @@ class SurvivalV4ScreenTest {
             compose.runOnIdle { showing.value = true }
             waitFor("survival_instruction")
             assertEquals(locked, firebase { store.latest() })
-            compose.onNode(hasTestTag("v4_selected_action") and hasText("Tấn Công")).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("Đòn đã chọn: Tấn Công").performScrollTo().assertIsDisplayed()
             compose.runOnIdle { transport.interruptNextAnswer(afterCommit = true) }
             answer(question, dictionary, correct = false)
             waitForRecoveryError()
@@ -1295,7 +1302,7 @@ class SurvivalV4ScreenTest {
             rightEdge <= guardLayout.size.width + 1f)
         guard.performClick()
         waitFor("survival_choice_0")
-        compose.onNode(hasTestTag("v4_selected_action") and hasText("Đỡ Đòn")).assertIsDisplayed()
+        compose.onNodeWithText("Đỡ Đòn").assertDoesNotExist()
         compose.onNodeWithTag("survival_prompt").assertIsDisplayed()
         compose.onNodeWithTag("survival_choice_0").assertIsDisplayed()
         repeat(4) { index ->

@@ -71,6 +71,7 @@ private data class Sprite(
 )
 
 private val wizard = Sprite("wizard", 231, 190, 141)
+internal const val v4HeroPosition = .23f
 private val fireBallSprite = Sprite("fire_ball", 46, 46, 23, 2)
 private val ultimateSprite = Sprite("ultimate_explosion", 192, 144, 121)
 private val enemies = mapOf(
@@ -329,7 +330,7 @@ internal fun SurvivalV4Arena(
             val idle = idleFrames?.value
             val time = elapsed?.value?.toInt() ?: 0
             val ground = size.height * .92f
-            val heroFeet = Offset(size.width * if (victoryScene) .37f else .23f, ground)
+            val heroFeet = Offset(size.width * if (victoryScene) .37f else v4HeroPosition, ground)
             val hero = art.wizard.actor
             val scaleLimit = size.height / size.width * 2.6f
             val heroScale = if (battleLayout) minOf(1.23f, scaleLimit) else 1f

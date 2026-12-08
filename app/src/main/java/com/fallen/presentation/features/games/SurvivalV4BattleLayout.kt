@@ -469,12 +469,17 @@ internal enum class V4EnemyIntent(val label: String, val icon: V4PixelIcon, val 
 @Composable
 internal fun SurvivalV4IntentMarker(intent: V4EnemyIntent, modifier: Modifier = Modifier) {
     val ink = if (intent == V4EnemyIntent.CHARGE || intent == V4EnemyIntent.DRAIN) intent.rim else V4BattleColors.Light
+    SurvivalV4BattleMarker(intent.icon, intent.fill, intent.rim, ink, modifier)
+}
+
+@Composable
+internal fun SurvivalV4BattleMarker(icon: V4PixelIcon, fill: Color, rim: Color, ink: Color, modifier: Modifier) {
     val shape = CutCornerShape(10.dp)
     Box(
-        modifier.size(39.dp).background(intent.fill, shape).border(2.dp, intent.rim, shape)
-            .padding(4.dp).border(1.dp, intent.rim.copy(alpha = .45f), CutCornerShape(7.dp)),
+        modifier.size(39.dp).background(fill, shape).border(2.dp, rim, shape)
+            .padding(4.dp).border(1.dp, rim.copy(alpha = .45f), CutCornerShape(7.dp)),
         contentAlignment = Alignment.Center,
-    ) { V4PixelMark(intent.icon, ink, Modifier.size(20.dp)) }
+    ) { V4PixelMark(icon, ink, Modifier.size(20.dp)) }
 }
 
 @Composable
@@ -523,6 +528,8 @@ internal data class V4KeyColors(val rim: Color, val face: Color, val highlight: 
 internal val V4AttackKeyColors = V4KeyColors(Color(0xFF69402F), Color(0xFFF0B767), Color(0xFFFFDC9A), Color(0xFF352116))
 private val GuardKeyColors = V4KeyColors(Color(0xFF253046), Color(0xFF465971), Color(0xFF8FA4B9), V4BattleColors.Light)
 internal val V4DisabledKeyColors = V4KeyColors(Color(0xFF807581), Color(0xFFD0C5C0), Color(0xFFE7DBD3), Color(0xFF514653))
+internal val V4Action.commandColors get() = if (this == V4Action.ATTACK) V4AttackKeyColors else GuardKeyColors
+internal val V4Action.commandIcon get() = if (this == V4Action.ATTACK) V4PixelIcon.Blades else V4PixelIcon.Shield
 
 @Composable
 internal fun SurvivalV4CommandKey(
@@ -532,13 +539,8 @@ internal fun SurvivalV4CommandKey(
     prominent: Boolean,
     onClick: () -> Unit,
 ) {
-    val attack = action == V4Action.ATTACK
-    val colors = when {
-        !enabled -> V4DisabledKeyColors
-        attack -> V4AttackKeyColors
-        else -> GuardKeyColors
-    }
-    val icon = if (attack) V4PixelIcon.Blades else V4PixelIcon.Shield
+    val colors = if (enabled) action.commandColors else V4DisabledKeyColors
+    val icon = action.commandIcon
     val label: @Composable () -> Unit = {
         Text(action.label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
     }

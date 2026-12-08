@@ -449,6 +449,9 @@ class SurvivalV4ScreenTest {
             captureNode("v4_arena", "fire-ball-impact")
             captureNode(null, "hud-at-impact")
             advanceBattleTime(300)
+            damage.assertDoesNotExist()
+            compose.onNodeWithTag("survival_choice_0").assertIsDisplayed().assertIsNotEnabled()
+            compose.mainClock.advanceTimeBy(650)
             compose.onNodeWithTag("v4_playback").assertDoesNotExist()
             compose.onNodeWithContentDescription("Ý định của quái: Dựng khiên").assertIsDisplayed()
         } finally {
@@ -724,18 +727,21 @@ class SurvivalV4ScreenTest {
                 compose.onNodeWithText("94/100 HP").assertIsDisplayed()
                 compose.onNode(revealedCorrect).assertIsDisplayed()
                 captureNode(null, "wrong-answer-counter")
+                advanceBattleTime(680)
+                compose.onNode(revealedWrong).assertIsDisplayed().assertIsNotEnabled()
+                compose.onNode(revealedCorrect).assertIsDisplayed().assertIsNotEnabled()
+                compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+                captureNode(null, "wrong-answer-hold")
             } finally {
                 compose.mainClock.autoAdvance = true
             }
         } else {
             click("survival_choice_0")
         }
-        waitFor("v4_feedback")
-        compose.onNode(hasTestTag("v4_feedback") and
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đáp án đúng"))
-            .assertIsDisplayed()
+        waitFor("v4_attack")
+        compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
         compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
-        compose.onNodeWithText("Chuyến đi").assertIsDisplayed()
+        compose.onNodeWithText("Chuyến đi").assertDoesNotExist()
         compose.onNodeWithText("Đáp án ·", substring = true).assertDoesNotExist()
         assertEquals(attackBounds, attack.fetchSemanticsNode().boundsInRoot)
         assertEquals(guardBounds, guard.fetchSemanticsNode().boundsInRoot)
@@ -747,21 +753,8 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Bạn mất", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Đã thi triển Đỡ Đòn", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Their journey took three days.").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Xem giải thích").assertIsDisplayed()
-        compose.onNodeWithText("Xem giải thích").assertDoesNotExist()
-        captureNode(null, "correction-tile")
-        click("v4_explanation")
-        compose.onNodeWithTag("v4_explanation_dialog").assertIsDisplayed()
-        compose.onNodeWithText("/ˈdʒɜːni/").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Their journey took three days.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Chuyến đi của họ kéo dài ba ngày.").performScrollTo().assertIsDisplayed()
-        click("v4_explanation_audio")
-        compose.runOnIdle { assertEquals("journey", spoken) }
-        captureNode("v4_explanation_dialog", "correction-details")
-        compose.onNodeWithText("Đóng").performClick()
-        compose.onNodeWithTag("v4_explanation_audio").assertDoesNotExist()
-        assertEquals(attackBounds, attack.fetchSemanticsNode().boundsInRoot)
-        assertEquals(guardBounds, guard.fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithContentDescription("Xem giải thích").assertDoesNotExist()
+        captureNode(null, "after-wrong-answer")
     }
 
     @Test fun draftShowsUpgradeLevelsAndAnInteractionWithTheOwnedBuild() {
@@ -1094,7 +1087,8 @@ class SurvivalV4ScreenTest {
                 transport.reconnect()
                 showing.value = true
             }
-            waitFor("v4_feedback")
+            waitFor("v4_attack")
+            compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
             val afterWrong = firebase { checkNotNull(store.latest()) }
             assertEquals(savedWrong, afterWrong)
             assertEquals(listOf(pending.request + ("commandId" to pending.id)), transport.answers)
@@ -1210,7 +1204,7 @@ class SurvivalV4ScreenTest {
 
             clickEnabled(hasTestTag("v4_upgrade_${offered.first().id}"))
             clickEnabled(hasTestTag("v4_attack"))
-            waitFor("survival_choice_0")
+            waitFor("survival_instruction")
             compose.onNodeWithText("Ôn từ đã sai").assertDoesNotExist()
             assertTrue(firebase { checkNotNull(store.latest()).reviewQuestion })
         } finally {
@@ -1339,8 +1333,24 @@ class SurvivalV4ScreenTest {
             val choice = compose.onNodeWithTag("survival_choice_$index").assertIsDisplayed()
             assertTrue(choice.fetchSemanticsNode().boundsInRoot.height >= 48f * compose.density.density)
         }
-        click("survival_choice_0")
-        waitFor("v4_feedback")
+        val wrongChoice = compose.onNodeWithTag("survival_choice_0")
+        val revealedCorrect = hasTestTag("survival_choice_1") and
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đáp án đúng")
+        compose.mainClock.autoAdvance = false
+        try {
+            wrongChoice.performClick()
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodes(revealedCorrect).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.mainClock.advanceTimeBy(950)
+            compose.onNode(revealedCorrect).assertIsDisplayed()
+            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        waitFor("v4_attack")
+        compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
         compose.onNodeWithText("94/100 HP").performScrollTo().assertIsDisplayed()
     }
 

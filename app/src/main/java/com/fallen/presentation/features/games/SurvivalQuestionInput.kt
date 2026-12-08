@@ -66,7 +66,10 @@ import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.OutlineButton
 
-internal data class SurvivalAnswerReveal(val selectedIndex: Int, val correctIndex: Int)
+internal sealed interface SurvivalAnswerReveal {
+    data class Choices(val selectedIndex: Int, val correctIndex: Int) : SurvivalAnswerReveal
+    data class Spelling(val solution: String) : SurvivalAnswerReveal
+}
 
 @Composable
 internal fun SurvivalQuestionInput(
@@ -138,15 +141,17 @@ internal fun SurvivalQuestionInput(
         }
     }
     if (question.challenge == SurvivalChallenge.SPELLING) {
-        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, onCastOrigin, spell, compactBattle, denseBattle)
+        val solution = (answerReveal as? SurvivalAnswerReveal.Spelling)?.solution
+        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, onCastOrigin, spell, compactBattle, denseBattle, solution)
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 275.dp || LocalDensity.current.fontScale >= 1.3f
         val columns = if (compactBattle) 2 else if (compact || question.options.any { it.length > 46 }) 1 else 2
         val spacing = if (compactBattle) 5.dp else 8.dp
-        val correctIndex = answerReveal?.correctIndex ?: feedback?.correctIndex
-        val wrongIndex = answerReveal?.selectedIndex ?: feedback?.selected
+        val markedChoices = answerReveal as? SurvivalAnswerReveal.Choices
+        val correctIndex = markedChoices?.correctIndex ?: feedback?.correctIndex
+        val wrongIndex = markedChoices?.selectedIndex ?: feedback?.selected
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             question.options.chunked(columns).forEachIndexed { row, options ->
                 val rowSize = if (columns == 2) Modifier.heightIn(min = 49.dp).height(IntrinsicSize.Min) else Modifier
@@ -438,6 +443,7 @@ private fun SpellingTiles(
     spell: (String) -> Unit,
     compactBattle: Boolean,
     dense: Boolean,
+    solution: String?,
 ) {
     var picked by rememberSaveable(roundKey) { mutableStateOf(emptyList<Int>()) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -449,10 +455,10 @@ private fun SpellingTiles(
     }
     val spelled = Modifier.fillMaxWidth().testTag("survival_spelled")
         .onGloballyPositioned { coordinates = it }.semantics(mergeDescendants = true) {
-            stateDescription = when (correct) {
-                true -> "Đáp án đúng"
-                false -> "Đáp án sai"
-                null -> "Đã ghép ${picked.size} trên ${letters.size} chữ"
+            stateDescription = when {
+                solution != null || correct == true -> "Đáp án đúng"
+                correct == false -> "Đáp án sai"
+                else -> "Đã ghép ${picked.size} trên ${letters.size} chữ"
             }
         }
     if (compactBattle) {
@@ -462,17 +468,23 @@ private fun SpellingTiles(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             letters.indices.forEach { slot ->
-                val letter = picked.getOrNull(slot)?.let(letters::get)
+                val letter = if (solution == null) picked.getOrNull(slot)?.let(letters::get) else solution.getOrNull(slot)?.toString()
+                val fill = when {
+                    letter == null -> V4BattleColors.PaperInset
+                    solution != null -> V4CorrectKeyColors.face
+                    else -> V4BattleColors.Paper
+                }
                 Box(
                     Modifier.sizeIn(minWidth = if (dense) 21.dp else 26.dp, minHeight = 30.dp)
-                        .background(if (letter == null) V4BattleColors.PaperInset else V4BattleColors.Paper, V4KeyFace)
+                        .background(fill, V4KeyFace)
                         .border(1.dp, V4BattleColors.Frame, V4KeyFace).padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (letter == null) {
                         Box(Modifier.size(9.dp, 1.dp).background(V4BattleColors.Edge))
                     } else {
-                        Text(letter.uppercase(), color = ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text(letter.uppercase(), color = if (solution != null) V4CorrectKeyColors.ink else ink,
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     }
                 }
             }

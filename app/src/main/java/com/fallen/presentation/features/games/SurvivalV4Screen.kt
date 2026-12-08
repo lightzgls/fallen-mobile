@@ -8,7 +8,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -27,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -80,17 +77,17 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore
 import com.fallen.presentation.components.ActionButton
-import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
-import com.fallen.presentation.components.ExamplePassage
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.components.PronounceButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+
+private const val answerRevealLingerMs = 650L
+private const val staticAnswerRevealMs = 1200L
 
 @Composable
 internal fun SurvivalV4Screen(
@@ -244,6 +241,7 @@ internal fun SurvivalV4Screen(
         } else {
             playThrough(0f)
         }
+        if (turn.answerReveal != null) delay(if (timed) answerRevealLingerMs else staticAnswerRevealMs)
         playback = null
     }
     LaunchedEffect(atEntry, run?.id, run?.status, run?.draft, run?.rest, run?.question?.id, failureCode) {
@@ -261,7 +259,7 @@ internal fun SurvivalV4Screen(
     }
     BackHandler(onBack = ::navigateBack)
     val code = failureCode
-    val replay = playback?.takeIf { animate && it.duration > 0 }
+    val replay = playback?.takeIf { (animate && it.duration > 0) || it.answerReveal != null }
     val current = replay?.before ?: run
     val questionKey = current?.question?.let { "${current.id}/${it.id}/${it.challenge}" }
     var savedQuestionKey by rememberSaveable(owner) { mutableStateOf<String?>(null) }
@@ -634,21 +632,14 @@ private fun SurvivalV4Battle(
 ) {
     val combat = run.combat ?: return
     val currentVitals = V4Vitals(run.heroHp, combat.enemyHp, combat.heroShield, combat.shield, run.energy)
-    val vitals = remember(currentVitals, playback, elapsed) {
+    val vitals = remember(currentVitals, playback, elapsed, motion) {
         derivedStateOf(structuralEqualityPolicy()) {
-            playback?.vitalsAt(elapsed.value.toInt()) ?: currentVitals
+            playback?.vitalsAt(if (motion) elapsed.value.toInt() else playback.duration) ?: currentVitals
         }
     }
     val charging = combat.intent == "CHARGE" && playback == null
     val question = run.question
-    val wrongAnswer = playback?.after?.feedback?.takeUnless { it.correct }
-    val selectedOption = playback?.selectedOption
-    val answerReveal = if (question != null && wrongAnswer != null && selectedOption != null) {
-        val correctOption = question.options.indexOf(wrongAnswer.solution)
-        if (correctOption >= 0 && selectedOption in question.options.indices && correctOption != selectedOption) {
-            SurvivalAnswerReveal(selectedOption, correctOption)
-        } else null
-    } else null
+    val answerReveal = playback?.answerReveal
     SurvivalV4BattleStage(
         viewport, arenaHeight * 1.42f,
         allowBoardOverlap = question != null && (playback == null || answerReveal != null),
@@ -674,9 +665,6 @@ private fun SurvivalV4Battle(
                             )
                         }
                     } else {
-                        Box(Modifier.fillMaxWidth().heightIn(min = 68.dp * LocalDensity.current.fontScale)) {
-                            run.feedback?.takeUnless { it.correct }?.let { SurvivalV4Correction(it, speech) }
-                        }
                         SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
                         if (viewport >= 460.dp) Spacer(Modifier.height(66.dp))
                     }
@@ -693,7 +681,7 @@ private fun SurvivalV4Battlefield(
 ) {
     BoxWithConstraints(modifier.testTag(if (playback == null) "v4_battlefield" else "v4_playback")) {
         SurvivalV4Arena(
-            run.encounter, artwork, motion, playback, elapsed,
+            run.encounter, artwork, motion, playback?.takeIf { motion && it.duration > 0 }, elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
         )
@@ -817,81 +805,6 @@ private fun SurvivalV4LockedQuestion(
             )
         }
     }
-}
-
-@Composable
-private fun SurvivalV4Correction(feedback: V4Feedback, speech: SpeechPlayer) {
-    val explanation = feedback.explanation
-    val translation = feedback.meaning.takeIf { it.isNotBlank() && !it.equals(feedback.solution, ignoreCase = true) }
-        ?: explanation?.spelling?.takeIf { it.isNotBlank() && !it.equals(feedback.solution, ignoreCase = true) }
-    var showExplanation by remember(feedback) { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().testTag("v4_feedback")
-            .semantics { stateDescription = "Đáp án đúng" }
-            .background(V4BattleColors.PaperInset, V4KeyRim).border(1.dp, V4BattleColors.Edge, V4KeyRim)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(32.dp).background(V4CorrectKeyColors.rim, V4KeyFace),
-            contentAlignment = Alignment.Center,
-        ) {
-            V4PixelMark(V4PixelIcon.Check, V4BattleColors.Light, Modifier.size(20.dp))
-        }
-        Column(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            Text(
-                feedback.solution, color = V4BattleColors.Ink,
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            )
-            translation?.let { Text(it, color = V4BattleColors.Rune, style = MaterialTheme.typography.bodyMedium) }
-        }
-        if (explanation != null) {
-            SurvivalV4PixelKey(
-                Modifier.size(48.dp).testTag("v4_explanation").semantics { contentDescription = "Xem giải thích" },
-                V4KeyColors(V4BattleColors.Edge, V4BattleColors.Paper, V4BattleColors.Light, V4BattleColors.Rune),
-                enabled = true, minHeight = 48.dp, padding = PaddingValues(0.dp),
-                arrangement = Arrangement.Center, onClick = { showExplanation = true },
-            ) {
-                V4PixelMark(V4PixelIcon.Info, V4BattleColors.Rune, Modifier.size(20.dp))
-            }
-        }
-    }
-    if (showExplanation && explanation != null) {
-        SurvivalV4Explanation(explanation, feedback.meaning, speech) { showExplanation = false }
-    }
-}
-
-@Composable
-private fun SurvivalV4Explanation(explanation: V4Explanation, meaning: String, speech: SpeechPlayer, close: () -> Unit) {
-    var unavailable by remember { mutableStateOf(false) }
-    DisposableEffect(speech) { onDispose { speech.stop() } }
-    AlertDialog(
-        onDismissRequest = close,
-        modifier = Modifier.testTag("v4_explanation_dialog"),
-        shape = V4KeyRim,
-        containerColor = V4BattleColors.Paper,
-        title = { Text(explanation.spelling, fontWeight = FontWeight.ExtraBold) },
-        text = {
-            Column(
-                Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                explanation.phonetic?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                if (meaning.isNotBlank() && meaning != explanation.spelling) Text(meaning)
-                explanation.example?.let { ExamplePassage(it, explanation.exampleTranslation.orEmpty()) }
-                PronounceButton("Nghe từ", "v4_explanation_audio", AppIcon.Audio) {
-                    unavailable = false
-                    speech.pronounceSurvivalWord("v4-explanation", explanation.spelling) { unavailable = true }
-                }
-                if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
-            }
-        },
-        confirmButton = { TextButton(onClick = close) { Text("Đóng") } },
-    )
 }
 
 private fun voiceAvailable(speech: SpeechPlayer) =

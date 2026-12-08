@@ -64,11 +64,8 @@ internal data class V4RestRewards(val healedHp: Double, val ticketsAfter: Int, v
 internal data class V4Feedback(
     val correct: Boolean,
     val solution: String,
-    val meaning: String,
     val events: List<V4TurnEvent>,
-    val explanation: V4Explanation?,
 )
-internal data class V4Explanation(val spelling: String, val phonetic: String?, val example: String?, val exampleTranslation: String?)
 internal data class V4TurnEvent(
     val type: String,
     val kind: String?,
@@ -261,10 +258,7 @@ internal class SurvivalV4Store(
 
     private fun feedback(row: Map<String, Any?>): V4Feedback {
         val events = (row["events"] as? List<*>).orEmpty().mapNotNull { turnEvent(it.asMap()) }
-        val explanation = row["explanation"]?.asMap()?.let {
-            V4Explanation(it.text("spelling"), it["phonetic"] as? String, it["example"] as? String, it["exampleTranslation"] as? String)
-        }
-        return V4Feedback(row.flag("correct"), row.text("solution"), row.text("meaning"), events, explanation)
+        return V4Feedback(row.flag("correct"), row.text("solution"), events)
     }
 
     private fun turnEvent(event: Map<String, Any?>): V4TurnEvent? {

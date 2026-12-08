@@ -63,6 +63,17 @@ internal data class V4Playback(
     val selectedOption: Int? = null,
 ) {
     private val damageBeats = beats.filter { it.hasDamageLabel }
+    val answerReveal = before.question?.let { question ->
+        val miss = after.feedback?.takeUnless { it.correct || it.solution.isBlank() } ?: return@let null
+        val correctOption = question.options.indexOf(miss.solution)
+        when {
+            question.challenge == SurvivalChallenge.SPELLING -> SurvivalAnswerReveal.Spelling(miss.solution)
+            selectedOption != null && selectedOption in question.options.indices &&
+                correctOption >= 0 && selectedOption != correctOption ->
+                SurvivalAnswerReveal.Choices(selectedOption, correctOption)
+            else -> null
+        }
+    }
     val duration get() = beats.lastOrNull()?.endsAt ?: 0
     val durationWithDamage get() = maxOf(duration, damageBeats.lastOrNull()?.damageLabelEndsAt ?: 0)
     val enemyDefeated get() = after.wins > before.wins

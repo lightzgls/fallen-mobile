@@ -7,9 +7,9 @@ import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
-import com.fallen.domain.model.Word
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.model.Word
 import com.fallen.presentation.features.learning.LearningViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -18,17 +18,17 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
 class KalaRecentSearchSmokeTest {
-    @Test fun fullIndexRecommendationsUseLookupHistoryStudyTopicAndSeenMeanings() = runBlocking {
+    @Test fun unOpenedSearchResultsChangeSuggestedTopicAndExcludeLearnedMeaning() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val graph = LearningGraph.get(context)
-        val owner = "kala-full-${UUID.randomUUID()}"
+        val testOwner = "kala-recent-${UUID.randomUUID()}"
         val history = graph.history
-        val local = graph.localLearning(owner)
         val speech = object : SpeechPlayer {
             override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
             override fun stop() = Unit
@@ -36,60 +36,77 @@ class KalaRecentSearchSmokeTest {
         }
         val model = withContext(Dispatchers.Main) {
             LearningViewModel(
-                graph.firebase(), history, speech, owner, initialQuery = null, quick = false,
+                graph.firebase(), history, speech, testOwner, initialQuery = null, quick = false,
                 adaptiveFeedback = graph.adaptiveFeedback,
             )
         }
-        val historyOwner = owner
         val guestHistory = object : HistoryStore by history {
-            override suspend fun recentQueries(owner: String) = history.recentQueries(historyOwner)
+            override suspend fun recentQueries(owner: String) = history.recentQueries(testOwner)
         }
-        val repo = FirebaseRecommendationRepository(
+        val profile = LearnerProfile(selectedTopicIds = listOf("travel"), level = CefrLevel.A1)
+        var excluded = emptySet<String>()
+        val recommendations = FirebaseRecommendationRepository(
             callable = graph.callable(), lookupHistory = guestHistory,
-            learnedMeanings = { local.learnedTopicMeaningIds() },
-            encounteredMeanings = { graph.adaptiveFeedback.encountered(owner) },
-            activeStudyTopic = { local.lastStudyTopicId() },
+            learnedMeanings = { excluded },
+            encounteredMeanings = { graph.adaptiveFeedback.encountered(testOwner) },
+            activeStudyTopic = { graph.localLearning(testOwner).lastStudyTopicId() },
         )
-        val profile = LearnerProfile(selectedTopicIds = listOf("food"), level = CefrLevel.A1)
         suspend fun lookUp(query: String) {
             withContext(Dispatchers.Main) { model.setQuery(query) }
-            withTimeout(30_000) {
-                val finished = model.state.first { it.query == query && !it.searching }
-                assertTrue("Lookup '$query' returned no words: ${finished.error}", finished.searchItems.isNotEmpty())
-                while (query !in history.recentQueries(owner)) delay(25)
+            withTimeout(10_000) {
+                model.state.first { it.query == query && !it.searching && it.searchItems.isNotEmpty() }
+                while (query !in history.recentQueries(testOwner)) delay(25)
             }
         }
         try {
-            lookUp("passport")
-            lookUp("train")
-            assertTrue(history.list(owner).isEmpty())
-
-            val topic = TopicStore(context, graph.callable(), owner, local, history, graph.adaptiveFeedback)
-            val lesson = topic.lesson("travel", "A1", emptyList(), signedIn = false)
-            assertTrue(lesson.words.isNotEmpty())
-            val pack = requireNotNull(local.offlineTopic("travel")?.pack)
-            assertEquals(254_019, pack.indexedMeaningCount)
-            assertTrue(pack.candidates.size > 30)
-            assertTrue(pack.recentSearchOrder.isNotEmpty())
-            local.startTopic("travel", lesson.releaseId, lesson.words)
-            assertEquals("travel", local.lastStudyTopicId())
-
-            val first = repo.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
-            assertEquals("travel", first.topicId)
-            assertTrue(first.items.size in 1..10)
-            assertTrue(first.items.all { it.level == CefrLevel.A1 })
-            val lookups = history.recentQueries(owner)
-            assertTrue(first.items.none { it.spelling.lowercase() in lookups })
-
-            val seen = first.items.first().meaningId
+            val baseline = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            assertEquals("travel", baseline.topicId)
+            lookUp("bread")
+            lookUp("breakfast")
+            assertTrue(history.list(testOwner).isEmpty())
+            val food = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            assertEquals("food", food.topicId)
+            assertTrue(food.items.isNotEmpty() && food.items.all { it.level == CefrLevel.A1 })
+            val seen = food.items.first().meaningId
             withTimeout(15_000) { model.state.first { !it.busy } }
-            withContext(Dispatchers.Main) { model.startRecommendedSession(first) }
-            assertTrue(seen in graph.adaptiveFeedback.encountered(owner))
-            val next = repo.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
-            assertTrue(next.items.isNotEmpty() && next.items.none { it.meaningId == seen })
+            withContext(Dispatchers.Main) { model.startRecommendedSession(food) }
+            assertEquals(seen, model.state.value.session?.words?.first()?.meanings?.single()?.id)
+            assertTrue(seen in graph.adaptiveFeedback.encountered(testOwner))
+            excluded = setOf(food.items.last().meaningId)
+            val next = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            assertTrue(next.items.none { it.meaningId in excluded || it.meaningId == seen })
+
+            val topicStore = TopicStore(context, graph.callable(), testOwner, graph.localLearning(testOwner), history)
+            val initial = topicStore.lesson("food", "A1", emptyList(), signedIn = false, excludeMeaningIds = excluded)
+            assertTrue(initial.words.isNotEmpty() && initial.words.none { it.meanings.single().id in excluded })
+            history.clear(testOwner)
+            lookUp("computer")
+            lookUp("keyboard")
+            val technology = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            assertNotEquals(food.topicId, technology.topicId)
+            lookUp("bread")
+            lookUp("breakfast")
+            lookUp("receipt")
+            lookUp("refund")
+            val mixed = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            val counts = mixed.items.groupingBy { it.topicId }.eachCount()
+            assertEquals(setOf("food", "technology", "shopping"), counts.keys)
+            assertEquals(listOf(3, 3, 4), counts.values.sorted())
+            assertEquals(10, mixed.items.map { it.wordId }.distinct().size)
+
+            val shopping = topicStore.lesson("shopping", "A1", emptyList(), signedIn = false)
+            assertTrue(shopping.words.isNotEmpty())
+            val learner = graph.localLearning(testOwner)
+            assertEquals(null, learner.lastStudyTopicId())
+            learner.startTopic("shopping", shopping.releaseId, shopping.words)
+            assertEquals("shopping", graph.localLearning(testOwner).lastStudyTopicId())
+            assertEquals(null, graph.localLearning(testOwner + "-other").lastStudyTopicId())
+            val anchored = recommendations.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            assertEquals("shopping", anchored.items.first().topicId)
+            assertTrue(anchored.items.none { it.meaningId in excluded || it.meaningId == seen })
         } finally {
-            history.clear(owner)
-            graph.adaptiveFeedback.clear(owner)
+            history.clear(testOwner)
+            graph.adaptiveFeedback.clear(testOwner)
         }
     }
 }

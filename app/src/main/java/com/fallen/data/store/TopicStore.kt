@@ -193,18 +193,12 @@ internal class TopicStore(
 
     private fun topicToday() = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
 
-    private suspend fun loadPack(
-        topicId: String, refreshExpired: Boolean = false, force: Boolean = false,
-        excluded: Set<String> = emptySet(),
-    ): OfflineTopicPack = packLock.withLock {
+    private suspend fun loadPack(topicId: String, refreshExpired: Boolean = false, force: Boolean = false): OfflineTopicPack = packLock.withLock {
         val cached = local.offlineTopic(topicId)?.pack
         val now = System.currentTimeMillis()
         val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
         val rankingKey = topicId to recentQueries
-        val needsFullIndex = lookupHistory != null && cached?.releaseId?.startsWith("kala-local-") == true &&
-            cached.indexedMeaningCount == 0
-        if (!force && !needsFullIndex && cached != null &&
-            (!refreshExpired || (cached.includesHarder && now - cached.cachedAtMillis < TimeUnit.DAYS.toMillis(1)))) {
+        if (!force && cached != null && (!refreshExpired || (cached.includesHarder && now - cached.cachedAtMillis < TimeUnit.DAYS.toMillis(1)))) {
             if (recentQueries.isEmpty()) return@withLock cached
             rankedPack?.takeIf { rankedPackKey == rankingKey && it.cachedAtMillis == cached.cachedAtMillis }
                 ?.let { return@withLock it }
@@ -213,18 +207,13 @@ internal class TopicStore(
             put("topicId", topicId)
             put("includeHarder", true)
             if (recentQueries.isNotEmpty()) put("recentQueries", recentQueries)
-            if (lookupHistory != null) {
-                val known = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty() + excluded
-                val valid = known.filter { CALLABLE_MEANING_ID.matches(it) }
-                if (valid.isNotEmpty()) put("excludeMeaningIds", valid)
-            }
         }
         val response = try {
             callable.call("getOfflineTopicPack", request)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!force && cached != null && (recentQueries.isNotEmpty() || needsFullIndex)) return@withLock cached
+            if (!force && recentQueries.isNotEmpty() && cached != null) return@withLock cached
             throw e
         }
         val releaseId = response.requiredText("releaseId")
@@ -237,13 +226,10 @@ internal class TopicStore(
                 TopicLevel.parse(row["cefr"] as? String) ?: TopicLevel.A1,
             )
         }
-        val order = (response["recentSearchOrder"] as? List<*>).orEmpty().filterIsInstance<String>()
-        val pack = OfflineTopicPack(
-            releaseId, now, candidates, includesHarder = true, recentSearchOrder = order,
-            indexedMeaningCount = (response["indexedMeaningCount"] as? Number)?.toInt() ?: 0,
-        )
+        val pack = OfflineTopicPack(releaseId, now, candidates, includesHarder = true)
         local.updateOfflineTopic(topicId) { it.copy(pack = pack) }
-        pack.also {
+        val order = (response["recentSearchOrder"] as? List<*>).orEmpty().filterIsInstance<String>()
+        pack.copy(recentSearchOrder = order).also {
             rankedPackKey = rankingKey
             rankedPack = it.takeIf { recentQueries.isEmpty() || order.isNotEmpty() }
         }
@@ -280,11 +266,8 @@ internal class TopicStore(
             }
             val fresh = unseen.filterNot { it.word.topicMeaningId in alreadyCollected }
             fun select(pool: List<OfflineTopicCandidate>): List<Word> {
-                val challenges = pool.filter { it.level == difficulty.challengeLevel }
-                    .distinctBy { it.word.id }.take(difficulty.challengeCount)
-                val challengeWords = challenges.mapTo(mutableSetOf()) { it.word.id }
-                val regular = pool.filter { it.level <= difficulty.level && it.word.id !in challengeWords }
-                    .sortedByDescending { it.level }.distinctBy { it.word.id }
+                val challenges = pool.filter { it.level == difficulty.challengeLevel }.take(difficulty.challengeCount)
+                val regular = pool.filter { it.level <= difficulty.level }.sortedByDescending { it.level }
                 return (regular.take(STUDY_BATCH_SIZE - challenges.size) + challenges).map(OfflineTopicCandidate::word)
             }
             selected = select(fresh).ifEmpty { select(unseen) }
@@ -389,7 +372,7 @@ internal class TopicStore(
         val initial = TopicLevel.parse(level) ?: TopicLevel.A1
         val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
         if (!refreshPackIfEmpty || cached.words.isNotEmpty()) return cached
-        loadPack(topicId, force = true, excluded = excludeMeaningIds)
+        loadPack(topicId, force = true)
         return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
     }
 

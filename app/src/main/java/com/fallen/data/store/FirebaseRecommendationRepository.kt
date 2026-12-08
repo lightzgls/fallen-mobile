@@ -20,7 +20,7 @@ import com.fallen.domain.port.RecommendationRepository
 import kotlinx.coroutines.CancellationException
 import java.net.URI
 
-internal val CALLABLE_MEANING_ID = Regex("[A-Za-z0-9_-]{1,160}")
+private val CALLABLE_MEANING_ID = Regex("[A-Za-z0-9_-]{1,160}")
 
 internal class FirebaseRecommendationRepository(
     private val callable: LearningCallable,

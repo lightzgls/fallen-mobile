@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Down, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff, Edit, Camera, LogOut, Trash, Bell, Send, Info, Warning, Refresh }
+internal enum class AppIcon { Home, Decks, Search, Library, Back, Next, Down, Audio, Bookmark, Saved, Check, Close, More, Settings, User, Stats, Listen, Match, Play, Flip, Chat, History, Shuffle, Speed, Mail, Lock, Eye, EyeOff, Edit, Camera, LogOut, Trash, Bell, Send, Info, Warning, Refresh, Grid }
 
 @Composable
 internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
@@ -91,6 +91,12 @@ internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, descriptio
             AppIcon.Refresh -> {
                 drawArc(tint, -45f, 275f, false, point(4f, 4f), Size(16f * u, 16f * u), style = stroke)
                 path(15.5f, 4.5f, 19.5f, 5.5f, 18.5f, 9.5f)
+            }
+            AppIcon.Grid -> {
+                box(4f, 4f, 6.8f, 6.8f, 1.5f)
+                box(13.2f, 4f, 6.8f, 6.8f, 1.5f)
+                box(4f, 13.2f, 6.8f, 6.8f, 1.5f)
+                box(13.2f, 13.2f, 6.8f, 6.8f, 1.5f)
             }
         }
     }

@@ -3,6 +3,7 @@ package com.fallen.app
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.domain.model.*
 import com.fallen.domain.port.HistoryStore
@@ -105,7 +106,7 @@ class FlashcardGestureTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText(word.spelling).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithTag("study_card").assertCountEquals(1)
             compose.onAllNodesWithTag("study_card_preview").assertCountEquals(minOf(2, cards.lastIndex - index))
-            compose.onAllNodesWithTag("study_save").assertCountEquals(1)
+            compose.onAllNodesWithTag("study_save").assertCountEquals(0)
             cards.drop(index + 1).forEach { compose.onNodeWithText(it.spelling).assertDoesNotExist() }
             cards.take(index).forEach { compose.onNodeWithText(it.spelling).assertDoesNotExist() }
 
@@ -152,8 +153,11 @@ class FlashcardGestureTest {
         val fixture = StudyFixture()
         start(fixture)
 
+        compose.onNodeWithText("Nghe phát âm").assertIsDisplayed()
         compose.onNodeWithText("Giữ để nghe chậm").assertIsDisplayed()
-        val pronunciation = compose.onNodeWithTag("study_pronunciation").assertIsDisplayed()
+        val pronunciation = compose.onNodeWithTag("study_pronunciation")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
         pronunciation.performTouchInput { click() }
         pronunciation.performTouchInput { longClick() }
 

@@ -147,6 +147,7 @@ internal fun SurvivalV4Screen(
     var busy by remember(store) { mutableStateOf(true) }
     var failureCode by remember(store) { mutableStateOf<String?>(null) }
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
+    var mode by rememberSaveable(owner) { mutableStateOf(V4Mode.JOURNEY) }
 
     suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null, selectedOption: Int? = null) {
         try {
@@ -191,6 +192,7 @@ internal fun SurvivalV4Screen(
                         heroDefeated = result.status == V4Status.LOST,
                         journeyContinues = result.status == V4Status.CHECKPOINT && !result.isRestCheckpoint,
                         journeyWon = result.status == V4Status.WON,
+                        bossDefeated = turnFrom.encounter.enemy == "FIRE_WORM" && result.wins > turnFrom.wins,
                     )
                     elapsed.snapTo(0f)
                     playback = V4Playback(turnFrom, result, beats, selectedOption = selectedOption)
@@ -211,11 +213,11 @@ internal fun SurvivalV4Screen(
         scope.launch { load(operation, turnFrom, selectedOption) }
     }
 
-    LaunchedEffect(store) { load(store::recover) }
+    LaunchedEffect(store) { load({ store.recover(mode) }) }
     LaunchedEffect(foreground, pauseCount, busy) {
         if (!foreground || pauseCount == refreshedPause || busy) return@LaunchedEffect
         refreshedPause = pauseCount
-        if (failureCode == null) submit(operation = store::latest)
+        if (failureCode == null) submit { store.latest(mode) }
     }
     LaunchedEffect(playback) {
         val turn = playback ?: return@LaunchedEffect
@@ -261,6 +263,13 @@ internal fun SurvivalV4Screen(
     LaunchedEffect(atEntry, run?.id, run?.status, run?.draft, run?.rest, run?.question?.id, failureCode) {
         scrollState.scrollTo(0)
     }
+    fun selectMode(next: V4Mode) {
+        submit {
+            run = null
+            mode = next
+            store.recover(next)
+        }
+    }
     fun navigateBack() {
         when {
             showEntry && !atEntry && !busy -> {
@@ -268,6 +277,7 @@ internal fun SurvivalV4Screen(
                 enteringRest = false
                 atEntry = true
             }
+            atEntry && mode == V4Mode.ENDLESS -> selectMode(V4Mode.JOURNEY)
             !showEntry || atEntry -> back()
         }
     }
@@ -303,7 +313,7 @@ internal fun SurvivalV4Screen(
                 "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
                 else -> "Chưa tải được hành trình. Hãy thử lại."
             }
-            ErrorText(message, if (busy) null else ({ submit(nextEncounter, operation = store::recover) }))
+            ErrorText(message, if (busy) null else ({ submit(nextEncounter) { store.recover(mode) } }))
         }
     }
     if (atEntry) {
@@ -311,11 +321,13 @@ internal fun SurvivalV4Screen(
             resume = { atEntry = false },
             start = { prior ->
                 submit {
-                    val next = if (prior == null) store.start() else store.restart(prior)
+                    val next = if (prior == null) store.start(mode) else store.restart(prior)
                     atEntry = false
                     next
                 }
             },
+            mode = mode,
+            selectMode = { selectMode(if (mode == V4Mode.ENDLESS) V4Mode.JOURNEY else V4Mode.ENDLESS) },
         )
         return
     }
@@ -333,7 +345,7 @@ internal fun SurvivalV4Screen(
                     {
                         SurvivalV4Result(
                             winner, enabled, animateEntry = false, victoryAward = award,
-                            restart = { submit(operation = store::start) },
+                            restart = { submit { store.start(winner.mode) } },
                         )
                     }
                 } else null,
@@ -424,7 +436,7 @@ internal fun SurvivalV4Screen(
                 key(current.id) {
                     SurvivalV4Result(
                         current, enabled, animate && resultEntryRunId == current.id,
-                        restart = { submit(operation = store::start) },
+                        restart = { submit { store.start(current.mode) } },
                     )
                 }
             }
@@ -441,7 +453,7 @@ internal fun SurvivalV4Screen(
             showFailure()
             when (current?.status) {
                 null -> if (enabled) ActionButton("Bắt đầu hành trình", Modifier.testTag("v4_start")) {
-                    submit(operation = store::start)
+                    submit { store.start(mode) }
                 }
                 V4Status.CHECKPOINT -> {
                     SurvivalV4JourneyProgress(current)
@@ -456,8 +468,16 @@ internal fun SurvivalV4Screen(
 @Composable
 private fun SurvivalV4JourneyProgress(run: V4Run) {
     val colors = MaterialTheme.colorScheme
-    val position = "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12"
-    val score = "${run.wins}/12 trận thắng"
+    if (run.mode == V4Mode.ENDLESS) {
+        if (run.status == V4Status.LOST) {
+            Text(run.scoreLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        } else {
+            SurvivalV4BattlePath(run)
+        }
+        return
+    }
+    val position = run.positionLabel
+    val score = run.scoreLabel
     val ended = run.status == V4Status.WON || run.status == V4Status.LOST
     val label = when {
         ended -> score
@@ -562,6 +582,21 @@ private fun SurvivalV4Result(
         }
         SurvivalV4JourneyProgress(run)
         Text("${run.correct}/${run.answers} câu trả lời đúng · $accuracy% chính xác")
+        run.endlessResult?.let { result ->
+            Row(
+                Modifier.fillMaxWidth().survivalV4RewardFrame(V4BattleColors.Gold).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(28.dp))
+                Column {
+                    if (result.newRecord) {
+                        Text("Kỷ lục mới", color = V4BattleColors.Gold, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Kỷ lục cá nhân · ${result.record} trận")
+                }
+            }
+        }
         if (victoryAward != null) {
             if (victoryAward.rewards?.firstBossDefeated == true) {
                 Text("Thành tích · Lần đầu hạ Fire Worm", color = accent, style = MaterialTheme.typography.labelLarge)
@@ -581,7 +616,7 @@ private fun SurvivalV4Result(
         Text("Chơi mới", color = keyColors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
 
-    if (run.upgrades.isNotEmpty()) {
+    if (run.mode == V4Mode.JOURNEY && run.upgrades.isNotEmpty()) {
         Column(Modifier.fillMaxWidth().survivalV4RewardFrame(V4BattleColors.Edge).padding(horizontal = 10.dp)) {
             TextButton(onClick = { showUpgrades = !showUpgrades }) {
                 Text(if (showUpgrades) "Ẩn nâng cấp" else "Nâng cấp đã chọn")

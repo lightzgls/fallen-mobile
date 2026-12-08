@@ -260,6 +260,7 @@ internal fun survivalV4Beats(
     journeyWon: Boolean = false,
     bossArrival: Boolean = false,
     stageArrival: Boolean = false,
+    bossDefeated: Boolean = journeyWon,
 ): List<V4Beat> = buildList {
     fun addBeat(
         kind: V4BeatKind,
@@ -339,12 +340,12 @@ internal fun survivalV4Beats(
         val heal = if (enemyDefeated && !heroDefeated) {
             events.filter { it.type == "HpRestored" }.sumOf { it.amount }
         } else 0.0
-        val duration = if (journeyWon && enemyDefeated && !heroDefeated) v4BossDefeatDuration else 420
+        val duration = if (bossDefeated && enemyDefeated && !heroDefeated) v4BossDefeatDuration else 420
         addBeat(V4BeatKind.DEFEAT, duration, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
     }
-    if (journeyWon && enemyDefeated && !heroDefeated) {
+    if (bossDefeated && enemyDefeated && !heroDefeated) {
         addBeat(V4BeatKind.BOSS_SETTLE, v4BossSettleDuration, 0)
-        addBeat(V4BeatKind.VICTORY, 680, 0)
+        if (journeyWon) addBeat(V4BeatKind.VICTORY, 680, 0)
     }
     if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.TRAVEL, 480, 0)
 }

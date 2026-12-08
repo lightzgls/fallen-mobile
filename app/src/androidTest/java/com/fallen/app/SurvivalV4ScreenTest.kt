@@ -1026,6 +1026,55 @@ class SurvivalV4ScreenTest {
         assertEquals(1, exitCalls.get())
     }
 
+    @Test fun resumesSeparateEndlessRunAndShowsItsRecordAfterDefeat() {
+        val battle = mapOf(
+            "id" to "endless-run", "mode" to "ENDLESS", "version" to 5, "status" to "BATTLE",
+            "encounter" to mapOf("number" to 13, "stage" to 5, "enemy" to "GOBLIN", "background" to "FOREST"),
+            "heroHp" to 1, "heroMaxHp" to 100, "energy" to 0, "maxEnergy" to 5,
+            "tokens" to 0, "wins" to 12, "answers" to 35, "correct" to 30, "rest" to false,
+            "combat" to mapOf("enemyHp" to 50, "enemyMaxHp" to 50, "enemyShieldHp" to 0,
+                "intent" to "ATTACK", "guardAvailable" to true, "action" to "ATTACK"),
+            "question" to mapOf("id" to "endless-question", "kind" to "MEANING", "prompt" to "book",
+                "options" to listOf("sách", "nhà ga", "vé", "chuyến đi"), "letters" to emptyList<String>()),
+        )
+        val journey = battle - setOf("mode") + mapOf(
+            "id" to "journey-run", "wins" to 11,
+            "encounter" to mapOf("number" to 12, "stage" to 4, "enemy" to "FIRE_WORM", "background" to "DESERT"),
+        )
+        var endless = battle
+        val callable = object : LearningCallable {
+            override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> = when (name) {
+                "getSurvivalV4" -> mapOf("run" to if (payload["mode"] == "ENDLESS") endless else journey)
+                "answerSurvivalV4" -> {
+                    assertEquals("endless-run", payload["runId"])
+                    assertEquals(5, payload["expectedVersion"])
+                    endless = battle - setOf("combat", "question") + mapOf(
+                        "status" to "LOST", "version" to 6, "heroHp" to 0, "answers" to 36,
+                        "endlessResult" to mapOf("record" to 12, "newRecord" to true),
+                    )
+                    endless
+                }
+                else -> error("Unexpected callable $name")
+            }
+        }
+        val learning = FirebaseLearningStore(callable, null)
+        val owner = UUID.randomUUID().toString()
+        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, showEntry = true) {} } }
+        click("v4_entry_resume")
+        compose.onNodeWithText("Ải 4 · Trận 12/12").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        click("v4_entry_mode")
+        click("v4_entry_resume")
+        compose.onNodeWithText("Ải 5 · Trận 13").assertIsDisplayed()
+        compose.onNodeWithText("Kỷ lục cá nhân", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("nhà ga").performScrollTo().performClick()
+        waitFor("v4_result_restart")
+        compose.onNodeWithText("12 trận đã vượt").assertIsDisplayed()
+        compose.onNodeWithText("Kỷ lục mới").assertIsDisplayed()
+        compose.onNodeWithText("Kỷ lục cá nhân · 12 trận").assertIsDisplayed()
+        captureNode(null, "endless-record")
+    }
+
     @Test fun showsVictoryAndTheAwardFromTheServer() {
         val learning = FirebaseLearningStore(TestV4Callable(result = V4Status.WON), null)
         val owner = UUID.randomUUID().toString()

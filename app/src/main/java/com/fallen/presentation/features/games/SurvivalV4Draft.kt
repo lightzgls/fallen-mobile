@@ -59,7 +59,7 @@ private val stageBackgrounds = listOf("FOREST", "CAVE", "BEACH", "DESERT")
 private val effectNumbers = Regex("""\d+(?:[.,]\d+)?%?""")
 
 private fun V4Run.completedMap(): String =
-    stageBackgrounds.getOrNull((wins.coerceAtLeast(1) - 1) / 3) ?: encounter.background
+    stageBackgrounds[((wins.coerceAtLeast(1) - 1) / 3) % stageBackgrounds.size]
 
 internal fun V4Run.stageDepartureBackground(): String? =
     completedMap().takeIf { wins > 0 && it != encounter.background }

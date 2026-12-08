@@ -70,9 +70,11 @@ internal fun SurvivalV4Entry(
     failure: @Composable () -> Unit,
     resume: () -> Unit,
     start: (V4Run?) -> Unit,
+    mode: V4Mode,
+    selectMode: () -> Unit,
 ) {
     val ongoing = run != null && (run.status == V4Status.BATTLE || run.status == V4Status.CHECKPOINT)
-    var restart by rememberSaveable { mutableStateOf(false) }
+    var restart by rememberSaveable(mode) { mutableStateOf(false) }
     var guideOpen by rememberSaveable { mutableStateOf(false) }
     val art by produceState<EntryArt?>(null, artwork) {
         value = withContext(Dispatchers.IO) {
@@ -121,12 +123,23 @@ internal fun SurvivalV4Entry(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         failure()
+                        if (mode == V4Mode.ENDLESS) {
+                            Text(
+                                "Vô tận", Modifier.semantics { heading() },
+                                color = V4BattleColors.Gold, style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Black,
+                            )
+                        }
                         if (ongoing) {
                             EntryButton("Tiếp tục", "v4_entry_resume", primary = true, enabled = enabled, onClick = resume)
                         }
                         EntryButton("Chơi mới", "v4_start", primary = !ongoing, enabled = enabled) {
                             if (ongoing) restart = true else start(null)
                         }
+                        EntryButton(
+                            if (mode == V4Mode.ENDLESS) "Hành trình" else "Vô tận",
+                            "v4_entry_mode", enabled = !busy, onClick = selectMode,
+                        )
                         EntryButton("Hướng dẫn", "v4_entry_guide", icon = AppIcon.Library) { guideOpen = true }
                         if (run != null && !ongoing) {
                             EntryButton("Xem kết quả", "v4_entry_resume", enabled = enabled, onClick = resume)

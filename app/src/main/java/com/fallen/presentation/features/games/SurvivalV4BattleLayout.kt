@@ -309,10 +309,10 @@ internal fun V4IconButton(
 
 @Composable
 internal fun SurvivalV4BattlePath(run: V4Run) {
-    val label = "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12"
+    val label = run.positionLabel
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("v4_journey_progress")
-            .semantics(mergeDescendants = true) { stateDescription = "${run.wins}/12 trận thắng" },
+            .semantics(mergeDescendants = true) { stateDescription = run.scoreLabel },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -330,12 +330,13 @@ private fun V4PathSegments(run: V4Run, modifier: Modifier) {
     Canvas(modifier.height(10.dp)) {
         val gap = minOf(3.dp.toPx(), size.width / 28f)
         val width = (size.width - gap * 14) / 12
-        val current = (run.encounter.number - 1).coerceIn(0, 11)
+        val cycleStart = if (run.mode == V4Mode.ENDLESS) (run.encounter.number - 1) / 12 * 12 else 0
+        val current = (run.encounter.number - 1 - cycleStart).coerceIn(0, 11)
         repeat(12) { index ->
             val height = (if (index == current) 9.dp else 4.dp).toPx()
             val color = when {
                 index == current -> V4BattleColors.Gold
-                index < run.wins -> V4BattleColors.Gold.copy(alpha = .65f)
+                index < run.wins - cycleStart -> V4BattleColors.Gold.copy(alpha = .65f)
                 else -> V4BattleColors.Track
             }
             drawRect(color, Offset(index * (width + gap) + index / 3 * gap, (size.height - height) / 2),

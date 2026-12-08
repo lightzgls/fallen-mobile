@@ -289,20 +289,22 @@ internal fun ColumnScope.StudyContent(
                     onClick = ::triggerFlip,
                 )
             } else {
+                val notRememberedAllowed = uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.NOT_REMEMBERED
+                val rememberedAllowed = uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.REMEMBERED
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RatingButton(
                         label = "Chưa nhớ",
-                        enabled = canRate && motion.isEligible && !motion.isLocked &&
-                            (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.NOT_REMEMBERED),
+                        enabled = canRate && motion.isEligible && !motion.isLocked && notRememberedAllowed,
                         remembered = false,
                         modifier = Modifier.weight(1f).testTag("rate_not_remembered"),
+                        preserveActiveColors = canRate && !motion.isLocked && notRememberedAllowed,
                     ) { motion.request(RatingChoice.NOT_REMEMBERED) }
                     RatingButton(
                         label = "Đã nhớ",
-                        enabled = canRate && motion.isEligible && !motion.isLocked &&
-                            (uiState.pendingRating == null || uiState.pendingRating.choice == RatingChoice.REMEMBERED),
+                        enabled = canRate && motion.isEligible && !motion.isLocked && rememberedAllowed,
                         remembered = true,
                         modifier = Modifier.weight(1f).testTag("rate_remembered"),
+                        preserveActiveColors = canRate && !motion.isLocked && rememberedAllowed,
                     ) { motion.request(RatingChoice.REMEMBERED) }
                 }
             }

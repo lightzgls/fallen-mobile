@@ -408,19 +408,27 @@ internal fun ratingColors(remembered: Boolean): RatingColors {
     else RatingColors(colors.tertiaryContainer, colors.tertiary)
 }
 
-@Composable internal fun RatingButton(label: String, enabled: Boolean, remembered: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+@Composable internal fun RatingButton(
+    label: String,
+    enabled: Boolean,
+    remembered: Boolean,
+    modifier: Modifier = Modifier,
+    preserveActiveColors: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = ratingColors(remembered)
+    val showActiveColors = enabled || preserveActiveColors
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 56.dp),
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, if (enabled) colors.content.copy(alpha = 0.65f) else Rule),
+        border = BorderStroke(1.dp, if (showActiveColors) colors.content.copy(alpha = 0.65f) else Rule),
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.container,
             contentColor = colors.content,
-            disabledContainerColor = Rule,
-            disabledContentColor = Muted,
+            disabledContainerColor = if (preserveActiveColors) colors.container else Rule,
+            disabledContentColor = if (preserveActiveColors) colors.content else Muted,
         ),
         contentPadding = PaddingValues(10.dp),
     ) {

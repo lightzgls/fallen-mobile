@@ -1,8 +1,11 @@
 package com.fallen.app
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,12 +13,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,6 +43,7 @@ import com.fallen.domain.model.StudyResult
 import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
+import com.fallen.presentation.components.RatingButton
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.srs.DueContent
 import com.fallen.presentation.features.study.FlashcardMotionController
@@ -47,6 +53,7 @@ import com.fallen.presentation.features.vocabulary.SavedContent
 import com.fallen.presentation.theme.FallenTheme
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -286,5 +293,48 @@ class VocabularyStudyUxTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals("w1", removedId)
+    }
+
+    @Test
+    fun ratingButtonsKeepActiveColorsWhenFlippingAndDimOnlyWhenLocked() {
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RatingButton(
+                        label = "Chưa nhớ",
+                        enabled = true,
+                        remembered = false,
+                        modifier = Modifier.fillMaxWidth().testTag("btn_active"),
+                        onClick = {},
+                    )
+                    RatingButton(
+                        label = "Chưa nhớ",
+                        enabled = false,
+                        remembered = false,
+                        modifier = Modifier.fillMaxWidth().testTag("btn_flipping"),
+                        preserveActiveColors = true,
+                        onClick = {},
+                    )
+                    RatingButton(
+                        label = "Chưa nhớ",
+                        enabled = false,
+                        remembered = false,
+                        modifier = Modifier.fillMaxWidth().testTag("btn_disabled"),
+                        preserveActiveColors = false,
+                        onClick = {},
+                    )
+                }
+            }
+        }
+
+        val activeBg = compose.onNodeWithTag("btn_active").captureToImage().asAndroidBitmap().let { it.getPixel(it.width - 16, 16) }
+        val flippingBg = compose.onNodeWithTag("btn_flipping").captureToImage().asAndroidBitmap().let { it.getPixel(it.width - 16, 16) }
+        val disabledBg = compose.onNodeWithTag("btn_disabled").captureToImage().asAndroidBitmap().let { it.getPixel(it.width - 16, 16) }
+
+        assertEquals("Flipping rating button must keep active container color", activeBg, flippingBg)
+        assertNotEquals("Disabled rating button must dim when locked/pending", activeBg, disabledBg)
     }
 }

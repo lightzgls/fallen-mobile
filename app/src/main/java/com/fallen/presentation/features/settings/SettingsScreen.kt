@@ -1,14 +1,12 @@
 package com.fallen.presentation.features.settings
 
 import android.Manifest
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -19,8 +17,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -37,24 +42,37 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.data.local.Appearance
-import com.fallen.data.local.SurvivalMotion
 import com.fallen.data.local.StudyPreferences
+import com.fallen.data.local.SurvivalMotion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.platform.reminders.StudyReminders
-import com.fallen.presentation.components.*
-import com.fallen.presentation.features.account.AccountError
+import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.ErrorText
+import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.Ink
+import com.fallen.presentation.components.Muted
+import com.fallen.presentation.components.Primary
+import com.fallen.presentation.components.Radius
+import com.fallen.presentation.components.Rule
+import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.SettingsNavRow
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.components.White
 import com.fallen.presentation.features.account.AccountPage
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -90,26 +108,52 @@ internal fun SettingsScreen(
             HorizontalDivider(color = Rule)
             SettingsSwitch("Phản hồi rung", prefs.haptics) { value -> update { it.copy(haptics = value) } }
             if (onEditInterests != null) {
-                OutlineButton("Sở thích học tập", modifier = Modifier.testTag("settings_edit_interests"), onClick = onEditInterests)
+                HorizontalDivider(color = Rule)
+                SettingsNavRow(
+                    title = "Sở thích học tập",
+                    onClick = onEditInterests,
+                    modifier = Modifier.testTag("settings_edit_interests"),
+                    icon = AppIcon.Bookmark,
+                    showDivider = onEditLevel != null,
+                )
             }
             if (onEditLevel != null) {
-                OutlineButton("Trình độ & Xếp lớp", modifier = Modifier.testTag("settings_edit_level"), onClick = onEditLevel)
+                if (onEditInterests == null) HorizontalDivider(color = Rule)
+                SettingsNavRow(
+                    title = "Trình độ & Xếp lớp",
+                    onClick = onEditLevel,
+                    modifier = Modifier.testTag("settings_edit_level"),
+                    icon = AppIcon.Stats,
+                    showDivider = false,
+                )
             }
         }
         SettingsSection("Sinh tồn từ vựng") {
             SettingsSwitch("Âm thanh trong trận", prefs.survivalSounds) { value -> update { it.copy(survivalSounds = value) } }
+            HorizontalDivider(color = Rule)
             SettingsSwitch("Rung phản hồi trong trận", prefs.survivalHaptics) { value -> update { it.copy(survivalHaptics = value) } }
+            HorizontalDivider(color = Rule)
             SettingsSwitch("Chớp sáng và rung màn hình", prefs.survivalEffects) { value -> update { it.copy(survivalEffects = value) } }
-            Text("Chuyển động trong trận", Modifier.padding(horizontal = 12.dp))
-            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SurvivalMotion.entries.forEach { motion ->
-                    FilterChip(
-                        selected = prefs.survivalMotion == motion,
-                        onClick = { update { it.copy(survivalMotion = motion) } },
-                        label = { Text(motion.title) },
-                    )
+            HorizontalDivider(color = Rule)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Chuyển động trong trận", color = Ink, style = MaterialTheme.typography.bodyLarge)
+                FlowRow(
+                    Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SurvivalMotion.entries.forEach { motion ->
+                        FilterChip(
+                            selected = prefs.survivalMotion == motion,
+                            onClick = { update { it.copy(survivalMotion = motion) } },
+                            label = { Text(motion.title) },
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = Rule)
             SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
         SettingsSection("Nhắc học & widget") {
@@ -124,8 +168,10 @@ internal fun SettingsScreen(
             }
             if (frequency) {
                 HorizontalDivider(color = Rule)
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     listOf(30, 60, 180, 360, 720, 1440).forEach { minutes ->
                         FilterChip(
                             selected = minutes == prefs.widgetMinutes,
@@ -137,9 +183,15 @@ internal fun SettingsScreen(
             }
         }
         SettingsSection("Giao diện") {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Text("Chế độ màu", color = Ink, style = MaterialTheme.typography.bodyMedium)
-                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Chế độ màu", color = Ink, style = MaterialTheme.typography.bodyLarge)
+                FlowRow(
+                    Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Appearance.entries.forEach { appearance ->
                         FilterChip(
                             selected = prefs.appearance == appearance,
@@ -156,8 +208,8 @@ internal fun SettingsScreen(
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, Modifier.padding(start = 2.dp), color = Ink, style = MaterialTheme.typography.titleSmall)
-        Surface(Modifier.fillMaxWidth(), color = White, shape = MaterialTheme.shapes.medium) {
+        SectionHeading(title)
+        Surface(Modifier.fillMaxWidth(), color = White, shape = Radius) {
             Column { content() }
         }
     }
@@ -166,32 +218,38 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun VoiceSetting(british: Boolean, onAccent: (Boolean) -> Unit, speech: SpeechPlayer) {
     var error by remember(british) { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Text("Giọng đọc mặc định", color = Ink, style = MaterialTheme.typography.bodyMedium)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Giọng đọc mặc định", color = Ink, style = MaterialTheme.typography.bodyLarge)
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(british, { speech.stop(); onAccent(true) }, { Text("Anh–Anh") })
                 FilterChip(!british, { speech.stop(); onAccent(false) }, { Text("Anh–Mỹ") })
             }
-            TextButton(onClick = {
-                error = null
-                if (speech.configuration(british, false) == null) {
-                    val accent = if (british) "Anh–Anh" else "Anh–Mỹ"
-                    error = "Thiết bị chưa có giọng $accent để nghe thử."
-                } else {
-                    speech.speak(Word("settings-accent-sample", 1, "I parked the car near the station."), british) { error = it }
-                }
-            }) {
-                FallenIcon(AppIcon.Audio, Modifier.size(17.dp), tint = Primary)
-                Spacer(Modifier.size(5.dp))
+            TextButton(
+                onClick = {
+                    error = null
+                    if (speech.configuration(british, false) == null) {
+                        val accent = if (british) "Anh–Anh" else "Anh–Mỹ"
+                        error = "Thiết bị chưa có giọng $accent để nghe thử."
+                    } else {
+                        speech.speak(Word("settings-accent-sample", 1, "I parked the car near the station."), british) { error = it }
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                FallenIcon(AppIcon.Audio, Modifier.size(18.dp), tint = Primary)
+                Spacer(Modifier.size(6.dp))
                 Text("Nghe thử")
             }
         }
-        AccountError(error)
+        error?.let { ErrorText(it) }
     }
 }
 
@@ -209,6 +267,7 @@ private fun ReminderSetting(
     var allowed by remember { mutableStateOf(scheduler.allowed()) }
     var denied by rememberSaveable(owner) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     val enabled = owner != null && owner == prefs.reminderOwner
     val blocked = !allowed && (enabled || denied)
     val time = LocalTime.of(prefs.reminderMinutes / 60, prefs.reminderMinutes % 60)
@@ -264,30 +323,123 @@ private fun ReminderSetting(
                 else -> denied = true
             }
         }
-        if (owner == null) Text("Đăng nhập để bật nhắc học.", Modifier.padding(horizontal = 14.dp), color = Muted)
+        if (owner == null) {
+            Text(
+                "Đăng nhập để bật nhắc học.",
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                color = Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         if (blocked) {
-            Text("Bật quyền thông báo trong cài đặt Android để nhận nhắc học.",
-                Modifier.padding(horizontal = 14.dp), color = statusColor, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }, modifier = Modifier.padding(horizontal = 6.dp)) { Text("Mở cài đặt thông báo") }
+            StatusBanner(
+                message = "Bật quyền thông báo trong cài đặt Android để nhận nhắc học.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                tone = StatusTone.WARNING,
+                actionLabel = "Mở cài đặt thông báo",
+                onAction = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                },
+            )
         }
-        val dark = when (prefs.appearance) {
-            Appearance.SYSTEM -> isSystemInDarkTheme()
-            Appearance.LIGHT -> false
-            Appearance.DARK -> true
+        HorizontalDivider(color = Rule)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Giờ nhắc",
+                Modifier.weight(1f).alpha(if (enabled) 1f else 0.38f),
+                color = Ink,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            TextButton(
+                enabled = enabled,
+                onClick = { showTimePicker = true },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("settings_reminder_time"),
+            ) { Text(timeLabel) }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Giờ nhắc", Modifier.weight(1f), color = if (enabled) Ink else Muted)
-            TextButton(enabled = enabled, onClick = {
-                val theme = if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
-                TimePickerDialog(context, theme, { _, hour, minute ->
-                    schedule { it.copy(reminderMinutes = hour * 60 + minute) }
-                }, time.hour, time.minute, true).show()
-            }) { Text(timeLabel) }
+        error?.let {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                ErrorText(it)
+            }
         }
-        error?.let { Text(it, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.error) }
     }
+    if (showTimePicker) {
+        SettingsTimePickerDialog(
+            initialHour = time.hour,
+            initialMinute = time.minute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                showTimePicker = false
+                schedule { it.copy(reminderMinutes = hour * 60 + minute) }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsTimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit,
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = true,
+    )
+    var useKeyboardInput by rememberSaveable { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = White,
+        titleContentColor = Ink,
+        textContentColor = Ink,
+        title = {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Chọn giờ nhắc", style = MaterialTheme.typography.titleLarge)
+                TextButton(
+                    onClick = { useKeyboardInput = !useKeyboardInput },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("settings_time_mode_toggle"),
+                ) {
+                    Text(if (useKeyboardInput) "Đồng hồ" else "Nhập số")
+                }
+            }
+        },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (useKeyboardInput) {
+                    TimeInput(state = pickerState)
+                } else {
+                    TimePicker(state = pickerState)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("settings_time_cancel"),
+            ) { Text("Hủy") }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(pickerState.hour, pickerState.minute) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("settings_time_confirm"),
+            ) { Text("Đặt giờ") }
+        },
+    )
 }
 
 @Composable
@@ -300,17 +452,24 @@ private fun SettingsDisclosure(
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { stateDescription = if (expanded) "Đang mở" else "Đang thu gọn" }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FallenIcon(icon, Modifier.size(18.dp), tint = Primary)
-        Text(title, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodyMedium)
-        Text(value, Modifier.widthIn(max = 134.dp), color = valueColor, style = MaterialTheme.typography.bodySmall)
-        FallenIcon(if (expanded) AppIcon.Down else AppIcon.Next, Modifier.size(16.dp), tint = Muted)
+        FallenIcon(icon, Modifier.size(20.dp), tint = Primary)
+        Text(title, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            value,
+            Modifier.widthIn(max = 140.dp),
+            color = valueColor,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        FallenIcon(if (expanded) AppIcon.Down else AppIcon.Next, Modifier.size(18.dp), tint = Muted)
     }
 }
 
@@ -322,14 +481,16 @@ private fun SettingsSwitch(
     subtitle: String? = null,
     change: (Boolean) -> Unit,
 ) {
+    val contentAlpha = if (enabled) 1f else 0.38f
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = change)
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (enabled) Ink else Muted, style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.weight(1f).alpha(contentAlpha), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Ink, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked, onCheckedChange = null, enabled = enabled)

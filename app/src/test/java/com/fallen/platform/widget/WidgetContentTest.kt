@@ -14,19 +14,21 @@ class WidgetContentTest {
             Meaning("2", "noun", "lượt chạy"),
             Meaning("3", "verb", "vận hành"),
         )).toWidgetWord()
-        assertEquals("verb · chạy", word.firstMeaning)
-        assertEquals("NGHĨA KHÁC" to "noun · lượt chạy\nverb · vận hành", word.additionalContent())
+        assertEquals("Động từ · chạy", word.firstMeaning)
+        assertEquals("NGHĨA KHÁC" to "Danh từ · lượt chạy\nĐộng từ · vận hành", word.additionalContent())
     }
 
     @Test fun singleMeaningUsesAvailableExampleAndTranslation() {
         val word = Word("1", 1, "arrival", meanings = listOf(
             Meaning("1", "noun", "sự đến nơi", examples = listOf(MeaningExample("Her arrival.", "Sự xuất hiện của cô ấy."))),
         )).toWidgetWord()
+        assertEquals("Danh từ · sự đến nơi", word.firstMeaning)
         assertEquals("VÍ DỤ" to "Her arrival.\nSự xuất hiện của cô ấy.", word.additionalContent())
     }
 
     @Test fun absentExtraContentDoesNotProduceAnEmptySection() {
-        val word = Word("1", 1, "arrival", meanings = listOf(Meaning("1", "noun", "sự đến nơi"))).toWidgetWord()
+        val word = Word("1", 1, "arrival", meanings = listOf(Meaning("1", "other", "sự đến nơi"))).toWidgetWord()
+        assertEquals("sự đến nơi", word.firstMeaning)
         assertNull(word.additionalContent())
     }
 }

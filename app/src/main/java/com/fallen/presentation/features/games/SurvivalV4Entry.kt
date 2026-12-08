@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.games
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,11 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,24 +39,31 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private data class EntryArt(val forest: ImageBitmap, val title: BitmapPainter, val wizard: ImageBitmap)
+private val EntryPixelFont = FontFamily(Font(R.font.tiny5))
 
 private val V4Mode.title: String get() = if (this == V4Mode.ENDLESS) "Vô tận" else "Hành trình"
 private val V4Mode.symbol: V4PixelIcon get() = if (this == V4Mode.ENDLESS) V4PixelIcon.Infinity else V4PixelIcon.TrailMap
@@ -174,27 +177,26 @@ internal fun SurvivalV4Entry(
 
 @Composable
 private fun SurvivalV4ModeCard(mode: V4Mode, enabled: Boolean, open: () -> Unit) {
-    Surface(
-        onClick = open,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp).testTag("v4_mode_${mode.name.lowercase()}"),
-        color = V4BattleColors.Night.copy(alpha = .97f),
-        contentColor = V4BattleColors.Light,
-        shape = V4KeyRim,
-        border = BorderStroke(1.5.dp, mode.accent),
+    SurvivalV4PixelKey(
+        Modifier.testTag("v4_mode_${mode.name.lowercase()}"),
+        V4KeyColors(mode.accent.copy(alpha = .6f), V4BattleColors.Night, mode.accent, V4BattleColors.Light),
+        enabled, 76.dp, PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        Arrangement.spacedBy(14.dp), open,
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(13.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            Modifier.size(50.dp).background(mode.accent.copy(alpha = .08f), V4KeyFace)
+                .border(1.dp, mode.accent.copy(alpha = .35f), V4KeyFace),
+            contentAlignment = Alignment.Center,
         ) {
-            V4PixelMark(mode.symbol, mode.accent, Modifier.size(46.dp))
-            Text(
-                mode.title, Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            )
-            V4PixelMark(V4PixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
+            V4PixelMark(mode.symbol, mode.accent, Modifier.size(38.dp))
         }
+        Text(
+            mode.title, Modifier.weight(1f), color = V4BattleColors.Light,
+            fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
+            fontSize = 30.sp, lineHeight = 36.sp,
+            style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF090F20), Offset(0f, 3f), 0f)),
+        )
+        V4PixelMark(V4PixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
     }
 }
 
@@ -227,8 +229,8 @@ private fun SurvivalV4ModeDialog(
                 V4PixelMark(mode.symbol, mode.accent, Modifier.size(36.dp))
                 Text(
                     mode.title, Modifier.weight(1f).semantics { heading() },
-                    color = V4BattleColors.Light, style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
+                    color = V4BattleColors.Light, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
+                    fontSize = 30.sp, lineHeight = 36.sp,
                 )
             }
             if (loading) {
@@ -246,7 +248,9 @@ private fun SurvivalV4ModeDialog(
                     EntryButton("Xem kết quả", "v4_entry_resume", enabled = enabled, onClick = resume)
                 }
             }
-            TextButton(onClick = dismiss, modifier = Modifier.testTag("v4_close_mode")) { Text("Đóng") }
+            TextButton(onClick = dismiss, modifier = Modifier.testTag("v4_close_mode")) {
+                Text("Đóng", fontFamily = EntryPixelFont, fontSize = 24.sp)
+            }
         }
     }
 }
@@ -362,26 +366,20 @@ private fun EntryButton(
     icon: AppIcon? = null,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(tag),
-        shape = V4KeyRim,
-        border = BorderStroke(1.5.dp, if (primary && enabled) V4BattleColors.Gold else V4BattleColors.Edge),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) V4BattleColors.Gold else V4BattleColors.Night,
-            contentColor = if (primary) V4BattleColors.Ink else V4BattleColors.Light,
-            disabledContainerColor = V4BattleColors.Night,
-            disabledContentColor = V4BattleColors.Quiet,
-        ),
+    val colors = when {
+        !enabled -> V4DisabledKeyColors
+        primary -> V4AttackKeyColors
+        else -> V4KeyColors(Color(0xFF42354B), V4BattleColors.Night, V4BattleColors.Edge, V4BattleColors.Light)
+    }
+    SurvivalV4PixelKey(
+        Modifier.testTag(tag), colors, enabled, 54.dp,
+        PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), onClick,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) FallenIcon(icon, Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (icon != null) {
+            V4PixelMark(V4PixelIcon.Book, colors.ink, Modifier.size(22.dp))
         }
+        Text(label, color = colors.ink, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal, fontSize = 26.sp, lineHeight = 30.sp)
     }
 }
 

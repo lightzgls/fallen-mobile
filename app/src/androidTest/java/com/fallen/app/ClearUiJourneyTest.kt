@@ -15,6 +15,7 @@ import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.core.errors.LearningException
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.presentation.components.Header
+import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.home.TodayStore
 import com.fallen.presentation.features.stats.StatsScreen
@@ -66,13 +67,14 @@ class ClearUiJourneyTest {
                     Header("Hôm nay")
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TodayDashboard(store, { reviews++ }, {}, { matches++ }, { listens++ }, { statistics = it })
+                        TodayDashboard(store, { reviews++ }, {}, { statistics = it })
+                        PracticeModeSection(onMatch = { matches++ }, onListen = { listens++ }, onChat = null, onSurvival = null)
                     }
                 }
                 if (statistics != null) StatsScreen(store.stats, statistics!!) { statistics = null }
             }
         }
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Nối nghĩa").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_choose_practice").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_chart").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("+3 từ trong 7 ngày qua").assertExists()
         compose.onNodeWithTag("home_growth_chart").performScrollTo().performTouchInput { click(centerLeft) }
@@ -81,9 +83,11 @@ class ClearUiJourneyTest {
         assertEquals(1, reviews)
         compose.onNodeWithText("Hiện nghĩa").assertDoesNotExist()
         compose.onNodeWithText("Những từ bạn vừa lưu").assertDoesNotExist()
+        compose.onNodeWithTag("home_choose_practice").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Nối nghĩa").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, matches)
-        compose.onNodeWithText("Nghe điền từ").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
+        compose.onNodeWithText("Nghe điền từ").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, listens)
         compose.onNodeWithText("Hoạt động trong 365 ngày").assertDoesNotExist()
         screenshot("clear-home")
@@ -91,8 +95,8 @@ class ClearUiJourneyTest {
         compose.onNodeWithText("Hoạt động trong 365 ngày").performScrollTo().assertIsDisplayed()
         screenshot("clear-statistics")
         compose.onNodeWithContentDescription("Quay lại").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Nối nghĩa").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Nối nghĩa").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_choose_practice").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home_choose_practice").performScrollTo().assertIsDisplayed()
         assertEquals(1, dashboardLoads)
     }
 
@@ -110,7 +114,8 @@ class ClearUiJourneyTest {
             FallenTheme(darkTheme = true) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    TodayDashboard(store, { reviews++ }, { explorations++ }, {}, {}, {})
+                    TodayDashboard(store, { reviews++ }, { explorations++ }, {})
+                    PracticeModeSection(onMatch = {}, onListen = {}, onChat = null, onSurvival = null)
                 }
             }
         }
@@ -118,7 +123,7 @@ class ClearUiJourneyTest {
         compose.onNodeWithText("Học thêm từ").performScrollTo().performClick()
         assertEquals(1, explorations)
         assertEquals(0, reviews)
-        compose.onNodeWithText("Nối nghĩa").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("home_choose_practice").performScrollTo().assertIsDisplayed()
     }
 
     private fun screenshot(name: String) {

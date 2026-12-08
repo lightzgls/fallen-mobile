@@ -52,6 +52,7 @@ class SurvivalV4NavigationTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) click(hasText("Kết nối Firebase Emulator"), scroll = false)
                 click(hasText("Hôm nay"), scroll = false)
+                click(hasTestTag("home_choose_practice"))
                 click(hasText("Nối nghĩa"))
                 waitFor(hasText("Trò chơi ôn từ"))
                 click(hasTestTag("open_survival_v4"))
@@ -132,7 +133,8 @@ class SurvivalV4NavigationTest {
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 waitFor(hasText("Hôm nay"))
                 compose.onNodeWithTag("open_survival_v4").assertDoesNotExist()
-                click(hasText("Sinh tồn từ vựng V4"))
+                click(hasTestTag("home_choose_practice"))
+                click(hasText("Sinh tồn từ vựng"))
                 waitFor(hasTestTag("v4_attack") and isEnabled())
                 compose.onNodeWithContentDescription("Quay lại").performClick()
                 waitFor(hasText("Hôm nay"))

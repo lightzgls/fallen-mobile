@@ -30,8 +30,6 @@ internal fun GuestTodayDashboard(
     store: SQLiteLocalLearningStore,
     onReview: () -> Unit,
     onExplore: () -> Unit,
-    onMatch: () -> Unit,
-    onListen: () -> Unit,
 ) {
     var remembered by remember(store) { mutableStateOf<Map<String, String>?>(null) }
     var due by remember(store) { mutableIntStateOf(0) }
@@ -65,7 +63,6 @@ internal fun GuestTodayDashboard(
     }
     VocabularyGrowth(today, remembered?.size ?: 0, history, failed, { retry++ }, null)
     ReviewAction(due, remembered?.size ?: 0, onReview, onExplore)
-    PracticeActions(onMatch, onListen)
 }
 
 internal data class Dashboard(val date: LocalDate, val due: Int, val remembered: Int)
@@ -94,8 +91,6 @@ internal fun TodayDashboard(
     store: TodayStore,
     onReview: () -> Unit,
     onExplore: () -> Unit,
-    onMatch: () -> Unit,
-    onListen: () -> Unit,
     onStatistics: (LocalDate) -> Unit,
     localDue: Int? = null,
 ) {
@@ -143,11 +138,9 @@ internal fun TodayDashboard(
                     onStatistics = { onStatistics(dashboard.date) },
                 )
                 ReviewAction(localDue ?: dashboard.due, dashboard.remembered, onReview, onExplore)
-                PracticeActions(onMatch, onListen)
             }
             error -> {
                 ErrorText("Chưa tải được dữ liệu hôm nay.") { retry++ }
-                PracticeActions(onMatch, onListen)
             }
             else -> {
                 DashboardLoadingPlaceholder()
@@ -231,30 +224,7 @@ private fun ReviewAction(due: Int, learned: Int, onReview: () -> Unit, onExplore
 }
 
 @Composable
-internal fun PracticeActions(onMatch: () -> Unit, onListen: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading("Đổi cách luyện tập")
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PracticeCard(
-                "Nối nghĩa",
-                "Ghép từ với nghĩa",
-                AppIcon.Match,
-                Modifier.weight(1f).fillMaxHeight().testTag("home_match"),
-                onMatch,
-            )
-            PracticeCard(
-                "Nghe điền từ",
-                "Nghe và viết lại",
-                AppIcon.Listen,
-                Modifier.weight(1f).fillMaxHeight().testTag("home_listen"),
-                onListen,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PracticeCard(
+internal fun PracticeCard(
     title: String,
     description: String,
     icon: AppIcon,
@@ -308,6 +278,7 @@ internal fun HomeShortcutCard(
     description: String,
     icon: AppIcon,
     modifier: Modifier = Modifier,
+    badge: String? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -328,21 +299,20 @@ internal fun HomeShortcutCard(
             ) {
                 FallenIcon(icon, Modifier.size(22.dp), tint = Primary)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
+                    if (badge != null) {
+                        StatusPill(label = badge, tone = StatusTone.INFO)
+                    }
+                }
                 Text(description, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)
         }
     }
-}
-
-@Composable
-internal fun SurvivalV4Shortcut(onClick: () -> Unit) {
-    HomeShortcutCard(
-        title = "Sinh tồn từ vựng V4",
-        description = "Thử thách phản xạ và ôn từ theo hành trình.",
-        icon = AppIcon.Play,
-        onClick = onClick,
-    )
 }

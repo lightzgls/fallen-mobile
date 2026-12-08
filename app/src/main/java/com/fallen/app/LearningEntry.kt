@@ -363,9 +363,9 @@ internal fun LearningEntry(
                     )
                 },
                 todayContent = today?.let { dashboard ->
-                    { model, localDue, onMatch, onListen -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen, { statisticsDay = it.toString() }, localDue) }
+                    { model, localDue -> TodayDashboard(dashboard, { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, { statisticsDay = it.toString() }, localDue) }
                 } ?: if (owner == "guest" && mode == "firebase") {
-                    { model, _, onMatch, onListen -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }, onMatch, onListen) }
+                    { model, _ -> GuestTodayDashboard(graph.localLearning("guest"), { model.navigate(LearningPage.DUE) }, { model.navigate(explorePage) }) }
                 } else null,
                 onLaunch = launch?.let { target ->
                     { model ->

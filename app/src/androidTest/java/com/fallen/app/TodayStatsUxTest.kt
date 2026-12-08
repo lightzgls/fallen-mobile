@@ -31,6 +31,7 @@ import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedSessionSource
 import com.fallen.domain.model.RecommendedWordItem
+import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.home.RecommendedSessionCard
 import com.fallen.presentation.features.home.RecommendedSessionUiState
 import com.fallen.presentation.features.home.VocabularyGrowth
@@ -244,5 +245,68 @@ class TodayStatsUxTest {
             compose.onAllNodesWithText("Không có hoạt động trong ngày này.").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Không có hoạt động trong ngày này.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun practiceModeSectionOpensGroupedBottomSheetAndGuestBadges() {
+        var matches by mutableIntStateOf(0)
+        var listens by mutableIntStateOf(0)
+        var chats by mutableIntStateOf(0)
+        var survivals by mutableIntStateOf(0)
+        var requiresSignIn by mutableStateOf(false)
+        val densityDp = compose.density.density
+
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 1.3f)) {
+                FallenTheme(darkTheme = true) {
+                    Column(Modifier.padding(16.dp)) {
+                        PracticeModeSection(
+                            onMatch = { matches++ },
+                            onListen = { listens++ },
+                            onChat = { chats++ },
+                            onSurvival = { survivals++ },
+                            requiresSignInForConnected = requiresSignIn,
+                        )
+                    }
+                }
+            }
+        }
+
+        val trigger = compose.onNodeWithTag("home_choose_practice")
+        trigger.assertIsDisplayed()
+        assertTrue("Choose practice button height >= 48dp", trigger.fetchSemanticsNode().boundsInRoot.height >= 47.5f * densityDp)
+        compose.onNodeWithText("Đổi cách luyện tập").assertDoesNotExist()
+        compose.onNodeWithText("Thực hành thêm").assertDoesNotExist()
+        compose.onNodeWithText("Nối nghĩa").assertDoesNotExist()
+
+        trigger.performClick()
+        compose.onNodeWithTag("practice_mode_sheet").assertIsDisplayed()
+        compose.onNodeWithText("Luyện tập nhanh").assertIsDisplayed()
+        compose.onNodeWithText("Thực hành nâng cao").assertIsDisplayed()
+        compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
+        compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
+        compose.onNodeWithText("Luyện hội thoại AI").assertIsDisplayed()
+        compose.onNodeWithText("Sinh tồn từ vựng").assertIsDisplayed()
+        compose.onNodeWithText("Sinh tồn từ vựng V4").assertDoesNotExist()
+        compose.onNodeWithText("Cần đăng nhập").assertDoesNotExist()
+
+        val closeBtn = compose.onNodeWithTag("practice_sheet_close")
+        assertTrue("Close button height >= 48dp", closeBtn.fetchSemanticsNode().boundsInRoot.height >= 47.5f * densityDp)
+        closeBtn.performClick()
+        compose.onNodeWithTag("practice_mode_sheet").assertDoesNotExist()
+
+        requiresSignIn = true
+        trigger.performClick()
+        assertEquals(2, compose.onAllNodesWithText("Cần đăng nhập").fetchSemanticsNodes().size)
+
+        compose.onNodeWithTag("home_survival").performScrollTo().performClick()
+        assertEquals(1, survivals)
+        compose.onNodeWithTag("practice_mode_sheet").assertDoesNotExist()
+
+        trigger.performClick()
+        compose.onNodeWithTag("home_match").performScrollTo().performClick()
+        assertEquals(1, matches)
+        assertEquals(0, listens)
+        assertEquals(0, chats)
     }
 }

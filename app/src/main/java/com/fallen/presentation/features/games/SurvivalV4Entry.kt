@@ -39,8 +39,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -63,7 +61,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private data class EntryArt(val forest: ImageBitmap, val title: BitmapPainter, val wizard: ImageBitmap)
-private val EntryPixelFont = FontFamily(Font(R.font.tiny5))
+private val EntryPixelFont = FontFamily(Font(R.font.vt323))
 
 private val V4Mode.title: String get() = if (this == V4Mode.ENDLESS) "Vô tận" else "Hành trình"
 private val V4Mode.symbol: V4PixelIcon get() = if (this == V4Mode.ENDLESS) V4PixelIcon.Infinity else V4PixelIcon.TrailMap
@@ -193,8 +191,7 @@ private fun SurvivalV4ModeCard(mode: V4Mode, enabled: Boolean, open: () -> Unit)
         Text(
             mode.title, Modifier.weight(1f), color = V4BattleColors.Light,
             fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
-            fontSize = 30.sp, lineHeight = 36.sp,
-            style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color(0xFF090F20), Offset(0f, 3f), 0f)),
+            fontSize = 32.sp, lineHeight = 36.sp,
         )
         V4PixelMark(V4PixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
     }
@@ -230,7 +227,7 @@ private fun SurvivalV4ModeDialog(
                 Text(
                     mode.title, Modifier.weight(1f).semantics { heading() },
                     color = V4BattleColors.Light, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
-                    fontSize = 30.sp, lineHeight = 36.sp,
+                    fontSize = 32.sp, lineHeight = 36.sp,
                 )
             }
             if (loading) {
@@ -266,10 +263,10 @@ private fun SurvivalV4RecordCard(wins: Int) {
     ) {
         V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
-            Text("Kỷ lục cao nhất", color = V4BattleColors.Quiet, style = MaterialTheme.typography.labelMedium)
+            Text("Kỷ lục cao nhất", color = V4BattleColors.Quiet, fontFamily = EntryPixelFont, fontSize = 24.sp, lineHeight = 28.sp)
             Text(
                 if (wins > 0) "$wins trận đã vượt" else "Chưa có kỷ lục",
-                color = V4BattleColors.Gold, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = V4BattleColors.Gold, fontFamily = EntryPixelFont, fontSize = 28.sp, lineHeight = 32.sp,
             )
         }
     }
@@ -379,7 +376,7 @@ private fun EntryButton(
         if (icon != null) {
             V4PixelMark(V4PixelIcon.Book, colors.ink, Modifier.size(22.dp))
         }
-        Text(label, color = colors.ink, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal, fontSize = 26.sp, lineHeight = 30.sp)
+        Text(label, color = colors.ink, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal, fontSize = 32.sp, lineHeight = 36.sp)
     }
 }
 

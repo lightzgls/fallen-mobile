@@ -7,18 +7,17 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -44,25 +43,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -77,20 +80,17 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore
 import com.fallen.presentation.components.ActionButton
-import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
-import com.fallen.presentation.components.ExamplePassage
-import com.fallen.presentation.components.FallenCard
-import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.PronounceButton
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Locale
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+
+private const val answerRevealLingerMs = 650L
+private const val staticAnswerRevealMs = 1200L
 
 @Composable
 internal fun SurvivalV4Screen(
@@ -100,6 +100,7 @@ internal fun SurvivalV4Screen(
     history: HistoryStore? = null,
     onLookup: (() -> Unit)? = null,
     onAnimationMeasured: ((startNanos: Long, endNanos: Long) -> Unit)? = null,
+    showEntry: Boolean = false,
     back: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -109,6 +110,7 @@ internal fun SurvivalV4Screen(
     }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val questionState = rememberSaveableStateHolder()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val preferences = LocalStudyPreferences.current
     val motion = preferences.effectiveSurvivalMotion
@@ -142,12 +144,13 @@ internal fun SurvivalV4Screen(
         }
     }
     var run by remember(store) { mutableStateOf<V4Run?>(null) }
+    var endlessRecord by remember(store) { mutableStateOf<Int?>(null) }
     var busy by remember(store) { mutableStateOf(true) }
     var failureCode by remember(store) { mutableStateOf<String?>(null) }
-    var reviewRunId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
-    val reviewing = run?.id?.let { it == reviewRunId } == true
+    var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
+    var mode by rememberSaveable(owner) { mutableStateOf(V4Mode.JOURNEY) }
 
-    suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null) {
+    suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null, selectedOption: Int? = null) {
         try {
             val result = operation()
             val previous = run
@@ -161,11 +164,27 @@ internal fun SurvivalV4Screen(
             ) {
                 val opening = result.openingUltimate
                 val fight = result.combat
-                if (turnFrom.status == V4Status.CHECKPOINT && opening != null && fight != null) {
-                    val before = result.copy(energy = turnFrom.energy, combat = fight.copy(enemyHp = fight.enemyHp + opening.damage))
-                    val events = listOf(opening)
-                    elapsed.snapTo(0f)
-                    playback = V4Playback(before, result, survivalV4Beats(events, false, false), events)
+                if (turnFrom.status == V4Status.CHECKPOINT && fight != null) {
+                    val bossArrival = result.encounter.enemy == "FIRE_WORM" && animate
+                    val stageFrom = turnFrom.stageDepartureBackground()?.takeIf { animate }
+                    if (stageFrom != null) withContext(Dispatchers.IO) {
+                        artwork.load(stageFrom.lowercase())
+                        artwork.load(result.encounter.background.lowercase())
+                    }
+                    if (bossArrival || opening != null || stageFrom != null) {
+                        val before = result.copy(
+                            energy = turnFrom.energy,
+                            combat = fight.copy(enemyHp = fight.enemyHp + (opening?.damage ?: 0.0)),
+                        )
+                        val events = listOfNotNull(opening)
+                        val beats = survivalV4Beats(
+                            events, false, false, bossArrival = bossArrival, stageArrival = stageFrom != null,
+                        )
+                        elapsed.snapTo(0f)
+                        if (foreground && pauseCount == refreshedPause) {
+                            playback = V4Playback(before, result, beats, events, stageFrom = stageFrom)
+                        }
+                    }
                 } else if (result.feedback != null) {
                     val events = result.feedback.events
                     val beats = survivalV4Beats(
@@ -174,12 +193,14 @@ internal fun SurvivalV4Screen(
                         heroDefeated = result.status == V4Status.LOST,
                         journeyContinues = result.status == V4Status.CHECKPOINT && !result.isRestCheckpoint,
                         journeyWon = result.status == V4Status.WON,
+                        bossDefeated = turnFrom.encounter.enemy == "FIRE_WORM" && result.wins > turnFrom.wins,
                     )
                     elapsed.snapTo(0f)
-                    playback = V4Playback(turnFrom, result, beats)
+                    playback = V4Playback(turnFrom, result, beats, selectedOption = selectedOption)
                 }
             }
             run = result
+            result?.endlessResult?.let { endlessRecord = it.record }
             failureCode = null
         } catch (failure: LearningException) {
             failureCode = failure.code
@@ -188,17 +209,23 @@ internal fun SurvivalV4Screen(
         }
     }
 
-    fun submit(turnFrom: V4Run? = null, operation: suspend () -> V4Run?) {
+    fun submit(turnFrom: V4Run? = null, selectedOption: Int? = null, operation: suspend () -> V4Run?) {
         if (busy || playback != null) return
         busy = true
-        scope.launch { load(operation, turnFrom) }
+        scope.launch { load(operation, turnFrom, selectedOption) }
     }
 
-    LaunchedEffect(store) { load(store::recover) }
+    suspend fun refresh(recover: Boolean = true): V4Run? {
+        val saved = if (recover) store.recover(mode) else store.latestMode(mode)
+        if (mode == V4Mode.ENDLESS) endlessRecord = saved.endlessRecord ?: saved.run?.endlessResult?.record
+        return saved.run
+    }
+
+    LaunchedEffect(store) { load({ refresh() }) }
     LaunchedEffect(foreground, pauseCount, busy) {
         if (!foreground || pauseCount == refreshedPause || busy) return@LaunchedEffect
         refreshedPause = pauseCount
-        if (failureCode == null && !reviewing) submit(operation = store::latest)
+        if (failureCode == null) submit { refresh(recover = false) }
     }
     LaunchedEffect(playback) {
         val turn = playback ?: return@LaunchedEffect
@@ -207,14 +234,16 @@ internal fun SurvivalV4Screen(
         val cues = survivalV4SoundCues(turn.beats, turn.after.status, correct, timed)
         var nextCue = 0
         var vibrated = false
-        val hapticAt = if (timed) turn.beats.first().hitsAt else 0
+        val hapticAt = turn.beats.firstOrNull {
+            it.kind != V4BeatKind.BOSS_ARRIVAL && it.kind != V4BeatKind.STAGE_TRAVEL
+        }?.let { if (timed) it.hitsAt else 0 }
         fun playThrough(time: Float) {
             if (lifecycle.currentState != Lifecycle.State.RESUMED) return
             while (nextCue < cues.size && cues[nextCue].at <= time) {
                 bank?.play(cues[nextCue].resource)
                 nextCue++
             }
-            if (!vibrated && time >= hapticAt) {
+            if (!vibrated && hapticAt != null && time >= hapticAt) {
                 vibrated = true
                 if (hapticsEnabled) {
                     haptic.performHapticFeedback(if (correct) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
@@ -225,32 +254,56 @@ internal fun SurvivalV4Screen(
             scrollState.scrollTo(0)
             playThrough(0f)
             val startNanos = onAnimationMeasured?.let { System.nanoTime() }
-            elapsed.animateTo(turn.duration.toFloat(), tween(motion.survivalV4BattleDuration(turn.duration), easing = LinearEasing)) {
+            val duration = if (preferences.survivalEffects) turn.durationWithDamage else turn.duration
+            elapsed.animateTo(duration.toFloat(), tween(motion.survivalV4BattleDuration(duration), easing = LinearEasing)) {
                 playThrough(value)
             }
             if (startNanos != null) onAnimationMeasured?.invoke(startNanos, System.nanoTime())
-            if (turn.after.status == V4Status.WON || turn.after.status == V4Status.LOST) {
+            if (turn.after.status == V4Status.LOST) {
                 resultEntryRunId = turn.after.id
             }
         } else {
             playThrough(0f)
         }
+        if (turn.answerReveal != null) delay(if (timed) answerRevealLingerMs else staticAnswerRevealMs)
         playback = null
     }
-    LaunchedEffect(run?.id, run?.status, run?.draft, run?.rest, run?.question?.id, failureCode) {
-        if (run?.question == null || failureCode != null) scrollState.scrollTo(0)
+    LaunchedEffect(atEntry, run?.id, run?.status, run?.draft, run?.rest, run?.question?.id, failureCode) {
+        scrollState.scrollTo(0)
+    }
+    fun selectMode(next: V4Mode) {
+        submit {
+            run = null
+            mode = next
+            refresh()
+        }
     }
     fun navigateBack() {
-        if (reviewing) reviewRunId = null else back()
+        when {
+            showEntry && !atEntry && !busy -> {
+                playback = null
+                enteringRest = false
+                atEntry = true
+            }
+            !showEntry || atEntry -> back()
+        }
     }
     BackHandler(onBack = ::navigateBack)
     val code = failureCode
-    val replay = playback?.takeIf { animate && it.duration > 0 }
+    val replay = playback?.takeIf { (animate && it.duration > 0) || it.answerReveal != null }
     val current = replay?.before ?: run
+    val questionKey = current?.question?.let { "${current.id}/${it.id}/${it.challenge}" }
+    var savedQuestionKey by rememberSaveable(owner) { mutableStateOf<String?>(null) }
+    LaunchedEffect(questionKey, busy) {
+        if (!busy && savedQuestionKey != questionKey) {
+            savedQuestionKey?.let(questionState::removeState)
+            savedQuestionKey = questionKey
+        }
+    }
     val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null
     val nextEncounter = run?.takeIf { it.status == V4Status.CHECKPOINT && it.draft == null && !it.rest }
-    LaunchedEffect(nextEncounter, enabled, foreground) {
-        if (nextEncounter != null && enabled && foreground) {
+    LaunchedEffect(nextEncounter, enabled, foreground, atEntry) {
+        if (!atEntry && nextEncounter != null && enabled && foreground) {
             submit(nextEncounter) { store.begin(nextEncounter) }
         }
     }
@@ -262,26 +315,56 @@ internal fun SurvivalV4Screen(
         } else if (code != null) {
             val message = when (code) {
                 "EMPTY_SOURCE" -> "Hãy học thêm từ để có đủ câu hỏi hợp lệ."
-                "FEATURE_UNAVAILABLE" -> "Vocabulary Survival V4 chưa mở trên máy chủ này."
+                "FEATURE_UNAVAILABLE" -> "$SurvivalV4Title chưa mở trên máy chủ này."
                 "CONFLICT", "COMMAND_REUSED" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
                 "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
                 else -> "Chưa tải được hành trình. Hãy thử lại."
             }
-            ErrorText(message, if (busy) null else ({ submit(nextEncounter, store::recover) }))
+            ErrorText(message, if (busy) null else ({ submit(nextEncounter) { refresh() } }))
         }
     }
-    if (current?.status == V4Status.BATTLE) {
-        SurvivalV4BattlePage(scrollState, busy, ::navigateBack) { arenaHeight ->
-            if (code != null) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { showFailure() }
+    if (atEntry) {
+        SurvivalV4Entry(artwork, run, busy, enabled, ::navigateBack, showFailure,
+            resume = { atEntry = false },
+            start = { prior ->
+                submit {
+                    val next = if (prior == null) store.start(mode) else store.restart(prior)
+                    atEntry = false
+                    next
+                }
+            },
+            mode = mode,
+            endlessRecord = endlessRecord,
+            selectMode = ::selectMode,
+        )
+        return
+    }
+    val waitingStageFrom = nextEncounter?.takeIf { animate && current == it }?.stageDepartureBackground()
+    if (current != null && (current.status == V4Status.BATTLE || current.status == V4Status.WON || waitingStageFrom != null)) {
+        val winner = run?.takeIf { it.status == V4Status.WON }
+        val award = winner?.let { rememberV4VictoryAward(it.id, store) }
+        SurvivalV4BattlePage(
+            scrollState, busy, ::navigateBack, combatMode = true,
+        ) { arenaHeight, viewport ->
             SurvivalV4Battle(
-                current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, scrollState,
+                current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
+                questionState, questionKey, waitingStageFrom,
+                victoryBoard = if (winner != null) {
+                    {
+                        SurvivalV4Result(
+                            winner, enabled, animateEntry = false, victoryAward = award,
+                            restart = { submit { store.start(winner.mode) } },
+                        )
+                    }
+                } else null,
+                failure = showFailure,
                 action = { action -> submit {
                     val lookup = history?.vocabularyLookupIds(owner).orEmpty()
                         .filter { it.matches(publishedWordId) }.distinct()
                     store.action(current, action, voiceAvailable(speech), lookup)
                 } },
                 answer = { questionId, choice, responseMs ->
-                    submit(current) { store.answer(current, questionId, choice, responseMs) }
+                    submit(current, selectedOption = choice as? Int) { store.answer(current, questionId, choice, responseMs) }
                 },
                 fallbackListening = { questionId -> submit { store.fallbackListening(current, questionId) } },
             )
@@ -289,17 +372,21 @@ internal fun SurvivalV4Screen(
         return
     }
     if (current != null && current == nextEncounter) {
-        SurvivalV4BattlePage(scrollState, busy, ::navigateBack) { arenaHeight ->
+        var loading by remember(current.id, current.version) { mutableStateOf(false) }
+        LaunchedEffect(busy, code) {
+            loading = false
+            if (busy && code == null) {
+                delay(400)
+                loading = true
+            }
+        }
+        SurvivalV4BattlePage(scrollState, busy && loading && code == null, ::navigateBack) { arenaHeight, _ ->
             SurvivalV4BattlePath(current)
-            SurvivalV4Arena(
-                current.encounter, artwork, modifier = Modifier.height(arenaHeight), battleLayout = true,
-            )
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                if (code == null) {
-                    Text("Đang sang trận tiếp theo", Modifier.testTag("v4_advancing"), style = MaterialTheme.typography.labelLarge)
-                } else {
-                    showFailure()
-                }
+            Box(Modifier.fillMaxWidth().testTag("v4_advancing")) {
+                SurvivalV4Arena(current.encounter, artwork, modifier = Modifier.height(arenaHeight), battleLayout = true)
+            }
+            if (code != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { showFailure() }
             }
         }
         return
@@ -315,16 +402,16 @@ internal fun SurvivalV4Screen(
                 if (resting) {
                     SurvivalV4CampBackdrop(artwork, background, motion, arriving) { enteringRest = false }
                 } else {
-                    SurvivalV4CheckpointBackdrop(artwork, background)
+                    SurvivalV4MapBackdrop(artwork, background, Modifier.testTag("v4_draft_backdrop_$background"))
                 }
             },
-        ) { arenaHeight ->
+        ) { arenaHeight, _ ->
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (code != null) showFailure()
-                Surface(color = V4BattleColors.Night.copy(alpha = .88f), shape = MaterialTheme.shapes.medium) {
+                Surface(color = V4BattleColors.Night.copy(alpha = .88f), shape = V4KeyRim) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SurvivalV4JourneyProgress(current)
                         SurvivalV4CheckpointVitals(current)
@@ -341,19 +428,31 @@ internal fun SurvivalV4Screen(
                 Spacer(Modifier.height(arenaHeight * 1.12f))
                 SurvivalV4Rest(current, enabled) { choice -> submit { store.rest(current, choice) } }
             }
-            current.feedback?.takeUnless { arriving }?.let {
-                Surface(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    color = V4BattleColors.Night.copy(alpha = .92f), shape = MaterialTheme.shapes.medium,
-                ) {
-                    Column(Modifier.padding(10.dp)) { SurvivalV4TurnFeedback(it, current.upgrades, speech) }
+        }
+        return
+    }
+    if (current?.status == V4Status.LOST) {
+        SurvivalV4BattlePage(
+            scrollState, busy, ::navigateBack,
+            backdrop = { SurvivalV4MapBackdrop(artwork, current.encounter.background) },
+        ) { _, _ ->
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                showFailure()
+                key(current.id) {
+                    SurvivalV4Result(
+                        current, enabled, animate && resultEntryRunId == current.id,
+                        restart = { submit { store.start(current.mode) } },
+                    )
                 }
             }
         }
         return
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-        Header(if (reviewing) "Ôn lại từ sai" else "Sinh tồn từ vựng V4", ::navigateBack)
+        Header(SurvivalV4Title, ::navigateBack)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
             Modifier.fillMaxWidth().verticalScroll(scrollState).padding(20.dp),
@@ -362,22 +461,13 @@ internal fun SurvivalV4Screen(
             showFailure()
             when (current?.status) {
                 null -> if (enabled) ActionButton("Bắt đầu hành trình", Modifier.testTag("v4_start")) {
-                    submit(operation = store::start)
+                    submit { store.start(mode) }
                 }
                 V4Status.CHECKPOINT -> {
                     SurvivalV4JourneyProgress(current)
                     SurvivalV4CheckpointVitals(current)
-                    current.feedback?.let { SurvivalV4TurnFeedback(it, current.upgrades, speech) }
                 }
-                V4Status.BATTLE -> Unit
-                V4Status.WON, V4Status.LOST -> key(current.id) {
-                    SurvivalV4Result(
-                        current, store, enabled, speech, scrollState, reviewing,
-                        animateEntry = animate && resultEntryRunId == current.id,
-                        changeReview = { reviewRunId = if (it) current.id else null },
-                        restart = { submit(operation = store::start) },
-                    )
-                }
+                V4Status.BATTLE, V4Status.WON, V4Status.LOST -> Unit
             }
         }
     }
@@ -386,8 +476,16 @@ internal fun SurvivalV4Screen(
 @Composable
 private fun SurvivalV4JourneyProgress(run: V4Run) {
     val colors = MaterialTheme.colorScheme
-    val position = "Ải ${run.encounter.stage} · Trận ${run.encounter.number}/12"
-    val score = "${run.wins}/12 trận thắng"
+    if (run.mode == V4Mode.ENDLESS) {
+        if (run.status == V4Status.LOST) {
+            Text(run.scoreLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        } else {
+            SurvivalV4BattlePath(run)
+        }
+        return
+    }
+    val position = run.positionLabel
+    val score = run.scoreLabel
     val ended = run.status == V4Status.WON || run.status == V4Status.LOST
     val label = when {
         ended -> score
@@ -432,219 +530,115 @@ private fun SurvivalV4CheckpointVitals(run: V4Run) {
     Row(
         Modifier.fillMaxWidth().testTag("v4_checkpoint_vitals").semantics(mergeDescendants = true) { },
         horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            LifeBar("Pháp sư", run.heroHp, run.heroMaxHp)
+            V4HealthReadout("v4_checkpoint_hp", { run.heroHp }, run.heroMaxHp)
         }
-        Text("Năng lượng ${run.energy}/${run.maxEnergy}", style = MaterialTheme.typography.labelLarge)
-    }
-    if (run.energy == run.maxEnergy) {
-        Text("Ultimate sẵn sàng · Tự tung khi vào trận tiếp theo", style = MaterialTheme.typography.labelLarge)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Năng lượng ${run.energy}/${run.maxEnergy}", style = MaterialTheme.typography.labelLarge)
+            V4EnergyTrack(run.energy, run.maxEnergy, Modifier.fillMaxWidth().testTag("v4_checkpoint_energy"))
+        }
     }
 }
 
 @Composable
 private fun SurvivalV4Result(
     run: V4Run,
-    store: SurvivalV4Store,
     enabled: Boolean,
-    speech: SpeechPlayer,
-    scrollState: ScrollState,
-    reviewing: Boolean,
     animateEntry: Boolean,
-    changeReview: (Boolean) -> Unit,
+    victoryAward: V4VictoryAward? = null,
     restart: () -> Unit,
 ) {
-    var summary by remember { mutableStateOf<V4Summary?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    var reviewIndex by rememberSaveable { mutableIntStateOf(0) }
+    val won = run.status == V4Status.WON
+    val accent = if (won) V4BattleColors.Gold else V4BattleColors.Heart
+    val accuracy = if (run.answers == 0) 0 else (100.0 * run.correct / run.answers).roundToInt()
+    var showUpgrades by rememberSaveable { mutableStateOf(false) }
     val entrance = remember { Animatable(if (animateEntry) 0f else 1f) }
-    val entranceMs = LocalStudyPreferences.current.effectiveSurvivalMotion.duration(
-        if (run.status == V4Status.WON) 320f else 200f,
-    )
+    val entranceMs = LocalStudyPreferences.current.effectiveSurvivalMotion.duration(200f)
+
     LaunchedEffect(entrance) {
         if (entrance.value < 1f) {
             entrance.animateTo(1f, tween(entranceMs, easing = FastOutSlowInEasing))
         }
     }
-    val words = summary?.words
-    val review = words.orEmpty().filter { it.needsReview }
-    val reviewable = review.filter { it.meaning.isNotBlank() }
-    val activeWord = reviewable.getOrNull(reviewIndex)
-    LaunchedEffect(store, run.id, retry) {
-        failed = false
-        try {
-            summary = store.summary(run.id)
-        } catch (_: LearningException) {
-            failed = true
-        }
-    }
-    if (reviewing) {
-        LaunchedEffect(reviewIndex) { scrollState.scrollTo(0) }
-        when {
-            failed -> ErrorText("Chưa tải được các từ cần ôn.") { retry++ }
-            words == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            activeWord != null -> {
-                key(reviewIndex) {
-                    SurvivalV4Recall(
-                        activeWord, reviewIndex, reviewable.size,
-                        exit = { changeReview(false) },
-                        next = {
-                            if (reviewIndex == reviewable.lastIndex) changeReview(false) else reviewIndex++
-                        },
-                    )
+    Column(
+        Modifier.fillMaxWidth().testTag("v4_result_overview").survivalV4RewardFrame(accent).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (!won) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(46.dp).graphicsLayer {
+                        val progress = entrance.value
+                        scaleX = .7f + .3f * progress
+                        scaleY = scaleX
+                        alpha = .4f + .6f * progress
+                        translationY = -6.dp.toPx() * (1f - progress)
+                    }.testTag("v4_result_defeat").survivalV4RewardFrame(accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    V4PixelMark(V4PixelIcon.Heart, accent, Modifier.size(24.dp))
                 }
+                Text(
+                    "Thất bại", Modifier.weight(1f).semantics { heading() },
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
             }
-            else -> Text("Không còn mục từ có nghĩa để tự ôn.")
-        }
-        if (activeWord == null || failed) {
-            OutlineButton("Về tổng kết") { changeReview(false) }
-        }
-        return
-    }
-
-    SurvivalV4ResultOverview(run, entrance.asState(), summary?.rewards)
-
-    if (words != null) {
-        Text("Từ cần ôn · ${review.size}", style = MaterialTheme.typography.titleMedium)
-    }
-    if (reviewable.isNotEmpty()) {
-        ActionButton("Ôn lại từ sai", Modifier.testTag("v4_review_start"), enabled = enabled) {
-            reviewIndex = 0
-            changeReview(true)
-        }
-        OutlineButton("Bắt đầu hành trình mới", enabled = enabled, onClick = restart)
-    } else {
-        ActionButton("Bắt đầu hành trình mới", enabled = enabled, onClick = restart)
-    }
-
-    run.feedback?.takeUnless { it.correct }?.let { feedback ->
-        FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Text("Câu trả lời cuối", style = MaterialTheme.typography.titleMedium)
-            SurvivalV4AnswerFeedback(feedback, speech)
-        }
-    }
-
-    when {
-        failed -> ErrorText("Chưa tải được các từ đã luyện.") { retry++ }
-        words == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        else -> {
-            review.forEach { PracticeWord(it) }
-            val others = words.filterNot { it.needsReview }
-            if (others.isNotEmpty()) {
-                val title = if (review.isEmpty()) "Từ đã luyện" else "Từ đã luyện khác"
-                Text("$title · ${others.size}", style = MaterialTheme.typography.titleMedium)
-                others.forEach { PracticeWord(it) }
-            }
-            if (words.isEmpty()) Text("Hành trình này chưa có câu trả lời đã chấm.")
-        }
-    }
-    if (run.upgrades.isNotEmpty()) {
-        FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Text("Nâng cấp đã chọn", style = MaterialTheme.typography.titleMedium)
-            for (upgrade in run.upgrades) {
-                Text("${upgrade.title} · Cấp ${upgrade.level}", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SurvivalV4ResultOverview(run: V4Run, entrance: State<Float>, rewards: V4Rewards?) {
-    val won = run.status == V4Status.WON
-    val colors = MaterialTheme.colorScheme
-    val accuracy = if (run.answers == 0) 0 else (100.0 * run.correct / run.answers).roundToInt()
-    FallenCard(Modifier.testTag("v4_result_overview"), color = colors.surfaceContainerLow) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                Modifier.size(44.dp).graphicsLayer {
-                    val progress = entrance.value
-                    val scale = if (won) .7f + .3f * progress else 1f
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = .4f + .6f * progress
-                    translationY = (if (won) 10.dp else -6.dp).toPx() * (1f - progress)
-                }.testTag(if (won) "v4_result_victory" else "v4_result_defeat"),
-                shape = MaterialTheme.shapes.medium,
-                color = if (won) colors.primaryContainer else colors.errorContainer,
-                contentColor = if (won) colors.onPrimaryContainer else colors.onErrorContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    FallenIcon(if (won) AppIcon.Check else AppIcon.Close)
-                }
-            }
-            Text(
-                if (won) "Chiến thắng" else "Thất bại",
-                Modifier.weight(1f).semantics { heading() },
-                color = if (won) colors.primary else colors.error,
-                style = MaterialTheme.typography.headlineMedium,
-            )
-        }
-        if (won) {
-            Text("Đã hạ ${run.encounter.enemyName()}", style = MaterialTheme.typography.titleMedium)
-        } else if (!won) {
             Text("Dừng tại ${run.encounter.enemyName()}", style = MaterialTheme.typography.titleMedium)
         }
         SurvivalV4JourneyProgress(run)
         Text("${run.correct}/${run.answers} câu trả lời đúng · $accuracy% chính xác")
-        if (rewards != null && rewards.xp > 0) {
-            val xp = remember(rewards.xp) { NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(rewards.xp) }
-            Text(
-                "+$xp XP",
-                color = colors.primary,
-                style = MaterialTheme.typography.titleMedium,
-            )
+        run.endlessResult?.let { result ->
+            Row(
+                Modifier.fillMaxWidth().survivalV4RewardFrame(V4BattleColors.Gold).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(28.dp))
+                Column {
+                    if (result.newRecord) {
+                        Text("Kỷ lục mới", color = V4BattleColors.Gold, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Kỷ lục cá nhân · ${result.record} trận")
+                }
+            }
         }
-        if (rewards?.firstBossDefeated == true) {
-            Text("Thành tích · Lần đầu hạ Fire Worm", style = MaterialTheme.typography.labelLarge)
+        if (victoryAward != null) {
+            if (victoryAward.rewards?.firstBossDefeated == true) {
+                Text("Thành tích · Lần đầu hạ Fire Worm", color = accent, style = MaterialTheme.typography.labelLarge)
+            }
+            when {
+                victoryAward.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                victoryAward.failed -> ErrorText("Chưa tải được phần thưởng.", victoryAward.retry)
+            }
         }
-        if (!won) LifeBar("Pháp sư", run.heroHp, run.heroMaxHp)
     }
-}
 
-@Composable
-private fun SurvivalV4Recall(word: V4Practice, index: Int, count: Int, exit: () -> Unit, next: () -> Unit) {
-    var revealed by rememberSaveable { mutableStateOf(false) }
-    val last = index == count - 1
-    Text("Từ ${index + 1}/$count", style = MaterialTheme.typography.labelLarge)
-    FallenCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Text(word.spelling, style = MaterialTheme.typography.headlineMedium)
-        word.example?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        if (revealed) {
-            Text(
-                word.meaning,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleMedium,
-            )
-        } else {
-            Text("Tự nhớ nghĩa của từ", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-    ActionButton(
-        when {
-            !revealed -> "Xem nghĩa"
-            last -> "Về tổng kết"
-            else -> "Từ tiếp theo"
-        },
-        Modifier.testTag("v4_review_action"),
+    val keyColors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
+    SurvivalV4PixelKey(
+        Modifier.testTag("v4_result_restart"), keyColors, enabled, 56.dp,
+        PaddingValues(horizontal = 14.dp, vertical = 10.dp), Arrangement.Center, restart,
     ) {
-        if (revealed) next() else revealed = true
+        Text("Chơi mới", color = keyColors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
-    if (!last || !revealed) OutlineButton("Về tổng kết", onClick = exit)
-}
 
-@Composable
-private fun PracticeWord(word: V4Practice) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(word.spelling, style = MaterialTheme.typography.titleMedium)
-        if (word.meaning.isNotBlank()) Text(word.meaning, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            "${word.correct} đúng · ${word.incorrect} sai",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-        )
+    if (run.mode == V4Mode.JOURNEY && run.upgrades.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth().survivalV4RewardFrame(V4BattleColors.Edge).padding(horizontal = 10.dp)) {
+            TextButton(onClick = { showUpgrades = !showUpgrades }) {
+                Text(if (showUpgrades) "Ẩn nâng cấp" else "Nâng cấp đã chọn")
+            }
+            if (showUpgrades) {
+                for (upgrade in run.upgrades) {
+                    Text(
+                        "${upgrade.title} · Cấp ${upgrade.level}",
+                        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -658,140 +652,190 @@ private fun SurvivalV4Battle(
     playback: V4Playback?,
     elapsed: State<Float>,
     arenaHeight: Dp,
-    scrollState: ScrollState,
+    viewport: Dp,
+    questionState: SaveableStateHolder,
+    questionKey: String?,
+    waitingStageFrom: String?,
+    victoryBoard: (@Composable () -> Unit)?,
+    failure: @Composable () -> Unit,
     action: (V4Action) -> Unit,
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
-    val combat = run.combat ?: return
-    val currentVitals = V4Vitals(run.heroHp, combat.enemyHp, combat.heroShield, combat.shield, run.energy)
-    val vitals by remember(currentVitals, playback, elapsed) {
+    val combat = run.combat
+    val currentVitals = V4Vitals(run.heroHp, combat?.enemyHp ?: 0.0, combat?.heroShield ?: 0.0, combat?.shield ?: 0.0, run.energy)
+    val vitals = remember(currentVitals, playback, elapsed, motion) {
         derivedStateOf(structuralEqualityPolicy()) {
-            playback?.vitalsAt(elapsed.value.toInt()) ?: currentVitals
+            playback?.vitalsAt(if (motion) elapsed.value.toInt() else playback.duration) ?: currentVitals
         }
     }
-    val charging = combat.intent == "CHARGE" && playback == null
-    SurvivalV4BattlePath(run)
-    SurvivalV4BattleHud(run, combat, vitals, artwork, run.encounter.enemyName())
-    BoxWithConstraints(Modifier.fillMaxWidth().height(arenaHeight).testTag("v4_battlefield")) {
+    val charging = combat?.intent == "CHARGE" && playback == null
+    val question = run.question
+    val spellEffects = motion && LocalStudyPreferences.current.survivalEffects
+    val cast = playback?.answerCast?.takeIf { spellEffects }
+    val gathering by remember(cast, elapsed) { derivedStateOf { cast?.gatheringAt(elapsed.value.toInt()) == true } }
+    val travel = playback?.stageTravel
+    val travelling by remember(travel, elapsed) { derivedStateOf { travel != null && elapsed.value < travel.endsAt } }
+    val won = run.status == V4Status.WON
+    val closingBattle = won || playback?.after?.status == V4Status.WON
+    var stagePosition by remember { mutableStateOf(Offset.Zero) }
+    var answerOrigin by remember(questionKey) { mutableStateOf<Offset?>(null) }
+    var bookPosition by remember(run.id, run.encounter.number, viewport, arenaHeight) { mutableStateOf<Offset?>(null) }
+    val answerReveal = playback?.answerReveal ?: if (gathering && question != null) {
+        playback?.selectedOption?.takeIf { it in question.options.indices }?.let { SurvivalAnswerReveal.Choices(it) }
+    } else null
+    val showQuestion = question != null && (playback == null || answerReveal != null || gathering)
+    Box(Modifier.fillMaxWidth().then(if (spellEffects) {
+        Modifier.onGloballyPositioned { stagePosition = it.positionInRoot() }
+    } else Modifier)) {
+        SurvivalV4BattleStage(
+            viewport, arenaHeight * 1.42f,
+            allowBoardOverlap = showQuestion,
+            minimumArenaHeight = if (closingBattle && !showQuestion) 116.dp else 0.dp,
+            status = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    SurvivalV4BattlePath(run)
+                    SurvivalV4BattleHud(run, combat.takeUnless { travelling }, vitals, artwork, run.encounter.enemyName())
+                }
+            },
+            arena = {
+                SurvivalV4Battlefield(
+                    run, artwork, motion, playback, elapsed, charging, waitingStageFrom,
+                    Modifier.fillMaxSize().then(if (spellEffects) {
+                        Modifier.onGloballyPositioned { bookPosition = it.positionInRoot() + v4WizardBookOffset(it.size) }
+                    } else Modifier),
+                )
+            },
+            board = {
+                if (won && victoryBoard != null) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        failure()
+                        victoryBoard()
+                    }
+                } else if (waitingStageFrom != null) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { failure() }
+                } else if (playback != null && !showQuestion) {
+                    Spacer(Modifier)
+                } else {
+                    SurvivalV4CommandBoard(bottomAligned = question == null) {
+                        failure()
+                        if (question != null && questionKey != null) {
+                            questionState.SaveableStateProvider(questionKey) {
+                                SurvivalV4LockedQuestion(
+                                    run, question, enabled, speech, viewport < 390.dp, answerReveal,
+                                    { if (spellEffects) answerOrigin = it - stagePosition }, answer, fallbackListening,
+                                )
+                            }
+                        } else if (combat != null) {
+                            SurvivalV4ActionButtons(combat, enabled, viewport >= 460.dp, action)
+                            if (viewport >= 460.dp) Spacer(Modifier.height(66.dp))
+                        }
+                    }
+                }
+            },
+        )
+        val book = bookPosition
+        if (gathering && cast != null && book != null) {
+            SurvivalV4AnswerFlight(cast, elapsed, answerOrigin, book - stagePosition, Modifier.matchParentSize())
+        }
+    }
+}
+
+@Composable
+private fun SurvivalV4Battlefield(
+    run: V4Run, artwork: SurvivalV4Art, motion: Boolean, playback: V4Playback?, elapsed: State<Float>,
+    charging: Boolean, waitingStageFrom: String?, modifier: Modifier,
+) {
+    val tag = when {
+        playback != null -> "v4_playback"
+        waitingStageFrom != null -> "v4_advancing"
+        else -> "v4_battlefield"
+    }
+    BoxWithConstraints(modifier.testTag(tag)) {
+        val won = run.status == V4Status.WON
+        val intent = run.combat?.takeIf { playback == null }?.let { fight ->
+            V4EnemyIntent.entries.firstOrNull { it.name == fight.intent } ?: V4EnemyIntent.ATTACK
+        }
         SurvivalV4Arena(
-            run.encounter, artwork, motion, playback, elapsed,
+            run.encounter, artwork, motion, playback?.takeIf { motion && it.duration > 0 }, elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
             modifier = Modifier.fillMaxSize(), battleLayout = true,
+            waitingStageFrom = waitingStageFrom,
+            victoryScene = won,
         )
-        if (playback == null) {
-            val offset = when (run.encounter.enemy) {
-                "BAT", "FIRE_WORM" -> .22f
-                else -> .46f
+        val victoryBeat = playback?.victory
+        val showVictory by remember(won, victoryBeat, elapsed) {
+            derivedStateOf { won || (victoryBeat != null && elapsed.value >= victoryBeat.startsAt) }
+        }
+        if (showVictory) {
+            val compact = maxHeight < 170.dp || maxWidth < 310.dp
+            Box(Modifier.matchParentSize().testTag("v4_victory_scene"), contentAlignment = Alignment.TopCenter) {
+                SurvivalV4VictoryBanner(
+                    compact, entrance = {
+                        if (won || victoryBeat == null) 1f else (elapsed.value - victoryBeat.startsAt) / 240f
+                    },
+                    modifier = Modifier.padding(top = if (compact) 6.dp else 14.dp, start = 12.dp, end = 12.dp),
+                )
             }
-            SurvivalV4IntentMarker(combat.intent, Modifier.offset(x = maxWidth * .76f - 19.5.dp, y = arenaHeight * offset))
+        }
+        val bossArriving by remember(playback, elapsed) {
+            derivedStateOf { playback?.beatAt(elapsed.value.toInt())?.kind == V4BeatKind.BOSS_ARRIVAL }
+        }
+        if (bossArriving) {
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = 12.dp).testTag("v4_boss_entrance")
+                    .survivalV4RewardFrame(V4BattleColors.Heart).padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Trùm cuối", color = V4BattleColors.Gold, style = MaterialTheme.typography.labelMedium)
+                Text("Fire Worm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        if (intent != null) {
+            val offset = if (run.encounter.enemy in listOf("BAT", "FIRE_WORM")) .22f else .46f
+            SurvivalV4IntentMarker(
+                intent,
+                Modifier.offset(x = maxWidth * .76f - 19.5.dp, y = maxHeight * offset)
+                    .semantics { contentDescription = "Ý định của quái: ${intent.label}" },
+            )
+            run.combat.pendingAction?.takeIf { run.question != null }?.let { action ->
+                val colors = action.commandColors
+                val heroHead = maxHeight * .92f - minOf(maxWidth * .29f, maxHeight * .61f)
+                SurvivalV4BattleMarker(
+                    action.commandIcon, colors.face, colors.highlight, colors.ink,
+                    Modifier.offset(x = maxWidth * v4HeroPosition - 19.5.dp, y = (heroHead - 45.dp).coerceAtLeast(0.dp))
+                        .testTag("v4_selected_action")
+                        .semantics { contentDescription = "Đòn đã chọn: ${action.label}" },
+                )
+            }
         }
         if (charging) {
             Surface(
                 Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("v4_charge_warning")
                     .semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.small,
-                color = V4BattleColors.Gold,
-                contentColor = V4BattleColors.Ink,
+                shape = MaterialTheme.shapes.small, color = V4BattleColors.Gold, contentColor = V4BattleColors.Ink,
             ) {
-                Text("Tích lực", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelLarge)
+                Text("Tích lực", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
             }
         }
-    }
-    if (playback != null) {
-        val animation by remember(playback, elapsed) {
-            derivedStateOf { playback.beatAt(elapsed.value.toInt())?.kind }
-        }
-        Text(
-            when (animation) {
-                V4BeatKind.ULTIMATE -> "Ultimate · Bão Từ"
-                V4BeatKind.VICTORY -> "Pháp sư chiến thắng"
-                else -> "Đang diễn ra lượt đánh"
-            },
-            Modifier.padding(horizontal = 14.dp).testTag("v4_playback"),
-            style = MaterialTheme.typography.labelMedium,
-        )
-        return
-    }
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        if (charging) {
-            val preview = combat.chargePreview
-            val nextAttack = preview?.damage?.let { "Lượt sau · ${survivalV4Points(it)} sát thương" }
-            Text(nextAttack ?: "Chuẩn bị đòn mạnh ở lượt sau", style = MaterialTheme.typography.labelLarge)
-            preview?.let {
-                Text("Đỡ đúng ở lượt sau · ${survivalV4Points(it.guardedDamage)} sát thương trước khiên",
-                    style = MaterialTheme.typography.bodySmall, color = V4BattleColors.Quiet)
-            }
-        } else {
-            val damage = combat.intentDamage
-            val lethal = damage != null && damage >= run.heroHp + combat.heroShield
-            Text(
-                "Ý định · ${combat.intentPreview()}",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (lethal) MaterialTheme.colorScheme.error else V4BattleColors.Light,
-            )
-        }
-        if (combat.guardedDamage != null && combat.guardAvailable && run.question == null) {
-            Text(
-                "Nếu đỡ đúng · ${survivalV4Points(combat.guardedDamage)} sát thương trước khiên",
-                style = MaterialTheme.typography.bodySmall, color = V4BattleColors.Quiet,
-            )
-        }
-    }
-
-    val question = run.question
-    val actionGain = when (combat.pendingAction) {
-        V4Action.ATTACK -> combat.attackEnergyGain
-        V4Action.GUARD -> combat.guardEnergyGain
-        null -> null
-    }
-    val focusQuestion = arenaHeight < 190.dp || LocalDensity.current.fontScale >= 1.3f
-    val boardTop = remember { mutableIntStateOf(-1) }
-    LaunchedEffect(question?.id, focusQuestion, enabled) {
-        if (question != null && enabled) {
-            val target = if (focusQuestion) snapshotFlow { boardTop.intValue }.first { it >= 0 } else 0
-            scrollState.scrollTo(target)
-        }
-    }
-    SurvivalV4CommandBoard(
-        combat.pendingAction, actionGain,
-        modifier = Modifier.onPlaced { boardTop.intValue = it.positionInParent().y.roundToInt() },
-    ) {
-        if (question == null) {
-            run.feedback?.let { SurvivalV4TurnFeedback(it, run.upgrades, speech) }
-            if (run.openingUltimate != null) {
-                Text("Bão Từ mở trận · Quái mất ${survivalV4Points(run.openingUltimate.damage)} HP")
-            }
-            Text("Chọn đòn cho lượt này", style = MaterialTheme.typography.titleMedium)
-            SurvivalV4ActionButtons(combat, enabled, action)
-            if (run.encounter.number == 1 && run.answers == 0) {
-                Text(
-                    "Chọn kỹ năng theo ý định của quái rồi trả lời đúng để tích năng lượng. Đầy thanh sẽ tự tung Ultimate.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            SurvivalV4LockedQuestion(run, combat, question, enabled, speech, answer, fallbackListening)
-        }
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SurvivalV4ActiveEffects(combat)
     }
 }
 
 @Composable
-private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, action: (V4Action) -> Unit) {
+private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, roomy: Boolean, action: (V4Action) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 290.dp || LocalDensity.current.fontScale >= 1.3f
+        val prominent = roomy && !compact
         val buttons: @Composable (Modifier) -> Unit = { modifier ->
-            val attackLabel = combat.attackEnergyGain?.let { "${V4Action.ATTACK.label} · +$it EN" } ?: V4Action.ATTACK.label
-            ActionButton(attackLabel, modifier.testTag("v4_attack"), enabled = enabled) { action(V4Action.ATTACK) }
-            val energyLabel = combat.guardEnergyGain?.let { "+$it EN" } ?: combat.guardCost?.takeIf { it > 0 }?.let { "$it EN" }
-            val guardLabel = listOfNotNull(V4Action.GUARD.label, energyLabel).joinToString(" · ")
-            OutlineButton(guardLabel, modifier.testTag("v4_guard"), enabled && combat.guardAvailable) { action(V4Action.GUARD) }
+            SurvivalV4CommandKey(V4Action.ATTACK, modifier.testTag("v4_attack"), enabled, prominent) {
+                action(V4Action.ATTACK)
+            }
+            SurvivalV4CommandKey(V4Action.GUARD, modifier.testTag("v4_guard"), enabled && combat.guardAvailable, prominent) {
+                action(V4Action.GUARD)
+            }
         }
         if (compact) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier) }
@@ -804,18 +848,15 @@ private fun SurvivalV4ActionButtons(combat: V4Fight, enabled: Boolean, action: (
 @Composable
 private fun SurvivalV4LockedQuestion(
     run: V4Run,
-    combat: V4Fight,
     question: SurvivalQuestion,
     enabled: Boolean,
     speech: SpeechPlayer,
+    dense: Boolean,
+    answerReveal: SurvivalAnswerReveal?,
+    onCastOrigin: (Offset) -> Unit,
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
-    combat.pendingAction?.let { selected ->
-        Text("Lượt này · ${selected.label}", color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge)
-    }
-    if (run.reviewQuestion) Text("Ôn từ đã sai", style = MaterialTheme.typography.labelMedium)
     val listening = question.challenge == SurvivalChallenge.LISTEN
     val initializing = if (listening) speech.initializing.collectAsState().value else false
     var hasListeningVoice by remember(run.id, question.id, listening, speech, initializing) {
@@ -827,14 +868,14 @@ private fun SurvivalV4LockedQuestion(
         }
     }
     key(run.id, question.id, question.challenge) {
-        if (listening && (initializing || !hasListeningVoice)) {
+        if (answerReveal == null && listening && (initializing || !hasListeningVoice)) {
             if (initializing) {
                 Text("Đang chuẩn bị giọng đọc tiếng Anh.")
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
                 Text("Thiết bị chưa có giọng đọc tiếng Anh phù hợp.")
             }
-            OutlineButton("Đổi sang chọn từ", enabled = enabled) { fallbackListening(question.id) }
+            V4ListeningFallback(enabled) { fallbackListening(question.id) }
         } else {
             val timing = remember { SurvivalResponseTime(SystemClock::elapsedRealtime) }
             if (enabled) {
@@ -852,145 +893,21 @@ private fun SurvivalV4LockedQuestion(
                 speech = speech,
                 select = { answer(question.id, it, timing.elapsed()) },
                 spell = { answer(question.id, it, timing.elapsed()) },
+                onCastOrigin = onCastOrigin,
                 onListeningUnavailable = { fallbackListening(question.id) },
                 battleStyle = true,
+                compactBattle = true,
+                denseBattle = dense,
+                answerReveal = answerReveal,
             )
         }
     }
 }
 
-@Composable
-private fun SurvivalV4ActiveEffects(combat: V4Fight) {
-    if (combat.burnStacks > 0) Text("Thiêu Đốt · ${combat.burnStacks} tầng · ${combat.burnTurns} lượt", style = MaterialTheme.typography.labelLarge)
-    if (combat.cloneCopies > 0) Text("Phân Thân · ${combat.cloneCopies} đòn còn lại", style = MaterialTheme.typography.labelLarge)
-    combat.intentRead?.let { state ->
-        val label = when (state) {
-            V4IntentRead.WAITING -> "Bắt Bài · Chờ đỡ một đòn tấn công"
-            V4IntentRead.READY -> "Bắt Bài · +20% sát thương đòn Tấn Công chính kế tiếp"
-            V4IntentRead.SPENT -> "Bắt Bài · Đã dùng trong trận này"
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-    combat.seals?.let { seals ->
-        val marks = listOfNotNull(
-            "Chiến Ấn".takeIf { seals.war },
-            "Hộ Ấn".takeIf { seals.guard },
-            "Tuệ Ấn".takeIf { seals.wisdom },
-        )
-        val label = when {
-            seals.used -> "Tam Ấn đã khai phóng"
-            marks.size == 3 -> "Tam Ấn sẵn sàng cho đòn Tấn Công kế tiếp"
-            marks.isEmpty() -> "Tam Ấn · 0/3"
-            else -> "Tam Ấn · ${marks.size}/3 · ${marks.joinToString(", ")}"
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun SurvivalV4TurnFeedback(feedback: V4Feedback, upgrades: List<V4Upgrade>, speech: SpeechPlayer) {
-    val events = feedback.events
-    val impacts = events.filter { it.type in enemyHitEvents }
-    val effects = buildList {
-        val damage = impacts.sumOf { it.damage }
-        val shieldDamage = impacts.sumOf { it.shieldDamage }
-        val blocked = events.filter { it.type == "BlockSuccess" }.sumOf { it.amount }
-        val healed = events.filter { it.type == "HpRestored" }.sumOf { it.amount }
-        val energy = events.filter { it.type == "EnergyGained" || it.type == "ActionEnergyGained" }.sumOf { it.amount }
-        val shield = events.lastOrNull { it.type == "ShieldGranted" }?.amount ?: 0.0
-        if (damage > 0) add("Quái mất ${survivalV4Points(damage)} HP")
-        if (shieldDamage > 0) add("Khiên quái mất ${survivalV4Points(shieldDamage)}")
-        if (blocked > 0) add("Chặn ${survivalV4Points(blocked)} sát thương")
-        else if (events.any { it.type == "GuardCastSuccess" }) add("Đã thi triển Đỡ Đòn")
-        if (shield > 0) add("Tạo khiên ${survivalV4Points(shield)}")
-        if (healed > 0) add("Hồi ${survivalV4Points(healed)} HP")
-        if (energy > 0) add("Hồi ${energy.roundToInt()} năng lượng")
-        if (events.any { it.type == "UltimateCast" }) add("Đã tung Bão Từ")
-        val intent = events.firstOrNull { it.type == "EnemyIntentResolve" }
-        val change = intent?.amount ?: 0.0
-        when (intent?.kind) {
-            "ATTACK" -> {
-                if (change > 0) add("Bạn mất ${survivalV4Points(change)} HP")
-                if (intent.shieldDamage > 0) add("Khiên bạn mất ${survivalV4Points(intent.shieldDamage)}")
-            }
-            "CHARGE" -> add("Quái đã tích lực")
-            "SHIELD" -> if (change > 0) add("Quái thêm ${survivalV4Points(change)} khiên")
-            "DRAIN" -> if (change > 0) add("Bạn mất ${change.roundToInt()} năng lượng")
-            "REST" -> if (change > 0) add("Quái hồi ${survivalV4Points(change)} HP")
-        }
-    }
-    val activated = events.mapNotNull { it.upgradeId }.distinct()
-        .mapNotNull { id -> upgrades.firstOrNull { it.id == id }?.title }
-    SurvivalV4AnswerFeedback(feedback, speech) {
-        if (effects.isNotEmpty()) {
-            Text(effects.joinToString(" · "), Modifier.testTag("v4_turn_effects"), style = MaterialTheme.typography.bodySmall)
-        }
-        if (activated.isNotEmpty()) {
-            Text(activated.joinToString(" · "), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-private fun SurvivalV4AnswerFeedback(feedback: V4Feedback, speech: SpeechPlayer, effects: @Composable () -> Unit = {}) {
-    val message = if (feedback.correct) "Chính xác" else "Đáp án · ${feedback.solution}"
-    Column(
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(message, Modifier.testTag("v4_feedback"), style = MaterialTheme.typography.bodyLarge)
-        if (!feedback.correct && feedback.meaning != feedback.solution) Text(feedback.meaning)
-        effects()
-        if (!feedback.correct) feedback.explanation?.let { explanation ->
-            key(feedback) { SurvivalV4Explanation(explanation, feedback.solution, speech) }
-        }
-    }
-}
-
-@Composable
-private fun SurvivalV4Explanation(explanation: V4Explanation, answer: String, speech: SpeechPlayer) {
-    var expanded by remember { mutableStateOf(false) }
-    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp).testTag("v4_explanation")) {
-        Text(if (expanded) "Thu gọn giải thích" else "Xem giải thích")
-    }
-    if (!expanded) return
-    var unavailable by remember { mutableStateOf(false) }
-    DisposableEffect(speech) { onDispose { speech.stop() } }
-    val pronunciation = listOfNotNull(explanation.spelling.takeUnless { it == answer }, explanation.phonetic)
-    if (pronunciation.isNotEmpty()) Text(pronunciation.joinToString(" · "), style = MaterialTheme.typography.titleSmall)
-    if (explanation.example != null) ExamplePassage(explanation.example, explanation.exampleTranslation.orEmpty())
-    PronounceButton("Nghe từ", "v4_explanation_audio", AppIcon.Audio) {
-        unavailable = false
-        speech.pronounceSurvivalWord("v4-explanation", explanation.spelling) { unavailable = true }
-    }
-    if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
-}
-
-private val enemyHitEvents = setOf("MainAttackSuccess", "BonusHit", "CounterHit", "StatusTick", "BurnBurst", "UltimateCast")
-
 private fun voiceAvailable(speech: SpeechPlayer) =
     speech.configuration(false, false) != null || speech.configuration(true, false) != null
 
 private val publishedWordId = Regex("[A-Za-z0-9_-]{1,160}")
-
-@Composable
-private fun LifeBar(label: String, hp: Double, maxHp: Double) {
-    Text(label, style = MaterialTheme.typography.labelMedium)
-    Text("${survivalV4Points(hp)}/${survivalV4Points(maxHp)} HP", style = MaterialTheme.typography.bodyMedium)
-    LinearProgressIndicator(progress = { (hp / maxHp).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-}
-
-private fun V4Fight.intentPreview(): String {
-    val amount = intentAmount?.let(::survivalV4Points)
-    val details = when (intent) {
-        "ATTACK" -> "Tấn công" to intentDamage?.let { "${survivalV4Points(it)} sát thương" }
-        "SHIELD" -> "Dựng khiên" to amount?.let { "$it HP khiên" }
-        "DRAIN" -> "Hút năng lượng" to amount?.let { "tối đa $it EN" }
-        "REST" -> "Nghỉ nhịp" to amount?.let { "hồi tối đa $it HP" }
-        else -> intent to null
-    }
-    return listOfNotNull(details.first, details.second).joinToString(" · ")
-}
 
 internal fun survivalV4Points(value: Double): String {
     val hundredths = (value * 100).roundToLong()

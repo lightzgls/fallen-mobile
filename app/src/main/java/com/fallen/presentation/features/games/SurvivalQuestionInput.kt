@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,8 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -51,11 +50,13 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.local.SurvivalMotion
 import com.fallen.domain.model.Word
@@ -64,6 +65,11 @@ import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.OutlineButton
+
+internal sealed interface SurvivalAnswerReveal {
+    data class Choices(val correctIndex: Int, val wrongIndex: Int? = null) : SurvivalAnswerReveal
+    data class Spelling(val solution: String) : SurvivalAnswerReveal
+}
 
 @Composable
 internal fun SurvivalQuestionInput(
@@ -78,6 +84,9 @@ internal fun SurvivalQuestionInput(
     onCastOrigin: (Offset) -> Unit = {},
     onListeningUnavailable: (() -> Unit)? = null,
     battleStyle: Boolean = false,
+    compactBattle: Boolean = false,
+    denseBattle: Boolean = false,
+    answerReveal: SurvivalAnswerReveal? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val instruction = when (question.challenge) {
@@ -94,43 +103,69 @@ internal fun SurvivalQuestionInput(
         SurvivalChallenge.SYNONYM -> AppIcon.Match
         null -> AppIcon.Library
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val example = question.clue?.takeIf { denseBattle && it.length > 56 && question.challenge != SurvivalChallenge.LISTEN }
+    var showingExample by rememberSaveable(roundKey) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         FallenIcon(instructionIcon, Modifier.size(18.dp), tint = colors.primary)
-        Text(instruction, Modifier.testTag("survival_instruction"), color = colors.primary, style = MaterialTheme.typography.labelLarge)
+        Text(instruction, Modifier.weight(1f).testTag("survival_instruction"), color = colors.primary,
+            style = if (denseBattle) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge)
+        if (example != null) TextButton(
+            onClick = { showingExample = true },
+            enabled = enabled || answerReveal == null,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        ) { Text("Ví dụ", style = MaterialTheme.typography.labelSmall) }
+    }
+    if (example != null && showingExample) {
+        AlertDialog(
+            onDismissRequest = { showingExample = false },
+            title = { Text("Câu ví dụ") },
+            text = { Text(example, Modifier.testTag("survival_clue")) },
+            confirmButton = { TextButton(onClick = { showingExample = false }) { Text("Đóng") } },
+        )
     }
     if (question.challenge == SurvivalChallenge.LISTEN) {
-        ListeningPrompt(question, roundKey, enabled, speech, onListeningUnavailable)
+        ListeningPrompt(question, roundKey, enabled, speech, battleStyle, onListeningUnavailable)
     } else {
         if (battleStyle) {
-            V4QuestionPrompt(question, enabled, speech)
+            V4QuestionPrompt(question, enabled, speech, denseBattle)
         } else {
             Text(question.prompt, Modifier.testTag("survival_prompt"), style = MaterialTheme.typography.headlineSmall)
         }
-        question.clue?.let {
-            Text(it, Modifier.testTag("survival_clue"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        question.clue?.takeIf { example == null }?.let {
+            Text(it, Modifier.testTag("survival_clue"), color = colors.onSurfaceVariant,
+                style = when {
+                    denseBattle -> MaterialTheme.typography.bodySmall.copy(lineHeight = 14.sp)
+                    compactBattle -> MaterialTheme.typography.bodySmall
+                    else -> MaterialTheme.typography.bodyMedium
+                })
         }
     }
     if (question.challenge == SurvivalChallenge.SPELLING) {
-        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, onCastOrigin, spell)
+        val solution = (answerReveal as? SurvivalAnswerReveal.Spelling)?.solution
+        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, onCastOrigin, spell, compactBattle, denseBattle, solution)
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 275.dp || LocalDensity.current.fontScale >= 1.3f
-        val columns = if (compact || question.options.any { it.length > 46 }) 1 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val columns = if (compactBattle) 2 else if (compact || question.options.any { it.length > 46 }) 1 else 2
+        val spacing = if (compactBattle) 5.dp else 8.dp
+        val markedChoices = answerReveal as? SurvivalAnswerReveal.Choices
+        val correctIndex = markedChoices?.correctIndex ?: feedback?.correctIndex
+        val wrongIndex = markedChoices?.wrongIndex ?: feedback?.selected
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             question.options.chunked(columns).forEachIndexed { row, options ->
-                val rowSize = if (columns == 2) Modifier.height(IntrinsicSize.Min) else Modifier
-                Row(Modifier.fillMaxWidth().then(rowSize), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val rowSize = if (columns == 2) Modifier.heightIn(min = 49.dp).height(IntrinsicSize.Min) else Modifier
+                Row(Modifier.fillMaxWidth().then(rowSize), horizontalArrangement = Arrangement.spacedBy(spacing)) {
                     options.forEachIndexed { column, option ->
                         val index = row * columns + column
                         val state = when (index) {
-                            feedback?.correctIndex -> AnswerCardState.CORRECT
-                            feedback?.selected -> AnswerCardState.WRONG
+                            correctIndex -> AnswerCardState.CORRECT
+                            wrongIndex -> AnswerCardState.WRONG
                             selected -> AnswerCardState.SELECTED
-                            else -> if (enabled) AnswerCardState.READY else AnswerCardState.DISABLED
+                            else -> if (enabled || answerReveal != null) AnswerCardState.READY else AnswerCardState.DISABLED
                         }
                         val commandSize = if (columns == 2) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxWidth()
-                        AnswerCommandCard(option, index, state, enabled, commandSize, onCastOrigin, battleStyle) {
+                        AnswerCommandCard(option, index, state, enabled, commandSize, onCastOrigin, battleStyle, denseBattle) {
                             if (question.challenge == SurvivalChallenge.LISTEN) speech.stop()
                             select(index)
                         }
@@ -141,44 +176,45 @@ internal fun SurvivalQuestionInput(
     }
 }
 
+private val SpeakerKeyColors = V4KeyColors(
+    V4BattleColors.Rune, V4BattleColors.Frame, V4BattleColors.Edge, V4BattleColors.Light,
+)
+
 @Composable
-private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speech: SpeechPlayer) {
+private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speech: SpeechPlayer, dense: Boolean) {
     val canListen = question.challenge == null && question.direction == "MEANING"
     var unavailable by remember(question.id) { mutableStateOf(false) }
     if (canListen) {
         DisposableEffect(speech) { onDispose { speech.stop() } }
     }
-    val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 54.dp).background(V4BattleColors.PaperInset, shape)
-            .border(1.dp, V4BattleColors.Frame, shape).padding(start = 12.dp, end = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 54.dp)
+            .background(V4BattleColors.Rune, V4KeyRim).padding(2.dp)
+            .background(V4BattleColors.PaperInset, V4KeyFace).border(1.dp, V4BattleColors.Light, V4KeyFace)
+            .padding(start = 10.dp, end = 4.dp, top = 1.dp, bottom = 1.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             question.prompt, Modifier.weight(1f).padding(vertical = 6.dp).testTag("survival_prompt"),
             textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold,
-            style = if (question.prompt.length <= 22) MaterialTheme.typography.headlineMedium
-                else MaterialTheme.typography.titleLarge,
+            style = when {
+                dense && question.prompt.length > 22 -> MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp)
+                dense -> MaterialTheme.typography.bodyLarge.copy(lineHeight = 20.sp)
+                question.prompt.length <= 22 -> MaterialTheme.typography.headlineMedium
+                question.prompt.length <= 48 && LocalDensity.current.fontScale < 1.3f -> MaterialTheme.typography.titleLarge
+                else -> MaterialTheme.typography.bodyLarge
+            },
         )
         if (canListen) {
-            Surface(
+            V4SoundKey(
+                Modifier.size(48.dp).testTag("v4_question_audio").semantics { contentDescription = "Nghe phát âm" },
+                enabled,
                 onClick = {
                     unavailable = false
                     speech.pronounceSurvivalWord(question.id, question.prompt) { unavailable = true }
                 },
-                enabled = enabled, modifier = Modifier.size(48.dp).testTag("v4_question_audio"),
-                color = Color.Transparent, shape = RoundedCornerShape(10.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.size(34.dp).background(V4BattleColors.Rune, CutCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        FallenIcon(AppIcon.Audio, Modifier.size(20.dp), "Nghe phát âm", V4BattleColors.Light)
-                    }
-                }
-            }
+            )
         }
     }
     if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
@@ -197,14 +233,26 @@ private fun AnswerCommandCard(
     modifier: Modifier,
     onCastOrigin: (Offset) -> Unit,
     battleStyle: Boolean,
+    dense: Boolean,
     onClick: () -> Unit,
 ) {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val card = modifier.testTag("survival_choice_$index")
+        .onGloballyPositioned { coordinates = it }
+        .semantics { state.announcement?.let { stateDescription = it } }
+    val submit = {
+        coordinates?.visibleCenter()?.let(onCastOrigin)
+        onClick()
+    }
+    if (battleStyle) {
+        V4AnswerKey(answer, index, state, enabled, card, dense, submit)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val motion = LocalStudyPreferences.current.effectiveSurvivalMotion
     val reduceMotion = motion == SurvivalMotion.REDUCED
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val pressScale by animateFloatAsState(if (pressed && !reduceMotion) .975f else 1f, tween(motion.duration(110f)), label = "command press")
     val pulse = remember { Animatable(0f) }
     LaunchedEffect(state, reduceMotion) {
@@ -217,7 +265,7 @@ private fun AnswerCommandCard(
         AnswerCardState.CORRECT -> colors.tertiaryContainer
         AnswerCardState.WRONG -> colors.errorContainer
         AnswerCardState.SELECTED -> colors.primaryContainer
-        AnswerCardState.READY -> if (battleStyle) V4BattleColors.Paper else colors.surfaceContainerHigh
+        AnswerCardState.READY -> colors.surfaceContainerHigh
         AnswerCardState.DISABLED -> colors.surfaceContainerLow
     }
     val ink = when (state) {
@@ -230,25 +278,18 @@ private fun AnswerCommandCard(
     val edge = when {
         state == AnswerCardState.CORRECT || state == AnswerCardState.WRONG -> ink
         pressed || state == AnswerCardState.SELECTED -> colors.primary
-        else -> if (battleStyle) V4BattleColors.Frame else colors.outlineVariant
+        else -> colors.outlineVariant
     }
-    val shape = if (battleStyle) RoundedCornerShape(15.dp) else MaterialTheme.shapes.medium
-    val depth = if (battleStyle) Modifier.shadow(2.dp, shape, clip = false) else Modifier
     Surface(
-        onClick = {
-            coordinates?.visibleCenter()?.let(onCastOrigin)
-            onClick()
-        },
+        onClick = submit,
         enabled = enabled, interactionSource = interactions,
-        modifier = modifier.heightIn(min = if (battleStyle) 49.dp else 59.dp).then(depth).testTag("survival_choice_$index")
-            .onGloballyPositioned { coordinates = it }
+        modifier = card.heightIn(min = 59.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
                 rotationZ = if (state == AnswerCardState.WRONG) -1.2f * pulse.value else 0f
-            }
-            .semantics { state.announcement?.let { stateDescription = it } },
-        shape = shape,
+            },
+        shape = MaterialTheme.shapes.medium,
         border = BorderStroke(if (pressed || state.announcement != null) 2.dp else 1.dp, edge),
         color = fill, contentColor = ink,
     ) {
@@ -262,35 +303,77 @@ private fun AnswerCommandCard(
                     center = Offset(0f, size.height / 2f), radius = size.width * .8f,
                 )
                 onDrawBehind {
-                    drawRect(sheen, size = if (battleStyle) size else Size(size.width, size.height / 2f))
+                    drawRect(sheen, size = Size(size.width, size.height / 2f))
                     drawLine(edge.copy(alpha = .45f), Offset(size.width - trim * 2f, size.height - stroke), Offset(size.width - trim, size.height - stroke), stroke)
                     if (pulse.value > 0f) drawRect(flare, alpha = pulse.value)
                 }
-            }.padding(horizontal = if (battleStyle) 8.dp else 13.dp, vertical = if (battleStyle) 8.dp else 10.dp),
+            }.padding(horizontal = 13.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             when (state) {
                 AnswerCardState.CORRECT -> FallenIcon(AppIcon.Check, Modifier.size(17.dp))
                 AnswerCardState.WRONG -> FallenIcon(AppIcon.Close, Modifier.size(17.dp))
-                else -> if (battleStyle) {
-                    val badge = CutCornerShape(9.dp)
-                    Box(
-                        Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).background(V4BattleColors.Rune, badge)
-                            .border(1.dp, V4BattleColors.Frame, badge).padding(horizontal = 5.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(('A' + index).toString(), color = V4BattleColors.Light, fontWeight = FontWeight.ExtraBold,
-                            style = MaterialTheme.typography.labelLarge)
-                    }
-                } else {
-                    Box(Modifier.padding(4.dp).size(8.dp).rotate(45f).border(1.5.dp, edge))
-                }
+                else -> Box(Modifier.padding(4.dp).size(8.dp).rotate(45f).border(1.5.dp, edge))
             }
             Text(
-                answer, Modifier.weight(1f), style = if (battleStyle) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                fontWeight = if (battleStyle) FontWeight.Bold else null,
+                answer, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             )
         }
+    }
+}
+
+private val AnswerKeyColors = V4KeyColors(V4BattleColors.Rune, Color(0xFFF4DEC8), Color(0xFFFFF4E6), V4BattleColors.Ink)
+private val WrongAnswerKeyColors = V4KeyColors(Color(0xFF783A35), Color(0xFFF1C0B5), Color(0xFFFFDDD1), Color(0xFF572925))
+
+@Composable
+private fun V4AnswerKey(
+    answer: String,
+    index: Int,
+    state: AnswerCardState,
+    enabled: Boolean,
+    modifier: Modifier,
+    dense: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = MaterialTheme.colorScheme
+    val colors = when (state) {
+        AnswerCardState.READY -> AnswerKeyColors
+        AnswerCardState.DISABLED -> V4DisabledKeyColors
+        AnswerCardState.SELECTED -> AnswerKeyColors.copy(face = palette.primaryContainer, ink = palette.onPrimaryContainer)
+        AnswerCardState.CORRECT -> V4CorrectKeyColors
+        AnswerCardState.WRONG -> WrongAnswerKeyColors
+    }
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 49.dp,
+        padding = PaddingValues(horizontal = 6.dp, vertical = if (dense) 2.dp else 4.dp),
+        arrangement = Arrangement.spacedBy(7.dp),
+        onClick = onClick,
+    ) {
+        val mark = when (state) {
+            AnswerCardState.CORRECT -> V4PixelIcon.Check
+            AnswerCardState.WRONG -> V4PixelIcon.Cross
+            else -> null
+        }
+        if (mark != null || !dense) {
+            val badgeSize = if (dense) 16.dp else 24.dp
+            Box(
+                Modifier.size(badgeSize).background(colors.rim, V4KeyFace),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (mark != null) {
+                    V4PixelMark(mark, V4BattleColors.Light, Modifier.size(if (dense) 11.dp else 15.dp))
+                } else {
+                    Text(
+                        ('A' + index).toString(), color = V4BattleColors.Light,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+        Text(
+            answer, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold,
+            style = if (dense) MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp) else MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -300,20 +383,48 @@ private fun ListeningPrompt(
     roundKey: String,
     enabled: Boolean,
     speech: SpeechPlayer,
+    battleStyle: Boolean,
     onListeningUnavailable: (() -> Unit)?,
 ) {
     val text = question.audioText ?: return
     var unavailable by rememberSaveable(roundKey) { mutableStateOf(false) }
     DisposableEffect(roundKey, speech) { onDispose { speech.stop() } }
-    OutlineButton("Nghe từ", enabled = enabled) {
+    val play = {
         unavailable = false
         speech.pronounceSurvivalWord(question.id, text) { unavailable = true }
+    }
+    if (battleStyle) {
+        V4SoundKey(Modifier.testTag("v4_listen_audio"), enabled, label = "Nghe từ", onClick = play)
+    } else {
+        OutlineButton("Nghe từ", enabled = enabled, onClick = play)
     }
     if (unavailable) {
         Text("Không phát được âm thanh. Bạn có thể thử nghe lại.")
         question.clue?.let { Text(it, Modifier.testTag("survival_clue")) }
-        onListeningUnavailable?.let { OutlineButton("Đổi sang chọn từ", enabled = enabled, onClick = it) }
+        onListeningUnavailable?.let { retry ->
+            if (battleStyle) V4ListeningFallback(enabled, retry)
+            else OutlineButton("Đổi sang chọn từ", enabled = enabled, onClick = retry)
+        }
     }
+}
+
+@Composable
+private fun V4SoundKey(modifier: Modifier, enabled: Boolean, label: String? = null, onClick: () -> Unit) {
+    val colors = if (enabled) SpeakerKeyColors else V4DisabledKeyColors
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 48.dp, padding = PaddingValues(0.dp),
+        arrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), onClick = onClick,
+    ) {
+        V4PixelMark(V4PixelIcon.Speaker, colors.ink, Modifier.size(22.dp))
+        if (label != null) {
+            Text(label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+internal fun V4ListeningFallback(enabled: Boolean, onClick: () -> Unit) {
+    V4QuestionTextKey("Đổi sang chọn từ", Modifier, AnswerKeyColors, enabled, onClick)
 }
 
 internal fun SpeechPlayer.pronounceSurvivalWord(id: String, text: String, onUnavailable: () -> Unit) {
@@ -330,6 +441,9 @@ private fun SpellingTiles(
     correct: Boolean?,
     onCastOrigin: (Offset) -> Unit,
     spell: (String) -> Unit,
+    compactBattle: Boolean,
+    dense: Boolean,
+    solution: String?,
 ) {
     var picked by rememberSaveable(roundKey) { mutableStateOf(emptyList<Int>()) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -339,14 +453,44 @@ private fun SpellingTiles(
         false -> colors.error
         null -> colors.onSurface
     }
-    FlowRow(
-        Modifier.fillMaxWidth().testTag("survival_spelled").onGloballyPositioned { coordinates = it }.semantics(mergeDescendants = true) {
-            stateDescription = when (correct) {
-                true -> "Đáp án đúng"
-                false -> "Đáp án sai"
-                null -> "Đã ghép ${picked.size} trên ${letters.size} chữ"
+    val spelled = Modifier.fillMaxWidth().testTag("survival_spelled")
+        .onGloballyPositioned { coordinates = it }.semantics(mergeDescendants = true) {
+            stateDescription = when {
+                solution != null || correct == true -> "Đáp án đúng"
+                correct == false -> "Đáp án sai"
+                else -> "Đã ghép ${picked.size} trên ${letters.size} chữ"
             }
-        },
+        }
+    if (compactBattle) {
+        FlowRow(
+            spelled,
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            letters.indices.forEach { slot ->
+                val letter = if (solution == null) picked.getOrNull(slot)?.let(letters::get) else solution.getOrNull(slot)?.toString()
+                val fill = when {
+                    letter == null -> V4BattleColors.PaperInset
+                    solution != null -> V4CorrectKeyColors.face
+                    else -> V4BattleColors.Paper
+                }
+                Box(
+                    Modifier.sizeIn(minWidth = if (dense) 21.dp else 26.dp, minHeight = 30.dp)
+                        .background(fill, V4KeyFace)
+                        .border(1.dp, V4BattleColors.Frame, V4KeyFace).padding(horizontal = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (letter == null) {
+                        Box(Modifier.size(9.dp, 1.dp).background(V4BattleColors.Edge))
+                    } else {
+                        Text(letter.uppercase(), color = if (solution != null) V4CorrectKeyColors.ink else ink,
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    } else FlowRow(
+        spelled,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -363,33 +507,65 @@ private fun SpellingTiles(
             }
         }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(
+        horizontalArrangement = if (compactBattle) Arrangement.Center else Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactBattle) 2.dp else 6.dp),
+    ) {
         letters.forEachIndexed { index, letter ->
             val available = index !in picked
-            Surface(
-                onClick = { if (enabled && index !in picked) picked = picked + index },
-                enabled = enabled && available,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("survival_letter_$index"),
-                shape = MaterialTheme.shapes.small,
-                color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(if (available) letter.uppercase() else "·", style = MaterialTheme.typography.titleMedium)
+            val label = if (available) letter.uppercase() else "·"
+            val pick: () -> Unit = { if (enabled && index !in picked) picked = picked + index }
+            val tile = Modifier.testTag("survival_letter_$index")
+            if (compactBattle) {
+                V4QuestionTextKey(label, tile.sizeIn(minWidth = 48.dp, maxWidth = 48.dp), AnswerKeyColors, enabled && available, pick)
+            } else {
+                Surface(
+                    onClick = pick,
+                    enabled = enabled && available,
+                    modifier = tile.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }
     }
     if (enabled) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton({ picked = picked.dropLast(1) }, enabled = picked.isNotEmpty()) { Text("Xóa chữ") }
-        }
         val complete = picked.isNotEmpty() && picked.size == letters.size
-        ActionButton("Ra đòn", enabled = complete) {
+        val submit: () -> Unit = {
             if (picked.isNotEmpty() && picked.size == letters.size) {
                 coordinates?.visibleCenter()?.let(onCastOrigin)
                 spell(picked.joinToString("") { letters[it] })
             }
         }
+        if (compactBattle) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                V4QuestionTextKey("Xóa chữ", Modifier.weight(1f), SpeakerKeyColors, picked.isNotEmpty()) {
+                    picked = picked.dropLast(1)
+                }
+                V4QuestionTextKey("Ra đòn", Modifier.weight(1.35f), V4AttackKeyColors, complete, submit)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton({ picked = picked.dropLast(1) }, enabled = picked.isNotEmpty()) { Text("Xóa chữ") }
+            }
+            ActionButton("Ra đòn", enabled = complete, onClick = submit)
+        }
+    }
+}
+
+@Composable
+private fun V4QuestionTextKey(label: String, modifier: Modifier, palette: V4KeyColors, enabled: Boolean, onClick: () -> Unit) {
+    val colors = if (enabled) palette else V4DisabledKeyColors
+    SurvivalV4PixelKey(
+        modifier, colors, enabled, minHeight = 48.dp,
+        padding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
+        arrangement = Arrangement.Center, onClick = onClick,
+    ) {
+        Text(label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     }
 }
 

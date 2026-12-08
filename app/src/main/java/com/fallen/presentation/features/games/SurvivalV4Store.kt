@@ -8,6 +8,7 @@ import com.fallen.data.remote.callable.uncertainCallableWrites
 import java.util.UUID
 
 internal enum class V4Status { CHECKPOINT, BATTLE, WON, LOST }
+internal enum class V4Mode { JOURNEY, ENDLESS }
 internal enum class V4RestChoice { HEAL, TOKEN, PASS }
 internal enum class V4IntentRead { WAITING, READY, SPENT }
 internal enum class V4Action(val label: String) {
@@ -64,11 +65,8 @@ internal data class V4RestRewards(val healedHp: Double, val ticketsAfter: Int, v
 internal data class V4Feedback(
     val correct: Boolean,
     val solution: String,
-    val meaning: String,
     val events: List<V4TurnEvent>,
-    val explanation: V4Explanation?,
 )
-internal data class V4Explanation(val spelling: String, val phonetic: String?, val example: String?, val exampleTranslation: String?)
 internal data class V4TurnEvent(
     val type: String,
     val kind: String?,
@@ -86,8 +84,10 @@ internal data class V4Practice(
     val example: String?,
 )
 
-internal data class V4Rewards(val xp: Int, val firstBossDefeated: Boolean)
+internal data class V4Rewards(val firstBossDefeated: Boolean)
 internal data class V4Summary(val words: List<V4Practice>, val bossDefeated: Boolean, val rewards: V4Rewards?)
+internal data class V4EndlessResult(val record: Int, val newRecord: Boolean)
+internal data class V4SavedMode(val run: V4Run?, val endlessRecord: Int?)
 
 internal data class V4Run(
     val id: String,
@@ -111,7 +111,16 @@ internal data class V4Run(
     val reviewQuestion: Boolean,
     val feedback: V4Feedback?,
     val openingUltimate: V4TurnEvent? = null,
+    val mode: V4Mode = V4Mode.JOURNEY,
+    val endlessResult: V4EndlessResult? = null,
 )
+
+internal val V4Run.positionLabel: String
+    get() = if (mode == V4Mode.ENDLESS) "Ải ${encounter.stage} · Trận ${encounter.number}"
+        else "Ải ${encounter.stage} · Trận ${encounter.number}/12"
+
+internal val V4Run.scoreLabel: String
+    get() = if (mode == V4Mode.ENDLESS) "${wins} trận đã vượt" else "${wins}/12 trận thắng"
 
 internal class SurvivalV4Store(
     private val callable: LearningCallable,
@@ -119,10 +128,14 @@ internal class SurvivalV4Store(
 ) {
     private val receipts = CommandReceipts(callable)
 
-    suspend fun latest(): V4Run? {
-        val response = callable.call("getSurvivalV4", emptyMap())
+    suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run
+
+    suspend fun latestMode(mode: V4Mode): V4SavedMode {
+        val response = callable.call("getSurvivalV4", mode.request())
         if ("run" !in response) invalidResponse()
-        return response["run"]?.let { decode(it.asMap()) }
+        val run = response["run"]?.let { decode(it.asMap()) }
+        val record = (response["endlessRecord"] as? Number)?.toInt()
+        return V4SavedMode(run, record)
     }
 
     suspend fun summary(runId: String): V4Summary {
@@ -137,22 +150,28 @@ internal class SurvivalV4Store(
             )
         }
         val rewards = response["rewards"]?.asMap()?.let {
-            V4Rewards(it.integer("xp"), it.flag("firstBossDefeated"))
+            V4Rewards(it.flag("firstBossDefeated"))
         }
         return V4Summary(words, response["bossDefeated"] == true, rewards)
     }
 
-    suspend fun recover(): V4Run? {
+    suspend fun recover(mode: V4Mode): V4SavedMode {
         val pending = journal.pending()
         try {
             if (pending != null) resolve(pending, recovering = true)
         } catch (error: LearningException) {
             if (error.code !in setOf("CONFLICT", "COMMAND_REUSED", "EMPTY_SOURCE")) throw error
         }
-        return latest()
+        return latestMode(mode)
     }
 
-    suspend fun start(): V4Run = submit("startSurvivalV4")
+    suspend fun start(mode: V4Mode = V4Mode.JOURNEY): V4Run =
+        submit("startSurvivalV4", input = mode.request())
+
+    suspend fun restart(run: V4Run): V4Run = submit("startSurvivalV4", run, run.mode.request())
+
+    private fun V4Mode.request(): Map<String, Any?> =
+        if (this == V4Mode.ENDLESS) mapOf("mode" to name) else emptyMap()
 
     suspend fun begin(run: V4Run): V4Run = submit("beginSurvivalV4Encounter", run)
 
@@ -241,6 +260,8 @@ internal class SurvivalV4Store(
             fight, row["question"]?.asMap()?.let(::question), row["question"].asMap()["review"] == true,
             row["feedback"]?.asMap()?.let(::feedback),
             row["openingUltimate"]?.asMap()?.let(::turnEvent),
+            if (row["mode"] == "ENDLESS") V4Mode.ENDLESS else V4Mode.JOURNEY,
+            row["endlessResult"]?.asMap()?.let { V4EndlessResult(it.integer("record"), it.flag("newRecord")) },
         )
     }
 
@@ -259,10 +280,7 @@ internal class SurvivalV4Store(
 
     private fun feedback(row: Map<String, Any?>): V4Feedback {
         val events = (row["events"] as? List<*>).orEmpty().mapNotNull { turnEvent(it.asMap()) }
-        val explanation = row["explanation"]?.asMap()?.let {
-            V4Explanation(it.text("spelling"), it["phonetic"] as? String, it["example"] as? String, it["exampleTranslation"] as? String)
-        }
-        return V4Feedback(row.flag("correct"), row.text("solution"), row.text("meaning"), events, explanation)
+        return V4Feedback(row.flag("correct"), row.text("solution"), events)
     }
 
     private fun turnEvent(event: Map<String, Any?>): V4TurnEvent? {

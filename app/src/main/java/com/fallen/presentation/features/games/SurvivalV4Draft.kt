@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +19,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,6 +43,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -53,9 +56,13 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private val stageBackgrounds = listOf("FOREST", "CAVE", "BEACH", "DESERT")
+private val effectNumbers = Regex("""\d+(?:[.,]\d+)?%?""")
 
 private fun V4Run.completedMap(): String =
-    stageBackgrounds.getOrNull((wins.coerceAtLeast(1) - 1) / 3) ?: encounter.background
+    stageBackgrounds[((wins.coerceAtLeast(1) - 1) / 3) % stageBackgrounds.size]
+
+internal fun V4Run.stageDepartureBackground(): String? =
+    completedMap().takeIf { wins > 0 && it != encounter.background }
 
 internal fun V4Run.draftBackground(): String {
     return draft?.background?.takeIf { it in stageBackgrounds } ?: completedMap()
@@ -68,14 +75,14 @@ internal fun V4Run.restBackground(): String = when (completedMap()) {
 }
 
 @Composable
-internal fun SurvivalV4CheckpointBackdrop(artwork: SurvivalV4Art, background: String) {
+internal fun SurvivalV4MapBackdrop(artwork: SurvivalV4Art, background: String, modifier: Modifier = Modifier) {
     val image by key(background) {
         produceState<ImageBitmap?>(null, artwork) {
             value = withContext(Dispatchers.IO) { artwork.load(background.lowercase()) }
         }
     }
     Canvas(
-        Modifier.fillMaxSize().testTag("v4_draft_backdrop_$background")
+        modifier.fillMaxSize()
             .drawWithCache {
                 val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val backdrop = image
@@ -109,7 +116,7 @@ internal fun SurvivalV4Draft(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            if (draft.highQuality) "Chọn nâng cấp chất lượng cao" else "Chọn một nâng cấp",
+            "Chọn nâng cấp",
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { heading() },
             color = V4BattleColors.Light, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
@@ -126,7 +133,8 @@ internal fun SurvivalV4Draft(
                 }
                 HorizontalPager(
                     state = pager,
-                    modifier = Modifier.fillMaxWidth().testTag("v4_draft_pager"),
+                    modifier = Modifier.fillMaxWidth().clipToBounds().testTag("v4_draft_pager"),
+                    pageSpacing = 8.dp,
                     userScrollEnabled = enabled,
                     key = { draft.options[it].id },
                 ) { page ->
@@ -190,7 +198,8 @@ private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled:
     }
     val level = if (option.level > 1) "Cấp ${option.level - 1} → ${option.level}" else "Cấp 1"
     Column(
-        Modifier.widthIn(max = 420.dp).fillMaxWidth().survivalV4RewardFrame(accent).padding(14.dp),
+        Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("v4_upgrade_card_${option.id}")
+            .survivalV4RewardFrame(accent).padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -203,34 +212,44 @@ private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled:
         UpgradeEmblem(option.id, accent)
         Text(option.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center, color = V4BattleColors.Light)
-        if (option.description != null || option.synergies.isNotEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().background(V4BattleColors.Paper, CutCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val previous = owned?.description
-                option.description?.let { next ->
-                    if (previous != null && previous != next) {
-                        Text("Hiện tại · $previous", color = V4BattleColors.Rune, style = MaterialTheme.typography.bodySmall)
-                        Text("Sau khi chọn · $next", color = V4BattleColors.Ink, style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(next, color = V4BattleColors.Ink, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                for (synergy in option.synergies) {
-                    Text("Hợp với ${synergy.title} · ${synergy.effect}", color = V4BattleColors.Rune,
-                        style = MaterialTheme.typography.bodySmall)
+        option.description?.let { effect ->
+            val highlighted = buildAnnotatedString {
+                append(effect)
+                effectNumbers.findAll(effect).forEach { number ->
+                    addStyle(
+                        SpanStyle(color = Color(0xFF713B26), fontWeight = FontWeight.ExtraBold),
+                        number.range.first, number.range.last + 1,
+                    )
                 }
             }
+            Text(
+                highlighted,
+                Modifier.fillMaxWidth().testTag("v4_upgrade_effect")
+                    .background(V4BattleColors.Paper, V4KeyRim)
+                    .padding(3.dp).border(1.dp, V4BattleColors.PaperInset, V4KeyFace)
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                color = V4BattleColors.Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+            )
+            owned?.description?.takeIf { it != effect }?.let { previous ->
+                Text(
+                    "Hiện tại · $previous", Modifier.fillMaxWidth(), color = V4BattleColors.Quiet,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
-        Button(
-            choose, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("v4_upgrade_${option.id}")
+        for (synergy in option.synergies) {
+            Text(
+                "Hợp với ${synergy.title} · ${synergy.effect}", Modifier.fillMaxWidth(),
+                color = V4BattleColors.Quiet, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        val colors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
+        SurvivalV4PixelKey(
+            Modifier.testTag("v4_upgrade_${option.id}")
                 .semantics { contentDescription = "Chọn ${option.title}" },
-            enabled = enabled, shape = CutCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = V4BattleColors.Gold, contentColor = V4BattleColors.Ink,
-                disabledContainerColor = V4BattleColors.Track, disabledContentColor = V4BattleColors.Quiet),
-        ) { Text("Chọn", fontWeight = FontWeight.Bold) }
+            colors, enabled, minHeight = 48.dp, padding = PaddingValues(8.dp),
+            arrangement = Arrangement.Center, onClick = choose,
+        ) { Text("Chọn", color = colors.ink, fontWeight = FontWeight.Bold) }
     }
 }
 

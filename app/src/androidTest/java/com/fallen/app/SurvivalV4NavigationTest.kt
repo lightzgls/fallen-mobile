@@ -51,16 +51,40 @@ class SurvivalV4NavigationTest {
             val otherClient = SurvivalV4Store(graph.callable(), SurvivalWriteJournal(context, "v4-other:$owner"))
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) click(hasText("Kết nối Firebase Emulator"), scroll = false)
+                click(hasTestTag("onboarding_skip"), scroll = false)
                 click(hasText("Hôm nay"), scroll = false)
                 click(hasTestTag("home_choose_practice"))
                 click(hasText("Nối nghĩa"))
                 waitFor(hasText("Trò chơi ôn từ"))
                 click(hasTestTag("open_survival_v4"))
+                waitFor(hasTestTag("v4_mode_journey") and isEnabled())
+                compose.onNodeWithText("Cách chơi").assertDoesNotExist()
+                click(hasTestTag("v4_entry_guide"))
+                compose.onNodeWithText("Cách chơi").assertIsDisplayed()
+                compose.onNodeWithText("Năng lượng và Bão Từ").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("Mỗi lần Tấn Công hoặc Đỡ Đòn thành công cộng 1 năng lượng.", substring = true)
+                    .performScrollTo().assertIsDisplayed()
+                click(hasText("Đóng"), scroll = false)
+                compose.onNodeWithText("Cách chơi").assertDoesNotExist()
+                click(hasTestTag("v4_mode_journey"))
                 waitFor(hasTestTag("v4_start") and isEnabled())
+                compose.onNodeWithTag("v4_entry_resume").assertDoesNotExist()
+                click(hasTestTag("v4_close_mode"))
                 scenario.moveToState(Lifecycle.State.STARTED)
                 val started = firebase { otherClient.start() }
                 scenario.moveToState(Lifecycle.State.RESUMED)
-                waitFor(hasText("Chọn một nâng cấp"))
+                waitFor(hasTestTag("v4_mode_journey") and isEnabled())
+                compose.onNodeWithText("Tiếp tục").assertDoesNotExist()
+                compose.onNodeWithText("Ải ", substring = true).assertDoesNotExist()
+                compose.onNodeWithText("Trận ", substring = true).assertDoesNotExist()
+                compose.onNodeWithText("${started.heroHp.toInt()} HP", substring = true).assertDoesNotExist()
+                click(hasTestTag("v4_entry_guide"))
+                compose.onNodeWithText("Cách chơi").assertIsDisplayed()
+                click(hasText("Đóng"), scroll = false)
+                click(hasTestTag("v4_mode_journey"))
+                compose.onNodeWithText("Tiếp tục").assertIsDisplayed()
+                click(hasTestTag("v4_entry_resume"))
+                waitFor(hasText("Chọn nâng cấp"))
                 compose.onNodeWithTag("v4_start").assertDoesNotExist()
                 assertEquals(started, firebase { store.latest() })
                 val option = checkNotNull(started.draft).options.first()
@@ -102,14 +126,18 @@ class SurvivalV4NavigationTest {
                 scenario.recreate()
                 waitFor(instruction)
                 waitFor(draft)
-                compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithContentDescription("Đòn đã chọn: Đỡ Đòn").performScrollTo().assertIsDisplayed()
                 assertEquals(saved, firebase { store.latest() })
+                compose.onNodeWithContentDescription("Quay lại").performClick()
+                waitFor(hasTestTag("v4_mode_journey"))
                 compose.onNodeWithContentDescription("Quay lại").performClick()
                 waitFor(hasText("Trò chơi ôn từ"))
                 click(hasTestTag("open_survival_v4"))
+                click(hasTestTag("v4_mode_journey"))
+                click(hasTestTag("v4_entry_resume"))
                 waitFor(instruction)
                 waitFor(draft)
-                compose.onNodeWithText("Lượt này · Đỡ Đòn").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithContentDescription("Đòn đã chọn: Đỡ Đòn").performScrollTo().assertIsDisplayed()
                 if (question.challenge != SurvivalChallenge.LISTEN) {
                     compose.onNodeWithTag("survival_prompt").performScrollTo().assertIsDisplayed()
                     compose.onNodeWithText(question.prompt).assertIsDisplayed()
@@ -123,11 +151,14 @@ class SurvivalV4NavigationTest {
                 assertEquals(true, answered.feedback?.correct)
                 scenario.moveToState(Lifecycle.State.RESUMED)
                 waitFor(hasTestTag("v4_attack") and isEnabled())
-                compose.onNodeWithText("Chính xác").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("Chính xác").assertDoesNotExist()
+                compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
                 compose.onNodeWithTag("survival_instruction").assertDoesNotExist()
                 compose.onNodeWithTag("survival_spelled").assertDoesNotExist()
                 compose.onNodeWithTag("v4_playback").assertDoesNotExist()
 
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                waitFor(hasTestTag("v4_mode_journey"))
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 waitFor(hasText("Trò chơi ôn từ"))
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -135,11 +166,33 @@ class SurvivalV4NavigationTest {
                 compose.onNodeWithTag("open_survival_v4").assertDoesNotExist()
                 click(hasTestTag("home_choose_practice"))
                 click(hasText("Sinh tồn từ vựng"))
+                click(hasTestTag("v4_mode_journey"))
+                click(hasTestTag("v4_entry_resume"))
                 waitFor(hasTestTag("v4_attack") and isEnabled())
+                compose.onNodeWithContentDescription("Quay lại").performClick()
+                waitFor(hasTestTag("v4_mode_journey"))
                 compose.onNodeWithContentDescription("Quay lại").performClick()
                 waitFor(hasText("Hôm nay"))
                 compose.onNodeWithText("Trò chơi ôn từ").assertDoesNotExist()
                 assertEquals(answered, firebase { store.latest() })
+                click(hasTestTag("home_choose_practice"))
+                click(hasText("Sinh tồn từ vựng"))
+                click(hasTestTag("v4_mode_journey"))
+                click(hasTestTag("v4_start"))
+                waitFor(hasText("Bắt đầu hành trình mới?"))
+                val restartDialog = compose.onNodeWithTag("v4_restart_dialog").assertIsDisplayed()
+                click(hasTestTag("v4_cancel_restart"), scroll = false)
+                restartDialog.assertDoesNotExist()
+                compose.onNodeWithTag("v4_entry_resume").assertIsDisplayed()
+                assertEquals(answered, firebase { store.latest() })
+                click(hasTestTag("v4_start"))
+                waitFor(hasText("Bắt đầu hành trình mới?"))
+                click(hasTestTag("v4_confirm_restart"), scroll = false)
+                waitFor(hasText("Chọn nâng cấp"))
+                restartDialog.assertDoesNotExist()
+                val restarted = firebase { checkNotNull(store.latest()) }
+                assertTrue(restarted.id != answered.id)
+                assertEquals(0, restarted.wins)
             }
         } finally {
             firebase { graph.history.clear(owner) }
@@ -148,7 +201,7 @@ class SurvivalV4NavigationTest {
     }
 
     private fun waitFor(matcher: SemanticsMatcher) {
-        compose.waitUntil(20_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
     }
 
     private fun click(matcher: SemanticsMatcher, scroll: Boolean = true) {

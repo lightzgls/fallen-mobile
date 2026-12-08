@@ -274,7 +274,7 @@ internal fun LearningApp(
                             viewModel.navigate(LearningPage.SEARCH)
                             survivalLookup = true
                             feature = null
-                        }) { feature = ConnectedFeature.GAMES.takeIf { survivalFromGames } }
+                        }, showEntry = true) { feature = ConnectedFeature.GAMES.takeIf { survivalFromGames } }
                     }
                 }
                 null -> Unit

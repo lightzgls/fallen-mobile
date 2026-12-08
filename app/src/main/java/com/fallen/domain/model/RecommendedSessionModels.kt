@@ -14,6 +14,7 @@ data class RecommendedWordItem(
     val image: String? = null,
     val level: CefrLevel,
     val isChallenge: Boolean = false,
+    val topicId: String? = null,
 ) {
     /** Builds a Word pinned strictly to the single recommended Meaning and optional image. */
     fun toWord(): Word = Word(

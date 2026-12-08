@@ -67,6 +67,7 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
                             item.image?.let { put("image", it) }
                             put("level", item.level.code)
                             put("isChallenge", item.isChallenge)
+                            item.topicId?.let { put("topicId", it) }
                         },
                     )
                 }
@@ -98,6 +99,7 @@ internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessi
                 image = obj.optString("image").takeIf(String::isNotBlank),
                 level = itemLevel,
                 isChallenge = obj.optBoolean("isChallenge", false),
+                topicId = obj.optString("topicId").takeIf(String::isNotBlank),
             )
         }
         val summary = json.optJSONObject("adaptationSummary")?.let { obj ->

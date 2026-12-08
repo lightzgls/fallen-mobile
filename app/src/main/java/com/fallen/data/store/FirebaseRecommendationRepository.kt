@@ -14,16 +14,22 @@ import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedWordItem
 import com.fallen.domain.model.enrichBackendTopic
 import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LearningTopicsRepository
 import com.fallen.domain.port.RecommendationRepository
 import kotlinx.coroutines.CancellationException
 import java.net.URI
+
+private val CALLABLE_MEANING_ID = Regex("[A-Za-z0-9_-]{1,160}")
 
 internal class FirebaseRecommendationRepository(
     private val callable: LearningCallable,
     private val topicsCache: LocalLearningTopicsCache? = null,
     private val emulatorHost: String? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val lookupHistory: HistoryStore? = null,
+    private val learnedMeanings: suspend (String) -> Set<String> = { emptySet() },
+    private val encounteredMeanings: (String) -> Set<String> = { emptySet() },
 ) : LearningTopicsRepository, RecommendationRepository {
 
     override suspend fun listTopics(
@@ -77,15 +83,30 @@ internal class FirebaseRecommendationRepository(
             ?: serverTopics.firstOrNull()?.id
             ?: "travel"
         val requestedLevel = profile.level ?: CefrLevel.A1
+        val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
+        val localLearned = learnedMeanings(owner) + feedback.rememberedMeaningIds + encounteredMeanings(owner)
+        val previouslySeen = (feedback.encounteredMeaningIds +
+            lookupHistory?.list(owner).orEmpty().flatMap { word -> word.meanings.map { it.id } })
+            .filter { CALLABLE_MEANING_ID.matches(it) }.take(600)
 
         val response = callable.call(
             "getLearningTopicRecommendations",
-            mapOf(
-                "topicId" to topicId,
-                "cefrLevel" to requestedLevel.code,
-                "interestTopicIds" to normalizedInterests,
-                "useLearningProgress" to isSignedIn,
-            ),
+            buildMap {
+                put("topicId", topicId)
+                put("cefrLevel", requestedLevel.code)
+                put("interestTopicIds", normalizedInterests)
+                put("useLearningProgress", isSignedIn)
+                val learnedIds = localLearned.filter { CALLABLE_MEANING_ID.matches(it) }
+                if (learnedIds.isNotEmpty()) put("excludeMeaningIds", learnedIds)
+                if (lookupHistory != null) {
+                    if (previouslySeen.isNotEmpty()) put("seenMeaningIds", previouslySeen)
+                    feedback.recentAccuracyPercent?.let { put("recentRecallPercent", it) }
+                }
+                if (recentQueries.isNotEmpty()) {
+                    put("recentQueries", recentQueries)
+                    put("preferRecentTopic", true)
+                }
+            },
         )
 
         val releaseId = response["releaseId"] as? String ?: ""
@@ -133,9 +154,12 @@ internal class FirebaseRecommendationRepository(
                 image = resolvedImage,
                 level = itemLevel,
                 isChallenge = isChallenge,
+                topicId = row["topicId"] as? String,
             )
         }
 
+        val topicCount = items.mapNotNull { it.topicId }.distinct().size
+        val sessionLabel = if (topicCount > 1) "$topicCount chủ đề" else topicLabel
         val challengeIds = items.filter(RecommendedWordItem::isChallenge).map(RecommendedWordItem::wordId)
         val levelAdjusted = effectiveLevel != requestedLevel
         val adaptationSummary = buildAdaptationSummary(
@@ -147,9 +171,9 @@ internal class FirebaseRecommendationRepository(
 
         return RecommendedSession(
             id = "firebase-$resolvedTopicId-${effectiveLevel.code.lowercase()}-${releaseId.ifBlank { "latest" }}",
-            title = "Buổi học · $topicLabel",
+            title = if (topicCount > 1) "Buổi học theo tra cứu gần đây" else "Buổi học · $topicLabel",
             topicId = resolvedTopicId,
-            topicLabel = topicLabel,
+            topicLabel = sessionLabel,
             level = requestedLevel,
             releaseId = releaseId,
             items = items,

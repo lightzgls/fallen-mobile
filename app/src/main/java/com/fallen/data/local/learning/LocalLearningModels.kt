@@ -69,6 +69,7 @@ internal data class OfflineTopicPack(
     val cachedAtMillis: Long,
     val candidates: List<OfflineTopicCandidate>,
     val includesHarder: Boolean = false,
+    val recentSearchOrder: List<String> = emptyList(),
 )
 
 internal data class OfflineTopic(

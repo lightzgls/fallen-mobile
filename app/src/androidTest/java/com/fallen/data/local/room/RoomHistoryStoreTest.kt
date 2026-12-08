@@ -14,6 +14,21 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class RoomHistoryStoreTest {
     @Test
+    fun keepsOnlyFiftyLatestLookupEventsForEachOwner() = runBlocking {
+        val store = RoomHistoryStore(ApplicationProvider.getApplicationContext())
+        val owner = "recent-queries-${UUID.randomUUID()}"
+        try {
+            for (number in 1..52) store.recordQuery(owner, "query $number")
+            assertEquals((52 downTo 3).map { "query $it" }, store.recentQueries(owner))
+            assertTrue(store.recentQueries(owner + "-other").isEmpty())
+            store.clear(owner)
+            assertTrue(store.recentQueries(owner).isEmpty())
+        } finally {
+            store.clear(owner)
+        }
+    }
+
+    @Test
     fun localSnapshotSurvivesReopenAndRemainsOwnerScoped() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val owner = "local-history-${UUID.randomUUID()}"

@@ -312,7 +312,11 @@ internal fun LearningEntry(
     val today = remember(uid) { uid?.let { TodayStore(graph.callable()) } }
     val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
     val topics = remember(owner, mode) {
-        if (mode == "firebase") TopicStore(context.applicationContext, graph.callable(), owner, graph.localLearning(owner)) else null
+        if (mode == "firebase") TopicStore(
+            context.applicationContext, graph.callable(), owner, graph.localLearning(owner),
+            lookupHistory = graph.history.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+            feedback = graph.adaptiveFeedback.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+        ) else null
     }
     val explorePage = if (topics == null) LearningPage.DECKS else LearningPage.TOPICS
     key(mode, owner, guestClaimRevision) {
@@ -347,13 +351,14 @@ internal fun LearningEntry(
                 topicStudySync = graph.topicStudySync(owner).takeIf { mode == "firebase" && owner != "guest" },
                 recommendedContent = if (quick) null else { model ->
                     val learningState by model.state.collectAsStateWithLifecycle()
+                    val queryRevision by graph.history.recentQueryRevision.collectAsStateWithLifecycle()
                     RecommendedSessionSection(
                         owner = owner,
                         profileStore = graph.learnerProfiles,
                         repository = graph.recommendationRepository(mode),
                         cache = graph.recommendedSessionCache,
                         feedbackStore = graph.adaptiveFeedback,
-                        refreshKey = learningState.adaptiveFeedbackVersion,
+                        refreshKey = learningState.adaptiveFeedbackVersion + if (BuildConfig.USE_FIREBASE_EMULATORS) queryRevision else 0,
                         onStartNow = model::startRecommendedSession,
                     )
                 },

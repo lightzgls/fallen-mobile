@@ -33,8 +33,19 @@ internal class LocalAdaptiveFeedbackStore(context: Context) : AdaptiveFeedbackSt
     override fun snapshot(owner: String): AdaptiveFeedbackSnapshot =
         buildAdaptiveFeedbackSnapshot(history(owner))
 
+    override fun encountered(owner: String): Set<String> =
+        prefs.getStringSet("encountered:$owner", emptySet()).orEmpty().toSet()
+
+    @Synchronized
+    override fun recordEncountered(owner: String, meaningIds: List<String>) {
+        val before = encountered(owner)
+        val next = before + meaningIds
+        if (next.size != before.size) prefs.edit().putStringSet("encountered:$owner", next).apply()
+    }
+
+    @Synchronized
     override fun clear(owner: String) {
-        prefs.edit().remove(key(owner)).apply()
+        prefs.edit().remove(key(owner)).remove("encountered:$owner").apply()
     }
 
     private fun key(owner: String) = "outcomes:$owner"

@@ -239,6 +239,7 @@ class LearningViewModel(
                 if (generation != searchGeneration) return@launch
                 if (local.isNotEmpty()) {
                     mutable.update { it.copy(localSearchItems = local, searching = false) }
+                    readLocal { historyStore.recordQuery(owner, key) }
                     if (quick) {
                         val summary = local.first()
                         val exact = readLocal { localDictionary?.entry(summary.direction, key) }
@@ -260,12 +261,14 @@ class LearningViewModel(
                     if (!DictionaryFallbackPolicy.useLocalResult(error.code, cached.isNotEmpty())) throw error
                     if (generation != searchGeneration) return@launch
                     mutable.update { it.copy(searchItems = cached, searching = false) }
+                    readLocal { historyStore.recordQuery(owner, key) }
                     if (quick) showQuickWord(cached.first())
                     return@launch
                 }
                 if (generation != searchGeneration) return@launch
                 mutable.update { it.copy(searchItems = page.items, searchCursor = page.cursor, searchRelease = page.releaseId, searching = false) }
-                if (quick) page.items.firstOrNull()?.let { showQuickWord(it) }
+                readLocal { historyStore.recordQuery(owner, key) }
+                if (quick && generation == searchGeneration) page.items.firstOrNull()?.let { showQuickWord(it) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (generation == searchGeneration) fail(e, searching = true)
@@ -651,8 +654,15 @@ class LearningViewModel(
         }
         reviewPractice = null
         mutable.update { it.copy(page = LearningPage.STUDY, session = session, studyIndex = 0, flipped = false, revealedOnce = false, result = null, pendingRating = null, conflict = false, awaitingResult = false, loadingTopicWords = false, topicWordsError = null, notice = null) }
+        rememberDisplayedCard(session, 0)
         autoReadCurrent()
     }
+
+    private fun rememberDisplayedCard(session: StudySession, index: Int) {
+        val meanings = session.words.getOrNull(index)?.meanings ?: return
+        adaptiveFeedback?.recordEncountered(owner, meanings.map { it.id })
+    }
+
     fun flip() { mutable.update { it.copy(flipped = !it.flipped, revealedOnce = it.revealedOnce || !it.flipped) } }
     fun setAutoRead(enabled: Boolean) { mutable.update { it.copy(autoRead = enabled) } }
     private fun autoReadCurrent() { val uiState = state.value; if (uiState.autoRead && uiState.session?.srs == false) uiState.session?.words?.getOrNull(uiState.studyIndex)?.let { speak(it, uiState.britishAccent) } }
@@ -675,9 +685,7 @@ class LearningViewModel(
             if (nextIndex >= session.words.size) {
                 finishRecommendedSession(session)
             } else {
-                speech.stop()
-                mutable.update { it.copy(studyIndex = nextIndex, flipped = false, revealedOnce = false, pendingRating = null, notice = null) }
-                autoReadCurrent()
+                showNextCard(session, nextIndex)
             }
             return
         }
@@ -733,6 +741,7 @@ class LearningViewModel(
         mutable.update {
             it.copy(session = session, studyIndex = index, flipped = false, revealedOnce = false, pendingRating = null, notice = null)
         }
+        rememberDisplayedCard(session, index)
         autoReadCurrent()
     }
 
@@ -941,7 +950,7 @@ class LearningViewModel(
             enqueueRemoteTopicStudy(
                 recommended = recommendedMeta,
                 words = session.words,
-                learnedMeaningIds = priorSnapshot?.learnedMeaningIds.orEmpty(),
+                learnedMeaningIds = priorSnapshot?.rememberedMeaningIds.orEmpty(),
                 nowMillis = now,
             )
             feedbackDelta = 1
@@ -994,31 +1003,32 @@ class LearningViewModel(
         if (recommended.releaseId.isBlank() || recommended.releaseId == SampleDictionary.releaseId) return
 
         val occurredAtIso = Instant.ofEpochMilli(nowMillis).toString()
-        val attempts = words.mapNotNull { word ->
+        val topicByMeaning = recommended.items.associate { it.meaningId to (it.topicId ?: recommended.topicId) }
+        val attemptsByTopic = words.mapNotNull { word ->
             val choice = recommendedRatings[word.id] ?: return@mapNotNull null
             val meaningId = word.meanings.firstOrNull()?.id ?: return@mapNotNull null
-            val outcome = if (meaningId !in learnedMeaningIds) {
-                TopicStudyOutcome.LEARNED
-            } else if (choice == RatingChoice.REMEMBERED) {
-                TopicStudyOutcome.REMEMBERED
-            } else {
-                TopicStudyOutcome.NOT_REMEMBERED
+            val topicId = topicByMeaning[meaningId] ?: return@mapNotNull null
+            val outcome = when {
+                meaningId in learnedMeaningIds && choice == RatingChoice.REMEMBERED -> TopicStudyOutcome.REMEMBERED
+                meaningId in learnedMeaningIds -> TopicStudyOutcome.NOT_REMEMBERED
+                choice == RatingChoice.REMEMBERED -> TopicStudyOutcome.LEARNED
+                else -> return@mapNotNull null
             }
-            TopicStudyAttempt(meaningId = meaningId, outcome = outcome, occurredAtIso = occurredAtIso)
-        }.take(30)
-        if (attempts.isEmpty()) return
-
-        outbox.enqueue(
-            owner,
-            PendingTopicStudyBatch(
-                commandId = UUID.randomUUID().toString(),
-                releaseId = recommended.releaseId,
-                topicId = recommended.topicId,
-                attempts = attempts,
-                createdAtMillis = nowMillis,
-            ),
-        )
-        flushTopicStudy()
+            topicId to TopicStudyAttempt(meaningId = meaningId, outcome = outcome, occurredAtIso = occurredAtIso)
+        }.groupBy({ it.first }, { it.second })
+        attemptsByTopic.forEach { (topicId, attempts) ->
+            outbox.enqueue(
+                owner,
+                PendingTopicStudyBatch(
+                    commandId = UUID.randomUUID().toString(),
+                    releaseId = recommended.releaseId,
+                    topicId = topicId,
+                    attempts = attempts,
+                    createdAtMillis = nowMillis,
+                ),
+            )
+        }
+        if (attemptsByTopic.isNotEmpty()) flushTopicStudy()
     }
 
     override fun onCleared() { searchJob?.cancel(); speech.stop(); super.onCleared() }

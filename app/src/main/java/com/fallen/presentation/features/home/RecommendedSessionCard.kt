@@ -85,7 +85,7 @@ internal class RecommendedSessionController(
     private val mutable: MutableStateFlow<RecommendedSessionUiState>
 
     init {
-        val cached = cache.read(owner)
+        val cached = available(cache.read(owner))
         mutable = MutableStateFlow(
             RecommendedSessionUiState(
                 session = cached,
@@ -96,17 +96,25 @@ internal class RecommendedSessionController(
 
     val state: StateFlow<RecommendedSessionUiState> = mutable.asStateFlow()
 
+    private fun available(session: RecommendedSession?): RecommendedSession? {
+        if (session == null || !session.releaseId.startsWith("kala-local-")) return session
+        val seen = feedbackStore?.encountered(owner).orEmpty()
+        val remaining = session.items.filterNot { it.meaningId in seen }
+        return session.copy(items = remaining).takeIf { remaining.isNotEmpty() }
+    }
+
     suspend fun refresh() {
-        mutable.update { it.copy(loading = true, error = null) }
+        mutable.update { it.copy(session = available(it.session), loading = true, error = null) }
         try {
             val profile = profileStore.read(owner)
             val feedback = feedbackStore?.snapshot(owner) ?: AdaptiveFeedbackSnapshot()
             val fresh = repository.fetchSession(owner, profile, feedback)
             cache.save(owner, fresh)
+            val ready = available(fresh)
             mutable.update {
                 it.copy(
-                    session = fresh,
-                    source = RecommendedSessionSource.LIVE,
+                    session = ready,
+                    source = ready?.let { RecommendedSessionSource.LIVE },
                     loading = false,
                     offlineFallback = false,
                     error = null,
@@ -116,8 +124,10 @@ internal class RecommendedSessionController(
             throw cancelled
         } catch (_: Exception) {
             mutable.update { current ->
-                if (current.session != null) {
+                val cached = available(current.session)
+                if (cached != null) {
                     current.copy(
+                        session = cached,
                         source = RecommendedSessionSource.CACHED,
                         loading = false,
                         offlineFallback = true,
@@ -125,6 +135,8 @@ internal class RecommendedSessionController(
                     )
                 } else {
                     current.copy(
+                        session = null,
+                        source = null,
                         loading = false,
                         offlineFallback = false,
                         error = "Chưa tải được buổi học gợi ý. Bạn vẫn có thể học các phần khác.",

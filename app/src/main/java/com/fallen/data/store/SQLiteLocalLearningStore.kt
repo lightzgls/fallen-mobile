@@ -178,6 +178,9 @@ class SQLiteLocalLearningStore(
         }
     }
 
+    internal suspend fun learnedTopicMeaningIds(): Set<String> =
+        database.read(owner, "topicMemories") { it.topicMemories.keys.toSet() }
+
     internal suspend fun offlineTopic(topicId: String): OfflineTopic? =
         database.read(owner, "offlineTopics") { it.offlineTopics[topicId] }
 

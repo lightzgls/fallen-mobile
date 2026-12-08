@@ -189,6 +189,13 @@ class LearningGraph(private val context: Context) {
                 callable = callable(),
                 topicsCache = learningTopicsCache,
                 emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+                lookupHistory = history.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+                learnedMeanings = {
+                    if (BuildConfig.USE_FIREBASE_EMULATORS) localLearning(it).learnedTopicMeaningIds() else emptySet()
+                },
+                encounteredMeanings = {
+                    if (BuildConfig.USE_FIREBASE_EMULATORS) adaptiveFeedback.encountered(it) else emptySet()
+                },
             )
         }
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(

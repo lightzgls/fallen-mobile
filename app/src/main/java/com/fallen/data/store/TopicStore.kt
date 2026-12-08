@@ -12,6 +12,8 @@ import com.fallen.data.remote.callable.asMap
 import com.fallen.data.local.learning.TopicMemory
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.TopicRecall
+import com.fallen.domain.port.AdaptiveFeedbackStore
+import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.mergeTopicRecalls
 import com.fallen.domain.model.selectTopicDifficulty
@@ -30,6 +32,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.text.Normalizer
+import java.util.Locale
 
 internal data class LearningTopic(val id: String, val title: String)
 internal data class TopicLesson(
@@ -45,17 +49,23 @@ internal data class TopicLesson(
 
 internal val Word.topicMeaningId: String get() = meanings.single().id
 
+private fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
+
 private const val STUDY_BATCH_SIZE = 10
 private const val SYNC_BATCH_SIZE = 30
 
 internal class TopicStore(
     context: Context,
     private val callable: LearningCallable,
-    owner: String,
+    private val owner: String,
     private val local: SQLiteLocalLearningStore,
+    private val lookupHistory: HistoryStore? = null,
+    private val feedback: AdaptiveFeedbackStore? = null,
 ) {
     private val syncLock = Mutex()
     private val packLock = Mutex()
+    private var rankedPackKey: Pair<String, List<String>>? = null
+    private var rankedPack: OfflineTopicPack? = null
     private val offlineSyncLock = Mutex()
     private val offlineChanges = MutableStateFlow(0)
     val offlineRevision = offlineChanges.asStateFlow()
@@ -186,12 +196,26 @@ internal class TopicStore(
     private suspend fun loadPack(topicId: String, refreshExpired: Boolean = false, force: Boolean = false): OfflineTopicPack = packLock.withLock {
         val cached = local.offlineTopic(topicId)?.pack
         val now = System.currentTimeMillis()
+        val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
+        val rankingKey = topicId to recentQueries
         if (!force && cached != null && (!refreshExpired || (cached.includesHarder && now - cached.cachedAtMillis < TimeUnit.DAYS.toMillis(1)))) {
-            return@withLock cached
+            if (recentQueries.isEmpty()) return@withLock cached
+            rankedPack?.takeIf { rankedPackKey == rankingKey && it.cachedAtMillis == cached.cachedAtMillis }
+                ?.let { return@withLock it }
         }
-        val response = callable.call("getOfflineTopicPack", mapOf(
-            "topicId" to topicId, "includeHarder" to true,
-        ))
+        val request = buildMap {
+            put("topicId", topicId)
+            put("includeHarder", true)
+            if (recentQueries.isNotEmpty()) put("recentQueries", recentQueries)
+        }
+        val response = try {
+            callable.call("getOfflineTopicPack", request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!force && recentQueries.isNotEmpty() && cached != null) return@withLock cached
+            throw e
+        }
         val releaseId = response.requiredText("releaseId")
         val items = response["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
         val candidates = items.map { item ->
@@ -204,7 +228,11 @@ internal class TopicStore(
         }
         val pack = OfflineTopicPack(releaseId, now, candidates, includesHarder = true)
         local.updateOfflineTopic(topicId) { it.copy(pack = pack) }
-        pack
+        val order = (response["recentSearchOrder"] as? List<*>).orEmpty().filterIsInstance<String>()
+        pack.copy(recentSearchOrder = order).also {
+            rankedPackKey = rankingKey
+            rankedPack = it.takeIf { recentQueries.isEmpty() || order.isNotEmpty() }
+        }
     }
 
     private suspend fun localLesson(
@@ -216,11 +244,16 @@ internal class TopicStore(
     ): TopicLesson {
         val pack = loadPack(topicId)
         val otherTopics = interests.filter { it != topicId }
-        val ranked = pack.candidates.sortedWith(compareByDescending<OfflineTopicCandidate> { candidate ->
+        val recentRank = pack.recentSearchOrder.withIndex().associate { it.value to it.index }
+        val ranked = pack.candidates.sortedWith(compareBy<OfflineTopicCandidate> {
+            recentRank[it.word.topicMeaningId] ?: Int.MAX_VALUE
+        }.thenByDescending { candidate ->
             val topicScore = candidate.scores[topicId] ?: 0.0
             val liked = otherTopics.mapNotNull(candidate.scores::get).maxOrNull()
             if (liked == null) topicScore else 0.6 * topicScore + 0.4 * liked
         }.thenBy { it.word.topicMeaningId })
+        val learned = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty()
+        val lookedUp = lookupHistory?.recentQueries(owner).orEmpty().map { lookupKey(it) }.toSet()
         var selected = emptyList<Word>()
         var level = initial
         local.updateOfflineTopic(topicId) { current ->
@@ -228,7 +261,8 @@ internal class TopicStore(
             val difficulty = selectTopicDifficulty(initial, current.recalls, topicToday())
             level = difficulty.level
             val unseen = ranked.filterNot {
-                it.word.topicMeaningId in current.learned || it.word.topicMeaningId in excluded
+                it.word.topicMeaningId in learned || it.word.topicMeaningId in current.learned ||
+                    it.word.topicMeaningId in excluded || lookupKey(it.word.spelling) in lookedUp
             }
             val fresh = unseen.filterNot { it.word.topicMeaningId in alreadyCollected }
             fun select(pool: List<OfflineTopicCandidate>): List<Word> {

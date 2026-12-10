@@ -16,6 +16,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.model.selectTopicDifficulty
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

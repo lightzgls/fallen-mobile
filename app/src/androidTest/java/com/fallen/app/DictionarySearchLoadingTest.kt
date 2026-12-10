@@ -60,6 +60,7 @@ class DictionarySearchLoadingTest {
         val oldReturned = CompletableDeferred<Unit>()
         val recorded = CompletableDeferred<Word>()
         val writes = mutableListOf<Word>()
+        val recordedQueries = mutableListOf<String>()
         val store = object : LearningStore by DemoLearningStore() {
             override suspend fun quickLookup(query: String): WordPage {
                 if (query == "new") return WordPage(listOf(newWord))
@@ -75,6 +76,9 @@ class DictionarySearchLoadingTest {
             override suspend fun record(owner: String, word: Word) {
                 writes += word
                 recorded.complete(word)
+            }
+            override suspend fun recordQuery(owner: String, query: String) {
+                recordedQueries += query
             }
             override suspend fun list(owner: String) = writes.toList()
             override suspend fun clear(owner: String) = Unit
@@ -96,6 +100,7 @@ class DictionarySearchLoadingTest {
             withContext(Dispatchers.Main) {
                 assertEquals(newWord, model.state.value.word)
                 assertEquals(listOf(newWord), writes)
+                assertEquals(listOf("new"), recordedQueries)
             }
         } finally {
             releaseOld.complete(Unit)

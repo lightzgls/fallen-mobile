@@ -20,6 +20,11 @@ internal class LocalLearningDatabase(context: Context) {
     suspend fun <T> read(owner: String, vararg collections: String, action: (LocalLearningState) -> T): T =
         inTransaction { db -> action(LocalLearningCodec.decode(assemble(db.records(owner, *collections)))) }
 
+    suspend fun <T> readItem(owner: String, key: String, vararg collections: String, action: (LocalLearningState) -> T): T =
+        inTransaction { db ->
+            action(LocalLearningCodec.decode(assemble(db.records(owner, *collections, key = key))))
+        }
+
     suspend fun contains(owner: String, collection: String, key: String): Boolean = inTransaction { db ->
         db.rawQuery(
             "SELECT 1 FROM learning_item WHERE owner = ? AND collection = ? AND item_key = ?",
@@ -64,9 +69,11 @@ internal class LocalLearningDatabase(context: Context) {
         }
     }
 
-    private fun SQLiteDatabase.records(owner: String, vararg collections: String): Map<Pair<String, String>, String> = buildMap {
+    private fun SQLiteDatabase.records(owner: String, vararg collections: String, key: String? = null): Map<Pair<String, String>, String> = buildMap {
         val filter = if (collections.isEmpty()) "" else " AND collection IN (${collections.joinToString { "?" }})"
-        rawQuery("SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?$filter", arrayOf(owner, *collections)).use { cursor ->
+        val keyFilter = if (key == null) "" else " AND item_key = ?"
+        val arguments = arrayOf(owner, *collections) + listOfNotNull(key)
+        rawQuery("SELECT collection, item_key, item_json FROM learning_item WHERE owner = ?$filter$keyFilter", arguments).use { cursor ->
             while (cursor.moveToNext()) put(cursor.getString(0) to cursor.getString(1), cursor.getString(2))
         }
     }

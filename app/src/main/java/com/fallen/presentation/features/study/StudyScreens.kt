@@ -355,7 +355,7 @@ internal fun ColumnScope.StudyContent(
     }
 }
 
-private val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionController> { error("Flashcard motion controller missing") }
+internal val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotionController> { error("Flashcard motion controller missing") }
 
 @Composable
 internal fun Flashcard(
@@ -364,6 +364,7 @@ internal fun Flashcard(
     viewModel: LearningViewModel,
     frontColor: Color,
     modifier: Modifier = Modifier,
+    reserveBookmarkSpace: Boolean = false,
 ) {
     val motion = LocalFlashcardMotionController.current
     val scope = rememberCoroutineScope()
@@ -491,7 +492,7 @@ internal fun Flashcard(
                     }
                     viewModel.flip()
                 }
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(start = 20.dp, end = 20.dp, top = if (reserveBookmarkSpace) 56.dp else 16.dp, bottom = 16.dp),
         ) {
             FlashcardFace(
                 word,

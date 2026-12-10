@@ -27,6 +27,17 @@ interface DeckReader {
 
 interface VocabularyStore {
     suspend fun saved(cursor: String? = null): SavedPage
+    suspend fun savedWord(wordId: String): SavedWord? {
+        val seenCursors = mutableSetOf<String>()
+        var cursor: String? = null
+        do {
+            val page = saved(cursor)
+            page.items.firstOrNull { it.wordId == wordId }?.let { return it }
+            cursor = page.cursor
+            check(cursor == null || seenCursors.add(cursor))
+        } while (cursor != null)
+        return null
+    }
     suspend fun savedCount(): Int
     suspend fun save(word: Word, commandId: String, origin: String = "DICTIONARY", studyId: String? = null): SavedWord
     suspend fun remove(saved: SavedWord, commandId: String)

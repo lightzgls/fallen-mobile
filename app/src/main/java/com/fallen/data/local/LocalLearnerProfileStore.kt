@@ -4,7 +4,6 @@ import android.content.Context
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.LevelSource
-import com.fallen.domain.model.PlacementSkill
 import com.fallen.domain.model.normalizeLegacyTopicIds
 import com.fallen.domain.port.LearnerProfileStore
 import org.json.JSONArray
@@ -32,7 +31,6 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
         put("selectedTopicIds", JSONArray(profile.selectedTopicIds))
         profile.level?.let { put("level", it.code) }
         profile.levelSource?.let { put("levelSource", it.name) }
-        put("prioritySkills", JSONArray(profile.prioritySkills.map(PlacementSkill::code)))
         profile.placementVersion?.let { put("placementVersion", it) }
         profile.lastScorePercent?.let { put("lastScorePercent", it) }
         put("updatedAtMillis", profile.updatedAtMillis)
@@ -45,9 +43,6 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
         },
         levelSource = json.optString("levelSource").takeIf(String::isNotBlank)?.let { name ->
             LevelSource.entries.firstOrNull { it.name == name }
-        },
-        prioritySkills = json.optJSONArray("prioritySkills").toStringList().mapNotNull { code ->
-            PlacementSkill.entries.firstOrNull { it.code == code }
         },
         placementVersion = json.optString("placementVersion").takeIf(String::isNotBlank),
         lastScorePercent = if (json.has("lastScorePercent")) json.optInt("lastScorePercent") else null,

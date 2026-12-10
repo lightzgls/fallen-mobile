@@ -172,8 +172,6 @@ class LevelPlacementJourneyTest {
                     totalCorrect = 7,
                     totalQuestions = 12,
                     scorePercent = 58,
-                    skillScores = mapOf(PlacementSkill.VOCABULARY_IN_CONTEXT to 58),
-                    prioritySkills = listOf(PlacementSkill.VOCABULARY_IN_CONTEXT),
                     levelCorrectCounts = mapOf(CefrLevel.A1 to 4, CefrLevel.A2 to 3, CefrLevel.B1 to 0),
                 )
             }

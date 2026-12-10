@@ -196,11 +196,6 @@ class OnboardingUxTest {
                     totalCorrect = 1,
                     totalQuestions = 2,
                     scorePercent = 50,
-                    skillScores = mapOf(
-                        PlacementSkill.LISTENING to 40,
-                        PlacementSkill.READING to 100,
-                    ),
-                    prioritySkills = listOf(PlacementSkill.LISTENING),
                     levelCorrectCounts = mapOf(CefrLevel.A2 to 1),
                 )
             }
@@ -255,7 +250,9 @@ class OnboardingUxTest {
         compose.onNodeWithTag("placement_result_screen").assertIsDisplayed()
         compose.onNodeWithText("Phiên bản đề: remote-ux-v2").assertDoesNotExist()
         compose.onNodeWithText("Phiên bản đề", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Ưu tiên ôn").assertIsDisplayed()
+        compose.onNodeWithText("Đúng 1/2 câu (50%)").assertIsDisplayed()
+        compose.onNodeWithText("Điểm theo kỹ năng").assertDoesNotExist()
+        compose.onNodeWithText("Phần cần ưu tiên").assertDoesNotExist()
         compose.onNodeWithTag("placement_retake").assertHeightIsAtLeast(48.dp).assertIsEnabled()
         compose.onNodeWithTag("placement_choose_manually").assertHeightIsAtLeast(48.dp).assertIsEnabled()
 
@@ -271,7 +268,7 @@ class OnboardingUxTest {
         assertTrue(finished)
     }
 
-    @Test fun placementResultBalancedSkillsShowsSuccessBanner() {
+    @Test fun placementResultDisplaysOverallLevelAndScoreWithoutSkillCards() {
         val oneQuestionPack = PlacementTestPack(
             version = "sample-v1",
             estimatedMinutes = 2,
@@ -297,8 +294,6 @@ class OnboardingUxTest {
                     totalCorrect = 1,
                     totalQuestions = 1,
                     scorePercent = 100,
-                    skillScores = mapOf(PlacementSkill.VOCABULARY_IN_CONTEXT to 100),
-                    prioritySkills = emptyList(),
                 )
             }
         }
@@ -324,8 +319,9 @@ class OnboardingUxTest {
         compose.onNodeWithTag("placement_submit").performClick()
 
         compose.onNodeWithTag("placement_result_screen").assertIsDisplayed()
-        compose.onNodeWithText(
-            "Các kỹ năng đều đạt kết quả tốt. Bạn sẵn sàng bắt đầu lộ trình phù hợp.",
-        ).assertIsDisplayed()
+        compose.onNodeWithText("Trình độ gợi ý · B1").assertIsDisplayed()
+        compose.onNodeWithText("Đúng 1/1 câu (100%)").assertIsDisplayed()
+        compose.onNodeWithText("Điểm theo kỹ năng").assertDoesNotExist()
+        compose.onNodeWithText("Phần cần ưu tiên").assertDoesNotExist()
     }
 }

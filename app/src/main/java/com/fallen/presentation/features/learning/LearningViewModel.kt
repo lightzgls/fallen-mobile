@@ -22,8 +22,6 @@ import com.fallen.presentation.features.games.ReviewPractice
 import java.time.Instant
 import java.util.UUID
 
-private const val TOPIC_REFILL_REMAINING = 3
-
 enum class LearningPage { TODAY, DECKS, DECK, TOPICS, TOPIC, SEARCH, DETAIL, SAVED, DUE, STUDY, REVIEW_PRACTICE, RESULT }
 
 data class LearningUiState(
@@ -109,10 +107,7 @@ class LearningViewModel(
     private var endCommandId: String? = null
     private var completedReviewFlashcards = false
     private var reviewTopicOnly = false
-    private var loadTopicWords: (suspend (Set<String>) -> List<Word>)? = null
-    private var lastTopicRefillSize: Int? = null
-    private var topicRefillTriedAtEnd = false
-    private var topicExtensionJob: Job? = null
+    private var topicRefill: TopicSessionRefill? = null
     private val recommendedRatings = linkedMapOf<String, RatingChoice>()
     private var activeRecommendedSession: RecommendedSession? = null
     internal var reviewPractice: ReviewPractice? = null
@@ -185,7 +180,11 @@ class LearningViewModel(
         ++detailGeneration
         ++connectionGeneration
         if (page != LearningPage.DETAIL) detailBackStack.clear()
-        mutable.update { it.copy(page = page, error = null, notice = null, audioError = null) }
+        if (page != LearningPage.STUDY) closeTopicRefill()
+        mutable.update {
+            it.copy(page = page, error = null, notice = null, audioError = null,
+                loadingTopicWords = page == LearningPage.STUDY && it.loadingTopicWords)
+        }
         when (page) {
             LearningPage.DECKS -> loadDecks()
             LearningPage.SAVED -> { refreshSaved(); refreshSavedDue() }
@@ -575,8 +574,12 @@ class LearningViewModel(
             val session = local.startTopic(topicId, releaseId, words)
             if (state.value.page == LearningPage.TOPIC) {
                 enterSession(session)
-                loadTopicWords = loadMore
                 reviewTopicOnly = reviewOnly
+                if (!reviewOnly) {
+                    topicRefill = TopicSessionRefill(viewModelScope, local, loadMore) { update ->
+                        applyTopicRefill(session.id, update)
+                    }
+                }
             }
         } catch (e: Exception) {
             fail(e)
@@ -619,8 +622,7 @@ class LearningViewModel(
     }
 
     private fun enterSession(session: StudySession) {
-        cancelTopicLoading()
-        loadTopicWords = null
+        closeTopicRefill()
         reviewTopicOnly = false
         speech.stop(); ratingCommand = null; endCommandId = null
         completedReviewFlashcards = false
@@ -686,9 +688,7 @@ class LearningViewModel(
                     val nextIndex = uiState.studyIndex + 1
                     val active = checkNotNull(state.value.session)
                     showNextCard(active, nextIndex)
-                    if (active.words.size - nextIndex <= TOPIC_REFILL_REMAINING) {
-                        requestMoreTopicWords(active)
-                    }
+                    topicRefill?.afterRating(active, nextIndex)
                 } else if (receipt.completed) {
                     completedReviewFlashcards = session.srs
                     mutable.update { it.copy(awaitingResult = true) }
@@ -721,60 +721,37 @@ class LearningViewModel(
         autoReadCurrent()
     }
 
-    private suspend fun extendTopicSession(session: StudySession) {
-        val load = checkNotNull(loadTopicWords)
-        val seenMeanings = session.words.mapNotNullTo(mutableSetOf()) { it.meanings.singleOrNull()?.id }
-        val words = withTimeoutOrNull(12_000) { load(seenMeanings) }
-            ?: throw LearningException("DEADLINE_EXCEEDED")
-        if (words.isEmpty()) return
-
-        val updated = checkNotNull(localLearningStore).appendTopicWords(session.id, words)
-        val current = state.value
-        if (current.page != LearningPage.STUDY || current.session?.id != session.id || current.awaitingResult) return
-        if (updated.words.size == session.words.size) return
-
-        // A rating can finish while the next batch is being downloaded. Keep the
-        // current index and face when extending the session behind that card.
-        val wasWaiting = current.studyIndex >= session.words.size
-        val added = updated.words.size - session.words.size
-        mutable.update { it.copy(session = updated, notice = "Đã thêm $added từ vào chủ đề") }
-        if (wasWaiting) autoReadCurrent()
-    }
-
     fun retryTopicWords() {
         val current = state.value
         val session = current.session ?: return
-        if (current.page != LearningPage.STUDY || current.busy || current.awaitingResult ||
-            !session.source.isTopic || current.studyIndex < session.words.size
-        ) return
-        requestMoreTopicWords(session, retry = true)
+        if (current.page != LearningPage.STUDY || current.busy || current.awaitingResult) return
+        topicRefill?.retry(session, current.studyIndex)
     }
 
-    private fun requestMoreTopicWords(session: StudySession, retry: Boolean = false) {
-        if (topicExtensionJob?.isActive == true) return
-        val atEnd = state.value.studyIndex >= session.words.size
-        if (!retry && lastTopicRefillSize == session.words.size && (!atEnd || topicRefillTriedAtEnd)) return
-        lastTopicRefillSize = session.words.size
-        topicRefillTriedAtEnd = atEnd
-        mutable.update { it.copy(loadingTopicWords = true, topicWordsError = null) }
-        topicExtensionJob = viewModelScope.launch {
-            try {
-                extendTopicSession(session)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                mutable.update { it.copy(topicWordsError = userMessage(e)) }
-            } finally {
-                mutable.update { it.copy(loadingTopicWords = false) }
+    private fun applyTopicRefill(sessionId: String, update: TopicSessionRefill.Update) {
+        val current = state.value
+        val session = current.session ?: return
+        if (current.page != LearningPage.STUDY || session.id != sessionId || current.awaitingResult) return
+
+        when (update) {
+            TopicSessionRefill.Update.Loading ->
+                mutable.update { it.copy(loadingTopicWords = true, topicWordsError = null) }
+            is TopicSessionRefill.Update.Extended -> {
+                val added = update.session.words.size - session.words.size
+                val wasWaiting = current.studyIndex >= session.words.size
+                mutable.update { it.copy(session = update.session, notice = "Đã thêm $added từ vào chủ đề") }
+                if (wasWaiting) autoReadCurrent()
             }
+            is TopicSessionRefill.Update.Failed ->
+                mutable.update { it.copy(topicWordsError = userMessage(update.error)) }
+            TopicSessionRefill.Update.Finished ->
+                mutable.update { it.copy(loadingTopicWords = false) }
         }
     }
 
-    private fun cancelTopicLoading() {
-        topicExtensionJob?.cancel()
-        topicExtensionJob = null
-        lastTopicRefillSize = null
-        topicRefillTriedAtEnd = false
+    private fun closeTopicRefill() {
+        topicRefill?.close()
+        topicRefill = null
     }
 
     fun retryRating() { state.value.pendingRating?.let { rate(it.choice) } }
@@ -783,7 +760,7 @@ class LearningViewModel(
         val session = state.value.session ?: return
         if (state.value.busy) return
         speech.stop()
-        cancelTopicLoading()
+        closeTopicRefill()
         mutable.update { it.copy(busy = true, awaitingResult = true, loadingTopicWords = false, error = null) }
         viewModelScope.launch {
             try { finishSession(session) }
@@ -798,7 +775,6 @@ class LearningViewModel(
         }
         val command = endCommandId ?: UUID.randomUUID().toString().also { endCommandId = it }
         val result = sessionStore(session.id).end(session.id, command)
-        loadTopicWords = null
         if (completedReviewFlashcards && result.rated == session.words.size && session.words.isNotEmpty()) {
             speech.stop()
             val british = state.value.britishAccent
@@ -1007,7 +983,12 @@ class LearningViewModel(
         if (attemptsByTopic.isNotEmpty()) flushTopicStudy()
     }
 
-    override fun onCleared() { searchJob?.cancel(); speech.stop(); super.onCleared() }
+    override fun onCleared() {
+        closeTopicRefill()
+        searchJob?.cancel()
+        speech.stop()
+        super.onCleared()
+    }
 
     private companion object {
         const val RECOMMENDED_SESSION_PREFIX = "recommended-session:"

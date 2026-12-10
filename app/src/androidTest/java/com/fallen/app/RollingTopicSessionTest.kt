@@ -18,6 +18,7 @@ import com.fallen.presentation.features.learning.LearningViewModel
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -147,5 +148,57 @@ class RollingTopicSessionTest {
         assertEquals(4, expanded.studyIndex)
         assertEquals("meaning-5", expanded.session!!.words[4].topicMeaningId)
         assertEquals(2, calls)
+    }
+
+    @Test fun lateRefillDoesNotChangeAnEndedSession() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "closed-topic-" + UUID.randomUUID()
+        val local = SQLiteLocalLearningStore(context, owner)
+        val words = (1..5).map { n ->
+            Word("word-$n", 1, "word-$n", meanings = listOf(Meaning("meaning-$n", "noun", "meaning-$n")))
+        }
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val returned = CompletableDeferred<Unit>()
+        val model = withContext(Dispatchers.Main) {
+            LearningViewModel(DemoLearningStore(), LearningGraph.get(context).history, speech, owner,
+                initialQuery = null, quick = false, localLearningStore = local)
+        }
+        withContext(Dispatchers.Main) {
+            model.navigate(LearningPage.TOPIC)
+            model.startTopic("camping", "pilot", words.take(4)) { _ ->
+                withContext(NonCancellable) {
+                    started.complete(Unit)
+                    withTimeout(5_000) { release.await() }
+                    returned.complete(Unit)
+                    words.takeLast(1)
+                }
+            }
+        }
+        try {
+            withTimeout(5_000) { model.state.first { it.page == LearningPage.STUDY && !it.busy } }
+            withContext(Dispatchers.Main) {
+                model.flip()
+                model.rate(RatingChoice.REMEMBERED)
+            }
+            withTimeout(5_000) {
+                started.await()
+                model.state.first { !it.busy && it.loadingTopicWords }
+            }
+            withContext(Dispatchers.Main) { model.endSession() }
+            withTimeout(5_000) { model.state.first { it.page == LearningPage.RESULT && !it.busy } }
+
+            release.complete(Unit)
+            withTimeout(5_000) { returned.await() }
+            withContext(Dispatchers.Main) {
+                val state = model.state.value
+                assertEquals(LearningPage.RESULT, state.page)
+                assertEquals(words.take(4).map(Word::id), state.session?.words?.map(Word::id))
+                assertEquals(null, state.topicWordsError)
+                assertFalse(state.loadingTopicWords)
+            }
+        } finally {
+            release.complete(Unit)
+        }
     }
 }

@@ -120,7 +120,7 @@ class SQLiteLocalLearningStoreTest {
             PublishedDictionaryDatabase(app).use { dictionary ->
                 OfflineLearningSync(account, FirebaseLearningStore(callable, null), local, dictionary) { true }.updateVocabulary()
             }
-            TopicStore(app, callable, account, local).syncStudy()
+            TopicStore(app, callable, account, local).offlineSync.syncStudy()
 
             val retriedKind = if (firstOperation == "save") "recordTopicStudy" else "saveWord"
             assertTrue(ratingCommandId(retriedKind, "legacy-id") in serverCommands)

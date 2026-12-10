@@ -73,7 +73,6 @@ import com.fallen.presentation.features.reports.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL, SURVIVAL_V4 }
 
@@ -136,15 +135,7 @@ internal fun LearningApp(
         if (topics != null && owner != "guest" && uiState.page == LearningPage.RESULT &&
             uiState.session?.source?.isTopic == true
         ) {
-            try {
-                withTimeoutOrNull(12_000) {
-                    topics.syncPendingTopics(topicId, signedIn = true)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The topic detail will retry before fetching recommendations.
-            }
+            topics.offlineSync.syncPendingTopics(topicId, signedIn = true)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -153,13 +144,7 @@ internal fun LearningApp(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(30_000)
-                try {
-                    withTimeoutOrNull(12_000) { topics.syncPendingTopics(topicId, signedIn = owner != "guest") }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Pending changes stay on disk for the next connected attempt.
-                }
+                topics.offlineSync.syncPendingTopics(topicId, signedIn = owner != "guest")
             }
         }
     }

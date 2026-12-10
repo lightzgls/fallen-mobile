@@ -4,12 +4,16 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
@@ -34,19 +38,29 @@ import org.junit.Test
 class ListenAnswerOverflowTest {
     @get:Rule val compose = createComposeRule()
 
-    private class FakeListenRepository(private val question: GameQuestion) : GameRepository {
+    private class FakeListenRepository(
+        private val question: GameQuestion,
+        private val nextQuestion: GameQuestion? = null,
+    ) : GameRepository {
+        var savedFirst = emptyList<Map<String, Any?>>()
+            private set
+
         override suspend fun decks() = listOf(Deck("d1", "r1", "Đi đây, đi đó"))
         override suspend fun eligible(mode: GameMode, deck: Deck?) = 1
         override suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?) =
             GameSession("s1", 1, GameRound("r1", 1, listOf(question)))
-        override suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?) = game
+        override suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?) =
+            nextQuestion?.let { game.copy(round = GameRound("r2", 2, listOf(it))) } ?: game
         override suspend fun save(
             id: String,
             game: GameSession,
             reason: String,
             first: List<Map<String, Any?>>,
             completion: List<Map<String, Any?>>,
-        ) = game
+        ): GameSession {
+            savedFirst = first
+            return game
+        }
         override suspend fun end(id: String, game: GameSession, cancelRound: Boolean) =
             GameResult(0, 0, 0, 0, null, 0)
     }
@@ -93,7 +107,7 @@ class ListenAnswerOverflowTest {
         compose.waitForIdle()
         assertEquals("require", viewModel.answer)
         assertEquals(0, compose.onAllNodesWithTag("listen_slot_7", useUnmergedTree = true).fetchSemanticsNodes().size)
-        compose.onNodeWithTag("listen_overflow_warning").assertIsDisplayed()
+        compose.onNodeWithTag("listen_overflow_warning").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Đã đạt tối đa 7 chữ cái, không thể nhập thêm.").assertIsDisplayed()
 
         val lastSlotSemantics = compose.onNodeWithTag("listen_slot_6", useUnmergedTree = true).fetchSemanticsNode().config
@@ -134,7 +148,80 @@ class ListenAnswerOverflowTest {
         answerField.performTextReplacement("colours")
         compose.waitForIdle()
         assertEquals("colour", viewModel.answer)
-        compose.onNodeWithTag("listen_overflow_warning").assertIsDisplayed()
+        compose.onNodeWithTag("listen_overflow_warning").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Đã đạt tối đa 6 chữ cái, không thể nhập thêm.").assertIsDisplayed()
+    }
+
+    @Test fun hintsStayInsideSlotsAndEmptyChecksDoNotCountAsAttempts() {
+        val short = GameQuestion("short", "go", emptyList(), "m1", "đi", null, "verb")
+        val long = GameQuestion("long", "journey", emptyList(), "m2", "hành trình", null, "noun")
+        val repository = FakeListenRepository(short, long)
+        val viewModel = GameViewModel(repository, GameMode.LISTEN_AND_TYPE)
+        compose.waitUntil(5_000) { viewModel.ready }
+        viewModel.start(SpeechConfiguration("en-US", "eng", "voice", 1.0f))
+        compose.waitUntil(5_000) { viewModel.game != null }
+
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                ListenGameRound(
+                    viewModel,
+                    viewModel.game!!.round,
+                    speech,
+                    canAct = !viewModel.busy && viewModel.retry == null,
+                    onBack = {},
+                    onStop = {},
+                )
+            }
+        }
+
+        val answerField = compose.onNodeWithTag("game_answer")
+        val check = compose.onNodeWithText("Kiểm tra")
+        val hint = compose.onNodeWithText("Gợi ý")
+        val prompt = compose.onNodeWithText("Hãy nhập đáp án")
+
+        check.assertIsEnabled().performClick()
+        prompt.assertIsDisplayed()
+        answerField.assertIsFocused()
+        compose.onNodeWithText("Gợi ý 0/3").assertDoesNotExist()
+
+        hint.performScrollTo().performClick()
+        compose.onNodeWithText("g", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("o", useUnmergedTree = true).assertDoesNotExist()
+        hint.performScrollTo().performClick()
+        compose.onNodeWithText("o", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        hint.assertIsNotEnabled()
+        compose.onNodeWithText("Bắt đầu bằng:", substring = true).assertDoesNotExist()
+        check.assertIsEnabled().performClick()
+        prompt.assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals("", viewModel.answer)
+            assertFalse(viewModel.roundSaved)
+        }
+
+        answerField.performTextReplacement("x")
+        prompt.assertDoesNotExist()
+        compose.onNodeWithText("g", useUnmergedTree = true).assertDoesNotExist()
+        answerField.performTextReplacement("")
+        compose.onNodeWithText("g", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        answerField.performTextReplacement("go")
+        check.performClick()
+        compose.waitUntil(5_000) { viewModel.roundSaved }
+        compose.runOnIdle {
+            val first = repository.savedFirst.single()
+            assertEquals(2, first["hintLevel"])
+            assertEquals("go", (first["answer"] as Map<*, *>)["typedAnswer"])
+        }
+
+        compose.onNodeWithText("Tiếp tục").performClick()
+        compose.onNodeWithText("Lượt 2").assertIsDisplayed()
+        compose.onNodeWithText("g", useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, viewModel.hintLevel) }
+
+        listOf("j", "o", "u").forEach { character ->
+            hint.assertIsEnabled().performScrollTo().performClick()
+            compose.onNodeWithText(character, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+        hint.assertIsNotEnabled()
+        compose.onNodeWithText("r", useUnmergedTree = true).assertDoesNotExist()
     }
 }

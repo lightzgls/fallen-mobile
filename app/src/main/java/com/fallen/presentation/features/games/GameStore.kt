@@ -5,6 +5,8 @@ import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.asMap
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Deck
+import com.fallen.domain.model.Meaning
+import com.fallen.domain.model.MeaningExample
 import com.fallen.domain.port.SpeechConfiguration
 import kotlinx.coroutines.delay
 
@@ -21,7 +23,14 @@ internal data class GameQuestion(
     val meaning: String,
     val firstResult: String?,
     val partOfSpeech: String,
+    val wordId: String? = null,
+    val examples: List<MeaningExample> = emptyList(),
 )
+
+internal fun Meaning.gameExamples(): List<MeaningExample> =
+    examples.filter { it.text.isNotBlank() }.ifEmpty {
+        if (example.isBlank()) emptyList() else listOf(MeaningExample(example, translation))
+    }
 
 internal data class GameRound(val id: String, val order: Int, val questions: List<GameQuestion>)
 internal data class GameResult(val correct: Int, val incorrect: Int, val unanswered: Int, val bestStreak: Int, val accuracy: Int?, val practiced: Int)
@@ -29,6 +38,7 @@ internal data class GameSession(val id: String, val version: Int, val round: Gam
 
 internal interface GameRepository {
     suspend fun decks(): List<Deck>
+    suspend fun examples(question: GameQuestion): List<MeaningExample> = question.examples
     suspend fun eligible(mode: GameMode, deck: Deck?): Int
     suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession
     suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?): GameSession
@@ -41,6 +51,13 @@ internal class GameStore(private val learning: FirebaseLearningStore) : GameRepo
     private val receipts = CommandReceipts(callable)
 
     override suspend fun decks() = learning.decks()
+
+    override suspend fun examples(question: GameQuestion): List<MeaningExample> {
+        val wordId = question.wordId ?: return emptyList()
+        return learning.word(wordId).meanings
+            .firstOrNull { it.id == question.meaningId }
+            ?.gameExamples().orEmpty()
+    }
 
     override suspend fun eligible(mode: GameMode, deck: Deck?): Int {
         val result = callable.call("getEligibleGameSource", mapOf("mode" to mode.name, "source" to source(deck)))
@@ -122,6 +139,7 @@ internal class GameStore(private val learning: FirebaseLearningStore) : GameRepo
                 question.string("id"), word.string("spelling"), (word["otherSpellings"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
                 word.string("meaningId"), word.string("meaning"), question["firstResult"] as? String,
                 word["partOfSpeech"] as? String ?: "",
+                wordId = word["wordId"] as? String,
             )
         })
     }

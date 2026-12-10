@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.fallen.data.local.InterestDraftStore
 import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.CefrLevel
-import com.fallen.domain.model.DefaultInterestTopics
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearnerProfile
@@ -84,7 +83,7 @@ class OnboardingUxTest {
             ): List<InterestTopic> {
                 calls += 1
                 if (calls == 1) throw IllegalStateException("Mạng tạm gián đoạn.")
-                return DefaultInterestTopics
+                return interestTestTopics
             }
         }
 
@@ -108,9 +107,9 @@ class OnboardingUxTest {
         }
 
         compose.onNodeWithTag("topics_load_error").assertIsDisplayed()
-        compose.onNodeWithText("Chưa đồng bộ được chủ đề mới").assertIsDisplayed()
+        compose.onNodeWithText("Chưa tải được chủ đề").assertIsDisplayed()
         compose.onNodeWithTag("onboarding_skip").assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithTag("topic_card_travel").assertIsDisplayed()
+        compose.onNodeWithTag("topic_card_travel").assertDoesNotExist()
 
         compose.onNodeWithText("Thử lại").performClick()
         compose.waitUntil(timeoutMillis = 3_000L) {

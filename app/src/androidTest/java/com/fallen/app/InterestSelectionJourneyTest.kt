@@ -14,17 +14,26 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.data.local.InterestDraftStore
 import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.InterestDraft
+import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.LearnerProfileStore
+import com.fallen.domain.port.LearningTopicsRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.theme.FallenTheme
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+internal val interestTestTopics = listOf(
+    InterestTopic("travel", "Du lịch", "Travel", "", cardHeightDp = 180),
+    InterestTopic("food", "Ăn uống", "Food", "", cardHeightDp = 180),
+    InterestTopic("camping", "Cắm trại", "Camping", "", cardHeightDp = 180),
+)
 
 @RunWith(AndroidJUnit4::class)
 class InterestSelectionJourneyTest {
@@ -51,16 +60,32 @@ class InterestSelectionJourneyTest {
         override fun close() = Unit
     }
 
+    private fun topicsRepository(load: suspend () -> List<InterestTopic>) = object : LearningTopicsRepository {
+        override suspend fun listTopics(interestTopicIds: List<String>, useLearningProgress: Boolean) = load()
+    }
+
     @Test fun multiSelectTopicsAndBackFromLevelPreserveSelections() {
         val store = MemoryDraftStore()
         val profiles = MemoryProfileStore()
         var finished = false
+        val response = CompletableDeferred<List<InterestTopic>>()
+        val repository = topicsRepository { response.await() }
         compose.setContent {
             FallenTheme(darkTheme = false) {
-                InterestSelectionFlow("journey-user", store, speech, profiles, SamplePlacementRepository()) { finished = true }
+                InterestSelectionFlow("journey-user", store, speech, profiles, SamplePlacementRepository(),
+                    topicsRepository = repository) { finished = true }
             }
         }
 
+        compose.onNodeWithTag("topics_loading").assertIsDisplayed()
+        compose.onNodeWithTag("topic_card_travel").assertDoesNotExist()
+        compose.onNodeWithTag("topic_card_food").assertDoesNotExist()
+        compose.onNodeWithTag("onboarding_continue").assertIsNotEnabled()
+        response.complete(interestTestTopics)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("topic_card_travel").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("topics_loading").assertDoesNotExist()
         compose.onNodeWithTag("interest_custom_input").assertDoesNotExist()
         compose.onNodeWithTag("onboarding_continue").assertIsNotEnabled()
         compose.onNodeWithTag("topic_card_travel").performClick().assertIsOn()
@@ -83,9 +108,11 @@ class InterestSelectionJourneyTest {
         val store = MemoryDraftStore()
         val profiles = MemoryProfileStore()
         var finished = false
+        val repository = topicsRepository { interestTestTopics }
         compose.setContent {
             FallenTheme(darkTheme = true) {
-                InterestSelectionFlow("dark-user", store, speech, profiles, SamplePlacementRepository()) { finished = true }
+                InterestSelectionFlow("dark-user", store, speech, profiles, SamplePlacementRepository(),
+                    topicsRepository = repository) { finished = true }
             }
         }
 

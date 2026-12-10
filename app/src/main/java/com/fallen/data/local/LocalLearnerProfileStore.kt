@@ -29,6 +29,7 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
     private fun key(owner: String) = "profile:$owner"
 
     private fun encode(profile: LearnerProfile): JSONObject = JSONObject().apply {
+        put("usesCatalogTopicIds", true)
         put("selectedTopicIds", JSONArray(profile.selectedTopicIds))
         profile.level?.let { put("level", it.code) }
         profile.levelSource?.let { put("levelSource", it.name) }
@@ -39,7 +40,9 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
     }
 
     private fun decode(json: JSONObject): LearnerProfile = LearnerProfile(
-        selectedTopicIds = normalizeLegacyTopicIds(json.optJSONArray("selectedTopicIds").toStringList()),
+        selectedTopicIds = json.optJSONArray("selectedTopicIds").toStringList().let { ids ->
+            if (json.optBoolean("usesCatalogTopicIds")) ids.distinct() else normalizeLegacyTopicIds(ids)
+        },
         level = json.optString("level").takeIf(String::isNotBlank)?.let { code ->
             CefrLevel.entries.firstOrNull { it.code == code }
         },

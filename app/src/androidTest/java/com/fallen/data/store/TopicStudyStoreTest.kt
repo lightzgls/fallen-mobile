@@ -93,14 +93,14 @@ class TopicStudyStoreTest {
         }
 
         try {
-            store.syncStudy()
+            store.offlineSync.syncStudy()
             fail("Expected sync to fail")
         } catch (error: LearningException) {
             assertEquals("UNAVAILABLE", error.code)
         }
         assertEquals(lesson.words, store.cachedOfflineCollection("food", "A2")?.words)
         assertEquals(1, reopened.pendingTopicStudy().size)
-        store.syncStudy()
+        store.offlineSync.syncStudy()
         assertTrue(reopened.pendingTopicStudy().isEmpty())
     }
 }

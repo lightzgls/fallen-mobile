@@ -303,13 +303,7 @@ internal fun ColumnScope.TopicDetailScreen(
             loading = false
         }
         if (lesson != null) {
-            try {
-                withTimeoutOrNull(12_000) { store.syncOfflineTopic(topic.id, signedIn, pull = true) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Offline study can use the last downloaded pack.
-            }
+            store.offlineSync.refreshCollection(topic.id, signedIn)
         }
     }
     fun studyMore() {

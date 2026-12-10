@@ -9,17 +9,13 @@ import com.fallen.data.local.learning.OfflineTopicPack
 import com.fallen.data.mapper.LearningResponseMapper
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
-import com.fallen.data.local.learning.TopicMemory
 import com.fallen.domain.model.TopicLevel
-import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.model.Word
-import com.fallen.domain.model.mergeTopicRecalls
 import com.fallen.domain.model.selectTopicDifficulty
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,10 +23,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.text.Normalizer
 import java.util.Locale
@@ -41,9 +35,7 @@ internal data class TopicLesson(
     val level: String,
     val words: List<Word>,
     val learnedMeaningIds: Set<String> = emptySet(),
-    val nextPosition: Long? = null,
     val total: Int = words.size,
-    val recalls: List<TopicRecall> = emptyList(),
     val reviewOnly: Boolean = false,
 )
 
@@ -52,7 +44,6 @@ internal val Word.topicMeaningId: String get() = meanings.single().id
 private fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
 
 private const val STUDY_BATCH_SIZE = 10
-private const val SYNC_BATCH_SIZE = 30
 
 internal class TopicStore(
     context: Context,
@@ -62,48 +53,19 @@ internal class TopicStore(
     private val lookupHistory: HistoryStore? = null,
     private val feedback: AdaptiveFeedbackStore? = null,
 ) {
-    private val syncLock = Mutex()
     private val packLock = Mutex()
     private var rankedPackKey: Pair<String, List<String>>? = null
     private var rankedPack: OfflineTopicPack? = null
-    private val offlineSyncLock = Mutex()
     private val offlineChanges = MutableStateFlow(0)
     val offlineRevision = offlineChanges.asStateFlow()
+    val offlineSync = OfflineTopicSync(
+        callable,
+        local,
+        refreshPack = { topicId -> loadPack(topicId, refreshExpired = true) },
+        collectionChanged = { offlineChanges.update { it + 1 } },
+    )
     private val cache = context.getSharedPreferences("learning_topics", Context.MODE_PRIVATE)
     private val prefix = "$owner:"
-
-    suspend fun syncStudy(inBatches: Boolean = false) = syncLock.withLock {
-        val queued = local.pendingTopicStudy()
-        var offset = 0
-        while (offset < queued.size) {
-            val first = queued[offset]
-            var end = offset + 1
-            while (inBatches && end < queued.size && end - offset < SYNC_BATCH_SIZE &&
-                queued[end].releaseId == first.releaseId && queued[end].topicId == first.topicId
-            ) {
-                end++
-            }
-            val batch = queued.subList(offset, end)
-            val commandId = if (batch.size == 1) first.commandId else UUID.nameUUIDFromBytes(
-                batch.joinToString(",") { it.commandId }.toByteArray(Charsets.UTF_8),
-            ).toString()
-            try {
-                callable.call("recordTopicStudy", mapOf(
-                    "commandId" to commandId,
-                    "topicId" to first.topicId,
-                    "releaseId" to first.releaseId,
-                    "attempts" to batch.map { event ->
-                        mapOf("meaningId" to event.meaningId, "outcome" to event.outcome, "occurredAt" to event.occurredAt)
-                    },
-                ))
-            } catch (error: LearningException) {
-                // The active catalog cannot accept results for a retired release.
-                if (error.code != "RELEASE_UNAVAILABLE") throw error
-            }
-            local.acknowledgeTopicStudy(batch.map { it.commandId })
-            offset = end
-        }
-    }
 
     suspend fun cachedTopics(): List<LearningTopic>? = withContext(Dispatchers.IO) {
         cache.getString(prefix + "catalog", null)?.let { saved ->
@@ -168,13 +130,7 @@ internal class TopicStore(
         }
         if (saved.words.isNotEmpty()) return saved.asLesson(initial)
         if (signedIn && !saved.hasSyncedCollection) {
-            try {
-                withTimeoutOrNull(3_000) { syncOfflineTopic(topicId, signedIn = true, pull = true) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Use the downloaded pack when cloud progress is unavailable.
-            }
+            offlineSync.refreshCollection(topicId, signedIn = true, timeoutMillis = 3_000)
             cachedOfflineCollection(topicId, level)?.let { return it }
         }
         return localLesson(topicId, initial, interests, signedIn, emptySet()).let {
@@ -298,86 +254,6 @@ internal class TopicStore(
         return TopicLesson(pack.releaseId, level.name, selected)
     }
 
-    suspend fun syncPendingTopics(activeTopicId: String?, signedIn: Boolean) {
-        val pending = if (signedIn) local.pendingOfflineTopicIds() else emptyList()
-        for (topicId in (pending + listOfNotNull(activeTopicId)).distinct()) {
-            syncOfflineTopic(topicId, signedIn)
-        }
-        if (signedIn) syncStudy(inBatches = true)
-    }
-
-    suspend fun syncOfflineTopic(topicId: String, signedIn: Boolean, pull: Boolean = false) = offlineSyncLock.withLock {
-        val state = local.offlineTopic(topicId) ?: return@withLock
-        if (signedIn) {
-            val pending = state.words.filter { it.topicMeaningId in state.pending }
-            for ((releaseId, words) in pending.groupBy { it.releaseId }) {
-                if (releaseId == null) continue
-                for (chunk in words.chunked(SYNC_BATCH_SIZE)) {
-                    val ids = chunk.map(Word::topicMeaningId)
-                    val response = callable.call("syncOfflineTopic", mapOf(
-                        "topicId" to topicId,
-                        "releaseId" to releaseId, "meaningIds" to ids,
-                    ))
-                    if (response["meaningIds"] != ids) throw LearningException("INVALID_RESPONSE")
-                    local.updateOfflineTopic(topicId) { it.copy(pending = it.pending - ids.toSet()) }
-                }
-            }
-            val hadRatings = local.pendingTopicStudy().isNotEmpty()
-            if (hadRatings) syncStudy(inBatches = true)
-            if (pull || pending.isNotEmpty() || hadRatings || !state.hasSyncedCollection) {
-                var after: Long? = null
-                var previous = state
-                do {
-                    val page = collectedPage(topicId, after)
-                    val updated = local.updateOfflineTopic(topicId) { current ->
-                        current.copy(
-                            words = (current.words + page.words).distinctBy(Word::topicMeaningId),
-                            learned = current.learned + page.learnedMeaningIds,
-                            recalls = mergeTopicRecalls(current.recalls, page.recalls),
-                            hasSyncedCollection = page.nextPosition == null,
-                        )
-                    }
-                    if (updated.words != previous.words || updated.learned != previous.learned || updated.recalls != previous.recalls) offlineChanges.update { it + 1 }
-                    previous = updated
-                    after = page.nextPosition
-                } while (after != null)
-            }
-        }
-        loadPack(topicId, refreshExpired = true)
-    }
-
-    private suspend fun collectedPage(topicId: String, after: Long?): TopicLesson {
-        val response = callable.call("getTopicCollection", buildMap {
-            put("topicId", topicId)
-            if (after != null) put("after", after)
-        })
-        val words = response.words()
-        val releases = words.associate { it.topicMeaningId to it.releaseId }
-        val memories = (response["studiedMeanings"] as? List<*>).orEmpty().mapNotNull { item ->
-            val row = item.asMap()
-            val meaningId = row["meaningId"] as? String ?: return@mapNotNull null
-            val releaseId = releases[meaningId] ?: return@mapNotNull null
-            val learnedAt = row["learnedAt"] as? String ?: return@mapNotNull null
-            meaningId to TopicMemory(topicId, releaseId, learnedAt, row["lastReviewDay"] as? String)
-        }.toMap()
-        local.mergeTopicMemories(memories)
-        val recalls = (response["reviewEvidence"] as? List<*>).orEmpty().mapNotNull { item ->
-            val row = item.asMap()
-            val meaningId = row["meaningId"] as? String ?: return@mapNotNull null
-            val cefr = TopicLevel.parse(row["cefr"] as? String) ?: return@mapNotNull null
-            val day = row["day"] as? String ?: return@mapNotNull null
-            val remembered = row["remembered"] as? Boolean ?: return@mapNotNull null
-            TopicRecall(meaningId, cefr, LocalDate.parse(day), remembered)
-        }
-        return TopicLesson(
-            words.firstOrNull()?.releaseId.orEmpty(), TopicLevel.A1.name, words,
-            (response["learnedMeaningIds"] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
-            nextPosition = (response["nextPosition"] as? Number)?.toLong(),
-            total = (response["total"] as? Number)?.toInt() ?: words.size,
-            recalls = recalls,
-        )
-    }
-
     suspend fun lesson(
         topicId: String,
         level: String?,
@@ -392,21 +268,13 @@ internal class TopicStore(
         loadPack(topicId, force = true, excluded = excludeMeaningIds)
         return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
     }
-
-    private fun Map<String, Any?>.words(): List<Word> {
-        val items = this["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
-        return items.map { item ->
-            val row = item.asMap()
-            row.topicWord(row.requiredText("releaseId"))
-        }
-    }
-
-    private fun Map<String, Any?>.topicWord(releaseId: String): Word {
-        val meaning = this["meaning"].asMap()
-        if (meaning.requiredText("id") != requiredText("meaningId")) throw LearningException("INVALID_RESPONSE")
-        return LearningResponseMapper.word(this + mapOf("releaseId" to releaseId, "meanings" to listOf(meaning)))
-    }
-
-    private fun Map<String, Any?>.requiredText(key: String): String =
-        (get(key) as? String)?.takeIf(String::isNotBlank) ?: throw LearningException("INVALID_RESPONSE")
 }
+
+internal fun Map<String, Any?>.topicWord(releaseId: String = requiredText("releaseId")): Word {
+    val meaning = this["meaning"].asMap()
+    if (meaning.requiredText("id") != requiredText("meaningId")) throw LearningException("INVALID_RESPONSE")
+    return LearningResponseMapper.word(this + mapOf("releaseId" to releaseId, "meanings" to listOf(meaning)))
+}
+
+private fun Map<String, Any?>.requiredText(key: String): String =
+    (get(key) as? String)?.takeIf(String::isNotBlank) ?: throw LearningException("INVALID_RESPONSE")

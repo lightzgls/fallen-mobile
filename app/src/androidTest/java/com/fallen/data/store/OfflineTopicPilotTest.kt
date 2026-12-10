@@ -89,13 +89,13 @@ class OfflineTopicPilotTest {
         available = true
         loseReply = true
         try {
-            reopened.syncOfflineTopic("food", signedIn = true)
+            reopened.offlineSync.syncOfflineTopic("food", signedIn = true)
             error("Expected simulated dropped sync acknowledgement")
         } catch (e: LearningException) {
             assertEquals("UNAVAILABLE", e.code)
         }
-        reopened.syncOfflineTopic("food", signedIn = true)
-        reopened.syncOfflineTopic("food", signedIn = true)
+        reopened.offlineSync.syncOfflineTopic("food", signedIn = true)
+        reopened.offlineSync.syncOfflineTopic("food", signedIn = true)
         assertEquals(listOf(expected, expected), batches)
         assertEquals(expected, uploaded.toList())
         assertEquals(1, downloads)
@@ -174,4 +174,51 @@ class OfflineTopicPilotTest {
         assertTrue(local.offlineTopic("food")!!.recalls.isEmpty())
     }
 
+
+    @Test fun interruptedSyncOnlyResendsTheUnacknowledgedChunkAfterReopening() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "offline-partial-" + UUID.randomUUID()
+        val inventory = (1..35).associate { number ->
+            val id = "food-" + number.toString().padStart(2, '0')
+            id to mapOf(
+                "wordId" to id, "meaningId" to id, "spelling" to id, "releaseId" to "pilot",
+                "wordVersion" to 1, "meaning" to mapOf("id" to id, "text" to id),
+                "scores" to mapOf("food" to (1.0 - number / 100.0)),
+            )
+        }
+        val sent = mutableListOf<List<String>>()
+        val remote = linkedSetOf<String>()
+        val callable = LearningCallable { name, payload ->
+            when (name) {
+                "getOfflineTopicPack" -> mapOf("releaseId" to "pilot", "items" to inventory.values.toList())
+                "syncOfflineTopic" -> {
+                    val ids = (payload.getValue("meaningIds") as List<*>).filterIsInstance<String>()
+                    sent += ids
+                    if (sent.size == 2) throw LearningException("UNAVAILABLE")
+                    remote += ids
+                    mapOf("meaningIds" to ids)
+                }
+                "getTopicCollection" -> mapOf("items" to remote.map(inventory::getValue))
+                else -> error("Unexpected request: $name")
+            }
+        }
+        val store = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner))
+        val expected = buildList {
+            repeat(4) {
+                addAll(store.lesson("food", "A1", emptyList(), signedIn = true).words.map(Word::topicMeaningId))
+            }
+        }
+        assertEquals(inventory.keys.toList(), expected)
+
+        store.offlineSync.syncPendingTopics("food", signedIn = true)
+        assertEquals(expected.take(30), remote.toList())
+
+        val reopened = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner))
+        reopened.offlineSync.syncPendingTopics("food", signedIn = true)
+        reopened.offlineSync.syncPendingTopics("food", signedIn = true)
+
+        assertEquals(listOf(expected.take(30), expected.drop(30), expected.drop(30)), sent)
+        assertEquals(expected, remote.toList())
+        assertEquals(expected, reopened.cachedOfflineCollection("food")!!.words.map(Word::topicMeaningId))
+    }
 }

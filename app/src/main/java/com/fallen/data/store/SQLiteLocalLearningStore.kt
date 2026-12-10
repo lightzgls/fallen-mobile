@@ -323,6 +323,13 @@ class SQLiteLocalLearningStore(
         state.memberships.values.count { it.active }
     }
 
+    override suspend fun savedWord(wordId: String): SavedWord? =
+        database.readItem(owner, wordId, "memberships", "words") { state ->
+            val membership = state.memberships[wordId]?.takeIf { it.active } ?: return@readItem null
+            val word = state.words[wordId]
+            SavedWord(wordId, membership.version, word, available = word != null)
+        }
+
     override suspend fun savedWordIds(): Set<String> = database.read(owner, "memberships") { state ->
         state.memberships.filterValues { it.active }.keys
     }
@@ -377,15 +384,43 @@ class SQLiteLocalLearningStore(
                 .put("membershipVersion", saved.membershipVersion)
                 .toString()
             command(state, commandId, "removeWord", payload, { Unit }, { JSONObject() }) {
-                val membership = state.memberships[saved.wordId] ?: throw LearningException("NOT_FOUND")
-                if (!membership.active || membership.version != saved.membershipVersion) throw LearningException("CONFLICT")
-                membership.active = false
-                membership.version++
-                state.plans.remove(saved.wordId)
-                enqueue(state, saved.wordId, commandId, false)
-                Unit
+                removeMembership(state, saved, commandId)
             }
         }
+    }
+
+    override suspend fun removeCurrentReviewWord(sessionId: String, saved: SavedWord, commandId: String): StudySession =
+        database.transaction(owner) { state ->
+            val payload = JSONObject()
+                .put("sessionId", sessionId)
+                .put("wordId", saved.wordId)
+                .put("membershipVersion", saved.membershipVersion)
+                .toString()
+            command(
+                state, commandId, "removeCurrentReviewWord", payload,
+                { sessionFromReceipt(state, it) }, { JSONObject().put("sessionId", it.id) },
+            ) {
+                val session = state.sessions[sessionId] ?: throw LearningException("NOT_FOUND")
+                val currentIndex = session.items.indexOfFirst { !it.rated }
+                val current = session.items.getOrNull(currentIndex)
+                if (!session.srs || session.ended || current?.word?.id != saved.wordId ||
+                    current.membershipVersion != saved.membershipVersion
+                ) {
+                    throw LearningException("CONFLICT")
+                }
+                removeMembership(state, saved, commandId)
+                session.items.removeAt(currentIndex)
+                view(session)
+            }
+        }
+
+    private fun removeMembership(state: LocalLearningState, saved: SavedWord, commandId: String) {
+        val membership = state.memberships[saved.wordId] ?: throw LearningException("NOT_FOUND")
+        if (!membership.active || membership.version != saved.membershipVersion) throw LearningException("CONFLICT")
+        membership.active = false
+        membership.version++
+        state.plans.remove(saved.wordId)
+        enqueue(state, saved.wordId, commandId, false)
     }
 
     override suspend fun due(): DuePage = database.read(owner, "memberships", "plans", "words", action = ::due)

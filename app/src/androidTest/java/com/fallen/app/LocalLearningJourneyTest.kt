@@ -15,6 +15,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -163,6 +164,121 @@ class LocalLearningJourneyTest {
         compose.onNodeWithText("1/1 từ đúng lần đầu").assertIsDisplayed()
         val reopened = SQLiteLocalLearningStore(context, owner) { day }
         assertTrue(runBlocking { reopened.due().items.isEmpty() })
+    }
+
+    @Test fun flashcardBookmarkCancelsRemovalAndSavesWithoutFlipping() {
+        val owner = "bookmark-ui-${UUID.randomUUID()}"
+        val device = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
+        val word = runBlocking { device.importEntry(entry).also { device.save(it, "seed-bookmark") } }
+        val releaseSave = CompletableDeferred<Unit>()
+        val saves = AtomicInteger()
+        val local = object : LocalLearningStore by device {
+            override suspend fun save(word: Word, commandId: String, origin: String, studyId: String?): SavedWord {
+                assertEquals("FLASHCARD", origin)
+                assertTrue(studyId?.startsWith("local-session:") == true)
+                saves.incrementAndGet()
+                releaseSave.await()
+                return device.save(word, commandId, origin, studyId)
+            }
+        }
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        compose.onNodeWithTag("nav_vocabulary").performClick()
+        awaitEnabled("study_saved")
+        compose.onNodeWithTag("study_saved").performClick()
+        val bookmark = compose.onNodeWithTag("study_bookmark")
+        awaitEnabled("study_bookmark")
+        bookmark.assertTextEquals("Đã lưu").performTouchInput { click() }
+        awaitTag("confirm_unsave_study_word")
+        compose.onNodeWithText("Tiếp tục học").performClick()
+        compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
+        bookmark.assertTextEquals("Đã lưu")
+
+        compose.onNodeWithTag("flip_card").performClick()
+        awaitEnabled("rate_remembered")
+        bookmark.assertTextEquals("Đã lưu").performClick()
+        awaitTag("confirm_unsave_study_word")
+        compose.onNodeWithTag("confirm_unsave_study_word").performClick()
+        awaitEnabled("study_bookmark")
+        bookmark.assertTextEquals("Lưu từ")
+        compose.onNodeWithTag("flip_card").assertTextEquals("Xem mặt trước")
+        assertEquals(null, runBlocking { device.savedWord(word.id) })
+
+        bookmark.performTouchInput { doubleClick() }
+        compose.waitUntil(5_000) { saves.get() == 1 }
+        bookmark.assertIsNotEnabled()
+        assertEquals(null, runBlocking { device.savedWord(word.id) })
+        releaseSave.complete(Unit)
+        awaitEnabled("study_bookmark")
+        bookmark.assertTextEquals("Đã lưu")
+        compose.onNodeWithTag("flip_card").assertTextEquals("Xem mặt trước")
+        assertEquals(1, saves.get())
+        assertTrue(runBlocking { device.savedWord(word.id) != null })
+    }
+
+    @Test fun removingDueCardContinuesToPracticeWithOnlyRatedCards() {
+        val owner = "bookmark-due-ui-${UUID.randomUUID()}"
+        var day = LocalDate.of(2030, 1, 1)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val local = SQLiteLocalLearningStore(context, owner) { day }
+        val removed = Word("a-removed", 1, "removed")
+        val retained = Word("b-retained", 1, "retained")
+        runBlocking {
+            local.save(removed, "save-removed")
+            local.save(retained, "save-retained")
+        }
+        day = day.plusDays(1)
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        startDueReview()
+        compose.onNodeWithTag("study_bookmark").assertTextEquals("Đã lưu").performClick()
+        awaitTag("confirm_unsave_study_word")
+        compose.onNodeWithTag("confirm_unsave_study_word").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(retained.spelling).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("rate_remembered").assertDoesNotExist()
+        awaitEnabled("study_bookmark")
+        compose.onNodeWithTag("study_bookmark").assertTextEquals("Đã lưu")
+        assertEquals(null, runBlocking { local.savedWord(removed.id) })
+        assertEquals(listOf(retained.id), runBlocking { local.due().items.map { it.word.id } })
+
+        compose.onNodeWithTag("flip_card").performClick()
+        awaitEnabled("rate_remembered")
+        compose.onNodeWithTag("rate_remembered").performClick()
+        awaitTag("review_practice")
+        compose.onNodeWithTag("game_answer").performTextInput(retained.spelling)
+        compose.onNodeWithText("Kiểm tra").performClick()
+        compose.onNodeWithTag("review_practice_continue").performClick()
+        awaitTag("results_done")
+        compose.onNodeWithText("1/1 từ đúng lần đầu").assertIsDisplayed()
+        compose.onNodeWithTag("result_remembered").assertTextEquals("1")
+        compose.onNodeWithTag("result_unrated").assertTextEquals("0")
+    }
+
+    @Test fun removingTheOnlyDueCardEndsWithoutARating() {
+        val owner = "bookmark-last-ui-${UUID.randomUUID()}"
+        var day = LocalDate.of(2030, 1, 1)
+        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner) { day }
+        runBlocking { local.save(Word("last-due", 1, "last"), "seed-last") }
+        day = day.plusDays(1)
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        startDueReview()
+        compose.onNodeWithTag("study_bookmark").performClick()
+        awaitTag("confirm_unsave_study_word")
+        compose.onNodeWithTag("confirm_unsave_study_word").performClick()
+        awaitTag("results_done")
+        compose.onNodeWithTag("review_practice").assertDoesNotExist()
+        compose.onNodeWithTag("result_remembered").assertTextEquals("0")
+        compose.onNodeWithTag("result_not_remembered").assertTextEquals("0")
+        compose.onNodeWithTag("result_unrated").assertTextEquals("0")
+        assertTrue(runBlocking { local.due().items.isEmpty() })
+    }
+
+    private fun startDueReview() {
+        compose.onNodeWithTag("nav_vocabulary").performClick()
+        val review = compose.onNodeWithText("Ôn tập")
+        compose.waitUntil(15_000) { runCatching { review.assertIsEnabled() }.isSuccess }
+        review.performClick()
+        awaitEnabled("review_start")
+        compose.onNodeWithTag("review_start").performClick()
+        awaitEnabled("study_bookmark")
     }
 
     @Test fun quickLookupWaitsForDeviceHitAndSkipsBackend() {

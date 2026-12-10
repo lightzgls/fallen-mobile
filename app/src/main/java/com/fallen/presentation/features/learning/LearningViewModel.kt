@@ -57,6 +57,7 @@ data class LearningUiState(
     val due: DuePage? = null,
     val session: StudySession? = null,
     val studyIndex: Int = 0,
+    val studyVocabularyRevision: Int = 0,
     val flipped: Boolean = false,
     val revealedOnce: Boolean = false,
     val autoRead: Boolean = false,
@@ -76,9 +77,10 @@ data class LearningUiState(
     val pendingRating: RatingRequest? = null,
     val pendingSave: Word? = null,
     val confirm: ConfirmAction? = null,
+    val studyRemovalName: String? = null,
 )
 
-enum class ConfirmAction { CLEAR_HISTORY, REMOVE_SAVED, END_SESSION, END_REVIEW_PRACTICE }
+enum class ConfirmAction { CLEAR_HISTORY, REMOVE_SAVED, REMOVE_STUDY_WORD, END_SESSION, END_REVIEW_PRACTICE }
 
 private data class SaveCommand(val word: Word, val origin: String, val studyId: String?, val id: String)
 
@@ -396,15 +398,26 @@ class LearningViewModel(
     fun askClearHistory() { mutable.update { it.copy(confirm = ConfirmAction.CLEAR_HISTORY) } }
     fun askRemove(saved: SavedWord) { removalTarget = saved; mutable.update { it.copy(confirm = ConfirmAction.REMOVE_SAVED) } }
     fun askEnd() { mutable.update { it.copy(confirm = ConfirmAction.END_SESSION) } }
-    fun dismissConfirm() { mutable.update { it.copy(confirm = null) } }
+    fun dismissConfirm() {
+        removalTarget = null
+        mutable.update { it.copy(confirm = null, studyRemovalName = null) }
+    }
     fun confirm() {
-        val action = state.value.confirm ?: return
-        mutable.update { it.copy(confirm = null) }
+        val current = state.value
+        val action = current.confirm ?: return
+        val target = removalTarget
+        dismissConfirm()
         when (action) {
             ConfirmAction.CLEAR_HISTORY -> viewModelScope.launch {
                 try { historyStore.clear(owner); refreshHistory() } catch (e: Exception) { fail(e) }
             }
-            ConfirmAction.REMOVE_SAVED -> removeSaved()
+            ConfirmAction.REMOVE_SAVED -> target?.let { removeSaved(it) }
+            ConfirmAction.REMOVE_STUDY_WORD -> {
+                val session = current.session
+                if (target != null && session != null && current.canChangeStudyWord(session.id, target.wordId)) {
+                    removeSaved(target, session, current.studyRemovalName)
+                }
+            }
             ConfirmAction.END_SESSION -> endSession()
             ConfirmAction.END_REVIEW_PRACTICE -> finishReviewPractice()
         }
@@ -516,7 +529,16 @@ class LearningViewModel(
         try {
             activeStore().save(command.word, command.id, command.origin, command.studyId)
             saveCommands.remove(key)
-            mutable.update { it.copy(notice = "Đã lưu ${command.word.spelling}", pendingSave = null, authRequired = false, savedWordIds = it.savedWordIds + command.word.id, savedCount = if (command.word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
+            mutable.update {
+                it.copy(
+                    notice = "Đã lưu ${command.word.spelling}",
+                    pendingSave = null,
+                    authRequired = false,
+                    savedWordIds = it.savedWordIds + command.word.id,
+                    savedCount = if (command.word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1),
+                    studyVocabularyRevision = it.studyVocabularyRevision + 1,
+                )
+            }
             if (state.value.page == LearningPage.SAVED) refreshSaved()
             refreshLocalMembership()
             syncVocabulary()
@@ -527,22 +549,93 @@ class LearningViewModel(
     }
     fun retryPendingSave() { state.value.pendingSave?.let { saveWord(it) } }
     fun dismissAuth() { mutable.update { it.copy(authRequired = false) } }
-    private fun removeSaved() {
-        val target = removalTarget ?: return
-        if (state.value.busy) return
-        mutable.update { it.copy(busy = true) }
+
+    internal fun supportsStudyBookmark(session: StudySession): Boolean =
+        !session.srs || (localLearningStore != null && session.id.startsWith("local-session:"))
+
+    internal suspend fun isStudyWordSaved(wordId: String): Boolean = activeStore().savedWord(wordId) != null
+
+    private fun LearningUiState.canChangeStudyWord(sessionId: String, wordId: String): Boolean =
+        page == LearningPage.STUDY && !busy && !conflict && !awaitingResult && pendingRating == null &&
+            session?.id == sessionId && session.words.getOrNull(studyIndex)?.id == wordId
+
+    internal fun toggleStudyWord(sessionId: String, word: Word, saved: Boolean) {
+        val current = state.value
+        if (current.confirm != null || !current.canChangeStudyWord(sessionId, word.id)) return
+        if (!saved) {
+            saveWord(word, "FLASHCARD")
+            return
+        }
+        mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            val key = "remove:${target.wordId}:${target.membershipVersion}"
+            try {
+                val target = activeStore().savedWord(word.id)
+                if (target == null) {
+                    mutable.update {
+                        it.copy(savedWordIds = it.savedWordIds - word.id, studyVocabularyRevision = it.studyVocabularyRevision + 1)
+                    }
+                    refreshLocalMembership()
+                    return@launch
+                }
+                val latest = state.value
+                if (latest.page == LearningPage.STUDY && latest.session?.id == sessionId &&
+                    latest.session.words.getOrNull(latest.studyIndex)?.id == word.id && latest.confirm == null
+                ) {
+                    removalTarget = target
+                    mutable.update { it.copy(confirm = ConfirmAction.REMOVE_STUDY_WORD, studyRemovalName = word.spelling) }
+                }
+            } catch (e: Exception) { fail(e) }
+            finally { mutable.update { it.copy(busy = false) } }
+        }
+    }
+
+    private fun removeSaved(target: SavedWord, study: StudySession? = null, studyWordName: String? = null) {
+        if (state.value.busy) return
+        mutable.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            val review = study?.takeIf { it.srs }
+            val key = "remove:${target.wordId}:${target.membershipVersion}:${review?.id.orEmpty()}"
             val command = operationIds.getOrPut(key) { UUID.randomUUID().toString() }
             try {
-                activeStore().remove(target, command)
+                val updatedReview = if (review != null) {
+                    checkNotNull(localLearningStore).removeCurrentReviewWord(review.id, target, command)
+                } else {
+                    activeStore().remove(target, command)
+                    null
+                }
                 operationIds.remove(key)
-                mutable.update { it.copy(saved = it.saved.filterNot { saved -> saved.wordId == target.wordId }, savedWordIds = it.savedWordIds - target.wordId, savedCount = it.savedCount?.minus(1), due = it.due?.let { page -> page.copy(items = page.items.filterNot { due -> due.word.id == target.wordId }) }) }
-                refreshSaved()
+                mutable.update {
+                    it.copy(
+                        saved = it.saved.filterNot { saved -> saved.wordId == target.wordId },
+                        savedWordIds = it.savedWordIds - target.wordId,
+                        savedCount = it.savedCount?.minus(if (target.wordId in it.savedWordIds) 1 else 0),
+                        studyVocabularyRevision = it.studyVocabularyRevision + 1,
+                        due = it.due?.let { page -> page.copy(items = page.items.filterNot { due -> due.word.id == target.wordId }) },
+                    )
+                }
+                if (state.value.page == LearningPage.SAVED) refreshSaved(quiet = true)
                 refreshLocalMembership()
                 syncVocabulary()
+                if (updatedReview != null) {
+                    val index = state.value.studyIndex
+                    if (index < updatedReview.words.size) {
+                        showNextCard(updatedReview, index)
+                    } else {
+                        speech.stop()
+                        completedReviewFlashcards = true
+                        mutable.update { it.copy(session = updatedReview, awaitingResult = true) }
+                        finishSession(updatedReview)
+                    }
+                }
+                if (studyWordName != null && state.value.page == LearningPage.STUDY) {
+                    mutable.update { it.copy(notice = "Đã bỏ lưu $studyWordName") }
+                }
             }
-            catch (e: Exception) { fail(e) }
+            catch (e: Exception) {
+                fail(e)
+                if (study != null) mutable.update { it.copy(studyVocabularyRevision = it.studyVocabularyRevision + 1) }
+                refreshLocalMembership()
+            }
             finally { mutable.update { it.copy(busy = false) } }
         }
     }
@@ -655,7 +748,9 @@ class LearningViewModel(
         val uiState = state.value
         val session = uiState.session ?: return
         val word = session.words.getOrNull(uiState.studyIndex) ?: return
-        if (!uiState.revealedOnce || uiState.busy || uiState.conflict || uiState.awaitingResult || (ratingCommand != null && ratingCommand?.choice != choice)) return
+        if (!uiState.revealedOnce || uiState.busy || uiState.conflict || uiState.awaitingResult ||
+            uiState.confirm == ConfirmAction.REMOVE_STUDY_WORD || (ratingCommand != null && ratingCommand?.choice != choice)
+        ) return
         if (isRecommendedSession(session.id)) {
             recommendedRatings[word.id] = choice
             mutable.update { it.copy(ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }

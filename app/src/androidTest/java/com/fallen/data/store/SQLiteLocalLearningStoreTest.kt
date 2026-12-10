@@ -43,6 +43,46 @@ class SQLiteLocalLearningStoreTest {
         }
     }
 
+    @Test fun removingReviewCardsUpdatesVocabularyAndSessionTogether() = runBlocking {
+        val account = owner()
+        var currentDay = day
+        val original = store(account) { currentDay }
+        val words = ('a'..'e').map { letter -> Word("review-$letter", 1, letter.toString()) }
+        val saved = words.map { original.save(it, "save-${it.id}") }
+        currentDay = day.plusDays(1)
+        val session = original.startReview("start-review")
+
+        expectConflict { original.removeCurrentReviewWord(session.id, saved[2], "wrong-card") }
+        expectConflict {
+            original.removeCurrentReviewWord(session.id, saved[0].copy(membershipVersion = 99), "stale-version")
+        }
+        assertEquals(saved[0], original.savedWord(words[0].id))
+        assertEquals(5, original.due().items.size)
+
+        val afterFirst = original.removeCurrentReviewWord(session.id, saved[0], "skip-first")
+        assertEquals(words.drop(1), afterFirst.words)
+        val reopened = store(account) { currentDay }
+        assertEquals(afterFirst, reopened.removeCurrentReviewWord(session.id, saved[0], "skip-first"))
+        assertEquals(null, reopened.savedWord(words[0].id))
+
+        val second = RatingRequest(session.id, words[1].id, RatingChoice.REMEMBERED, "rate-b", reopened.ratingContext(session.id, words[1].id))
+        assertEquals(words[2].id, reopened.rate(second).nextWordId)
+        assertEquals(listOf(words[1], words[3], words[4]), reopened.removeCurrentReviewWord(session.id, saved[2], "skip-middle").words)
+        val fourth = RatingRequest(session.id, words[3].id, RatingChoice.NOT_REMEMBERED, "rate-d", reopened.ratingContext(session.id, words[3].id))
+        assertEquals(words[4].id, reopened.rate(fourth).nextWordId)
+        assertEquals(listOf(words[1], words[3]), reopened.removeCurrentReviewWord(session.id, saved[4], "skip-last").words)
+
+        val result = reopened.end(session.id, "finish-review")
+        assertEquals(2, result.planned)
+        assertEquals(2, result.rated)
+        assertEquals(1, result.remembered)
+        assertEquals(1, result.notRemembered)
+        assertEquals(0, result.unrated)
+        assertEquals(listOf(words[3].id), result.forgottenWordIds)
+        assertTrue(reopened.due().items.isEmpty())
+        assertEquals(setOf("skip-first", "skip-middle", "skip-last"), reopened.pendingVocabulary().filterNot { it.saved }.map { it.commandId }.toSet())
+    }
+
     @Test fun pendingOfflineRemovalSurvivesReopenAndWinsOverAnOlderCloudSnapshot() = runBlocking {
         val account = owner()
         val word = Word("canonical-bank", 1, "bank")

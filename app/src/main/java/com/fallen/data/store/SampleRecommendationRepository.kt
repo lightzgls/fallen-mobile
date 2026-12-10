@@ -4,7 +4,6 @@ import com.fallen.data.local.dictionary.SampleDictionary
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
-import com.fallen.domain.model.DefaultInterestTopics
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedWordItem
@@ -15,6 +14,7 @@ internal class SampleRecommendationRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : RecommendationRepository {
     private val release = SampleDictionary.releaseId
+    private val demoStore = DemoLearningStore()
 
     override suspend fun fetchSession(
         owner: String,
@@ -24,7 +24,7 @@ internal class SampleRecommendationRepository(
         val baseLevel = profile.level ?: CefrLevel.A1
         val normalizedTopics = normalizeLegacyTopicIds(profile.selectedTopicIds)
         val topicId = normalizedTopics.firstOrNull() ?: "travel"
-        val topicLabel = DefaultInterestTopics.firstOrNull { it.id == topicId }?.titleVi ?: "Du lịch"
+        val topicLabel = demoStore.decks().firstOrNull { it.id == topicId }?.topic ?: topicId
 
         if (!feedback.hasHistory) {
             return RecommendedSession(

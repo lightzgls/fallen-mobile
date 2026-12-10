@@ -1,7 +1,10 @@
 package com.fallen.presentation.features.onboarding
 
 import com.fallen.data.local.InterestDraftStore
-import com.fallen.domain.model.DefaultInterestTopics
+import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.LearningTopicsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,14 +16,14 @@ internal enum class OnboardingStep { INTERESTS, LEVEL_HANDOFF }
 
 internal data class InterestUiState(
     val step: OnboardingStep = OnboardingStep.INTERESTS,
-    val topics: List<InterestTopic> = DefaultInterestTopics,
+    val topics: List<InterestTopic> = emptyList(),
     val selectedTopicIds: Set<String> = emptySet(),
     val editingExisting: Boolean = false,
     val loadingTopics: Boolean = false,
     val topicsError: String? = null,
 ) {
     val selectedCount: Int get() = selectedTopicIds.size
-    val canContinue: Boolean get() = selectedCount > 0
+    val canContinue: Boolean get() = !loadingTopics && selectedCount > 0
 
     fun selectedLabels(): List<String> {
         val byId = topics.associateBy(InterestTopic::id)
@@ -32,26 +35,15 @@ internal class InterestSelectionController(
     private val owner: String,
     private val store: InterestDraftStore,
     editingExisting: Boolean = false,
-    topics: List<InterestTopic> = DefaultInterestTopics,
+    loadingTopics: Boolean = false,
 ) {
-    private var validTopicIds = topics.map(InterestTopic::id).toSet()
-    private val mutable: MutableStateFlow<InterestUiState>
-
-    init {
-        val draft = store.read(owner)
-        mutable = MutableStateFlow(
-            InterestUiState(
-                topics = topics,
-                selectedTopicIds = draft.selectedTopicIds.filter { it in validTopicIds }.toSet(),
-                editingExisting = editingExisting,
-            ),
-        )
-    }
-
+    private val mutable = MutableStateFlow(
+        InterestUiState(editingExisting = editingExisting, loadingTopics = loadingTopics),
+    )
     val state: StateFlow<InterestUiState> = mutable.asStateFlow()
 
     fun toggleTopic(topicId: String) {
-        if (topicId !in validTopicIds) return
+        if (mutable.value.loadingTopics || mutable.value.topics.none { it.id == topicId }) return
         mutable.update { current ->
             val nextIds = if (topicId in current.selectedTopicIds) {
                 current.selectedTopicIds - topicId
@@ -64,35 +56,37 @@ internal class InterestSelectionController(
     }
 
     fun replaceTopics(newTopics: List<InterestTopic>) {
-        if (newTopics.isEmpty()) return
-        val nextValid = newTopics.map(InterestTopic::id).toSet()
-        validTopicIds = nextValid
-        mutable.update { current ->
-            current.copy(
+        val validIds = newTopics.mapTo(mutableSetOf(), InterestTopic::id)
+        val current = mutable.value
+        val selectedIds = if (current.topics.isEmpty()) {
+            normalizeLegacyTopicIds(store.read(owner).selectedTopicIds, validIds)
+        } else {
+            current.selectedTopicIds
+        }
+        mutable.update {
+            it.copy(
                 topics = newTopics,
-                selectedTopicIds = current.selectedTopicIds.filter { it in nextValid }.toSet(),
+                selectedTopicIds = selectedIds.filterTo(mutableSetOf()) { id -> id in validIds },
+                loadingTopics = false,
+                topicsError = null,
             )
         }
     }
 
-    suspend fun loadTopicsAsync(repository: com.fallen.domain.port.LearningTopicsRepository) {
+    suspend fun loadTopicsAsync(repository: LearningTopicsRepository) {
         mutable.update { it.copy(loadingTopics = true, topicsError = null) }
         try {
-            replaceTopics(repository.listTopics())
-            mutable.update { it.copy(loadingTopics = false, topicsError = null) }
-        } catch (ce: kotlinx.coroutines.CancellationException) {
-            throw ce
-        } catch (e: Exception) {
+            val topics = withTimeoutOrNull(12_000) { repository.listTopics() }
+                ?: error("Topic request timed out")
+            replaceTopics(topics)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
             mutable.update {
-                it.copy(
-                    loadingTopics = false,
-                    topicsError = e.message?.takeIf { msg -> msg.isNotBlank() }
-                        ?: "Không tải được danh sách chủ đề mới. Bạn vẫn có thể chọn chủ đề gợi ý bên dưới.",
-                )
+                it.copy(loadingTopics = false, topicsError = "Kiểm tra kết nối rồi thử lại.")
             }
         }
     }
-
     fun proceedToLevel() {
         if (!mutable.value.canContinue) return
         persistDraft(skipped = false, completed = false)

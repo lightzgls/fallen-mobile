@@ -7,7 +7,6 @@ import com.fallen.data.remote.callable.asMap
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
-import com.fallen.domain.model.DefaultInterestTopics
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.RecommendedSession
@@ -44,17 +43,15 @@ internal class FirebaseRecommendationRepository(
                 "useLearningProgress" to useLearningProgress,
             ),
         )
-        val cached = parseTopics(raw)
-        if (cached.isNotEmpty()) {
-            topicsCache?.save(cached)
-            cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
-        } else {
-            cachedOrDefaultTopics()
-        }
+        val topics = parseTopics(raw)
+        topicsCache?.save(topics)
+        topics.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (_: Exception) {
-        cachedOrDefaultTopics()
+    } catch (error: Exception) {
+        val cached = topicsCache?.read().orEmpty()
+        if (cached.isEmpty()) throw error
+        cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
     }
 
     override suspend fun fetchSession(
@@ -77,7 +74,7 @@ internal class FirebaseRecommendationRepository(
 
         val validTopicIds = serverTopics.map(CachedBackendTopic::id).toSet()
         val titleById = serverTopics.associate { it.id to it.title }
-        val normalizedInterests = normalizeLegacyTopicIds(profile.selectedTopicIds)
+        val normalizedInterests = normalizeLegacyTopicIds(profile.selectedTopicIds, validTopicIds)
             .let { ids -> if (validTopicIds.isEmpty()) ids else ids.filter { it in validTopicIds } }
 
         val topicId = normalizedInterests.firstOrNull()
@@ -116,9 +113,7 @@ internal class FirebaseRecommendationRepository(
         val effectiveCode = response["effectiveCefrLevel"] as? String ?: requestedLevel.code
         val effectiveLevel = CefrLevel.entries.firstOrNull { it.code == effectiveCode } ?: requestedLevel
         val resolvedTopicId = (response["topicId"] as? String)?.takeIf(String::isNotBlank) ?: topicId
-        val topicLabel = titleById[resolvedTopicId]
-            ?: DefaultInterestTopics.firstOrNull { it.id == resolvedTopicId }?.titleVi
-            ?: resolvedTopicId
+        val topicLabel = titleById[resolvedTopicId] ?: resolvedTopicId
 
         val rawItems = (response["items"] as? List<*>).orEmpty()
         val items = rawItems.mapNotNull { entry ->
@@ -222,15 +217,6 @@ internal class FirebaseRecommendationRepository(
             val title = (obj["title"] as? String)?.takeIf(String::isNotBlank) ?: id
             CachedBackendTopic(id = id, title = title)
         }
-
-    private fun cachedOrDefaultTopics(): List<InterestTopic> {
-        val cached = topicsCache?.read().orEmpty()
-        return if (cached.isNotEmpty()) {
-            cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
-        } else {
-            DefaultInterestTopics
-        }
-    }
 
     private fun buildAdaptationSummary(
         levelAdjusted: Boolean,

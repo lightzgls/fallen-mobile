@@ -128,6 +128,9 @@ internal class SurvivalV4Store(
 ) {
     private val receipts = CommandReceipts(callable)
 
+    suspend fun vocabulary(runId: String): List<V4VocabularyWord> =
+        decodeV4Vocabulary(callable.call("getSurvivalV4Vocabulary", mapOf("runId" to runId)))
+
     suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run
 
     suspend fun latestMode(mode: V4Mode): V4SavedMode {

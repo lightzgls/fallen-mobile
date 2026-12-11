@@ -79,6 +79,8 @@ import com.fallen.data.local.SurvivalMotion
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore
+import com.fallen.domain.model.Word
+import java.util.UUID
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.Header
@@ -101,6 +103,8 @@ internal fun SurvivalV4Screen(
     onLookup: (() -> Unit)? = null,
     onAnimationMeasured: ((startNanos: Long, endNanos: Long) -> Unit)? = null,
     showEntry: Boolean = false,
+    savedWordIds: Set<String> = emptySet(),
+    onSaveWord: (suspend (Word) -> Unit)? = null,
     back: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -149,6 +153,8 @@ internal fun SurvivalV4Screen(
     var failureCode by remember(store) { mutableStateOf<String?>(null) }
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
     var mode by rememberSaveable(owner) { mutableStateOf(V4Mode.JOURNEY) }
+    var showingVocabulary by remember(owner) { mutableStateOf(false) }
+    val wordCommands = remember(owner) { mutableMapOf<String, String>() }
 
     suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null, selectedOption: Int? = null) {
         try {
@@ -300,7 +306,7 @@ internal fun SurvivalV4Screen(
             savedQuestionKey = questionKey
         }
     }
-    val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null
+    val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary
     val nextEncounter = run?.takeIf { it.status == V4Status.CHECKPOINT && it.draft == null && !it.rest }
     LaunchedEffect(nextEncounter, enabled, foreground, atEntry) {
         if (!atEntry && nextEncounter != null && enabled && foreground) {
@@ -340,6 +346,16 @@ internal fun SurvivalV4Screen(
         return
     }
     val waitingStageFrom = nextEncounter?.takeIf { animate && current == it }?.stageDepartureBackground()
+    if (showingVocabulary && current?.mode == V4Mode.ENDLESS) {
+        SurvivalV4VocabularySheet(current.id, store, speech, savedWordIds,
+            save = { word ->
+                if (onSaveWord != null) onSaveWord(word) else {
+                    val id = wordCommands.getOrPut(word.id) { UUID.randomUUID().toString() }
+                    learning.save(word, id)
+                    wordCommands.remove(word.id)
+                }
+            }, dismiss = { showingVocabulary = false })
+    }
     if (current != null && (current.status == V4Status.BATTLE || current.status == V4Status.WON || waitingStageFrom != null)) {
         val winner = run?.takeIf { it.status == V4Status.WON }
         val award = winner?.let { rememberV4VictoryAward(it.id, store) }
@@ -358,6 +374,9 @@ internal fun SurvivalV4Screen(
                     }
                 } else null,
                 failure = showFailure,
+                vocabulary = if (current.mode == V4Mode.ENDLESS && current.answers > 0 && replay == null) {
+                    { SurvivalV4VocabularyButton(enabled) { speech.stop(); showingVocabulary = true } }
+                } else null,
                 action = { action -> submit {
                     val lookup = history?.vocabularyLookupIds(owner).orEmpty()
                         .filter { it.matches(publishedWordId) }.distinct()
@@ -658,6 +677,7 @@ private fun SurvivalV4Battle(
     waitingStageFrom: String?,
     victoryBoard: (@Composable () -> Unit)?,
     failure: @Composable () -> Unit,
+    vocabulary: (@Composable () -> Unit)?,
     action: (V4Action) -> Unit,
     answer: (String, Any, Int?) -> Unit,
     fallbackListening: (String) -> Unit,
@@ -721,6 +741,7 @@ private fun SurvivalV4Battle(
                     Spacer(Modifier)
                 } else {
                     SurvivalV4CommandBoard(bottomAligned = question == null) {
+                        vocabulary?.invoke()
                         failure()
                         if (question != null && questionKey != null) {
                             questionState.SaveableStateProvider(questionKey) {

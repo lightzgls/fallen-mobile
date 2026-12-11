@@ -259,7 +259,7 @@ internal fun LearningApp(
                             viewModel.navigate(LearningPage.SEARCH)
                             survivalLookup = true
                             feature = null
-                        }, showEntry = true) { feature = ConnectedFeature.GAMES.takeIf { survivalFromGames } }
+                        }, showEntry = true, savedWordIds = uiState.savedWordIds, onSaveWord = viewModel::saveEncounteredWord) { feature = ConnectedFeature.GAMES.takeIf { survivalFromGames } }
                     }
                 }
                 null -> Unit

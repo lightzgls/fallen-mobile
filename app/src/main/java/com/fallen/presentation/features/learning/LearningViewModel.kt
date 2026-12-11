@@ -525,6 +525,17 @@ class LearningViewModel(
             else fail(e)
         } finally { mutable.update { it.copy(busy = false) } }
     }
+    suspend fun saveEncounteredWord(word: Word) {
+        val key = "save:${word.id}:DICTIONARY:"
+        val command = saveCommands.getOrPut(key) { SaveCommand(word, "DICTIONARY", null, UUID.randomUUID().toString()) }
+        activeStore().save(command.word, command.id, command.origin, command.studyId)
+        saveCommands.remove(key)
+        mutable.update { it.copy(savedWordIds = it.savedWordIds + word.id,
+            savedCount = if (word.id in it.savedWordIds) it.savedCount else it.savedCount?.plus(1)) }
+        refreshLocalMembership()
+        syncVocabulary()
+    }
+
     fun retryPendingSave() { state.value.pendingSave?.let { saveWord(it) } }
     fun dismissAuth() { mutable.update { it.copy(authRequired = false) } }
     private fun removeSaved() {

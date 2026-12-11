@@ -322,8 +322,8 @@ internal fun SurvivalV4Screen(
             savedQuestionKey = questionKey
         }
     }
-    val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary &&
-        (run?.mode != V4Mode.ENDLESS || run?.status == V4Status.LOST || preparedVocabularyRun == run?.id)
+    val preparingVocabulary = run?.mode == V4Mode.ENDLESS && run?.status != V4Status.LOST && preparedVocabularyRun != run?.id
+    val enabled = !busy && !preparingVocabulary && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary
     val nextEncounter = run?.takeIf { it.status == V4Status.CHECKPOINT && it.draft == null && !it.rest }
     LaunchedEffect(nextEncounter, enabled, foreground, atEntry) {
         if (!atEntry && nextEncounter != null && enabled && foreground) {
@@ -347,7 +347,7 @@ internal fun SurvivalV4Screen(
         }
     }
     if (atEntry) {
-        SurvivalV4Entry(artwork, run, busy, enabled, ::navigateBack, showFailure,
+        SurvivalV4Entry(artwork, run, busy || preparingVocabulary, enabled, ::navigateBack, showFailure,
             resume = { atEntry = false },
             start = { prior ->
                 submit {
@@ -377,7 +377,7 @@ internal fun SurvivalV4Screen(
         val winner = run?.takeIf { it.status == V4Status.WON }
         val award = winner?.let { rememberV4VictoryAward(it.id, store) }
         SurvivalV4BattlePage(
-            scrollState, busy, ::navigateBack, combatMode = true,
+            scrollState, busy || preparingVocabulary, ::navigateBack, combatMode = true,
         ) { arenaHeight, viewport ->
             SurvivalV4Battle(
                 current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
@@ -433,7 +433,7 @@ internal fun SurvivalV4Screen(
         val arriving = resting && enteringRest && animate && foreground
         val background = if (resting) current.restBackground() else current.draftBackground()
         SurvivalV4BattlePage(
-            scrollState, busy, ::navigateBack,
+            scrollState, busy || preparingVocabulary, ::navigateBack,
             backdrop = {
                 if (resting) {
                     SurvivalV4CampBackdrop(artwork, background, motion, arriving) { enteringRest = false }

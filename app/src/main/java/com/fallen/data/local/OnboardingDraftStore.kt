@@ -34,12 +34,15 @@ internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
     private fun key(owner: String) = "draft:$owner"
 
     private fun encode(draft: InterestDraft): JSONObject = JSONObject()
+        .put("usesCatalogTopicIds", true)
         .put("selectedTopicIds", JSONArray(draft.selectedTopicIds))
         .put("skipped", draft.skipped)
         .put("completed", draft.completed)
 
     private fun decode(json: JSONObject): InterestDraft = InterestDraft(
-        selectedTopicIds = normalizeLegacyTopicIds(json.optJSONArray("selectedTopicIds").toStringList()),
+        selectedTopicIds = json.optJSONArray("selectedTopicIds").toStringList().let { ids ->
+            if (json.optBoolean("usesCatalogTopicIds")) ids.distinct() else normalizeLegacyTopicIds(ids)
+        },
         skipped = json.optBoolean("skipped", false),
         completed = json.optBoolean("completed", false),
     )

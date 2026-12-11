@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -93,13 +94,13 @@ internal fun InterestSelectionFlow(
     topicsRepository: LearningTopicsRepository? = null,
     onFinished: () -> Unit,
 ) {
-    val controller = remember(owner, store, editingExisting) {
-        InterestSelectionController(owner, store, editingExisting)
+    val controller = remember(owner, store, editingExisting, topicsRepository) {
+        InterestSelectionController(owner, store, editingExisting, loadingTopics = topicsRepository != null)
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
     var topicsRetryNonce by remember(owner, topicsRepository) { mutableIntStateOf(0) }
 
-    LaunchedEffect(owner, topicsRepository, topicsRetryNonce) {
+    LaunchedEffect(controller, topicsRepository, topicsRetryNonce) {
         if (topicsRepository != null) {
             controller.loadTopicsAsync(topicsRepository)
         }
@@ -197,6 +198,8 @@ private fun ColumnScope.InterestSelectionScreen(
         )
     }
 
+    val assets = LocalContext.current.assets
+    val topicCovers = remember(assets) { assets.list("figma").orEmpty().toSet() }
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         modifier = Modifier
@@ -222,10 +225,16 @@ private fun ColumnScope.InterestSelectionScreen(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (uiState.loadingTopics) {
+                    Text(
+                        text = "Đang tải danh sách chủ đề",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(CircleShape),
+                            .clip(CircleShape)
+                            .testTag("topics_loading"),
                         color = Primary,
                         trackColor = Rule,
                     )
@@ -235,7 +244,7 @@ private fun ColumnScope.InterestSelectionScreen(
                         message = errorMessage,
                         modifier = Modifier.testTag("topics_load_error"),
                         tone = StatusTone.WARNING,
-                        title = "Chưa đồng bộ được chủ đề mới",
+                        title = "Chưa tải được chủ đề",
                         actionLabel = if (onRetryTopics != null) "Thử lại" else null,
                         onAction = onRetryTopics,
                     )
@@ -244,20 +253,21 @@ private fun ColumnScope.InterestSelectionScreen(
             }
         }
 
-        if (uiState.topics.isEmpty()) {
+        if (!uiState.loadingTopics && uiState.topics.isEmpty() && uiState.topicsError == null) {
             item(key = "topics_empty", span = StaggeredGridItemSpan.FullLine) {
                 EmptyState(
                     title = "Chưa có chủ đề học tập",
-                    subtitle = "Không tải được danh sách chủ đề lúc này. Hãy thử tải lại.",
+                    subtitle = "Bạn có thể bỏ qua bước này.",
                     icon = AppIcon.Decks,
                     actionLabel = if (onRetryTopics != null) "Thử lại" else null,
                     onAction = onRetryTopics,
                 )
             }
-        } else {
+        } else if (!uiState.loadingTopics) {
             itemsIndexed(uiState.topics, key = { _, topic -> topic.id }) { index, topic ->
                 InterestTopicCard(
                     topic = topic,
+                    coverAsset = topic.coverAsset ?: "topic-${topic.id}.jpg".takeIf(topicCovers::contains),
                     paletteIndex = index,
                     selected = topic.id in uiState.selectedTopicIds,
                     onToggle = { onToggleTopic(topic.id) },
@@ -280,11 +290,13 @@ private fun ColumnScope.InterestSelectionScreen(
         } else {
             "Chọn ít nhất 1 chủ đề hoặc bỏ qua"
         }
-        Text(
-            text = summary,
-            color = if (uiState.selectedCount > 0) Primary else Muted,
-            style = MaterialTheme.typography.labelLarge,
-        )
+        if (!uiState.loadingTopics && uiState.topics.isNotEmpty()) {
+            Text(
+                text = summary,
+                color = if (uiState.selectedCount > 0) Primary else Muted,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
         ActionButton(
             label = if (uiState.editingExisting) "Lưu sở thích" else "Tiếp tục chọn trình độ",
             modifier = Modifier.testTag(if (uiState.editingExisting) "onboarding_save" else "onboarding_continue"),
@@ -297,12 +309,13 @@ private fun ColumnScope.InterestSelectionScreen(
 @Composable
 private fun InterestTopicCard(
     topic: InterestTopic,
+    coverAsset: String?,
     paletteIndex: Int,
     selected: Boolean,
     onToggle: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
-    val hasPhoto = !topic.coverAsset.isNullOrBlank()
+    val hasPhoto = !coverAsset.isNullOrBlank()
     val prefs = LocalStudyPreferences.current
     val reduceMotion = prefs.reduceMotion
     val haptics = LocalHapticFeedback.current
@@ -360,7 +373,7 @@ private fun InterestTopicCard(
     ) {
         if (hasPhoto) {
             Asset(
-                filename = topic.coverAsset,
+                filename = coverAsset,
                 modifier = Modifier.matchParentSize(),
                 description = topic.titleVi,
                 scale = ContentScale.Crop,
@@ -453,7 +466,7 @@ private fun InterestTopicCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${topic.titleEn} · ${topic.subtitle}",
+                    text = listOf(topic.titleEn, topic.subtitle).filter(String::isNotBlank).joinToString(" · "),
                     color = if (hasPhoto) Color.White.copy(alpha = 0.88f) else Muted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,

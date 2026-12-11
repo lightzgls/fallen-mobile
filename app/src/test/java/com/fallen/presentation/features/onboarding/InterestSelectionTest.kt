@@ -10,6 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InterestSelectionTest {
+    private val topics = listOf(
+        InterestTopic("travel", "Du lịch", "Travel", "", cardHeightDp = 180),
+        InterestTopic("food", "Ăn uống", "Food", "", cardHeightDp = 180),
+        InterestTopic("camping", "Cắm trại", "Camping", "", cardHeightDp = 180),
+        InterestTopic("nature", "Thiên nhiên", "Nature", "", cardHeightDp = 180),
+    )
     private class FakeDraftStore : InterestDraftStore {
         val data = mutableMapOf<String, InterestDraft>()
         override fun read(owner: String) = data[owner] ?: InterestDraft()
@@ -21,6 +27,7 @@ class InterestSelectionTest {
     @Test fun multiSelectAndDeselectUpdatesStateAndPersistsDraft() {
         val store = FakeDraftStore()
         val controller = InterestSelectionController("guest", store)
+        controller.replaceTopics(topics)
 
         controller.toggleTopic("travel")
         controller.toggleTopic("food")
@@ -37,6 +44,7 @@ class InterestSelectionTest {
     @Test fun draftRestoresAndPreservesSelectionsAcrossLevelHandoffAndBack() {
         val store = FakeDraftStore()
         val first = InterestSelectionController("u1", store)
+        first.replaceTopics(topics)
         first.toggleTopic("travel")
         first.toggleTopic("camping")
         first.proceedToLevel()
@@ -46,7 +54,10 @@ class InterestSelectionTest {
         assertEquals(OnboardingStep.INTERESTS, first.state.value.step)
         assertEquals(setOf("travel", "camping"), first.state.value.selectedTopicIds)
 
-        val reopened = InterestSelectionController("u1", store)
+        val reopened = InterestSelectionController("u1", store, loadingTopics = true)
+        assertTrue(reopened.state.value.topics.isEmpty())
+        assertFalse(reopened.state.value.canContinue)
+        reopened.replaceTopics(topics)
         assertEquals(setOf("travel", "camping"), reopened.state.value.selectedTopicIds)
     }
 
@@ -56,6 +67,7 @@ class InterestSelectionTest {
 
         val store = FakeDraftStore()
         val controller = InterestSelectionController("u2", store)
+        controller.replaceTopics(topics)
         controller.toggleTopic("travel")
         controller.replaceTopics(
             listOf(
@@ -67,6 +79,16 @@ class InterestSelectionTest {
         assertEquals(setOf("travel"), controller.state.value.selectedTopicIds)
         controller.toggleTopic("science")
         assertEquals(setOf("travel", "science"), controller.state.value.selectedTopicIds)
+    }
+
+    @Test fun restoresCatalogIdsWithoutRewritingRealTopicsToLegacyAliases() {
+        val store = FakeDraftStore()
+        store.save("u3", InterestDraft(selectedTopicIds = listOf("nature", "food_coffee")))
+        val controller = InterestSelectionController("u3", store, loadingTopics = true)
+
+        controller.replaceTopics(topics)
+
+        assertEquals(setOf("nature", "food"), controller.state.value.selectedTopicIds)
     }
 
     @Test fun skipPersistsSkippedDecisionPerOwner() {

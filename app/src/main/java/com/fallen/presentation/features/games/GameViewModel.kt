@@ -121,8 +121,14 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         wrong = false
     }
 
+    val canHint: Boolean
+        get() {
+            val question = game?.round?.questions?.singleOrNull() ?: return false
+            return !roundSaved && !busy && retry == null && hintLevel < minOf(3, question.spelling.length)
+        }
+
     fun hint() {
-        if (!busy && retry == null && hintLevel < 3) hintLevel++
+        if (canHint) hintLevel++
     }
 
     fun checkAnswer() {
@@ -139,6 +145,12 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         if (matched.size != questions.size) return
         val attempts = questions.map { mapOf("questionId" to it.id, "selectedMeaningId" to it.meaningId) }
         save("COMPLETED", attempts)
+    }
+
+    suspend fun examples(question: GameQuestion) = try {
+        store.examples(question)
+    } catch (_: LearningException) {
+        emptyList()
     }
 
     fun skip() = save("SKIPPED")

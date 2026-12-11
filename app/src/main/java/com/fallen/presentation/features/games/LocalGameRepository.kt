@@ -105,7 +105,10 @@ internal class LocalGameRepository(context: Context, private val learning: Learn
                 val item = questions.getJSONObject(i)
                 val word = LocalLearningCodec.readWord(item.getJSONObject("word"))
                 val meaning = word.meanings.first()
-                GameQuestion(item.getString("id"), word.spelling, emptyList(), meaning.id, meaning.text, null, meaning.partOfSpeech)
+                GameQuestion(
+                    item.getString("id"), word.spelling, emptyList(), meaning.id, meaning.text, null,
+                    meaning.partOfSpeech, examples = meaning.gameExamples(),
+                )
             }), state.getInt("best"))
     }
     private fun result(state: JSONObject): GameResult {

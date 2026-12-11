@@ -369,7 +369,7 @@ internal fun LearningApp(
             showHistory = true
         }
     }
-    if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel)
+    if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel, uiState.studyRemovalName)
     if (uiState.authRequired) AlertDialog(
         onDismissRequest = viewModel::dismissAuth,
         title = { Text("Cần đăng nhập", color = Ink) },
@@ -533,11 +533,15 @@ internal fun LearningApp(
     }
 }
 
-@Composable private fun ConfirmDialog(action: ConfirmAction, viewModel: LearningViewModel) {
+@Composable private fun ConfirmDialog(action: ConfirmAction, viewModel: LearningViewModel, studyRemovalName: String?) {
     val endingStudy = action == ConfirmAction.END_SESSION || action == ConfirmAction.END_REVIEW_PRACTICE
+    val removingStudyWord = action == ConfirmAction.REMOVE_STUDY_WORD
     val (title, body, button) = when (action) {
         ConfirmAction.CLEAR_HISTORY -> Triple("Xóa lịch sử tra cứu?", "Những từ đã tra gần đây sẽ bị xóa khỏi thiết bị này.", "Xóa lịch sử")
         ConfirmAction.REMOVE_SAVED -> Triple("Xóa từ khỏi kho?", "Từ sẽ không còn trong kho từ của bạn.", "Xóa từ")
+        ConfirmAction.REMOVE_STUDY_WORD -> Triple(
+            "Bỏ lưu “$studyRemovalName”?", "Từ này sẽ được xóa khỏi Kho từ cùng lịch ôn của từ.", "Bỏ lưu",
+        )
         ConfirmAction.END_SESSION -> Triple("Dừng buổi học?", "Kết quả của những từ đã đánh giá sẽ được lưu.", "Dừng học")
         ConfirmAction.END_REVIEW_PRACTICE -> Triple("Dừng luyện tập?", "Lịch ôn của các từ đã được lưu.", "Xem kết quả")
     }
@@ -545,13 +549,23 @@ internal fun LearningApp(
         onDismissRequest = viewModel::dismissConfirm,
         title = { Text(title, color = Ink) }, text = { Text(body, color = Muted) },
         confirmButton = {
-            TextButton(onClick = viewModel::confirm, modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_stop")) {
+            TextButton(
+                onClick = viewModel::confirm,
+                modifier = Modifier.heightIn(min = 48.dp).testTag(if (removingStudyWord) "confirm_unsave_study_word" else "confirm_stop"),
+            ) {
                 Text(button, color = if (endingStudy) Primary else MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
             TextButton(onClick = viewModel::dismissConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (endingStudy) "Tiếp tục" else "Hủy", color = Ink)
+                Text(
+                    when {
+                        removingStudyWord -> "Tiếp tục học"
+                        endingStudy -> "Tiếp tục"
+                        else -> "Hủy"
+                    },
+                    color = Ink,
+                )
             }
         },
     )

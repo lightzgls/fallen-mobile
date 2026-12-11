@@ -290,7 +290,7 @@ internal fun LearningEntry(
         LevelPlacementFlow(
             owner = owner,
             selectedTopicIds = draft.selectedTopicIds,
-            selectedTopicLabels = draft.allTopicLabels(),
+            selectedTopicLabels = draft.allTopicLabels(graph.learningTopicsCache.read().associate { it.id to it.title }),
             speech = speech,
             profileStore = graph.learnerProfiles,
             placementRepository = graph.placementRepository(mode),

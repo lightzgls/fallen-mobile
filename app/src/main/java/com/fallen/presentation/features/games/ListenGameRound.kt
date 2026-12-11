@@ -66,9 +66,9 @@ internal fun ListenGameRound(
     val inputFocus = remember(round.id) { FocusRequester() }
     var input by remember(round.id) { mutableStateOf(TextFieldValue(model.answer.take(maxLength))) }
     var overflowWarning by remember(round.id) { mutableStateOf(false) }
+    var missingAnswer by remember(round.id) { mutableStateOf(false) }
     var audioError by remember(round.id) { mutableStateOf<String?>(null) }
     val saved = model.roundSaved
-    val canCheck = canAct && !saved && model.answer.isNotBlank()
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     LaunchedEffect(saved) {
@@ -85,7 +85,12 @@ internal fun ListenGameRound(
     }
 
     fun check() {
-        if (!canCheck) return
+        if (!canAct || saved) return
+        if (model.answer.isBlank()) {
+            missingAnswer = true
+            inputFocus.requestFocus()
+            return
+        }
         if (model.wrong) {
             input = TextFieldValue()
             overflowWarning = false
@@ -142,8 +147,10 @@ internal fun ListenGameRound(
                             onCheck = ::check,
                             enforceMaxLength = true,
                             overflowWarning = overflowWarning && !saved,
+                            hintPrefix = question.spelling.take(model.hintLevel),
                         ) { value ->
                             val raw = value.text
+                            if (raw.isNotBlank()) missingAnswer = false
                             if (raw.length > maxLength) {
                                 val nextText = if (input.text.length == maxLength && raw.length == maxLength + 1) {
                                     input.text
@@ -200,12 +207,26 @@ internal fun ListenGameRound(
                             "CORRECT" -> Text("Kết quả chính thức: Đúng lần đầu.", color = Muted, style = typography.bodySmall)
                             else -> if (model.roundSkipped) Text("Từ này không nằm trong tỷ lệ đúng.", color = Muted, style = typography.bodySmall)
                         }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Gợi ý ${model.hintLevel}/3", Modifier.weight(1f), color = Muted, style = typography.labelMedium)
-                            TextButton(model::hint, enabled = canAct && model.hintLevel < 3) { Text("Gợi ý", color = Primary) }
+                        if (!model.roundSkipped) {
+                            val examples by produceState(question.examples, round.id) {
+                                value = model.examples(question)
+                            }
+                            Text("Nghĩa: ${question.meaning}", color = Ink, style = typography.bodyMedium)
+                            if (examples.isNotEmpty()) {
+                                Text("Ví dụ", color = Ink, style = typography.titleSmall)
+                                examples.forEach { example ->
+                                    ExamplePassage(example.text, example.translation)
+                                }
+                            }
                         }
-                        if (model.hintLevel > 0) Text("Bắt đầu bằng: ${question.spelling.take(model.hintLevel)}", color = Ink, style = typography.bodyMedium)
+                    } else {
+                        TextButton(
+                            onClick = model::hint,
+                            modifier = Modifier.align(Alignment.End),
+                            enabled = canAct && model.canHint,
+                        ) {
+                            Text("Gợi ý")
+                        }
                     }
                 }
             }
@@ -220,10 +241,17 @@ internal fun ListenGameRound(
             Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                 if (model.wrong && !saved) {
                     Text("Chưa đúng. Hãy thử lại.", Modifier.padding(bottom = 8.dp), color = colors.error, style = typography.bodyMedium)
+                } else if (missingAnswer && !saved) {
+                    Text(
+                        "Hãy nhập đáp án",
+                        modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.error,
+                        style = typography.bodyMedium,
+                    )
                 }
                 ActionButton(
                     if (saved) "Tiếp tục" else if (model.wrong) "Thử lại" else "Kiểm tra",
-                    enabled = if (saved) canAct else canCheck,
+                    enabled = canAct,
                 ) { if (saved) { speech.stop(); model.next() } else check() }
                 TextButton(
                     onClick = { focus.clearFocus(); speech.stop(); if (saved) model.end() else model.skip() },
@@ -246,6 +274,7 @@ internal fun ListenAnswer(
     onCheck: () -> Unit,
     enforceMaxLength: Boolean = false,
     overflowWarning: Boolean = false,
+    hintPrefix: String = "",
     onChange: (TextFieldValue) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -296,15 +325,24 @@ internal fun ListenAnswer(
                                 else Modifier
                             )
                         Box(slotModifier, contentAlignment = Alignment.Center) {
-                            value.text.getOrNull(index)?.let {
+                            val typed = value.text.getOrNull(index)
+                            val displayed = typed ?: hintPrefix.getOrNull(index)
+                            if (displayed != null) {
                                 Text(
-                                    it.toString(),
-                                    color = if (wrong || isOverflowSlot) colors.onErrorContainer else Ink,
+                                    displayed.toString(),
+                                    color = when {
+                                        typed == null -> Muted
+                                        wrong || isOverflowSlot -> colors.onErrorContainer
+                                        else -> Ink
+                                    },
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }
                             if (!isOverflowSlot && active && index >= value.text.length) {
-                                Box(Modifier.size(1.dp, 18.dp).background(Primary))
+                                val cursorModifier = if (displayed == null) Modifier else {
+                                    Modifier.align(Alignment.CenterStart).padding(start = 4.dp)
+                                }
+                                Box(cursorModifier.size(1.dp, 18.dp).background(Primary))
                             }
                         }
                     }

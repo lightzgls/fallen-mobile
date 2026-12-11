@@ -173,7 +173,7 @@ internal fun SurvivalV4VocabularySheet(
                                     finally { saving = null }
                                 }
                             }
-                            if (saved) Text("Từ đã có trong Đã lưu", color = V4BattleColors.Rune, style = MaterialTheme.typography.bodySmall)
+                            if (saved) Text("Đã có trong bộ từ của bạn", color = V4BattleColors.Rune, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

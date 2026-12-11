@@ -460,6 +460,9 @@ internal fun SurvivalV4Screen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 showFailure()
+                if (current.mode == V4Mode.ENDLESS && current.answers > 0) {
+                    SurvivalV4VocabularyButton(enabled) { showingVocabulary = true }
+                }
                 key(current.id) {
                     SurvivalV4Result(
                         current, enabled, animate && resultEntryRunId == current.id,

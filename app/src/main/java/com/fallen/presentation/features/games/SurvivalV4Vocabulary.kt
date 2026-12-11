@@ -94,7 +94,7 @@ internal fun SurvivalV4VocabularySheet(
         error = null
         try {
             words = store.vocabulary(runId)
-            selected = words?.firstOrNull { it.primary }?.key ?: words?.firstOrNull()?.key
+            selected = words?.lastOrNull { it.primary }?.key ?: words?.firstOrNull()?.key
         } catch (failure: CancellationException) { throw failure }
         catch (_: Exception) { error = "Chưa tải được từ. Hãy thử lại." }
     }
@@ -118,14 +118,17 @@ internal fun SurvivalV4VocabularySheet(
                         }
                         words!!.isEmpty() -> Text("Trả lời một câu để xem từ vừa gặp.", Modifier.padding(vertical = 20.dp))
                         else -> {
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                words!!.filter { it.primary || others }.forEach { item ->
-                                    val saved = item.saved || item.word.id in savedWordIds
-                                    VocabularyKey(item.word.spelling + if (saved) " ✓" else "", Modifier.widthIn(min = 100.dp, max = 160.dp), true,
-                                        active = item.key == selected) { selected = item.key; error = null; speech.stop() }
+                            val answer = words!!.lastOrNull { it.primary } ?: words!!.first()
+                            if (others) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    words!!.forEach { item ->
+                                        val saved = item.saved || item.word.id in savedWordIds
+                                        VocabularyKey(item.word.spelling + if (saved) " ✓" else "", Modifier.widthIn(min = 100.dp, max = 160.dp), true,
+                                            active = item.key == selected) { selected = item.key; error = null; speech.stop() }
+                                    }
                                 }
                             }
-                            val item = words!!.firstOrNull { it.key == selected } ?: words!!.first()
+                            val item = words!!.firstOrNull { it.key == selected } ?: answer
                             val meaning = item.word.meanings.first { it.id == item.senseId }
                             val saved = item.saved || item.word.id in savedWordIds
                             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,9 +150,9 @@ internal fun SurvivalV4VocabularySheet(
                                     }
                                 }
                             }
-                            if (words!!.any { !it.primary }) {
+                            if (words!!.size > 1) {
                                 VocabularyKey(if (others) "Ẩn các từ khác" else "Các từ khác", Modifier.fillMaxWidth(), true) {
-                                    if (others && !item.primary) selected = words!!.first { it.primary }.key
+                                    if (others) selected = answer.key
                                     others = !others
                                 }
                             }

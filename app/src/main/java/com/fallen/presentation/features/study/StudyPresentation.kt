@@ -5,12 +5,21 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +36,7 @@ import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
+import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean, modifier: Modifier) {
@@ -70,9 +80,11 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
 
 @Composable
 private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean) {
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().padding(top = 4.dp),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
             modifier = Modifier
@@ -102,6 +114,57 @@ private fun FlashcardTools(word: Word, state: LearningUiState, model: LearningVi
                 }
             }
         }
+        val session = state.session
+        if (session != null && model.supportsStudyBookmark(session)) {
+            FlashcardBookmark(word, session.id, state, model)
+        }
+    }
+}
+
+@Composable
+private fun FlashcardBookmark(
+    word: Word,
+    sessionId: String,
+    state: LearningUiState,
+    model: LearningViewModel,
+) {
+    val motion = LocalFlashcardMotionController.current
+    val savedInCollection = word.id in state.savedWordIds
+    var retry by remember(sessionId, word.id) { mutableIntStateOf(0) }
+    var saved by remember(sessionId, word.id, savedInCollection, state.studyVocabularyRevision, retry) { mutableStateOf<Boolean?>(null) }
+    var unavailable by remember(sessionId, word.id, savedInCollection, state.studyVocabularyRevision, retry) { mutableStateOf(false) }
+    LaunchedEffect(sessionId, word.id, savedInCollection, state.studyVocabularyRevision, retry) {
+        try {
+            saved = model.isStudyWordSaved(word.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            unavailable = true
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val isSaved = saved == true
+    OutlinedButton(
+        onClick = { if (unavailable) retry++ else saved?.let { model.toggleStudyWord(sessionId, word, it) } },
+        enabled = (saved != null || unavailable) && !motion.isLocked && !state.busy && !state.conflict &&
+            !state.awaitingResult && state.pendingRating == null && state.confirm == null,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("study_bookmark"),
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (isSaved) colors.primary else colors.surface,
+            contentColor = if (isSaved) colors.onPrimary else colors.primary,
+        ),
+    ) {
+        FallenIcon(if (isSaved) AppIcon.Saved else AppIcon.Bookmark, tint = LocalContentColor.current)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            when {
+                unavailable -> "Thử lại trạng thái lưu"
+                isSaved -> "Đã lưu"
+                saved == false -> "Lưu từ"
+                else -> "Đang kiểm tra"
+            },
+        )
     }
 }
 

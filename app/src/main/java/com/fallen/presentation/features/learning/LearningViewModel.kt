@@ -415,7 +415,7 @@ class LearningViewModel(
             ConfirmAction.REMOVE_STUDY_WORD -> {
                 val session = current.session
                 if (target != null && session != null && current.canChangeStudyWord(session.id, target.wordId)) {
-                    removeSaved(target, session, current.studyRemovalName)
+                    removeSaved(target, session)
                 }
             }
             ConfirmAction.END_SESSION -> endSession()
@@ -531,7 +531,7 @@ class LearningViewModel(
             saveCommands.remove(key)
             mutable.update {
                 it.copy(
-                    notice = "Đã lưu ${command.word.spelling}",
+                    notice = if (command.origin == "FLASHCARD") null else "Đã lưu ${command.word.spelling}",
                     pendingSave = null,
                     authRequired = false,
                     savedWordIds = it.savedWordIds + command.word.id,
@@ -600,7 +600,7 @@ class LearningViewModel(
         }
     }
 
-    private fun removeSaved(target: SavedWord, study: StudySession? = null, studyWordName: String? = null) {
+    private fun removeSaved(target: SavedWord, study: StudySession? = null) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
@@ -637,9 +637,6 @@ class LearningViewModel(
                         mutable.update { it.copy(session = updatedReview, awaitingResult = true) }
                         finishSession(updatedReview)
                     }
-                }
-                if (studyWordName != null && state.value.page == LearningPage.STUDY) {
-                    mutable.update { it.copy(notice = "Đã bỏ lưu $studyWordName") }
                 }
             }
             catch (e: Exception) {

@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.SurvivalMotion
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
@@ -85,6 +86,7 @@ import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.Header
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,6 +156,7 @@ internal fun SurvivalV4Screen(
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
     var mode by rememberSaveable(owner) { mutableStateOf(V4Mode.JOURNEY) }
     var showingVocabulary by remember(owner) { mutableStateOf(false) }
+    var preparedVocabularyRun by remember(store) { mutableStateOf<String?>(null) }
     val wordCommands = remember(owner) { mutableMapOf<String, String>() }
 
     suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null, selectedOption: Int? = null) {
@@ -228,6 +231,19 @@ internal fun SurvivalV4Screen(
     }
 
     LaunchedEffect(store) { load({ refresh() }) }
+    LaunchedEffect(store, run?.id, run?.answers?.div(5), foreground) {
+        val active = run ?: return@LaunchedEffect
+        if (active.mode != V4Mode.ENDLESS || !foreground || active.status == V4Status.LOST) return@LaunchedEffect
+        try {
+            val profile = LocalLearnerProfileStore(context).read(owner)
+            store.prepareVocabulary(active.id, profile.selectedTopicIds, profile.level?.code ?: "A1")
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            Unit
+        }
+        preparedVocabularyRun = active.id
+    }
     LaunchedEffect(foreground, pauseCount, busy) {
         if (!foreground || pauseCount == refreshedPause || busy) return@LaunchedEffect
         refreshedPause = pauseCount
@@ -306,7 +322,8 @@ internal fun SurvivalV4Screen(
             savedQuestionKey = questionKey
         }
     }
-    val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary
+    val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary &&
+        (run?.mode != V4Mode.ENDLESS || run?.status == V4Status.LOST || preparedVocabularyRun == run?.id)
     val nextEncounter = run?.takeIf { it.status == V4Status.CHECKPOINT && it.draft == null && !it.rest }
     LaunchedEffect(nextEncounter, enabled, foreground, atEntry) {
         if (!atEntry && nextEncounter != null && enabled && foreground) {

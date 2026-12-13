@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -127,7 +128,8 @@ class RecommendedSessionJourneyTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("results_done").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("1 Đã nhớ · 0 Chưa nhớ").assertIsDisplayed()
+        compose.onNodeWithTag("result_remembered").assertTextEquals("1")
+        compose.onNodeWithTag("result_not_remembered").assertTextEquals("0")
     }
 
     @Test fun slowBackendKeepsNavigationResponsive() {

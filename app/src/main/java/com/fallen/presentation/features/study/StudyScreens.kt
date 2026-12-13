@@ -135,7 +135,7 @@ internal fun ColumnScope.StudyContent(
     )
 
     val totalCards = session.words.size.coerceAtLeast(1)
-    val progressTarget = if (session.source.isTopic) {
+    val progressTarget = if (session.source.isTopic || session.srs) {
         (uiState.studyIndex.toFloat() / totalCards).coerceIn(0f, 1f)
     } else {
         ((uiState.studyIndex + 1f) / totalCards).coerceIn(0f, 1f)
@@ -192,7 +192,8 @@ internal fun ColumnScope.StudyContent(
                 trackColor = Rule,
             )
             Text(
-                "${uiState.studyIndex + 1} / ${session.words.size}",
+                if (session.srs) "Còn ${totalCards - uiState.studyIndex} từ"
+                else "${uiState.studyIndex + 1} / ${session.words.size}",
                 color = Muted,
                 style = MaterialTheme.typography.labelMedium,
             )
@@ -235,7 +236,7 @@ internal fun ColumnScope.StudyContent(
         Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        deckContent(Modifier.fillMaxWidth().heightIn(max = 520.dp).fillMaxHeight())
+        deckContent(Modifier.fillMaxWidth().heightIn(max = 600.dp).fillMaxHeight())
     }
 
     Column(
@@ -477,7 +478,7 @@ internal fun Flashcard(
                     cameraDistance = 12 * density.density
                 }
                 .testTag("study_card_surface")
-                .shadow(5.dp, shape)
+                .shadow(2.dp, shape)
                 .clip(shape)
                 .background(if (faceIsBack) White else frontColor)
                 .border(if (swipeDirection == null) 1.dp else 2.dp, frame, shape)

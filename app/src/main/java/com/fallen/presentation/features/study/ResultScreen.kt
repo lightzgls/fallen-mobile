@@ -91,16 +91,11 @@ internal fun ColumnScope.ResultContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(48.dp).background(White, MaterialTheme.shapes.medium),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    FallenIcon(if (complete) AppIcon.Check else AppIcon.Flip, tint = if (complete) Green else Primary)
-                }
-                StatusPill(
-                    label = if (complete || topicStudy || recommended) "Đã lưu tiến độ" else "Tạm dừng",
-                    tone = if (complete) StatusTone.SUCCESS else StatusTone.INFO,
-                    icon = if (complete) AppIcon.Check else null,
+                FallenIcon(if (complete) AppIcon.Check else AppIcon.Flip, tint = if (complete) Green else Primary)
+                Text(
+                    if (complete || topicStudy || recommended) "Đã lưu tiến độ" else "Tạm dừng",
+                    color = Primary,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
             Text(
@@ -108,11 +103,6 @@ internal fun ColumnScope.ResultContent(
                 Modifier.semantics { heading() },
                 color = contentColor,
                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
-            )
-            Text(
-                "${result.remembered} Đã nhớ · ${result.notRemembered} Chưa nhớ",
-                color = Primary,
-                style = MaterialTheme.typography.titleMedium,
             )
             if (!topicStudy && !recommended && !srs && result.planned > 0) {
                 Text(
@@ -132,24 +122,20 @@ internal fun ColumnScope.ResultContent(
                     }
                 }
             }
-        }
-
-        FallenCard {
-            categories.forEachIndexed { index, item ->
-                if (index > 0) HorizontalDivider(color = Rule)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.size(10.dp).background(item.color, CircleShape))
-                    Text(item.label, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        item.count.toString(),
-                        Modifier.testTag(item.tag),
-                        color = Ink,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                categories.forEach { item ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            item.count.toString(),
+                            Modifier.testTag(item.tag),
+                            color = contentColor,
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.padding(top = 5.dp).size(8.dp).background(item.color, CircleShape))
+                            Text(item.label, color = contentColor, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
@@ -178,7 +164,7 @@ internal fun ColumnScope.ResultContent(
                 needsReviewWords.forEachIndexed { index, (word, label) ->
                     WordRow(
                         word = word,
-                        detail = "$label · Xem chi tiết",
+                        detail = label,
                         onClick = { onOpenWord(word) },
                         showDivider = index < needsReviewWords.lastIndex,
                     )

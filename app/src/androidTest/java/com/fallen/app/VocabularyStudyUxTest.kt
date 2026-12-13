@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.foundation.background
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -165,7 +166,7 @@ class VocabularyStudyUxTest {
                 CompositionLocalProvider(
                     LocalDensity provides Density(baseDensity.density, fontScale = 1.3f),
                 ) {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
                         ResultContent(
                             uiState = LearningUiState(session = session, result = result),
                             topicStudy = true,
@@ -181,7 +182,7 @@ class VocabularyStudyUxTest {
         }
 
         compose.onNodeWithText("Đã học 3 thẻ").assertIsDisplayed()
-        compose.onNodeWithText("2 Đã nhớ · 1 Chưa nhớ").assertIsDisplayed()
+        compose.onNodeWithText("Chưa đánh giá").assertIsDisplayed()
         compose.onNodeWithTag("result_remembered").assertTextEquals("2")
         compose.onNodeWithTag("result_not_remembered").assertTextEquals("1")
         compose.onNodeWithTag("result_unrated").assertTextEquals("0")

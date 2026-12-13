@@ -29,9 +29,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fallen.domain.model.MeaningExample
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
@@ -54,7 +54,7 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
                     else FlashcardPrompt(word, withContext = !review, viewportHeight = viewportHeight)
                 }
             }
-            if (back && scroll.canScrollForward) {
+            if (scroll.canScrollForward) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -181,7 +181,7 @@ private fun ColumnScope.FlashcardPrompt(
     val largeText = LocalDensity.current.fontScale >= 1.3f
     if (image != null) {
         val imageFraction = if (largeText) 0.46f else 0.51f
-        FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 164.dp), word.spelling, review = false)
+        FlashcardImage(image, (viewportHeight * imageFraction).coerceIn(72.dp, 196.dp), word.spelling, review = false)
     }
     val wordStyle = when {
         word.spelling.length >= 22 -> MaterialTheme.typography.headlineSmall
@@ -201,8 +201,6 @@ private fun ColumnScope.FlashcardPrompt(
             fontFamily = FontFamily.Serif,
             style = wordStyle,
             textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
         )
         if (word.phonetic.isNotBlank()) {
             Text(
@@ -225,8 +223,6 @@ private fun FlashcardCaption(sentence: String) {
         color = Ink,
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.Center,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -254,7 +250,8 @@ private fun FlashcardAnswer(word: Word, review: Boolean) {
             )
             if (index == 0) {
                 val example = meaning.examples.firstOrNull()
-                ExamplePassage(example?.text ?: meaning.example, example?.translation ?: meaning.translation)
+                    ?: MeaningExample(meaning.example, meaning.translation)
+                if (example.text.isNotBlank()) ContextExample(example, word.spelling)
                 (word.image ?: word.meanings.firstOrNull()?.image)
                     ?.takeIf(String::isNotBlank)
                     ?.let { FlashcardImage(it, 120.dp, word.spelling, review) }
@@ -265,7 +262,7 @@ private fun FlashcardAnswer(word: Word, review: Boolean) {
 
 @Composable
 private fun ColumnScope.FlashcardImage(image: String, height: Dp, spelling: String, review: Boolean) {
-    val imageRatio = 3f / 2f
+    val imageRatio = 4f / 3f
     Asset(
         image,
         Modifier

@@ -23,8 +23,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,37 +111,12 @@ internal fun DictionaryMeanings(
                                     Text(it, color = Muted, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 sense.examples.forEach { example ->
-                                    DictionaryExampleText(example, headword)
+                                    ContextExample(example, headword)
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DictionaryExampleText(example: DictionaryExample, headword: String) {
-    val accent = Primary
-    val sentence = remember(example.text, headword, accent) {
-        buildAnnotatedString {
-            append(example.text)
-            if (headword.isNotBlank()) {
-                val pattern = Regex("""(?<![\p{L}\p{N}])${Regex.escape(headword)}(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
-                pattern.findAll(example.text).forEach { match ->
-                    addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold), match.range.first, match.range.last + 1)
-                }
-            }
-        }
-    }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Spacer(Modifier.width(2.dp).fillMaxHeight().background(Primary.copy(alpha = 0.35f)))
-        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(sentence, color = Ink, style = MaterialTheme.typography.bodyMedium)
-            if (example.translation.isNotBlank()) {
-                Text(example.translation, color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

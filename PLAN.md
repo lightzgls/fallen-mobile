@@ -61,6 +61,7 @@ Quy trình này **bắt buộc trước khi sửa mã, mở rộng phạm vi ho�
 
 | Mã | Phần việc | Repo hoặc phạm vi | Phụ thuộc | Trạng thái | Phụ trách / nhánh remote / cập nhật | Phạm vi cụ thể, bằng chứng hoặc việc còn lại |
 |---|---|---|---|---|---|---|
+| `UX-DN-04` | Dấu Nhớ đợt 4 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Hồ sơ, cài đặt, nhắc học và báo lỗi 3a476d3. Widget và ôn ngoại tuyến ba53221. Pixel 8, 96 unit test, 11 kiểm thử Android, lintDebug đạt. |
 | `UX-DN-03` | Dấu Nhớ đợt 3 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Trò chơi 91016c1, Hội thoại AI 1b63011, Thống kê 1b2a933. Pixel 8, 13 UI test, 96 unit test, lintDebug đạt. Callable giả lập. |
 | `UX-DN-02` | Dấu Nhớ đợt 2 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Đã lưu, Chủ đề, danh sách ôn 73df9bd. Flashcard, SRS, kết quả c1995f2. Pixel 8 sáng/tối, chữ 150%, 96 unit test và 24 UI test đạt, lintDebug đạt. Dữ liệu ngoại tuyến và mẫu. |
 | `UX-DN-01` | Dấu Nhớ đợt 1 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Splash a106d0b, Hôm nay cebcaa0, từ điển efcf944. Pixel 8 sáng/tối, chữ 150%, 96 unit test và 11 UI test đạt, lintDebug đạt. Dữ liệu ngoại tuyến. |

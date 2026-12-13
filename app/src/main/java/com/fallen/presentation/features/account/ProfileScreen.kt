@@ -100,7 +100,7 @@ internal fun ProfileScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = accountError(failure)
+            error = accountError(failure, fallback = "Chưa tải được hồ sơ.")
         }
     }
 
@@ -195,6 +195,19 @@ internal fun ProfileContent(
     editCard: @Composable (AccountProfile) -> Unit,
 ) {
     AccountPage("Hồ sơ", onBack) {
+        if (profile == null && email.isNotBlank()) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ProfileAvatar(email.substringBefore('@'), null, Modifier.size(56.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Đã đăng nhập", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(email, color = Ink, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         error?.let { ErrorText(it, retry = if (profile == null) onRetry else null) }
         notice?.let { StatusBanner(message = it, tone = StatusTone.SUCCESS) }
         if (profile == null) {
@@ -221,21 +234,21 @@ internal fun ProfileContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ProfileAvatar(profile.displayName, profile.avatarUrl, Modifier.size(56.dp))
+                    ProfileAvatar(profile.displayName, profile.avatarUrl, Modifier.size(68.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             profile.displayName,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (email.isNotBlank()) {
                             Text(
                                 email,
                                 color = Muted,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -258,7 +271,7 @@ internal fun ProfileContent(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeading("Tài khoản & bảo mật")
+            SectionHeading("Tài khoản và bảo mật")
             Surface(Modifier.fillMaxWidth(), shape = Radius, color = White) {
                 Column {
                     val methods = listOfNotNull(

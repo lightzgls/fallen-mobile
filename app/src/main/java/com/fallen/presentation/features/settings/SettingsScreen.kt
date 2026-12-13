@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -120,7 +119,7 @@ internal fun SettingsScreen(
             if (onEditLevel != null) {
                 if (onEditInterests == null) HorizontalDivider(color = Rule)
                 SettingsNavRow(
-                    title = "Trình độ & Xếp lớp",
+                    title = "Trình độ và xếp lớp",
                     onClick = onEditLevel,
                     modifier = Modifier.testTag("settings_edit_level"),
                     icon = AppIcon.Stats,
@@ -156,7 +155,7 @@ internal fun SettingsScreen(
             HorizontalDivider(color = Rule)
             SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
-        SettingsSection("Nhắc học & widget") {
+        SettingsSection("Nhắc học và widget") {
             ReminderSetting(prefs, update, owner, reminders) {
                 reminders = !reminders
                 if (reminders) frequency = false
@@ -225,10 +224,10 @@ private fun VoiceSetting(british: Boolean, onAccent: (Boolean) -> Unit, speech: 
         Text("Giọng đọc mặc định", color = Ink, style = MaterialTheme.typography.bodyLarge)
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(british, { speech.stop(); onAccent(true) }, { Text("Anh–Anh") })
                 FilterChip(!british, { speech.stop(); onAccent(false) }, { Text("Anh–Mỹ") })
             }
@@ -274,7 +273,7 @@ private fun ReminderSetting(
     val timeLabel = time.format(DateTimeFormatter.ofPattern("HH:mm"))
     val status = when {
         blocked -> "Thông báo bị chặn"
-        enabled -> "Bật · $timeLabel"
+        enabled -> "Mỗi ngày · $timeLabel"
         else -> "Tắt"
     }
 
@@ -351,15 +350,23 @@ private fun ReminderSetting(
         ) {
             Text(
                 "Giờ nhắc",
-                Modifier.weight(1f).alpha(if (enabled) 1f else 0.38f),
-                color = Ink,
+                Modifier.weight(1f),
+                color = if (enabled) Ink else Muted,
                 style = MaterialTheme.typography.bodyLarge,
             )
             TextButton(
                 enabled = enabled,
                 onClick = { showTimePicker = true },
                 modifier = Modifier.heightIn(min = 48.dp).testTag("settings_reminder_time"),
-            ) { Text(timeLabel) }
+                shape = MaterialTheme.shapes.medium,
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    disabledContentColor = Muted,
+                ),
+            ) {
+                Text(timeLabel, style = MaterialTheme.typography.titleMedium)
+            }
         }
         error?.let {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
@@ -466,8 +473,6 @@ private fun SettingsDisclosure(
             Modifier.widthIn(max = 140.dp),
             color = valueColor,
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         FallenIcon(if (expanded) AppIcon.Down else AppIcon.Next, Modifier.size(18.dp), tint = Muted)
     }

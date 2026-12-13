@@ -232,7 +232,7 @@ private fun LevelChoiceScreen(
 
     Column(Modifier.fillMaxSize().testTag("onboarding_level_step")) {
         Header(
-            title = if (standalone) "Trình độ & Xếp lớp" else "Chọn trình độ",
+            title = if (standalone) "Trình độ và xếp lớp" else "Chọn trình độ",
             back = onBack,
             subtitle = if (standalone) "Cập nhật mức học hiện tại" else "Bước 2/2 · Cá nhân hóa",
             compact = true,

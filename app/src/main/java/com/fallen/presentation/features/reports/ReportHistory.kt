@@ -153,7 +153,7 @@ internal fun ReportHistoryContent(
                             item {
                                 EmptyState(
                                     title = "Chưa có báo lỗi",
-                                    subtitle = "Bạn chưa gửi báo lỗi nào. Khi gặp vấn đề ở từ vựng hoặc ví dụ, bạn có thể báo lỗi ngay trên thẻ từ.",
+                                    subtitle = "Bạn có thể báo lỗi từ vựng hoặc ví dụ ngay trên thẻ từ.",
                                     icon = AppIcon.Info,
                                 )
                             }

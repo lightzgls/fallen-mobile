@@ -338,7 +338,7 @@ internal fun AccountError(message: String?, retry: (() -> Unit)? = null) {
     message?.let { ErrorText(it, retry) }
 }
 
-internal fun accountError(error: Exception): String {
+internal fun accountError(error: Exception, fallback: String = "Chưa hoàn tất thao tác. Hãy thử lại."): String {
     if (error is FirebaseNetworkException) return "Chưa thể kết nối. Hãy thử lại."
     val code = when (error) {
         is FirebaseAuthException -> error.errorCode
@@ -359,6 +359,6 @@ internal fun accountError(error: Exception): String {
         "AVATAR_UNAVAILABLE" -> "Chưa thể sử dụng ảnh này. Hãy chọn lại."
         "PASSWORD_UPDATE_UNKNOWN" -> "Chưa xác nhận được kết quả. Hãy đăng nhập lại bằng mật khẩu mới để kiểm tra."
         "ERROR_REQUIRES_RECENT_LOGIN", "REAUTH_REQUIRED" -> "Hãy xác thực lại để tiếp tục."
-        else -> "Chưa hoàn tất thao tác. Hãy thử lại."
+        else -> fallback
     }
 }

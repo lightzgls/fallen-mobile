@@ -207,7 +207,15 @@ internal fun ReportSheetContent(
                     enabled = editable,
                     label = { Text("Mô tả vấn đề") },
                     placeholder = { Text("Mô tả ngắn nội dung cần chỉnh sửa…", color = Muted) },
-                    supportingText = { Text("${description.length} / 1000 ký tự") },
+                    supportingText = {
+                        Text(
+                            "${description.length} / 1000 ký tự",
+                            Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            color = Muted,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    },
                     minLines = 3,
                     shape = MaterialTheme.shapes.medium,
                     colors = accountFieldColors(),

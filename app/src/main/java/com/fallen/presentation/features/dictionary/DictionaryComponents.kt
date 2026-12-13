@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,11 +75,12 @@ internal fun DictionaryMeanings(
     senses: List<DictionarySense>,
     title: String = "Nghĩa của từ",
     tagPrefix: String = "dictionary_sense",
+    headword: String = "",
 ) {
     if (senses.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeading(title)
-        FallenCard {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             senses.forEachIndexed { index, sense ->
                 key(index, sense) {
                     val newPosGroup = sense.label.isNotBlank() && (index == 0 || sense.label != senses[index - 1].label)
@@ -89,7 +92,7 @@ internal fun DictionaryMeanings(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (newPosGroup) {
-                            StatusPill(sense.label, tone = StatusTone.INFO)
+                            Text(sense.label, color = Primary, style = MaterialTheme.typography.titleSmall)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (senses.size > 1) {
@@ -110,12 +113,37 @@ internal fun DictionaryMeanings(
                                     Text(it, color = Muted, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 sense.examples.forEach { example ->
-                                    ExamplePassage(example.text, example.translation)
+                                    DictionaryExampleText(example, headword)
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DictionaryExampleText(example: DictionaryExample, headword: String) {
+    val accent = Primary
+    val sentence = remember(example.text, headword, accent) {
+        buildAnnotatedString {
+            append(example.text)
+            if (headword.isNotBlank()) {
+                val pattern = Regex("""(?<![\p{L}\p{N}])${Regex.escape(headword)}(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+                pattern.findAll(example.text).forEach { match ->
+                    addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold), match.range.first, match.range.last + 1)
+                }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Spacer(Modifier.width(2.dp).fillMaxHeight().background(Primary.copy(alpha = 0.35f)))
+        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(sentence, color = Ink, style = MaterialTheme.typography.bodyMedium)
+            if (example.translation.isNotBlank()) {
+                Text(example.translation, color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

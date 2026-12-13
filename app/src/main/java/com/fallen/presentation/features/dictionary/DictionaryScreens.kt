@@ -67,7 +67,7 @@ internal fun ColumnScope.SearchContent(
         FallenSearchField(
             value = uiState.query,
             onValueChange = onQueryChange,
-            placeholder = "Nhập từ tiếng Anh hoặc tiếng Việt",
+            placeholder = "Tra từ Anh hoặc Việt",
             inputTag = "search_input",
             clearTag = "search_clear",
             loading = uiState.searching && uiState.query.isNotBlank(),
@@ -230,7 +230,7 @@ internal fun ColumnScope.DetailContent(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DictionaryEntryHeading(
@@ -262,7 +262,7 @@ internal fun ColumnScope.DetailContent(
                     },
                     meaning.englishGlosses,
                 )
-            })
+            }, headword = word.spelling)
             DictionaryWordForms(word.forms)
             DictionaryEnglishMeanings(word.englishMeanings.map {
                 DictionarySense(partOfSpeechLabel(it.partOfSpeech), it.text, it.examples)
@@ -311,7 +311,7 @@ internal fun ColumnScope.LocalDetailContent(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DictionaryEntryHeading(
@@ -335,7 +335,7 @@ internal fun ColumnScope.LocalDetailContent(
                     uiState.audioError?.let { AudioError(it) }
                 }
             }
-            DictionaryMeanings(presentation.senses)
+            DictionaryMeanings(presentation.senses, headword = entry.headword)
             DictionaryWordForms(presentation.forms)
             DictionaryEnglishMeanings(presentation.englishSenses)
             DictionaryUsageNotes(presentation.usageNotes, presentation.references, onLookupTerm = onLookupTerm)

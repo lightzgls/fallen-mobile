@@ -81,7 +81,7 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
         shape = MaterialTheme.shapes.large,
         color = White,
         border = BorderStroke(1.dp, Rule),
-        shadowElevation = 5.dp,
+        shadowElevation = 2.dp,
     ) {
         Row(
             Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min).padding(5.dp),

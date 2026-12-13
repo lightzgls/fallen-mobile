@@ -1,6 +1,7 @@
 package com.fallen.presentation.features.dictionary
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -307,13 +308,13 @@ internal fun SearchResultRow(
                     .weight(1f)
                     .heightIn(min = 56.dp)
                     .clickable(role = Role.Button, onClickLabel = "Xem chi tiết $headword", onClick = onClick)
-                    .padding(vertical = 14.dp),
+                    .padding(top = 16.dp, bottom = 16.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     headword,
                     color = Ink,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -338,7 +339,7 @@ internal fun SearchResultRow(
             onAudio?.let { play ->
                 IconButton(
                     onClick = play,
-                    modifier = Modifier.size(48.dp).then(if (audioTag != null) Modifier.testTag(audioTag) else Modifier),
+                    modifier = Modifier.size(48.dp).background(Tint, MaterialTheme.shapes.medium).then(if (audioTag != null) Modifier.testTag(audioTag) else Modifier),
                 ) {
                     FallenIcon(AppIcon.Audio, Modifier.size(21.dp), "Nghe $headword", tint = Primary)
                 }

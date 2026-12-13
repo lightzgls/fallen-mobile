@@ -124,7 +124,7 @@ private fun StatsOverview(model: StatsViewModel, today: LocalDate) {
             if (chart.isEmpty()) {
                 EmptyState(
                     title = "Chưa có số liệu ghi nhớ",
-                    subtitle = "Hoàn thành một lượt học để theo dõi xu hướng 7 ngày.",
+                    subtitle = "Học một buổi để xem xu hướng 7 ngày.",
                     icon = AppIcon.Stats,
                 )
             } else {
@@ -142,8 +142,7 @@ private fun StatsOverview(model: StatsViewModel, today: LocalDate) {
         StatsSection(model.heatmap, "lịch hoạt động", model::loadHeatmap) { days ->
             if (days.isEmpty()) {
                 EmptyState(
-                    title = "Chưa có lịch hoạt động",
-                    subtitle = "Lịch sử học và ôn tập hằng ngày sẽ hiển thị tại đây.",
+                    title = "Chưa có hoạt động",
                     icon = AppIcon.Stats,
                 )
             } else {

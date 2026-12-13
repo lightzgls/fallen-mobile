@@ -1,6 +1,15 @@
 package com.fallen.presentation.features.chat
 
 import androidx.compose.ui.draw.clip
+import com.fallen.data.local.LocalStudyPreferences
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +28,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import com.fallen.presentation.components.*
@@ -90,7 +101,7 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
                 }
                 model.retry?.let { retry ->
                     TextButton(retry, Modifier.heightIn(min = 48.dp)) {
-                        Text(if (model.confirmingReply) "Xác nhận lại" else "Thử lại")
+                        Text("Thử lại")
                     }
                 }
                 when {
@@ -106,7 +117,7 @@ internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmEnd = false },
             title = { Text("Kết thúc hội thoại?") },
-            text = { Text("Bạn có thể xem lại tổng kết của các lượt đã xác nhận.") },
+            text = { Text("Bạn có thể xem tổng kết trong Lịch sử.") },
             confirmButton = {
                 TextButton({
                     confirmEnd = false
@@ -188,7 +199,6 @@ private fun ChooseConversation(model: ChatViewModel) {
         if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) Text("Chưa có bộ từ hoặc tình huống để luyện.", color = Muted)
         ActionButton("Bắt đầu hội thoại", Modifier.testTag("chat_start").padding(top = 8.dp),
             enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null, onClick = model::prepare)
-        Text("Mỗi phiên tối đa 15 lượt", Modifier.align(Alignment.CenterHorizontally), color = Muted, fontSize = 12.sp)
     }
 }
 
@@ -199,8 +209,19 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
         listState.scrollToItem(model.pairs.size * 2)
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        model.topic?.let { Text(it.name, color = Ink, style = MaterialTheme.typography.titleLarge) }
-        Text("${model.pairs.size}/15 lượt đã xác nhận", color = Muted, style = MaterialTheme.typography.labelMedium)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                model.topic?.name ?: "Hội thoại",
+                Modifier.weight(1f),
+                color = Ink,
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text("${model.pairs.size}/15", color = Muted, style = MaterialTheme.typography.labelMedium)
+        }
         if (session.words.isNotEmpty()) {
             Text(
                 session.words.joinToString(" · "),
@@ -222,15 +243,11 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
             item(key = "assistant-${pair.turnId}") { ChatBubble("AI", pair.assistant, false) }
         }
     }
-    if (model.pendingMessage != null) {
-        Text(
-            if (model.confirmingReply) "Đang xác nhận lượt…" else "Đang gửi…",
-            color = Primary,
-            style = MaterialTheme.typography.labelMedium,
-        )
+    if (model.pendingMessage != null && model.busy) {
+        SendingDots()
     }
     if (model.pairs.size >= 15) {
-        Text("Đã đủ 15 lượt. Nhấn Kết thúc để xem tổng kết.", Modifier.padding(vertical = 12.dp))
+        Text("Chọn Kết thúc để xem tổng kết.", Modifier.padding(vertical = 12.dp))
     } else if (!model.interrupted) {
         val canSend = !model.busy && model.retry == null
         Row(
@@ -275,7 +292,7 @@ private fun ColumnScope.ChatHistoryContent(model: ChatViewModel) {
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (history != null && history.items.isEmpty()) item { Text("Bạn chưa có phiên hội thoại đã lưu.") }
+        if (history != null && history.items.isEmpty()) item { Text("Chưa có hội thoại nào.") }
         items(history?.items.orEmpty(), key = { it.id }) { summary ->
             Surface(
                 onClick = { model.openSummary(summary.id) },
@@ -318,17 +335,39 @@ private fun SummaryContent(summary: ChatSummary, model: ChatViewModel) {
             Text("Gợi ý luyện thêm", style = MaterialTheme.typography.titleMedium)
             summary.tips.forEach { Text(it) }
         } else if (summary.feedbackStatus == "UNAVAILABLE") {
-            Text("Chưa lấy được gợi ý cho phiên này.")
+            Text("Chưa tải được gợi ý.")
         } else if (summary.turns == 0) {
-            Text("Phiên này chưa có lượt nào được xác nhận.")
+            Text("Chưa có tin nhắn được lưu.")
         }
         ActionButton("Xem lịch sử tổng kết", onClick = model::openHistory)
     }
 }
 
 private fun ChatViewModel.topicName(summary: ChatSummary) =
-    topics.firstOrNull { it.id == summary.topicId }?.name ?: "Phiên hội thoại"
+    topics.firstOrNull { it.id == summary.topicId }?.name ?: "Hội thoại"
 
 private fun dayLabel(value: String): String =
     runCatching { Instant.parse(value).atOffset(ZoneOffset.ofHours(7)).toLocalDate().toString() }
         .getOrDefault(value.take(10))
+
+@Composable
+private fun SendingDots() {
+    val phase = if (LocalStudyPreferences.current.reduceMotion) null else rememberInfiniteTransition(label = "sending").animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1050, easing = LinearEasing)),
+        label = "dot",
+    )
+    Row(
+        modifier = Modifier.padding(vertical = 8.dp).semantics { contentDescription = "Đang gửi" },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        repeat(3) { index ->
+            Box(
+                Modifier.size(6.dp).graphicsLayer {
+                    alpha = if (phase == null || phase.value.toInt() == index) 1f else 0.35f
+                }.background(Primary, CircleShape),
+            )
+        }
+    }
+}

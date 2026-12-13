@@ -139,12 +139,13 @@ class SupportingUiJourneyTest {
         compose.onNodeWithTag("chat_input").performTextInput("Yes, I have a reservation.")
         compose.onNodeWithContentDescription("Gửi").performClick()
         if (failFirstAck) {
-            compose.waitUntil(15_000) { compose.onAllNodesWithText("Xác nhận lại").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Thử lại").fetchSemanticsNodes().isNotEmpty() }
             screenshot("ack-retry")
-            compose.onNodeWithText("Xác nhận lại").performClick()
+            compose.onNodeWithText("Chưa thể lưu câu trả lời.").assertIsDisplayed()
+            compose.onNodeWithText("Thử lại").performClick()
         }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Welcome. May I have your name?").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("1/15 lượt đã xác nhận").assertIsDisplayed()
+        compose.onNodeWithText("1/15").assertIsDisplayed()
         compose.onNodeWithTag("chat_input").assertIsEnabled()
         org.junit.Assert.assertEquals(1, sends)
         org.junit.Assert.assertEquals(if (failFirstAck) 2 else 1, acknowledgements.size)

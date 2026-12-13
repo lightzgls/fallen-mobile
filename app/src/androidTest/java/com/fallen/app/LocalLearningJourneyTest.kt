@@ -112,7 +112,7 @@ class LocalLearningJourneyTest {
         compose.onNodeWithText("Nghĩa của từ").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("saved_local_tab").assertDoesNotExist()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("sprint").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("study_saved").performClick()
@@ -142,7 +142,7 @@ class LocalLearningJourneyTest {
         compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ đã lưu").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ").fetchSemanticsNodes().isNotEmpty() }
         val review = compose.onNodeWithText("Ôn tập")
         compose.waitUntil(15_000) {
             try { review.assertIsEnabled(); true } catch (_: AssertionError) { false }

@@ -337,8 +337,8 @@ internal fun SurvivalV4Screen(
             ActionButton("Tra cứu thêm từ", Modifier.testTag("v4_lookup"), enabled = !busy, onClick = onLookup)
         } else if (code != null) {
             val message = when (code) {
-                "EMPTY_SOURCE" -> "Hãy học thêm từ để có đủ câu hỏi hợp lệ."
-                "FEATURE_UNAVAILABLE" -> "$SurvivalV4Title chưa mở trên máy chủ này."
+                "EMPTY_SOURCE" -> "Chưa đủ từ để chơi."
+                "FEATURE_UNAVAILABLE" -> "$SurvivalV4Title tạm thời chưa khả dụng."
                 "CONFLICT", "COMMAND_REUSED" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
                 "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
                 else -> "Chưa tải được hành trình. Hãy thử lại."

@@ -122,7 +122,9 @@ class ClearUiJourneyTest {
             }
         }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Tải lại biểu đồ").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Học thêm từ").performScrollTo().performClick()
+        compose.onNodeWithText("Bước tiếp theo").assertDoesNotExist()
+        compose.onNodeWithText("Khởi động").assertDoesNotExist()
+        compose.onNodeWithText("Chọn chủ đề").performScrollTo().performClick()
         assertEquals(1, explorations)
         assertEquals(0, reviews)
         compose.onNodeWithTag("home_choose_practice").performScrollTo().assertIsDisplayed()

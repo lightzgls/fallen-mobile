@@ -146,7 +146,7 @@ internal fun ColumnScope.TopicsContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "Đang hiển thị danh sách chủ đề đã lưu.",
+                                "Đang dùng bản đã lưu",
                                 Modifier.weight(1f),
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall,
@@ -410,7 +410,7 @@ internal fun ColumnScope.TopicDetailContent(
             item {
                 if (displayed != null) {
                     StatusBanner(
-                        message = "Đang hiển thị bài đã lưu.",
+                        message = "Bản đã lưu",
                         tone = StatusTone.WARNING,
                         actionLabel = "Thử lại",
                         onAction = onRetry,

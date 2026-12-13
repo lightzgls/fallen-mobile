@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -99,9 +102,35 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
     val answered = result.correct + result.incorrect
     val noScore = answered == 0
     FallenCard(color = Tint) {
-        Text(if (noScore) "Phiên đã kết thúc" else "Kết quả lượt chơi", style = MaterialTheme.typography.titleLarge, color = Ink)
-        Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = Primary)
-        Text("Đúng lần đầu / đã trả lời", style = MaterialTheme.typography.bodyMedium, color = Muted)
+        var showRules by rememberSaveable { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (noScore) "Chưa có câu trả lời" else "Kết quả lượt chơi",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                color = Ink,
+            )
+            IconButton(onClick = { showRules = true }) {
+                FallenIcon(AppIcon.Info, Modifier.size(22.dp), description = "Cách tính điểm", tint = Primary)
+            }
+        }
+        if (showRules) {
+            AlertDialog(
+                onDismissRequest = { showRules = false },
+                title = { Text("Cách tính điểm") },
+                text = {
+                    Text(
+                        if (listen) "Từ bỏ qua không tính vào tỷ lệ đúng."
+                        else "Mỗi từ chỉ tính lần ghép đầu tiên."
+                    )
+                },
+                confirmButton = { TextButton(onClick = { showRules = false }) { Text("Đóng") } },
+            )
+        }
+        if (!noScore) {
+            Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = Primary)
+            Text("Đúng ngay lần đầu", style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ResultMetric(result.accuracy?.let { "$it%" } ?: "Chưa có dữ liệu", "Tỷ lệ đúng", Modifier.weight(1f))
@@ -111,15 +140,7 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
         ResultMetric(result.practiced.toString(), "Từ đã luyện", Modifier.weight(1f))
         if (listen) ResultMetric(result.unanswered.toString(), "Từ bỏ qua", Modifier.weight(1f))
     }
-    Text(
-        when {
-            noScore -> "Phiên này chưa có câu trả lời nào được chấm."
-            listen -> "Từ bỏ qua không nằm trong tỷ lệ đúng."
-            else -> "Kết quả tính theo lần ghép đầu tiên của mỗi từ."
-        },
-        style = MaterialTheme.typography.bodySmall,
-    )
-    ActionButton(if (noScore) "Bắt đầu phiên mới" else "Chơi lại · phiên mới", onClick = playAgain)
+    ActionButton("Chơi lại", onClick = playAgain)
     OutlineButton("Về Hôm nay", onClick = onBack)
 }
 

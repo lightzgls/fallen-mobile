@@ -85,7 +85,7 @@ internal fun VocabularyGrowth(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        if (total == 0) "Vốn từ của bạn bắt đầu từ đây" else "Vốn từ tích lũy",
+                        "Vốn từ tích lũy",
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -110,11 +110,6 @@ internal fun VocabularyGrowth(
                             label = "+$increase từ trong 7 ngày qua",
                             tone = StatusTone.SUCCESS,
                             icon = AppIcon.Check,
-                        )
-                        total == 0 -> Text(
-                            "Học từ đầu tiên để bắt đầu hành trình.",
-                            color = Muted,
-                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
@@ -184,7 +179,7 @@ internal fun VocabularyGrowth(
                     }
                     days.isEmpty() -> EmptyState(
                         title = "Chưa có dữ liệu tháng này",
-                        subtitle = "Hoàn thành một lượt học để bắt đầu vẽ biểu đồ tăng trưởng.",
+                        subtitle = "Học từ đầu tiên để xem tiến độ.",
                         icon = AppIcon.Stats,
                     )
                     else -> VocabularyLineChart(days, today)

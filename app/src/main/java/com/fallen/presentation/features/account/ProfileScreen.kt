@@ -441,7 +441,7 @@ internal fun ChangePasswordContent(
         if (uncertain) {
             StatusBanner(
                 title = "Chưa xác nhận được kết quả",
-                message = error ?: "Chưa xác nhận được kết quả. Hãy đăng nhập lại bằng mật khẩu mới để kiểm tra.",
+                message = error ?: "Đăng nhập lại bằng mật khẩu mới để kiểm tra.",
                 tone = StatusTone.WARNING,
             )
         } else if (error != null) {

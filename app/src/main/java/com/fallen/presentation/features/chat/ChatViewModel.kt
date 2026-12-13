@@ -134,7 +134,7 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
                     if (!store.canAcknowledge(next)) {
                         session = current.copy(version = reply.version)
                         interrupted = true
-                        error = "Hội thoại đã đạt giới hạn độ dài. Hãy kết thúc để lưu các lượt đã xác nhận."
+                        error = "Hội thoại đã đủ dài. Chọn Kết thúc để lưu."
                         return@write
                     }
                     received = reply
@@ -148,7 +148,7 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
                 "INTERRUPTED" -> {
                     session = current.copy(version = reply.version)
                     interrupted = true
-                    error = "Phản hồi không còn khả dụng. Bạn có thể kết thúc để lưu các lượt đã xác nhận."
+                    error = "Không lấy được câu trả lời. Chọn Kết thúc để lưu phần trước."
                 }
                 "FAILED" -> throw LearningException("AI_REPLY_UNAVAILABLE")
                 else -> throw LearningException("INVALID_RESPONSE")
@@ -230,8 +230,8 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
                 waitingForWrite = mutation && failure.code in retryable
                 if (!mutation || waitingForWrite || failure.code == "AI_REPLY_UNAVAILABLE") retry = tryAgain
                 error = when {
-                    confirmingReply && retry != null -> "Đã nhận phản hồi. Chưa xác nhận được lượt này."
-                    pendingMessage != null && retry != null -> "Chưa nhận được phản hồi. Thử lại cùng tin nhắn."
+                    confirmingReply && retry != null -> "Chưa thể lưu câu trả lời."
+                    pendingMessage != null && retry != null -> "Chưa nhận được câu trả lời."
                     else -> failureMessage(failure.code)
                 }
             } finally {
@@ -246,8 +246,8 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
         "AI_DAILY_LIMIT" -> "Bạn đã dùng hết lượt hội thoại hôm nay."
         "INSUFFICIENT_CHAT_SOURCE" -> "Bộ từ này chưa có từ phù hợp để luyện."
         "AI_REPLY_UNAVAILABLE" -> "Chưa nhận được phản hồi AI. Hãy thử lại."
-        "TURN_IN_PROGRESS", "COMMAND_PENDING" -> "Máy chủ đang xử lý. Hãy thử lại."
-        "CONTEXT_INVALID" -> "Ngữ cảnh phiên không còn hợp lệ."
+        "TURN_IN_PROGRESS", "COMMAND_PENDING" -> "Hãy thử lại sau ít giây."
+        "CONTEXT_INVALID" -> "Hãy bắt đầu cuộc trò chuyện mới."
         else -> "Chưa thể kết nối hoặc hoàn tất thao tác."
     }
 

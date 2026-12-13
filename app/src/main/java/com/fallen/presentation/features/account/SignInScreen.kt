@@ -291,7 +291,7 @@ internal fun SignInContent(
                     )
                     if (verificationSent) {
                         StatusBanner(
-                            message = "Hãy kiểm tra hộp thư đến hoặc thư rác rồi nhấn nút bên dưới sau khi xác nhận.",
+                            message = "Nếu chưa thấy email, hãy kiểm tra thư rác.",
                             tone = StatusTone.INFO,
                         )
                     }
@@ -316,13 +316,6 @@ internal fun SignInContent(
             }
             initializing -> {
                 FallenCard(color = White) {
-                    Box(
-                        Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(Tint),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        FallenIcon(AppIcon.User, Modifier.size(22.dp), tint = Primary)
-                    }
-                    Text("Chuẩn bị hồ sơ và kho từ của bạn.", color = Ink, style = MaterialTheme.typography.bodyLarge)
                     AccountButton(
                         label = "Thử lại",
                         enabled = !busy,

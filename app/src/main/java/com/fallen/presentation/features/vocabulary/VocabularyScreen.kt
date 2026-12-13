@@ -68,7 +68,7 @@ internal fun ColumnScope.SavedContent(
     Header(
         title = "Đã lưu",
         trailing = uiState.savedCount?.let { savedTotal ->
-            { StatusPill("$savedTotal từ đã lưu", tone = StatusTone.NEUTRAL) }
+            { StatusPill("$savedTotal từ", tone = StatusTone.NEUTRAL) }
         },
     )
     LazyColumn(
@@ -192,7 +192,6 @@ internal fun ColumnScope.SavedContent(
                     )
                 }
             }
-            item { SectionHeading("Từ của bạn") }
         }
 
         if (!empty) {

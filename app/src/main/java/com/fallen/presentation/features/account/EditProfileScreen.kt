@@ -365,7 +365,7 @@ internal fun EditProfileCardContent(
         if (uncertainSave) {
             StatusBanner(
                 title = "Chưa xác nhận được kết quả lưu",
-                message = error ?: "Kết nối bị gián đoạn khi lưu hồ sơ. Bạn có thể thử kiểm tra lại hoặc đóng để giữ trạng thái hiện tại.",
+                message = error ?: "Mất kết nối. Hãy kiểm tra xem hồ sơ đã được lưu chưa.",
                 tone = StatusTone.WARNING,
             )
         } else if (error != null) {
@@ -381,7 +381,7 @@ internal fun EditProfileCardContent(
                     onClick = onSave,
                 )
                 OutlineButton(
-                    label = "Đóng & giữ trạng thái hiện tại",
+                    label = "Đóng",
                     enabled = !busy,
                     modifier = Modifier.testTag("edit_profile_escape"),
                     onClick = onForceClose,

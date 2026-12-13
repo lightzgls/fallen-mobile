@@ -279,7 +279,7 @@ class VocabularyStudyUxTest {
             }
         }
 
-        compose.onNodeWithText("2 từ đã lưu").assertIsDisplayed()
+        compose.onNodeWithText("2 từ").assertIsDisplayed()
         compose.onNodeWithTag("saved_list").performScrollToNode(hasTestTag("saved_search"))
         compose.onNodeWithTag("saved_search").performTextInput("zzzz")
         compose.onNodeWithTag("saved_list").performScrollToNode(hasTestTag("saved_filter_loading"))

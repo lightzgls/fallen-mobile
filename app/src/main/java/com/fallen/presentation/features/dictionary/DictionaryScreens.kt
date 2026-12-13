@@ -108,7 +108,6 @@ internal fun ColumnScope.SearchContent(
                     item {
                         EmptyState(
                             title = "Chưa có từ đã tra",
-                            subtitle = "Nhập từ tiếng Anh hoặc tiếng Việt để xem nghĩa và nghe phát âm.",
                             icon = AppIcon.Search,
                         )
                     }
@@ -584,7 +583,6 @@ internal fun QuickLearningContent(
                         uiState.searching || uiState.searchItems.isNotEmpty() -> CenterLoading()
                         uiState.query.isBlank() -> EmptyState(
                             title = "Tra nhanh",
-                            subtitle = "Nhập từ để xem nghĩa và phát âm.",
                             icon = AppIcon.Search,
                         )
                         else -> EmptyState(

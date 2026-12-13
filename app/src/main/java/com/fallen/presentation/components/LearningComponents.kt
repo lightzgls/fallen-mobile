@@ -676,7 +676,7 @@ internal fun SettingsNavRow(
 
 @Composable internal fun EmptyState(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
     icon: AppIcon? = null,
     actionLabel: String? = null,
@@ -689,7 +689,9 @@ internal fun SettingsNavRow(
             }
         }
         Text(title, Modifier.semantics { heading() }, color = Ink, style = MaterialTheme.typography.titleLarge)
-        Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        if (subtitle != null) {
+            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        }
         if (actionLabel != null && onAction != null) {
             OutlineButton(actionLabel, onClick = onAction)
         }

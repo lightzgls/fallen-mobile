@@ -168,7 +168,7 @@ internal fun TodayDashboard(
             }
             error -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chưa cập nhật tiến độ", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text("Chưa thể cập nhật tiến độ", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { retry++ }) { Text("Thử lại") }
                 }
                 if (localDue != null && localDue > 0) {
@@ -273,11 +273,6 @@ private fun ReviewAction(
     compactWhenDone: Boolean = false,
     exploreLabel: String = "Chủ đề",
 ) {
-    val (statusLabel, statusTone) = when {
-        due > 0 -> "Cần ôn tập" to StatusTone.WARNING
-        learned == 0 -> "Khởi động" to StatusTone.INFO
-        else -> "Hoàn thành" to StatusTone.SUCCESS
-    }
     if (compactWhenDone && due == 0) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -290,25 +285,12 @@ private fun ReviewAction(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StatusPill(label = statusLabel, tone = statusTone)
-                        Text(
-                            if (learned == 0) "Sẵn sàng bắt đầu" else "Hôm nay đã ôn xong",
-                            color = Ink,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                    Text(
-                        "Chọn thêm từ theo ${exploreLabel.lowercase()}",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                Text(
+                    if (learned == 0) "Học từ đầu tiên" else "Hôm nay đã ôn xong",
+                    modifier = Modifier.weight(1f),
+                    color = Ink,
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Surface(
                     onClick = onExplore,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("home_next_action"),
@@ -337,31 +319,28 @@ private fun ReviewAction(
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Bước tiếp theo", color = Muted, style = MaterialTheme.typography.labelMedium)
-                StatusPill(label = statusLabel, tone = statusTone)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (due > 0) {
+                    Text(
+                        due.toString(),
+                        color = Primary,
+                        style = MaterialTheme.typography.displayMedium,
+                    )
+                }
                 Text(
                     when {
-                        due > 0 -> "$due từ đến lúc ôn"
-                        learned == 0 -> "Bắt đầu học từ mới"
+                        due > 0 -> "từ đến hạn ôn"
+                        learned == 0 -> "Học từ đầu tiên"
                         else -> "Hôm nay đã ôn xong"
                     },
                     color = Ink,
-                    style = if (due > 0) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    if (due > 0) "Gặp lại những từ bạn đã học." else "Chọn một chủ đề để học thêm.",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
             ActionButton(
-                label = if (due > 0) "Ôn $due từ" else "Học thêm từ",
+                label = if (due > 0) "Bắt đầu ôn" else "Chọn chủ đề",
                 modifier = Modifier.testTag("home_next_action"),
                 trailingIcon = AppIcon.Next,
                 onClick = if (due > 0) onReview else onExplore,

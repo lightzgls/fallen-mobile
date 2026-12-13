@@ -75,13 +75,6 @@ internal fun ColumnScope.DecksContent(
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Text(
-                "Chọn những từ bạn muốn dùng trong cuộc sống.",
-                color = Muted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
         if (uiState.decksLoading && uiState.decks.isNotEmpty()) {
             item {
                 LinearProgressIndicator(
@@ -95,7 +88,7 @@ internal fun ColumnScope.DecksContent(
             item {
                 if (uiState.decks.isNotEmpty()) {
                     StatusBanner(
-                        message = "$error Đang hiển thị danh sách đã lưu.",
+                        message = "$error Đang dùng bản đã lưu.",
                         tone = StatusTone.WARNING,
                         actionLabel = "Thử lại",
                         onAction = onRetryDecks,
@@ -439,7 +432,7 @@ internal fun ColumnScope.DeckContent(
             title = { Text("Học lại từ đầu?", color = Ink) },
             text = {
                 Text(
-                    "Lượt học này sẽ bắt đầu lại từ từ đầu tiên. Vị trí học tiếp hiện tại sẽ được thay thế.",
+                    "Bạn sẽ mất vị trí đang học trong bộ từ này.",
                     color = Muted,
                 )
             },

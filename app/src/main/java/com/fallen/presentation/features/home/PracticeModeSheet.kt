@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.components.*
+import com.fallen.presentation.features.games.V4PixelIcon
+import com.fallen.presentation.features.games.V4PixelMark
 
 @Composable
 internal fun PracticeModeSection(
@@ -29,7 +31,7 @@ internal fun PracticeModeSection(
     HomeShortcutCard(
         title = "Chọn cách luyện tập",
         description = "Nối nghĩa, Nghe điền từ, Hội thoại AI, Sinh tồn",
-        icon = AppIcon.Grid,
+        icon = { FallenIcon(AppIcon.Grid, Modifier.size(22.dp), tint = Primary) },
         modifier = modifier.testTag("home_choose_practice"),
         onClick = { showSheet = true },
     )
@@ -77,22 +79,12 @@ internal fun PracticeModeSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        "Chọn cách luyện tập",
-                        modifier = Modifier.semantics { heading() },
-                        color = Ink,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        "Chọn một chế độ để bắt đầu ngay",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                Text(
+                    "Chọn cách luyện tập",
+                    modifier = Modifier.weight(1f).align(Alignment.CenterVertically).semantics { heading() },
+                    color = Ink,
+                    style = MaterialTheme.typography.titleLarge,
+                )
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(48.dp).testTag("practice_sheet_close"),
@@ -145,8 +137,8 @@ internal fun PracticeModeSheet(
                     onChat?.let { chat ->
                         HomeShortcutCard(
                             title = "Luyện hội thoại AI",
-                            description = "Chọn bộ từ và tình huống để luyện dùng từ.",
-                            icon = AppIcon.Chat,
+                            description = "Dùng từ đã học trong hội thoại",
+                            icon = { FallenIcon(AppIcon.Chat, Modifier.size(22.dp), tint = Primary) },
                             modifier = Modifier.testTag("home_chat"),
                             badge = signInBadge,
                             onClick = {
@@ -158,8 +150,8 @@ internal fun PracticeModeSheet(
                     onSurvival?.let { survival ->
                         HomeShortcutCard(
                             title = "Sinh tồn từ vựng",
-                            description = "Thử thách phản xạ và ôn từ theo hành trình.",
-                            icon = AppIcon.Play,
+                            description = "Hành trình hoặc Vô tận",
+                            icon = { V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(28.dp)) },
                             modifier = Modifier.testTag("home_survival"),
                             badge = signInBadge,
                             onClick = {

@@ -203,8 +203,8 @@ internal fun ListenGameRound(
                         }
                         Text("$result · ${question.spelling}", color = if (model.roundSkipped) Ink else Green, style = typography.titleMedium)
                         when (question.firstResult) {
-                            "INCORRECT" -> Text("Kết quả chính thức: Sai lần đầu.", color = Muted, style = typography.bodySmall)
-                            "CORRECT" -> Text("Kết quả chính thức: Đúng lần đầu.", color = Muted, style = typography.bodySmall)
+                            "INCORRECT" -> Text("Lần đầu chưa đúng", color = Muted, style = typography.bodySmall)
+                            "CORRECT" -> Text("Đúng ngay lần đầu", color = Muted, style = typography.bodySmall)
                             else -> if (model.roundSkipped) Text("Từ này không nằm trong tỷ lệ đúng.", color = Muted, style = typography.bodySmall)
                         }
                         if (!model.roundSkipped) {

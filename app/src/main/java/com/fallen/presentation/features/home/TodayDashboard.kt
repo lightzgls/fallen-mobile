@@ -367,14 +367,14 @@ internal fun PracticeCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 148.dp),
+        modifier = modifier.heightIn(min = 132.dp),
         color = White,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, Rule),
     ) {
         Column(
             Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Box(
@@ -385,7 +385,6 @@ internal fun PracticeCard(
                 }
                 FallenIcon(AppIcon.Next, Modifier.padding(top = 4.dp).size(18.dp), tint = Muted)
             }
-            Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     title,
@@ -410,7 +409,7 @@ internal fun PracticeCard(
 internal fun HomeShortcutCard(
     title: String,
     description: String,
-    icon: AppIcon,
+    icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     badge: String? = null,
     onClick: () -> Unit,
@@ -431,7 +430,7 @@ internal fun HomeShortcutCard(
                 Modifier.size(44.dp).background(Tint, MaterialTheme.shapes.small),
                 contentAlignment = Alignment.Center,
             ) {
-                FallenIcon(icon, Modifier.size(22.dp), tint = Primary)
+                icon()
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(

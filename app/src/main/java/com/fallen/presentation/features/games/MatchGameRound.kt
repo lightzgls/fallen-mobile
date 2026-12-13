@@ -66,9 +66,9 @@ internal fun MatchGameRound(
             }
             if (saved) {
                 val correct = round.questions.count { it.firstResult == "CORRECT" }
-                Text("Đã lưu lượt ${round.order} · $correct/${round.questions.size} từ đúng lần đầu.", color = Green)
+                Text("Đúng ngay lần đầu $correct/${round.questions.size} cặp", color = Green)
             } else if (model.wrong) {
-                Text("Ghép chưa đúng. Kết quả lần đầu được giữ để tính điểm.", color = WrongInk)
+                Text("Chưa khớp. Thử ghép lại nhé.", color = WrongInk)
             }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = WrongInk) }

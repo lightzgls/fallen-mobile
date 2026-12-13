@@ -29,6 +29,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.fallen.data.local.LocalStudyPreferences
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -307,9 +314,20 @@ internal fun ActionButton(
     loading: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        targetValue = if (pressed && !LocalStudyPreferences.current.reduceMotion) 0.982f else 1f,
+        animationSpec = if (LocalStudyPreferences.current.reduceMotion) snap() else tween(if (pressed) 80 else 140),
+        label = "action_press",
+    )
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+        interactionSource = interactions,
         enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
@@ -670,7 +688,7 @@ internal fun SettingsNavRow(
                 FallenIcon(icon, Modifier.size(22.dp), tint = Primary)
             }
         }
-        Text(title, color = Ink, style = MaterialTheme.typography.titleMedium)
+        Text(title, Modifier.semantics { heading() }, color = Ink, style = MaterialTheme.typography.titleLarge)
         Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
         if (actionLabel != null && onAction != null) {
             OutlineButton(actionLabel, onClick = onAction)

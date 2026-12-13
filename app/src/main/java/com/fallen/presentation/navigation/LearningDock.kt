@@ -5,7 +5,12 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -76,6 +81,12 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
         }
     }
     val selectedShape = RoundedCornerShape(16.dp)
+    val position = animateFloatAsState(
+        tabs.indexOfFirst { it.page == active }.coerceAtLeast(0).toFloat(),
+        animationSpec = if (reduceMotion) snap() else tween(210),
+        label = "dock_position",
+    )
+    val highlight = Tint
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         shape = MaterialTheme.shapes.large,
@@ -84,7 +95,17 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
         shadowElevation = 2.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min).padding(5.dp),
+            Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min).padding(5.dp).drawBehind {
+                val spacing = 3.dp.roundToPx().toFloat()
+                val width = (size.width - spacing * (tabs.size - 1)) / tabs.size
+                val index = if (layoutDirection == LayoutDirection.Rtl) tabs.lastIndex - position.value else position.value
+                drawRoundRect(
+                    highlight,
+                    topLeft = Offset(index * (width + spacing), 0f),
+                    size = Size(width.coerceAtLeast(0f), size.height),
+                    cornerRadius = CornerRadius(16.dp.toPx()),
+                )
+            },
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             tabs.forEach { tab ->
@@ -92,7 +113,6 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
                 val color = if (selected) Primary else Muted
                 Column(
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = 50.dp).clip(selectedShape)
-                        .background(if (selected) Tint else Color.Transparent)
                         .selectable(selected, role = Role.Tab, onClick = { onSelect(tab.page) })
                         .testTag(tab.testTag).padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,7 +125,7 @@ internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelec
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

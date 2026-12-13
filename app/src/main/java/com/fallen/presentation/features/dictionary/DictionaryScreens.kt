@@ -103,12 +103,12 @@ internal fun ColumnScope.SearchContent(
                     }
                 }
                 if (!uiState.historyLoaded && uiState.error == null) {
-                    item { CenterLoading() }
+                    item { LearningListLoading("Đang tải lịch sử tra cứu") }
                 } else if (uiState.history.isEmpty() && uiState.error == null) {
                     item {
                         EmptyState(
                             title = "Chưa có từ đã tra",
-                            subtitle = "Gõ từ tiếng Anh hoặc tiếng Việt vào ô phía trên để xem nghĩa, ví dụ và phát âm.",
+                            subtitle = "Nhập từ tiếng Anh hoặc tiếng Việt để xem nghĩa và nghe phát âm.",
                             icon = AppIcon.Search,
                         )
                     }
@@ -524,12 +524,7 @@ internal fun QuickLearningContent(
                                             .border(1.dp, if (saved) Primary.copy(alpha = 0.35f) else Rule, MaterialTheme.shapes.small)
                                             .testTag(if (entry != null) "save_local_word" else "save_word"),
                                     ) {
-                                        FallenIcon(
-                                            if (saved) AppIcon.Saved else AppIcon.Bookmark,
-                                            Modifier.size(21.dp),
-                                            if (saved) "Đã lưu" else "Lưu từ",
-                                            tint = Primary,
-                                        )
+                                        SaveMark(saved, if (saved) "Đã lưu" else "Lưu từ")
                                     }
                                 }
                                 if (phonetic.any(Char::isLetter)) {

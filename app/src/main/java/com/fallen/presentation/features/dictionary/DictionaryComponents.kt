@@ -16,6 +16,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.fallen.data.local.LocalStudyPreferences
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,9 +67,35 @@ internal fun DictionaryEntryHeading(
                 .testTag(tag)
                 .semantics { contentDescription = if (saved) "Đã lưu" else "Lưu từ" },
         ) {
-            FallenIcon(if (saved) AppIcon.Saved else AppIcon.Bookmark, tint = Primary)
+            SaveMark(saved)
         }
     }
+}
+
+@Composable
+internal fun SaveMark(saved: Boolean, description: String? = null) {
+    val reduced = LocalStudyPreferences.current.reduceMotion
+    val scale = remember { Animatable(1f) }
+    var previous by remember { mutableStateOf(saved) }
+    LaunchedEffect(saved, reduced) {
+        val animate = saved && !previous && !reduced
+        previous = saved
+        if (animate) {
+            scale.animateTo(1.18f, tween(90))
+            scale.animateTo(1f, tween(140))
+        } else {
+            scale.snapTo(1f)
+        }
+    }
+    FallenIcon(
+        if (saved) AppIcon.Saved else AppIcon.Bookmark,
+        Modifier.size(22.dp).graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+        description,
+        tint = Primary,
+    )
 }
 
 @Composable

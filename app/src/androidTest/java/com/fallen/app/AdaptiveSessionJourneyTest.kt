@@ -120,6 +120,7 @@ class AdaptiveSessionJourneyTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("recommended_adaptation_badge").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("recommended_adaptation_badge").performScrollTo().performClick()
         compose.onNodeWithText("Điều chỉnh từ buổi trước · Ôn lại 1 từ chưa nhớ · Hạ về A1")
             .performScrollTo()
             .assertIsDisplayed()

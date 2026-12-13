@@ -1,8 +1,13 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
+import com.fallen.presentation.components.Asset
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +65,6 @@ import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.components.SurfaceLow
 import com.fallen.presentation.components.Tint
 import com.fallen.presentation.components.Warning
-import com.fallen.presentation.components.WarningSurface
 import com.fallen.presentation.components.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -212,34 +216,30 @@ internal fun RecommendedSessionCard(
         return
     }
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
+    var showReason by remember(session?.id) { mutableStateOf(false) }
     FallenCard(
         modifier = Modifier
             .testTag("recommended_session_card")
-            .animateContentSize(animationSpec = if (reduceMotion) snap() else spring()),
-        color = Tint,
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(180)),
+        color = White,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            Text(
+                "Gợi ý hôm nay",
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "GỢI Ý HÔM NAY",
-                    color = Primary,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                uiState.session?.let { session ->
-                    StatusPill(
-                        label = session.effectiveLevel.code,
-                        tone = StatusTone.INFO,
-                    )
+                color = Muted,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            session?.adaptationSummary?.let {
+                IconButton(
+                    onClick = { showReason = !showReason },
+                    modifier = Modifier.testTag("recommended_adaptation_badge"),
+                ) {
+                    FallenIcon(AppIcon.Info, Modifier.size(20.dp), if (showReason) "Ẩn lý do gợi ý" else "Vì sao gợi ý buổi học này?", tint = Primary)
                 }
             }
             TextButton(
@@ -266,65 +266,51 @@ internal fun RecommendedSessionCard(
         when {
             session != null -> {
                 val minutes = estimatedRecommendedMinutes(session.wordCount)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = session.title,
-                        color = Ink,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = "${session.topicLabel} · ${session.wordCount} từ · ~$minutes phút",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-
-                val showOfflineBadge = uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED
-                if (session.adaptationSummary != null || showOfflineBadge) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        session.adaptationSummary?.let { adaptation ->
-                            StatusPill(
-                                label = adaptation.reasonLabel,
-                                modifier = Modifier.testTag("recommended_adaptation_badge"),
-                                tone = StatusTone.INFO,
-                                icon = AppIcon.Info,
-                            )
-                        }
-                        if (showOfflineBadge) {
-                            StatusPill(
-                                label = "Đã lưu trên thiết bị · Mở được khi mất mạng",
-                                modifier = Modifier.testTag("recommended_offline_badge"),
-                                tone = if (uiState.offlineFallback) StatusTone.WARNING else StatusTone.NEUTRAL,
-                                icon = AppIcon.History,
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (session.topicId in setOf("food", "daily", "travel", "camping", "work")) {
+                        Asset(
+                            filename = "topic-${session.topicId}.jpg",
+                            modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.medium),
+                            scale = ContentScale.Crop,
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(session.title.removePrefix("Buổi học · "), color = Ink, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "${session.effectiveLevel.code} · ${session.wordCount} từ · $minutes phút",
+                            color = Muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
+                            Text(
+                                "Có thể học ngoại tuyến",
+                                Modifier.testTag("recommended_offline_badge"),
+                                color = Muted,
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }
                 }
-
+                if (showReason) {
+                    session.adaptationSummary?.let {
+                        Text(it.reasonLabel, color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 if (session.items.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         session.items.take(3).forEach { item ->
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (item.isChallenge) WarningSurface else White.copy(alpha = 0.72f),
-                            ) {
-                                Text(
-                                    text = if (item.isChallenge) "${item.spelling} · thử thách" else item.spelling,
-                                    color = if (item.isChallenge) Warning else Ink,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
-                            }
+                            Text(
+                                if (item.isChallenge) "${item.spelling} · thử thách" else item.spelling,
+                                color = if (item.isChallenge) Warning else Ink,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                     }
                 }
-
                 if (uiState.loading) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().clip(CircleShape),
@@ -408,7 +394,7 @@ private fun RecommendedSessionCompactCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "GỢI Ý THÊM",
+                    text = "Gợi ý thêm",
                     color = Primary,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
@@ -438,14 +424,14 @@ private fun RecommendedSessionCompactCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = session.title,
+                    text = session.title.removePrefix("Buổi học · "),
                     color = Ink,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${session.topicLabel} · ${session.wordCount} từ · ~$minutes phút",
+                    text = "${session.wordCount} từ · $minutes phút",
                     color = Muted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,

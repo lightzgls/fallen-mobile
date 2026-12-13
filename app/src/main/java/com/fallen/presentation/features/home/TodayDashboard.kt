@@ -167,7 +167,10 @@ internal fun TodayDashboard(
                 )
             }
             error -> {
-                ErrorText("Chưa tải được dữ liệu hôm nay.") { retry++ }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Chưa cập nhật tiến độ", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { retry++ }) { Text("Thử lại") }
+                }
                 practiceSlot?.invoke()
                 recommendedSlot?.invoke(false, true)
             }
@@ -336,7 +339,7 @@ private fun ReviewAction(
                         else -> "Hôm nay đã ôn xong"
                     },
                     color = Ink,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (due > 0) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     if (due > 0) "Gặp lại những từ bạn đã học." else "Chọn một chủ đề để học thêm.",

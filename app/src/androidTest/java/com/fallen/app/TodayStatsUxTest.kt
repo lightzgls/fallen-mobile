@@ -110,7 +110,7 @@ class TodayStatsUxTest {
             source = RecommendedSessionSource.CACHED,
             offlineFallback = true,
         )
-        compose.onNodeWithText("Du lịch · 10 từ · ~6 phút").assertIsDisplayed()
+        compose.onNodeWithText("B1 · 10 từ · 6 phút").assertIsDisplayed()
         compose.onNodeWithTag("recommended_adaptation_badge").assertIsDisplayed()
         compose.onNodeWithTag("recommended_offline_badge").assertIsDisplayed()
         compose.onNodeWithText("word1 · thử thách").assertIsDisplayed()
@@ -374,16 +374,16 @@ class TodayStatsUxTest {
             }
         }
 
-        // Case 1: due > 0 -> ReviewAction is primary above compact "GỢI Ý THÊM"
+        // Case 1: due > 0 -> ReviewAction is primary above compact "Gợi ý thêm"
         val reviewTop = compose.onNodeWithTag("home_next_action").fetchSemanticsNode().boundsInRoot.top
         val recStudyNode = compose.onNodeWithTag("recommended_study_now").fetchSemanticsNode()
         assertTrue("Recommended button height >= 48dp", recStudyNode.boundsInRoot.height >= 47.5f * densityDp)
-        compose.onNodeWithText("GỢI Ý THÊM").assertIsDisplayed()
+        compose.onNodeWithText("Gợi ý thêm").assertIsDisplayed()
         assertTrue("Review CTA appears above secondary recommendation when due > 0", reviewTop < recStudyNode.boundsInRoot.top)
 
         // Case 2: due == 0 & hasSession -> Recommendation is primary above compact ReviewAction
         due = 0
-        compose.onNodeWithText("GỢI Ý HÔM NAY").assertIsDisplayed()
+        compose.onNodeWithText("Gợi ý hôm nay").assertIsDisplayed()
         val recPrimaryTop = compose.onNodeWithTag("recommended_study_now").fetchSemanticsNode().boundsInRoot.top
         val compactExploreNode = compose.onNodeWithTag("home_next_action").fetchSemanticsNode()
         assertTrue("Compact explore CTA height >= 48dp", compactExploreNode.boundsInRoot.height >= 47.5f * densityDp)

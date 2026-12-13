@@ -26,6 +26,8 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
         private set
     var draft by mutableStateOf("")
         private set
+    var confirmingReply by mutableStateOf(false)
+        private set
     var pendingMessage by mutableStateOf<String?>(null)
         private set
     var summary by mutableStateOf<ChatSummary?>(null)
@@ -136,6 +138,7 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
                         return@write
                     }
                     received = reply
+                    confirmingReply = true
                     val ack = store.acknowledge(current.id, turnId, reply.version)
                     if (ack.completedTurns != context.size + 1) throw LearningException("INVALID_RESPONSE")
                     pairs = next
@@ -220,24 +223,32 @@ internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
             try {
                 action()
                 waitingForWrite = false
+                confirmingReply = false
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: LearningException) {
                 waitingForWrite = mutation && failure.code in retryable
                 if (!mutation || waitingForWrite || failure.code == "AI_REPLY_UNAVAILABLE") retry = tryAgain
-                error = when (failure.code) {
-                    "AI_DAILY_LIMIT" -> "Bạn đã dùng hết lượt hội thoại hôm nay."
-                    "INSUFFICIENT_CHAT_SOURCE" -> "Bộ từ này chưa có từ phù hợp để luyện."
-                    "AI_REPLY_UNAVAILABLE" -> "Chưa nhận được phản hồi AI. Hãy thử lại."
-                    "TURN_IN_PROGRESS", "COMMAND_PENDING" -> "Máy chủ đang xử lý. Hãy thử lại."
-                    "CONTEXT_INVALID" -> "Ngữ cảnh phiên không còn hợp lệ."
-                    else -> "Chưa thể kết nối hoặc hoàn tất thao tác."
+                error = when {
+                    confirmingReply && retry != null -> "Đã nhận phản hồi. Chưa xác nhận được lượt này."
+                    pendingMessage != null && retry != null -> "Chưa nhận được phản hồi. Thử lại cùng tin nhắn."
+                    else -> failureMessage(failure.code)
                 }
             } finally {
+                if (retry == null) confirmingReply = false
                 pendingMessage = null
                 busy = false
             }
         }
+    }
+
+    private fun failureMessage(code: String) = when (code) {
+        "AI_DAILY_LIMIT" -> "Bạn đã dùng hết lượt hội thoại hôm nay."
+        "INSUFFICIENT_CHAT_SOURCE" -> "Bộ từ này chưa có từ phù hợp để luyện."
+        "AI_REPLY_UNAVAILABLE" -> "Chưa nhận được phản hồi AI. Hãy thử lại."
+        "TURN_IN_PROGRESS", "COMMAND_PENDING" -> "Máy chủ đang xử lý. Hãy thử lại."
+        "CONTEXT_INVALID" -> "Ngữ cảnh phiên không còn hợp lệ."
+        else -> "Chưa thể kết nối hoặc hoàn tất thao tác."
     }
 
     private companion object {

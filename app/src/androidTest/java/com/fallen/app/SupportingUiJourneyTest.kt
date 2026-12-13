@@ -94,7 +94,7 @@ class SupportingUiJourneyTest {
         compose.onNodeWithText("Kho cá nhân").performScrollTo().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ phù hợp").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-practice-setup")
-        compose.onNodeWithText("Bắt đầu nối nghĩa").performScrollTo().performClick()
+        compose.onNodeWithText("Bắt đầu nối nghĩa").assertIsDisplayed().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("word 1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("word 1").performClick()
         compose.onNodeWithText("nghĩa 1").performClick()
@@ -102,7 +102,14 @@ class SupportingUiJourneyTest {
         screenshot("new-practice-round")
     }
 
-    @Test fun chatCanStartAndSendAReplyWithTheNewComposer() {
+    @Test fun chatCanStartAndSendAReplyWithTheNewComposer() = sendMessage(false)
+
+    @Test fun retryAcknowledgementDoesNotSendMessageAgain() = sendMessage(true)
+
+    private fun sendMessage(failFirstAck: Boolean) {
+        var sends = 0
+        val acknowledgements = mutableListOf<Map<String, Any?>>()
+
         val store = FirebaseLearningStore(LearningCallable { name, payload ->
             when (name) {
                 "getPublishedDecks" -> mapOf("items" to listOf(deck))
@@ -110,8 +117,15 @@ class SupportingUiJourneyTest {
                 "getChatWords" -> mapOf("refs" to listOf(mapOf("wordId" to "reservation", "spelling" to "reservation")), "rememberedCount" to 1, "needsSupplement" to false)
                 "startChat" -> mapOf("id" to "chat-1", "version" to 1,
                     "scenarioSnapshot" to mapOf("openingLine" to "Hello! Do you have a reservation?"), "referenceWordIds" to listOf("reservation"))
-                "sendMessage" -> mapOf("turnId" to payload["turnId"], "status" to "REPLY_READY", "chatVersion" to 2, "reply" to "Welcome. May I have your name?")
-                "acknowledgeTurn" -> mapOf("turnId" to payload["turnId"], "chatVersion" to 3, "completedTurns" to 1)
+                "sendMessage" -> {
+                    sends++
+                    mapOf("turnId" to payload["turnId"], "status" to "REPLY_READY", "chatVersion" to 2, "reply" to "Welcome. May I have your name?")
+                }
+                "acknowledgeTurn" -> {
+                    acknowledgements.add(payload)
+                    if (failFirstAck && acknowledgements.size == 1) throw com.fallen.core.errors.LearningException("UNAVAILABLE")
+                    mapOf("turnId" to payload["turnId"], "chatVersion" to 3, "completedTurns" to 1)
+                }
                 else -> error("Unexpected request: $name")
             }
         }, null)
@@ -124,9 +138,17 @@ class SupportingUiJourneyTest {
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("chat_input").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("chat_input").performTextInput("Yes, I have a reservation.")
         compose.onNodeWithContentDescription("Gửi").performClick()
+        if (failFirstAck) {
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Xác nhận lại").fetchSemanticsNodes().isNotEmpty() }
+            screenshot("ack-retry")
+            compose.onNodeWithText("Xác nhận lại").performClick()
+        }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Welcome. May I have your name?").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("1/15 lượt đã xác nhận").assertIsDisplayed()
         compose.onNodeWithTag("chat_input").assertIsEnabled()
+        org.junit.Assert.assertEquals(1, sends)
+        org.junit.Assert.assertEquals(if (failFirstAck) 2 else 1, acknowledgements.size)
+        org.junit.Assert.assertEquals(acknowledgements.first(), acknowledgements.last())
         screenshot("new-chat-conversation")
     }
 

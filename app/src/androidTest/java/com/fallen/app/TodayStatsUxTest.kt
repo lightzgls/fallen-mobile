@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -245,6 +247,20 @@ class TodayStatsUxTest {
         val prevBounds = compose.onNodeWithText("‹ Ngày trước").fetchSemanticsNode().boundsInRoot
         assertTrue("Prev day button height >= 48dp", prevBounds.height >= 47.5f * densityDp)
 
+        compose.onNodeWithTag("stats_choose_day").performScrollTo().performClick()
+        capture("activity_calendar", "calendar")
+        val targetDay = compose.onNodeWithTag("calendar_$yesterday")
+        val bounds = targetDay.fetchSemanticsNode().boundsInRoot
+        assertTrue("Calendar target >= 48dp", minOf(bounds.width, bounds.height) >= 47.5f * densityDp)
+        targetDay.performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Không có hoạt động trong ngày này.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("stats_choose_day").performScrollTo().performClick()
+        compose.onNodeWithTag("calendar_$today").performClick()
+        compose.onNodeWithText("12 hoạt động").performScrollTo().assertIsDisplayed()
+
+        capture("statistics_screen", "stats")
         val yesterdaySelector = "Chọn tuần ${yesterday.format(formatter)}"
         val weekCellBounds = compose.onNodeWithContentDescription(yesterdaySelector).fetchSemanticsNode().boundsInRoot
         assertTrue("Week strip day height >= 48dp", weekCellBounds.height >= 47.5f * densityDp)
@@ -254,6 +270,34 @@ class TodayStatsUxTest {
             compose.onAllNodesWithText("Không có hoạt động trong ngày này.").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Không có hoạt động trong ngày này.").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun capture(tag: String, name: String) {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        java.io.File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test fun largeTextCalendarUsesRowsAndNavigatesAcrossYearBoundary() {
+        val active = LocalDate.of(2026, 1, 1)
+        val previous = active.minusDays(1)
+        val days = listOf(
+            com.fallen.presentation.features.stats.HeatmapDay(previous, 4),
+            com.fallen.presentation.features.stats.HeatmapDay(active, 0),
+        )
+        var selected: LocalDate? = null
+        compose.setContent {
+            FallenTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.5f)) {
+                    com.fallen.presentation.features.stats.ActivityCalendar(days, active, {}) { selected = it }
+                }
+            }
+        }
+        compose.onNodeWithText("01/01/2026 · 0 hoạt động").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tháng trước").performClick()
+        compose.onNodeWithText("31/12/2025 · 4 hoạt động").assertIsDisplayed().performClick()
+        assertEquals(previous, selected)
     }
 
     @Test fun practiceModeSectionOpensGroupedBottomSheetAndGuestBadges() {

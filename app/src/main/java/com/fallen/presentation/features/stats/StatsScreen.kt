@@ -42,6 +42,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -144,7 +147,20 @@ private fun StatsOverview(model: StatsViewModel, today: LocalDate) {
                     icon = AppIcon.Stats,
                 )
             } else {
+                var choosingDay by rememberSaveable { mutableStateOf(false) }
                 ActivityHeatmap(days, model.selectedDay, model::selectDay)
+                TextButton(
+                    onClick = { choosingDay = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stats_choose_day"),
+                ) {
+                    Text("Chọn ngày · ${(model.selectedDay ?: today).format(fullDay)}")
+                }
+                if (choosingDay) {
+                    ActivityCalendar(days, model.selectedDay ?: today, onDismiss = { choosingDay = false }) {
+                        choosingDay = false
+                        model.selectDay(it)
+                    }
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.fallen.presentation.features.account
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +95,7 @@ internal fun SignInScreen(
     var verificationSent by rememberSaveable { mutableStateOf(false) }
     var busyAction by remember { mutableStateOf(AuthBusyAction.NONE) }
     var error by remember { mutableStateOf<String?>(null) }
+    var errorCode by remember { mutableStateOf<String?>(null) }
 
     fun navigate(target: AuthPage) {
         page = target
@@ -118,6 +120,11 @@ internal fun SignInScreen(
                 throw cancelled
             } catch (_: GetCredentialCancellationException) {
             } catch (failure: Exception) {
+                errorCode = when (failure) {
+                    is com.google.firebase.auth.FirebaseAuthException -> failure.errorCode
+                    is com.fallen.core.errors.LearningException -> failure.code
+                    else -> null
+                }
                 error = accountError(failure)
             } finally {
                 busyAction = AuthBusyAction.NONE
@@ -175,10 +182,17 @@ internal fun SignInScreen(
         verificationSent = verificationSent,
         busyAction = busyAction,
         error = error,
+        errorCode = errorCode,
         guestProgress = guestProgress,
         googleAvailable = googleClientId.isNotBlank(),
-        onEmailChange = { email = it },
-        onPasswordChange = { password = it },
+        onEmailChange = {
+            email = it
+            error = null
+        },
+        onPasswordChange = {
+            password = it
+            error = null
+        },
         onConfirmationChange = { confirmation = it },
         onNameChange = { name = it.take(50) },
         onNavigate = ::navigate,
@@ -194,7 +208,10 @@ internal fun SignInScreen(
         onCheckVerified = {
             submit(AuthBusyAction.PRIMARY) {
                 if (store.reloadEmailVerification()) finish()
-                else error = "Email chưa được xác nhận. Hãy mở liên kết và thử lại."
+                else {
+                    errorCode = null
+                    error = "Email chưa được xác nhận. Hãy mở liên kết và thử lại."
+                }
             }
         },
         onSendVerification = {
@@ -223,6 +240,7 @@ internal fun SignInContent(
     verificationSent: Boolean,
     busyAction: AuthBusyAction,
     error: String?,
+    errorCode: String? = null,
     guestProgress: String?,
     googleAvailable: Boolean,
     onEmailChange: (String) -> Unit,
@@ -249,7 +267,13 @@ internal fun SignInContent(
     val nameFocus = remember { FocusRequester() }
 
     AccountPage(if (initializing && page != AuthPage.VERIFY) "Thiết lập hồ sơ" else page.title, onBack) {
-        error?.let { ErrorText(it) }
+        val fieldError = if (!initializing && page in listOf(AuthPage.SIGN_IN, AuthPage.RESET, AuthPage.REGISTER)) error else null
+        val addressIssue = when (errorCode) {
+            "ERROR_INVALID_EMAIL", "ERROR_EMAIL_ALREADY_IN_USE", "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" -> fieldError
+            else -> null
+        }
+        val weakPassword = fieldError.takeIf { errorCode == "ERROR_WEAK_PASSWORD" && page == AuthPage.REGISTER }
+        if (addressIssue == null && weakPassword == null) error?.let { ErrorText(it) }
         when {
             page == AuthPage.VERIFY && initializing -> {
                 FallenCard(color = White) {
@@ -331,22 +355,36 @@ internal fun SignInContent(
                 val registering = page == AuthPage.REGISTER
                 val validEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
                 val emailError = if (attempted && !validEmail) "Nhập địa chỉ email hợp lệ." else null
-                Text(
-                    when (page) {
-                        AuthPage.REGISTER -> "Lưu lại các từ bạn học và tiếp tục mỗi ngày."
-                        AuthPage.RESET -> "Nhập email đăng ký để nhận liên kết đặt lại mật khẩu."
-                        else -> "Đăng nhập để lưu kho từ và đồng bộ tiến độ."
-                    },
-                    color = Muted,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                if (guestProgress != null && page != AuthPage.RESET) {
+                    Row(
+                        Modifier.fillMaxWidth().background(Tint, MaterialTheme.shapes.medium).padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FallenIcon(AppIcon.Bookmark, Modifier.size(24.dp), tint = Primary)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(guestProgress, color = Ink, style = MaterialTheme.typography.titleMedium)
+                            Text("Đồng bộ tiến độ này với tài khoản của bạn.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                } else {
+                    Text(
+                        when (page) {
+                            AuthPage.REGISTER -> "Tạo tài khoản để lưu từ và tiếp tục học trên thiết bị khác."
+                            AuthPage.RESET -> "Nhập email đăng ký để nhận liên kết đặt lại mật khẩu."
+                            else -> "Đăng nhập để đồng bộ từ đã lưu và tiến độ học."
+                        },
+                        color = Muted,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
                 AccountTextField(
                     label = "Email",
                     value = email,
                     enabled = !busy,
                     leadingIcon = AppIcon.Mail,
                     placeholder = "ten@example.com",
-                    error = emailError,
+                    error = emailError ?: addressIssue,
                     keyboardType = KeyboardType.Email,
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
@@ -373,7 +411,7 @@ internal fun SignInContent(
                             enabled = !busy,
                             modifier = Modifier.focusRequester(passwordFocus),
                             visibilityKey = page to "password",
-                            error = passwordError,
+                            error = passwordError ?: weakPassword,
                             imeAction = if (registering) ImeAction.Next else ImeAction.Done,
                             keyboardActions = KeyboardActions(
                                 onNext = { confirmFocus.requestFocus() },
@@ -528,34 +566,6 @@ internal fun SignInContent(
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                        }
-                    }
-                    if (guestProgress != null) {
-                        FallenCard(color = Tint) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(White),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    FallenIcon(AppIcon.Bookmark, Modifier.size(20.dp), tint = Primary)
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        guestProgress,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
-                                    Text(
-                                        "Đăng nhập để lưu và đồng bộ tiến độ học này.",
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
                         }
                     }
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

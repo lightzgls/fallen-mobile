@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.InterestDraftStore
@@ -201,7 +201,7 @@ private fun ColumnScope.InterestSelectionScreen(
     val assets = LocalContext.current.assets
     val topicCovers = remember(assets) { assets.list("figma").orEmpty().toSet() }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(2),
+        columns = StaggeredGridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.4f) 200.dp else 134.dp),
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth(),
@@ -215,12 +215,12 @@ private fun ColumnScope.InterestSelectionScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Bạn muốn học tiếng Anh theo chủ đề nào?",
+                    text = "Bạn thích chủ đề nào?",
                     color = Ink,
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    text = "Chọn các chủ đề bạn quan tâm để cá nhân hóa buổi học.",
+                    text = "fallEN sẽ ưu tiên những chủ đề này khi gợi ý từ mới.",
                     color = Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -264,11 +264,10 @@ private fun ColumnScope.InterestSelectionScreen(
                 )
             }
         } else if (!uiState.loadingTopics) {
-            itemsIndexed(uiState.topics, key = { _, topic -> topic.id }) { index, topic ->
+            items(uiState.topics, key = { it.id }) { topic ->
                 InterestTopicCard(
                     topic = topic,
                     coverAsset = topic.coverAsset ?: "topic-${topic.id}.jpg".takeIf(topicCovers::contains),
-                    paletteIndex = index,
                     selected = topic.id in uiState.selectedTopicIds,
                     onToggle = { onToggleTopic(topic.id) },
                 )
@@ -310,7 +309,6 @@ private fun ColumnScope.InterestSelectionScreen(
 private fun InterestTopicCard(
     topic: InterestTopic,
     coverAsset: String?,
-    paletteIndex: Int,
     selected: Boolean,
     onToggle: () -> Unit,
 ) {
@@ -319,11 +317,6 @@ private fun InterestTopicCard(
     val prefs = LocalStudyPreferences.current
     val reduceMotion = prefs.reduceMotion
     val haptics = LocalHapticFeedback.current
-    val tonalGradient = when (paletteIndex % 3) {
-        0 -> listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceContainerHigh)
-        1 -> listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surfaceContainer)
-        else -> listOf(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.surfaceContainerLow)
-    }
     val borderWidth by animateDpAsState(
         targetValue = if (selected) 2.5.dp else 1.dp,
         animationSpec = if (reduceMotion) snap() else tween(160),
@@ -394,7 +387,7 @@ private fun InterestTopicCard(
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(Brush.verticalGradient(tonalGradient)),
+                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else White),
             )
         }
 
@@ -462,15 +455,11 @@ private fun InterestTopicCard(
                     text = topic.titleVi,
                     color = if (hasPhoto) Color.White else Ink,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = listOf(topic.titleEn, topic.subtitle).filter(String::isNotBlank).joinToString(" · "),
                     color = if (hasPhoto) Color.White.copy(alpha = 0.88f) else Muted,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

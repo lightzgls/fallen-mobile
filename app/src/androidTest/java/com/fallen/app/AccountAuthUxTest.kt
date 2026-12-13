@@ -111,6 +111,7 @@ class AccountAuthUxTest {
             }
         }
 
+        compose.studyPreview("signin")
         compose.onNodeWithTag("auth_google_button").performScrollTo().assertHeightIsAtLeast(56.dp).assertIsNotEnabled()
         compose.onNodeWithText("Đăng nhập Google chưa được kích hoạt trên bản dựng này. Hãy sử dụng email và mật khẩu ở trên.")
             .performScrollTo()

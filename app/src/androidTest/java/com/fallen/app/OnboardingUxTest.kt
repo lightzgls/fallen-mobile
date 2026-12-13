@@ -117,10 +117,12 @@ class OnboardingUxTest {
         }
         assertEquals(2, calls)
 
+        compose.studyPreview("interests")
         compose.onNodeWithTag("topic_card_travel").performClick()
         compose.onNodeWithText("Đã chọn 1 chủ đề").assertIsDisplayed()
         compose.onNodeWithTag("onboarding_continue").assertIsEnabled().performClick()
 
+        compose.studyPreview("level")
         compose.onNodeWithTag("onboarding_level_step").assertIsDisplayed()
         compose.onNodeWithText("Chỉnh lại").assertIsDisplayed()
         compose.onNodeWithTag("onboarding_back_to_interests")

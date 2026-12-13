@@ -319,17 +319,12 @@ private fun LevelChoiceScreen(
 
             FallenCard(color = Tint) {
                 Text(
-                    text = "CHƯA CHẮC TRÌNH ĐỘ?",
-                    color = Primary,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Text(
-                    text = "Làm bài xếp lớp (~10 phút)",
+                    text = "Chưa chắc trình độ?",
                     color = Ink,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    text = "Kiểm tra Từ vựng trong ngữ cảnh, Đọc hiểu và Nghe hiểu (A1–B1) để gợi ý trình độ và kỹ năng cần ưu tiên.",
+                    text = "Dành khoảng 10 phút làm bài từ vựng, đọc và nghe để tìm mức phù hợp từ A1 đến B1.",
                     color = Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -346,7 +341,7 @@ private fun LevelChoiceScreen(
                 ErrorText(message = message, retry = onRetryError)
             }
 
-            SectionHeading("Hoặc tự chọn trình độ khởi điểm")
+            SectionHeading("Tự chọn trình độ")
 
             Column(
                 modifier = Modifier.selectableGroup(),
@@ -382,7 +377,7 @@ private fun LevelChoiceScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ActionButton(
-                label = "Lưu trình độ & Bắt đầu",
+                label = "Lưu trình độ",
                 modifier = Modifier.testTag("level_confirm_manual"),
                 enabled = uiState.selectedLevel != null && !uiState.loading,
                 loading = uiState.loading,

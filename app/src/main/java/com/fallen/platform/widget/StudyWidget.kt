@@ -48,6 +48,13 @@ internal fun widgetPalette(dark: Boolean): WidgetPalette = if (dark) {
 }
 
 class StudyWidget : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> refresh(context)
+            else -> super.onReceive(context, intent)
+        }
+    }
+
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
         onUpdate(context, manager, intArrayOf(appWidgetId))
     }
@@ -74,9 +81,17 @@ class StudyWidget : AppWidgetProvider() {
             Appearance.SYSTEM ->
                 context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
+        val dueCount = try {
+            graph.localLearning(owner).due().items.size
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if ((graph.auth().currentUser?.uid ?: "guest") != owner) return
         val cached = cache.getString("word", null)?.let { decode(it, owner) }
-        if (cached == null) updateWidgets(context, manager, ids, dark, owner, "Đang tải từ…")
-        else updateWidgets(context, manager, ids, dark, owner, "Xem từ ↗", cached)
+        if (cached == null) updateWidgets(context, manager, ids, dark, owner, dueCount, "Đang tải từ…")
+        else updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", cached)
         val slot = System.currentTimeMillis() / (prefs.widgetMinutes.coerceAtLeast(30) * 60_000L)
         val result = try {
             withTimeoutOrNull(7_000) {
@@ -111,12 +126,12 @@ class StudyWidget : AppWidgetProvider() {
         }
         when {
             result == null && cached != null ->
-                updateWidgets(context, manager, ids, dark, owner, "Dữ liệu gần nhất", cached)
+                updateWidgets(context, manager, ids, dark, owner, dueCount, "Dữ liệu gần nhất", cached)
             result == null ->
-                updateWidgets(context, manager, ids, dark, owner, "Chưa tải được từ")
+                updateWidgets(context, manager, ids, dark, owner, dueCount, "Chưa tải được từ")
             word == null -> {
                 cache.edit().clear().apply()
-                updateWidgets(context, manager, ids, dark, owner, "Kho từ còn trống")
+                updateWidgets(context, manager, ids, dark, owner, dueCount, "Kho từ còn trống")
             }
             else -> {
                 val data = JSONObject().put("owner", owner).put("id", word.id)
@@ -124,7 +139,7 @@ class StudyWidget : AppWidgetProvider() {
                     .put("meanings", JSONArray().apply { word.meanings.forEach { put(JSONObject().put("part", it.part).put("text", it.text)) } })
                     .put("example", word.example).put("translation", word.translation)
                 cache.edit().putString("word", data.toString()).apply()
-                updateWidgets(context, manager, ids, dark, owner, "Xem từ ↗", word)
+                updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", word)
             }
         }
     }
@@ -140,14 +155,14 @@ class StudyWidget : AppWidgetProvider() {
         WidgetWord(json.getString("id"), json.getString("word"), meanings, json.optString("example"), json.optString("translation"))
     }.getOrNull()
 
-    private fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, dark: Boolean, owner: String?, status: String, word: WidgetWord? = null) {
+    private fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, dark: Boolean, owner: String?, dueCount: Int?, status: String, word: WidgetWord? = null) {
         ids.forEach { id ->
             val options = manager.getAppWidgetOptions(id)
             val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
             val height = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
             val width = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
             val layout = selectWidgetLayout(width, height)
-            manager.updateAppWidget(id, buildWidgetViews(context, dark, owner, status, word, layout, height))
+            manager.updateAppWidget(id, buildWidgetViews(context, dark, owner, status, word, layout, height, dueCount))
         }
     }
 
@@ -166,6 +181,7 @@ class StudyWidget : AppWidgetProvider() {
             word: WidgetWord?,
             layout: Int,
             height: Int,
+            dueCount: Int? = null,
         ): RemoteViews {
             val palette = widgetPalette(dark)
             val intent = Intent(context, MainActivity::class.java)
@@ -182,7 +198,9 @@ class StudyWidget : AppWidgetProvider() {
                 setTextViewText(R.id.widget_status, if (word == null) "Mở fallEN ↗" else if (status == "Dữ liệu gần nhất") status else "Xem từ ↗")
                 setTextColor(R.id.widget_word, palette.foreground)
                 setTextColor(R.id.widget_meaning, palette.secondary)
-                setTextColor(R.id.widget_label, palette.secondary)
+                val due = dueCount?.takeIf { it > 0 }
+                setTextViewText(R.id.widget_label, if (due == null) "Từ đã lưu" else "$due từ đến hạn")
+                setTextColor(R.id.widget_label, if (due == null) palette.secondary else palette.accent)
                 setTextColor(R.id.widget_title, palette.accent)
                 setTextColor(R.id.widget_status, palette.accent)
                 setInt(R.id.widget_rule, "setBackgroundColor", palette.rule)

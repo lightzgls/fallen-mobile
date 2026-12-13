@@ -171,8 +171,21 @@ internal fun TodayDashboard(
                     Text("Chưa cập nhật tiến độ", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { retry++ }) { Text("Thử lại") }
                 }
-                practiceSlot?.invoke()
-                recommendedSlot?.invoke(false, true)
+                if (localDue != null && localDue > 0) {
+                    TodayPrioritizedActions(
+                        due = localDue,
+                        learned = 0,
+                        exploreLabel = exploreLabel,
+                        onReview = onReview,
+                        onExplore = onExplore,
+                        hasRecommendedSession = hasRecommendedSession,
+                        recommendedSlot = recommendedSlot,
+                        practiceSlot = practiceSlot,
+                    )
+                } else {
+                    practiceSlot?.invoke()
+                    recommendedSlot?.invoke(false, true)
+                }
             }
             else -> {
                 DashboardLoadingPlaceholder()

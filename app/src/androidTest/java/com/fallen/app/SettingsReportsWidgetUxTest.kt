@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -155,6 +158,7 @@ class SettingsReportsWidgetUxTest {
 
         compose.onNodeWithTag("report_description_input").performScrollTo().performTextInput("Thiếu ví dụ.")
         compose.onNodeWithText("12 / 1000 ký tự").performScrollTo().assertIsDisplayed()
+        savePreview("report", compose.onRoot().captureToImage().asAndroidBitmap())
         compose.onNodeWithTag("report_submit_button").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
 
         compose.onNodeWithText("Chưa xác nhận được kết quả gửi").performScrollTo().assertIsDisplayed()
@@ -225,6 +229,13 @@ class SettingsReportsWidgetUxTest {
         compose.onNodeWithText("Đã cập nhật nghĩa mới.").performScrollTo().assertIsDisplayed()
     }
 
+    private fun savePreview(name: String, bitmap: android.graphics.Bitmap) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        java.io.File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     @Test
     fun studyWidgetInflatesAllThreeSizesWithFallenThemeColorsAndReadableFonts() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -267,9 +278,23 @@ class SettingsReportsWidgetUxTest {
                     word = word,
                     layout = layout,
                     height = height,
+                    dueCount = if (dark) 3 else 0,
                 )
                 val host = FrameLayout(context)
                 val view = remoteViews.apply(context, host)
+                if (layout == R.layout.study_widget) {
+                    val density = context.resources.displayMetrics.density
+                    val w = (320 * density).toInt()
+                    val h = (height * density).toInt()
+                    view.measure(
+                        android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+                        android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY),
+                    )
+                    view.layout(0, 0, w, h)
+                    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    view.draw(android.graphics.Canvas(bitmap))
+                    savePreview(if (dark) "widget-dark" else "widget-light", bitmap)
+                }
                 val wordView = view.findViewById<TextView>(R.id.widget_word)
                 assertEquals("internationalization", wordView.text.toString())
                 assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, wordView.autoSizeTextType)
@@ -280,6 +305,8 @@ class SettingsReportsWidgetUxTest {
                 assertTrue("widget_title must be >= 12sp", titleView.textSize >= minFontPx)
 
                 if (layout != R.layout.study_widget_tiny) {
+                    val label = view.findViewById<TextView>(R.id.widget_label)
+                    assertEquals(if (dark) "3 từ đến hạn" else "Từ đã lưu", label.text.toString())
                     val meaningView = view.findViewById<TextView>(R.id.widget_meaning)
                     assertEquals("Danh từ · quốc tế hóa", meaningView.text.toString())
                     assertTrue("widget_meaning must be >= 12sp", meaningView.textSize >= minFontPx)

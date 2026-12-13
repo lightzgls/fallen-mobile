@@ -134,7 +134,9 @@ internal fun LearningApp(
         }
         lastRating = uiState.ratingFeedbackVersion
     }
-    LaunchedEffect(uiState.savedCount) { if (!quick) StudyWidget.refresh(context) }
+    LaunchedEffect(uiState.savedCount, uiState.due?.items?.size, uiState.result) {
+        if (!quick) StudyWidget.refresh(context)
+    }
     LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
     LaunchedEffect(topics, uiState.page, owner) {
         if (topics != null && owner != "guest" && uiState.page == LearningPage.RESULT &&
@@ -271,7 +273,17 @@ internal fun LearningApp(
             when (uiState.page) {
                 LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
                     if (localLearningStore != null) {
-                        LaunchedEffect(viewModel) { viewModel.loadDue(quiet = true) }
+                        LaunchedEffect(viewModel, lifecycle) {
+                            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                                val zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh")
+                                while (true) {
+                                    viewModel.loadDue(quiet = true)
+                                    val now = java.time.ZonedDateTime.now(zone)
+                                    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
+                                    kotlinx.coroutines.delay(java.time.Duration.between(now, midnight).toMillis() + 1)
+                                }
+                            }
+                        }
                     }
                     TodayScreen(
                         viewModel, uiState.due?.items?.size.takeIf { localLearningStore != null },

@@ -85,7 +85,7 @@ class LearningJourneyTest {
     @Test fun srsRequiresFlipAndStopsWithServerShapedResult() {
         start()
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        val review = compose.onNodeWithText("Ôn tập")
+        val review = compose.onNodeWithText("Bắt đầu ôn")
         compose.waitUntil(15_000) {
             runCatching { review.assertIsEnabled() }.isSuccess
         }

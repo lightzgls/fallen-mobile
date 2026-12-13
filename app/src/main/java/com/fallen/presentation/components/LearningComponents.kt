@@ -571,6 +571,7 @@ internal fun FallenSearchField(
     loading: Boolean = false,
     enabled: Boolean = true,
     autoCorrect: Boolean = false,
+    onSort: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -615,6 +616,11 @@ internal fun FallenSearchField(
             }
             if (loading) {
                 CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(18.dp), color = Primary, strokeWidth = 2.dp)
+            }
+            if (value.isEmpty() && onSort != null) {
+                IconButton(onClick = onSort, modifier = Modifier.size(48.dp)) {
+                    FallenIcon(AppIcon.Settings, Modifier.size(21.dp), "Sắp xếp", tint = Primary)
+                }
             }
             if (value.isNotEmpty() && enabled) {
                 IconButton(

@@ -231,6 +231,7 @@ class FirebaseLearningStore internal constructor(
                 membershipVersion = savedWordData.integer("membershipVersion"),
                 word = word,
                 available = savedWordData.boolean("available", word != null),
+                reviewLevel = savedWordData.obj("plan").integer("level").takeIf { it in 1..5 },
             )
         }
         return SavedPage(items, response.string("cursor").ifEmpty { null })

@@ -139,11 +139,12 @@ class LocalLearningJourneyTest {
         }
         day = day.plusDays(1)
         assertTrue(runBlocking { local.due().items.size == 1 })
+        assertEquals(1, runBlocking { local.saved().items.single().reviewLevel })
         compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ").fetchSemanticsNodes().isNotEmpty() }
-        val review = compose.onNodeWithText("Ôn tập")
+        val review = compose.onNodeWithText("Bắt đầu ôn")
         compose.waitUntil(15_000) {
             try { review.assertIsEnabled(); true } catch (_: AssertionError) { false }
         }
@@ -157,6 +158,7 @@ class LocalLearningJourneyTest {
         awaitTag("review_practice")
         compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
         assertTrue(runBlocking { local.due().items.isEmpty() })
+        assertEquals(2, runBlocking { local.saved().items.single().reviewLevel })
         compose.onNodeWithTag("game_answer").performTextInput("sprint")
         compose.onNodeWithText("Kiểm tra").performClick()
         compose.onNodeWithTag("review_practice_continue").performClick()
@@ -273,7 +275,7 @@ class LocalLearningJourneyTest {
 
     private fun startDueReview() {
         compose.onNodeWithTag("nav_vocabulary").performClick()
-        val review = compose.onNodeWithText("Ôn tập")
+        val review = compose.onNodeWithText("Bắt đầu ôn")
         compose.waitUntil(15_000) { runCatching { review.assertIsEnabled() }.isSuccess }
         review.performClick()
         awaitEnabled("review_start")

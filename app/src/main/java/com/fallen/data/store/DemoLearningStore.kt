@@ -117,10 +117,10 @@ class DemoLearningStore(
         return SourceContent(pinned, list, places[pinned])
     }
     override suspend fun saved(cursor: String?): SavedPage {
-        val wordIds = memberships.filterValues { it.active }.keys.toList().sorted()
+        val wordIds = memberships.filterValues { it.active }.keys.toList().asReversed()
         val pageStart = cursor?.toIntOrNull() ?: 0
         val pageItems = wordIds.drop(pageStart).take(30).map { wordId ->
-            SavedWord(wordId, memberships.getValue(wordId).version, words[wordId], words.containsKey(wordId))
+            SavedWord(wordId, memberships.getValue(wordId).version, words[wordId], words.containsKey(wordId), plans[wordId]?.level)
         }
         val nextCursor = if (pageStart + 30 < wordIds.size) (pageStart + 30).toString() else null
         return SavedPage(pageItems, nextCursor)
@@ -134,6 +134,7 @@ class DemoLearningStore(
         if (existingMembership?.active == true) return@command SavedWord(word.id, existingMembership.version, knownWord)
         if (origin == "FLASHCARD" && (studyId == null || sessions[studyId]?.items?.none { it.word.id == word.id } != false)) throw LearningException("VALIDATION_FAILED")
         val newMembership = Membership(true, (existingMembership?.version ?: 0) + 1, origin)
+        memberships.remove(word.id)
         memberships[word.id] = newMembership
         plans[word.id] = Plan(1, today().plusDays(1).toString(), 1, nextId("cycle-${word.id}"))
         SavedWord(word.id, newMembership.version, knownWord)

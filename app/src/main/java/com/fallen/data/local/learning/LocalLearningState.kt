@@ -23,6 +23,7 @@ internal object LocalLearningCodec {
                 .put("active", membership.active)
                 .put("version", membership.version)
                 .put("origin", membership.origin)
+                .put("savedAt", membership.savedAt)
         })
         put("plans", map(state.plans) { plan(it) })
         put("sessions", map(state.sessions) { session(it) })
@@ -80,6 +81,7 @@ internal object LocalLearningCodec {
                 active = obj.getBoolean("active"),
                 version = obj.getInt("version"),
                 origin = obj.optString("origin"),
+                savedAt = obj.optLong("savedAt"),
             )
         }
         values(source.optJSONObject("plans")) { key, value ->

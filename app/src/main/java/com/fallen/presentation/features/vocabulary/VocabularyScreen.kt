@@ -1,6 +1,15 @@
 package com.fallen.presentation.features.vocabulary
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,20 +56,28 @@ internal fun ColumnScope.SavedContent(
     onSpeak: (Word, Boolean) -> Unit,
     onAskRemove: (SavedWord) -> Unit,
 ) {
+    var order by rememberSaveable { mutableStateOf(SavedOrder.NEWEST) }
+    var showSort by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val canStudy = !uiState.busy && (uiState.savedCount?.let { it > 0 } ?: uiState.saved.any { it.available })
     val empty = uiState.savedLoaded && uiState.savedCount == 0
     val count = uiState.due?.items?.size
-    val filtered = remember(uiState.saved, query) {
+    val filtered = remember(uiState.saved, query, order) {
         val q = query.trim()
-        if (q.isBlank()) uiState.saved else uiState.saved.filter { saved ->
+        val matches = if (q.isBlank()) uiState.saved else uiState.saved.filter { saved ->
             saved.word?.let { word ->
                 word.spelling.contains(q, true) || word.meanings.any { it.text.contains(q, true) }
             } == true
         }
+        return@remember when (order) {
+            SavedOrder.NEWEST -> matches
+            SavedOrder.ALPHABETICAL -> matches.sortedBy { it.word?.spelling?.lowercase() }
+            SavedOrder.LEVEL -> matches.sortedBy { it.reviewLevel ?: Int.MAX_VALUE }
+        }
     }
-    LaunchedEffect(query, uiState.savedCursor, uiState.busy, uiState.error) {
-        if (query.isNotBlank() && uiState.savedCursor != null && !uiState.busy && uiState.error == null) {
+    val loadAll = query.isNotBlank() || order != SavedOrder.NEWEST
+    LaunchedEffect(query, order, uiState.savedCursor, uiState.busy, uiState.error) {
+        if (loadAll && uiState.savedCursor != null && !uiState.busy && uiState.error == null) {
             onMoreSaved()
         }
     }
@@ -68,7 +85,7 @@ internal fun ColumnScope.SavedContent(
     Header(
         title = "Đã lưu",
         trailing = uiState.savedCount?.let { savedTotal ->
-            { StatusPill("$savedTotal từ", tone = StatusTone.NEUTRAL) }
+            { StatusPill("$savedTotal từ", tone = StatusTone.INFO) }
         },
     )
     LazyColumn(
@@ -104,92 +121,75 @@ internal fun ColumnScope.SavedContent(
                 }
             }
         } else if (uiState.savedLoaded) {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = Radius,
-                    color = Tint,
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            when {
-                                count == null -> "Ôn tập từ đã lưu"
-                                count > 0 -> "$count từ đến hạn"
-                                else -> "Chưa có từ đến hạn"
-                            },
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        if (count == null || count > 0) {
+            if (count == null || count > 0) {
+                item {
+                    Surface(shape = Radius, color = Tint) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(
-                                    onClick = onOpenDue,
-                                    enabled = canStudy,
-                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = primaryActionColors(),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                ) {
-                                    Text(
-                                        "Ôn tập",
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    )
+                                if (count != null) {
+                                    Text(count.toString(), color = Primary, style = MaterialTheme.typography.displayMedium)
                                 }
-                                OutlinedButton(
-                                    onClick = onStudySaved,
-                                    enabled = canStudy,
-                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("study_saved"),
-                                    shape = MaterialTheme.shapes.medium,
-                                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.35f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = White,
-                                        contentColor = Primary,
-                                        disabledContentColor = Muted,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                ) {
-                                    Text(
-                                        "Học tất cả",
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
+                                Text(
+                                    if (count == null) "Ôn tập" else "từ đến hạn ôn",
+                                    Modifier.weight(1f),
+                                    color = Ink,
+                                    style = MaterialTheme.typography.titleLarge,
+                                )
+                                ReviewCards()
                             }
-                        } else {
-                            ActionButton(
-                                "Học từ đã lưu",
-                                modifier = Modifier.testTag("study_saved"),
-                                enabled = canStudy,
-                                onClick = onStudySaved,
-                            )
+                            ActionButton("Bắt đầu ôn", enabled = canStudy, trailingIcon = AppIcon.Next, onClick = onOpenDue)
                         }
                     }
+                    Spacer(Modifier.height(16.dp))
                 }
-                Spacer(Modifier.height(12.dp))
             }
             item {
                 FallenSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "Tìm trong từ đã lưu",
+                    placeholder = "Tìm từ hoặc nghĩa",
+                    onSort = { showSort = true },
                     inputTag = "saved_search",
                     clearTag = "saved_search_clear",
                     loading = query.isNotBlank() && (uiState.busy || uiState.savedCursor != null),
                     autoCorrect = false,
                 )
-                Spacer(Modifier.height(6.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box {
+                        TextButton(onClick = { showSort = true }) {
+                            Text(order.label, color = Muted)
+                            FallenIcon(AppIcon.Down, Modifier.size(18.dp), tint = Muted)
+                        }
+                        DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                            SavedOrder.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        order = option
+                                        showSort = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = onStudySaved,
+                        modifier = Modifier.testTag("study_saved"),
+                        enabled = canStudy,
+                    ) { Text("Học tất cả") }
+                }
+                HorizontalDivider(color = Rule)
             }
-            if (query.isNotBlank() && uiState.savedCursor != null) {
+            if (loadAll && uiState.savedCursor != null) {
                 item {
-                    Text(
-                        "Đang tải thêm từ để lọc...",
-                        modifier = Modifier.padding(vertical = 4.dp).testTag("saved_filter_loading"),
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    LinearProgressIndicator(Modifier.fillMaxWidth().testTag("saved_filter_loading"))
                 }
             }
         }
@@ -217,7 +217,7 @@ internal fun ColumnScope.SavedContent(
                     )
                 }
             }
-            if (uiState.savedCursor != null && query.isBlank()) {
+            if (uiState.savedCursor != null && !loadAll) {
                 item {
                     Spacer(Modifier.height(12.dp))
                     OutlineButton(
@@ -244,7 +244,7 @@ private fun SavedRow(
     val word = saved.word
     val spelling = word?.spelling ?: "Từ không còn khả dụng"
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
             Column(
                 Modifier
                     .weight(1f)
@@ -253,18 +253,23 @@ private fun SavedRow(
                     .clickable(enabled = saved.available && word != null, role = Role.Button) {
                         word?.let(onOpen)
                     }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     spelling,
                     color = Ink,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val phonetic = word?.phonetic.orEmpty().takeIf { it.any(Char::isLetter) }
+                val phonetic = word?.phonetic.orEmpty()
+                    .split(" ")
+                    .distinct()
+                    .joinToString(" ")
+                    .takeIf { it.any(Char::isLetter) }
                 val part = word?.meanings.orEmpty()
                     .flatMap { it.partOfSpeech.split('/') }
                     .map { partOfSpeechLabel(it.trim()) }
@@ -285,10 +290,21 @@ private fun SavedRow(
                     Text(
                         meaning,
                         color = Ink,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                saved.reviewLevel?.takeIf { saved.available && it in 1..5 }?.let { level ->
+                    Row(
+                        Modifier.padding(top = 7.dp).semantics { contentDescription = "Mức ghi nhớ $level trên 5" },
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        repeat(5) { index ->
+                            val color = if (index < level) Primary else Primary.copy(alpha = 0.2f)
+                            Spacer(Modifier.size(20.dp, 5.dp).background(color, CircleShape))
+                        }
+                    }
                 }
             }
             if (word != null && saved.available) {
@@ -308,6 +324,48 @@ private fun SavedRow(
         }
         if (showDivider) {
             HorizontalDivider(color = Rule)
+        }
+    }
+}
+
+private enum class SavedOrder(val label: String) {
+    NEWEST("Mới nhất"),
+    ALPHABETICAL("A–Z"),
+    LEVEL("Mức nhớ thấp"),
+}
+
+@Composable
+private fun ReviewCards() {
+    val line = Primary
+    val paper = White
+    Canvas(Modifier.size(64.dp, 48.dp)) {
+        val u = size.width / 64
+        val edge = Stroke(1.8f * u)
+        val card = Size(31 * u, 38 * u)
+        val radius = androidx.compose.ui.geometry.CornerRadius(5 * u)
+        rotate(-14f) {
+            drawRoundRect(line, Offset(6 * u, 2 * u), card, radius, style = edge)
+            drawLine(line, Offset(12 * u, 13 * u), Offset(29 * u, 13 * u), 2 * u)
+            drawLine(line, Offset(12 * u, 20 * u), Offset(24 * u, 20 * u), 2 * u)
+        }
+        rotate(12f) {
+            val origin = Offset(26 * u, 5 * u)
+            drawRoundRect(paper, origin, card, radius)
+            drawRoundRect(line, origin, card, radius, style = edge)
+            val star = Path().apply {
+                moveTo(42 * u, 13 * u)
+                lineTo(45 * u, 20 * u)
+                lineTo(53 * u, 21 * u)
+                lineTo(47 * u, 26 * u)
+                lineTo(49 * u, 34 * u)
+                lineTo(42 * u, 30 * u)
+                lineTo(35 * u, 34 * u)
+                lineTo(37 * u, 26 * u)
+                lineTo(31 * u, 21 * u)
+                lineTo(39 * u, 20 * u)
+                close()
+            }
+            drawPath(star, androidx.compose.ui.graphics.Color(0xFFFFC449))
         }
     }
 }

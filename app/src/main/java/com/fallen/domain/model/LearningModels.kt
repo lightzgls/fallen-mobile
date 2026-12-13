@@ -16,7 +16,13 @@ data class DeckProgress(val studied: Int, val total: Int) {
     val fraction: Float get() = if (total > 0) (studied.toFloat() / total).coerceIn(0f, 1f) else 0f
 }
 data class SourceContent(val source: StudySource, val words: List<Word>, val nextWordId: String? = null)
-data class SavedWord(val wordId: String, val membershipVersion: Int, val word: Word?, val available: Boolean = true)
+data class SavedWord(
+    val wordId: String,
+    val membershipVersion: Int,
+    val word: Word?,
+    val available: Boolean = true,
+    val reviewLevel: Int? = null,
+)
 data class SavedPage(val items: List<SavedWord>, val cursor: String? = null)
 data class DueWord(val word: Word, val dueDate: String, val level: Int, val planVersion: Int, val cycleId: String, val membershipVersion: Int)
 data class DuePage(val items: List<DueWord>, val asOfDay: String)

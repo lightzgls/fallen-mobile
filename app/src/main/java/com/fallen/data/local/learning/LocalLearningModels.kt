@@ -12,6 +12,7 @@ internal data class Membership(
     var active: Boolean,
     var version: Int,
     var origin: String,
+    val savedAt: Long = 0,
 )
 
 internal data class ReviewPlan(

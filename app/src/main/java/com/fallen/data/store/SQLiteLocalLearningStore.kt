@@ -120,7 +120,7 @@ class SQLiteLocalLearningStore(
                 if (!membership.active) continue
                 val existing = account.memberships[id]
                 if (existing?.active != true) {
-                    account.memberships[id] = Membership(true, (existing?.version ?: 0) + 1, membership.origin)
+                    account.memberships[id] = Membership(true, (existing?.version ?: 0) + 1, membership.origin, membership.savedAt)
                     enqueue(account, id, UUID.randomUUID().toString(), true)
                 }
                 if (word.version >= (account.words[id]?.version ?: 0)) account.words[id] = word
@@ -151,7 +151,7 @@ class SQLiteLocalLearningStore(
             val old = state.memberships[id]?.takeIf { id.startsWith("local:") && it.active } ?: return@transaction
             val current = state.memberships[word.id]
             if (current?.active != true && state.pendingVocabulary[word.id]?.saved != false) {
-                state.memberships[word.id] = Membership(true, (current?.version ?: 0) + 1, old.origin)
+                state.memberships[word.id] = Membership(true, (current?.version ?: 0) + 1, old.origin, old.savedAt)
                 enqueue(state, word.id, UUID.randomUUID().toString(), true)
             }
             if (state.memberships[word.id]?.active == true) mergeProgress(state, id, state, word.id)
@@ -309,11 +309,12 @@ class SQLiteLocalLearningStore(
         content(state, source)
     }
 
-    override suspend fun saved(cursor: String?): SavedPage = database.read(owner, "memberships", "words") { state ->
-        val ids = state.memberships.filterValues { it.active }.keys.sorted()
+    override suspend fun saved(cursor: String?): SavedPage = database.read(owner, "memberships", "words", "plans") { state ->
+        val ids = state.memberships.filterValues { it.active }.keys
+            .sortedWith(compareByDescending<String> { state.memberships.getValue(it).savedAt }.thenBy { it })
         val offset = pageOffset(cursor)
         val items = ids.drop(offset).take(30).map { id ->
-            SavedWord(id, state.memberships.getValue(id).version, state.words[id], state.words.containsKey(id))
+            SavedWord(id, state.memberships.getValue(id).version, state.words[id], state.words.containsKey(id), state.plans[id]?.level)
         }
         val nextCursor = if (offset + 30 < ids.size) (offset + 30).toString() else null
         SavedPage(items, nextCursor)
@@ -324,10 +325,10 @@ class SQLiteLocalLearningStore(
     }
 
     override suspend fun savedWord(wordId: String): SavedWord? =
-        database.readItem(owner, wordId, "memberships", "words") { state ->
+        database.readItem(owner, wordId, "memberships", "words", "plans") { state ->
             val membership = state.memberships[wordId]?.takeIf { it.active } ?: return@readItem null
             val word = state.words[wordId]
-            SavedWord(wordId, membership.version, word, available = word != null)
+            SavedWord(wordId, membership.version, word, available = word != null, reviewLevel = state.plans[wordId]?.level)
         }
 
     override suspend fun savedWordIds(): Set<String> = database.read(owner, "memberships") { state ->
@@ -369,7 +370,7 @@ class SQLiteLocalLearningStore(
                 val inSession = studyId?.let(state.sessions::get)?.items?.any { it.word.id == word.id } == true
                 if (!inSession) throw LearningException("VALIDATION_FAILED")
             }
-            val newMembership = Membership(true, (membership?.version ?: 0) + 1, origin)
+            val newMembership = Membership(true, (membership?.version ?: 0) + 1, origin, System.currentTimeMillis())
             state.memberships[word.id] = newMembership
             state.plans[word.id] = newPlan(state)
             enqueue(state, known.id, commandId, true)
@@ -575,7 +576,7 @@ class SQLiteLocalLearningStore(
                     state.placeVersions[key] = (state.placeVersions[key] ?: 0) + 1
                 }
                 if (request.choice == RatingChoice.NOT_REMEMBERED && membership?.active != true) {
-                    state.memberships[request.wordId] = Membership(true, (membership?.version ?: 0) + 1, "FLASHCARD")
+                    state.memberships[request.wordId] = Membership(true, (membership?.version ?: 0) + 1, "FLASHCARD", System.currentTimeMillis())
                     state.plans[request.wordId] = newPlan(state)
                     enqueue(state, item.word.id, request.eventId, true)
                 }

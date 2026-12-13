@@ -112,7 +112,8 @@ internal class LocalLearningDatabase(context: Context) {
             val grouped = items.filterKeys { it.first == "sessionItems" }.entries.groupBy { row ->
                 row.key.second.substringBeforeLast(':')
             }
-            grouped.forEach { (sessionId, rows) ->
+            sessions.keys().forEach { sessionId ->
+                val rows = grouped[sessionId].orEmpty()
                 val session = sessions.optJSONObject(sessionId) ?: return@forEach
                 val ordered = rows.sortedBy { it.key.second.substringAfterLast(':').toInt() }
                 session.put("items", JSONArray().apply {

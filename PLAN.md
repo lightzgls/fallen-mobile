@@ -63,6 +63,7 @@ Quy trình này **bắt buộc trước khi sửa mã, mở rộng phạm vi ho�
 |---|---|---|---|---|---|---|
 | `UX-DN-05` | Dấu Nhớ đợt 5 | `fallen-mobile` | — | `IN_PROGRESS` | Codex / `design/unslop-android-audit` | UI d4445ed, 3ff91b7. Build, lint, 96 unit và 21 UI đạt. Pixel 8 AVD bản đo R8 mở lạnh 3122 ms, chuyển tab trễ 136/181 khung. Chờ đối chiếu máy thật. |
 | `UX-DN-06` | Dấu Nhớ đợt 6 | `fallen-mobile` | — | `VERIFY` | Codex / `design/unslop-android-audit` | UI 2b0fe67, SQLite 097ecef. Build, lint, 96 unit đạt. Pixel 8 đạt 37/38, sửa lỗi thẻ cuối rồi chạy lại 12/12 đạt. |
+| `UX-DN-07` | Đã lưu | `fallen-mobile` | — | `VERIFY` | Codex / `design/unslop-android-audit` | 90a4b98. Pixel 8, SRS 1 → 2, sắp xếp A–Z. Build, lint, 96 unit đạt. UI 22/25, chạy lại 4/4 đạt gồm 3 ca lỗi. |
 | `UX-DN-04` | Dấu Nhớ đợt 4 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Hồ sơ, cài đặt, nhắc học và báo lỗi 3a476d3. Widget và ôn ngoại tuyến ba53221. Pixel 8, 96 unit test, 11 kiểm thử Android, lintDebug đạt. |
 | `UX-DN-03` | Dấu Nhớ đợt 3 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Trò chơi 91016c1, Hội thoại AI 1b63011, Thống kê 1b2a933. Pixel 8, 13 UI test, 96 unit test, lintDebug đạt. Callable giả lập. |
 | `UX-DN-02` | Dấu Nhớ đợt 2 | `fallen-mobile` | — | `DONE` | Codex / `design/unslop-android-audit` | Đã lưu, Chủ đề, danh sách ôn 73df9bd. Flashcard, SRS, kết quả c1995f2. Pixel 8 sáng/tối, chữ 150%, 96 unit test và 24 UI test đạt, lintDebug đạt. Dữ liệu ngoại tuyến và mẫu. |

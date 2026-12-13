@@ -95,7 +95,12 @@ internal fun ColumnScope.TopicsContent(
         },
     )
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val columns = if (maxWidth >= 600.dp) 3 else 2
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val columns = when {
+            maxWidth / scale >= 600.dp -> 3
+            maxWidth / scale >= 288.dp -> 2
+            else -> 1
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
@@ -109,9 +114,7 @@ internal fun ColumnScope.TopicsContent(
                     }
                     loading || catalog == null -> {
                         item {
-                            FallenCard(color = SurfaceLow) {
-                                CenterLoading()
-                            }
+                            LearningListLoading("Đang tải chủ đề")
                         }
                     }
                     else -> {
@@ -138,13 +141,21 @@ internal fun ColumnScope.TopicsContent(
                 }
                 if (failed) {
                     item {
-                        StatusBanner(
-                            message = "Đang hiển thị danh sách chủ đề đã lưu.",
-                            tone = StatusTone.WARNING,
-                            actionLabel = "Thử lại",
-                            onAction = onRetry,
-                            modifier = Modifier.testTag("topics_offline_banner"),
-                        )
+                        Row(
+                            Modifier.fillMaxWidth().testTag("topics_offline_banner"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Đang hiển thị danh sách chủ đề đã lưu.",
+                                Modifier.weight(1f),
+                                color = Muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            androidx.compose.material3.TextButton(
+                                onClick = onRetry,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Thử lại") }
+                        }
                     }
                 }
                 val (favorites, others) = catalog.partition { it.id in interests }
@@ -157,9 +168,9 @@ internal fun ColumnScope.TopicsContent(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             row.forEach { topic ->
-                                TopicTile(topic, Modifier.weight(1f).fillMaxHeight(), open)
+                                TopicTile(topic, Modifier.weight(1f).fillMaxHeight(), row.size == 1, open)
                             }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            if (row.size > 1) repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -187,7 +198,7 @@ internal fun ColumnScope.TopicsContent(
 }
 
 @Composable
-private fun TopicTile(topic: LearningTopic, modifier: Modifier, open: (LearningTopic) -> Unit) {
+private fun TopicTile(topic: LearningTopic, modifier: Modifier, wide: Boolean, open: (LearningTopic) -> Unit) {
     Surface(
         onClick = { open(topic) },
         modifier = modifier.testTag("topic_${topic.id}"),
@@ -196,7 +207,7 @@ private fun TopicTile(topic: LearningTopic, modifier: Modifier, open: (LearningT
         border = BorderStroke(1.dp, Rule),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            TopicPhoto(topic, Modifier.fillMaxWidth().height(104.dp))
+            TopicPhoto(topic, Modifier.fillMaxWidth().aspectRatio(if (wide) 2.35f else 1.45f))
             Column(
                 Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -205,15 +216,13 @@ private fun TopicTile(topic: LearningTopic, modifier: Modifier, open: (LearningT
                     topic.title,
                     color = Ink,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 topicDescription(topic.id)?.let { desc ->
                     Text(
                         desc,
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall,
-                        minLines = 2,
+                        minLines = if (wide) 1 else 2,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -235,14 +244,12 @@ private fun TopicRow(topic: LearningTopic, open: (LearningTopic) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopicPhoto(topic, Modifier.size(56.dp, 48.dp).clip(MaterialTheme.shapes.small))
+            TopicPhoto(topic, Modifier.size(64.dp, 56.dp).clip(MaterialTheme.shapes.small))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     topic.title,
                     color = Ink,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 topicDescription(topic.id)?.let { desc ->
                     Text(

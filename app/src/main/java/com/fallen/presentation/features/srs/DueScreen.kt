@@ -38,13 +38,7 @@ internal fun ColumnScope.DueContent(
     onStartReview: () -> Unit,
 ) {
     val dueWords = uiState.due?.items.orEmpty()
-    Header(
-        title = "Ôn từ đến hạn",
-        back = onBack,
-        trailing = if (dueWords.isNotEmpty()) {
-            { StatusPill("${dueWords.size} từ", tone = StatusTone.NEUTRAL) }
-        } else null,
-    )
+    Header("Ôn từ đến hạn", onBack)
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth().testTag("due_list"),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
@@ -55,9 +49,7 @@ internal fun ColumnScope.DueContent(
         }
         if (uiState.busy && uiState.due == null) {
             item {
-                FallenCard(color = SurfaceLow) {
-                    CenterLoading()
-                }
+                LearningListLoading("Đang tải từ đến hạn")
             }
         }
         if (dueWords.isNotEmpty()) {
@@ -65,30 +57,26 @@ internal fun ColumnScope.DueContent(
                 FallenCard(color = Tint) {
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Box(
-                            Modifier.size(44.dp).background(White, MaterialTheme.shapes.small),
+                            Modifier.size(52.dp).background(White, MaterialTheme.shapes.medium),
                             contentAlignment = Alignment.Center,
                         ) {
                             FallenIcon(AppIcon.Flip, tint = Primary)
                         }
-                        StatusPill("Cần ôn hôm nay", tone = StatusTone.INFO)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Cần ôn hôm nay", color = Primary, style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "${dueWords.size} từ đến hạn",
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.headlineMedium,
+                            )
+                        }
                     }
-                    Text(
-                        "${dueWords.size} từ đến hạn",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                    Text(
-                        "Ôn lại đúng thời điểm giúp ghi nhớ từ lâu hơn.",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
                 }
             }
-            item { SectionHeading("Từ trong lượt ôn") }
             itemsIndexed(dueWords, key = { _, due -> due.word.id }) { index, due ->
                 WordRow(
                     word = due.word,

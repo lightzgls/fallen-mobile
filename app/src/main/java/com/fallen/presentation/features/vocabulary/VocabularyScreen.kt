@@ -93,14 +93,11 @@ internal fun ColumnScope.SavedContent(
         }
         if (!uiState.savedLoaded && uiState.saved.isEmpty() && uiState.error == null) {
             item {
-                FallenCard(color = SurfaceLow) {
-                    CenterLoading()
-                }
+                LearningListLoading("Đang tải từ đã lưu")
             }
         } else if (empty) {
             item {
                 FallenCard(color = Tint) {
-                    StatusPill("Kho từ của bạn", tone = StatusTone.INFO)
                     Text("Bắt đầu kho từ của bạn", color = Ink, style = MaterialTheme.typography.titleLarge)
                     Text("Lưu từ khi tra cứu để học lại tại đây.", color = Muted, style = MaterialTheme.typography.bodyMedium)
                     ActionButton("Tra cứu từ", onClick = onGoToSearch)
@@ -114,33 +111,14 @@ internal fun ColumnScope.SavedContent(
                     color = Tint,
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                when {
-                                    count == null -> "Ôn tập từ đã lưu"
-                                    count > 0 -> "$count từ đến hạn"
-                                    else -> "Chưa có từ đến hạn"
-                                },
-                                modifier = Modifier.weight(1f),
-                                color = Ink,
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            StatusPill("Ôn tập hôm nay", tone = StatusTone.INFO)
-                        }
                         Text(
                             when {
-                                count == null -> "Kiểm tra những từ cần ôn hôm nay."
-                                count > 0 -> "Ôn lại những từ này để ghi nhớ lâu hơn."
-                                else -> "Bạn có thể học lại các từ đã lưu bất cứ lúc nào."
+                                count == null -> "Ôn tập từ đã lưu"
+                                count > 0 -> "$count từ đến hạn"
+                                else -> "Chưa có từ đến hạn"
                             },
-                            color = Muted,
-                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.headlineSmall,
                         )
                         if (count == null || count > 0) {
                             Row(
@@ -159,8 +137,6 @@ internal fun ColumnScope.SavedContent(
                                     Text(
                                         "Ôn tập",
                                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 OutlinedButton(
@@ -179,8 +155,6 @@ internal fun ColumnScope.SavedContent(
                                     Text(
                                         "Học tất cả",
                                         style = MaterialTheme.typography.labelLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -286,8 +260,9 @@ private fun SavedRow(
                 Text(
                     spelling,
                     color = Ink,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val phonetic = word?.phonetic.orEmpty().takeIf { it.any(Char::isLetter) }

@@ -471,6 +471,13 @@ class LearningViewModel(
         try {
             val page = selected.saved()
             val count = selected.savedCount()
+            if (generation != savedGeneration) return@launch
+            if (selected === localLearningStore && page.items.isNotEmpty() && !state.value.savedLoaded) {
+                mutable.update {
+                    it.copy(saved = page.items, savedCount = count, savedLoaded = true, savedCursor = page.cursor,
+                        savedWordIds = it.savedWordIds + page.items.map(SavedWord::wordId))
+                }
+            }
             val items = latestWords(page.items)
             if (generation == savedGeneration) mutable.update {
                 it.copy(saved = items, savedCursor = page.cursor, savedCount = count,

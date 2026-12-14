@@ -128,17 +128,40 @@ debug được bật cờ này và dùng để đánh giá nội bộ vì quyề
 
 Bản debug vào thẳng ứng dụng. Dùng `-PshowEnvironmentPicker=true` khi cần hiện màn chọn dữ liệu mẫu dành cho phát triển.
 
-### Setup toàn bộ trên Windows
+### Nạp đủ 18 chủ đề KALA bằng `setup:all`
 
-Đặt hai checkout `fallEN` và `fallen-mobile` cạnh nhau. Dùng nhánh [`beta` của fallEN](https://github.com/lightzgls/fallen-backend/tree/beta) và nhánh `beta` của Android. Cần Node.js 22, npm, Java 21 trở lên, Python 3.12 64-bit, Android SDK và một emulator hoặc thiết bị đã bật USB debugging.
+Đặt hai checkout `fallEN` và `fallen-mobile` cạnh nhau, rồi cập nhật nhánh
+[`beta` của backend](https://github.com/lightzgls/fallen-backend/tree/beta) và nhánh
+`beta` của Android. Cần Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit.
+Để mở app cùng backend, cài Android SDK và khởi động emulator trước.
+Dừng phiên Firebase local đang dùng các cổng mặc định trước khi chạy setup.
 
-Sau khi clone, chạy từ thư mục `fallen-mobile`.
+Từ thư mục backend `fallEN` trên Windows, chạy:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-local.ps1
+npm.cmd run setup:all -- -Mobile
 ```
 
-Script gọi `setup:all` của `fallEN` để cài dependencies, chuẩn bị KALA/E5/FAISS, mở backend và web admin, seed dữ liệu demo rồi build, cài và mở app debug. Nếu có nhiều thiết bị, thêm `-Serial` với giá trị từ `adb devices`. Giữ terminal mở khi dùng app và nhấn `Ctrl+C` để dừng phiên local.
+Trên Ubuntu, chạy từ cùng thư mục:
+
+```bash
+npm run setup:all -- --mobile
+```
+
+Dùng `npm.cmd run setup:all` hoặc `npm run setup:all` nếu chỉ cần backend và web admin.
+Trên Windows, có thể chạy `powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-local.ps1`
+từ checkout Android để mở cả app. Nếu có nhiều thiết bị, lấy serial bằng `adb devices`
+rồi truyền `-Serial emulator-5554` trên Windows hoặc `--serial emulator-5554` trên Ubuntu.
+
+Lần đầu, setup tải mô hình E5, chuẩn bị chỉ mục FAISS và nhập từ điển KALA vào
+Firebase Emulator (`demo-fallen`). Giữ terminal mở. Chờ dòng
+`KALA local topics ready (18 topics, full meaning index).` và thông báo server sẵn sàng.
+Trong app, tab **Chủ đề** sẽ hiện **18 chủ đề**. Nếu tab đang mở từ trước, chuyển
+sang tab khác rồi mở lại **Chủ đề** để tải danh mục mới.
+
+Một phiên Firebase mới chạy `start:local` và seed mặc định có 4 chủ đề mẫu.
+Chạy `setup:all` khi cần nạp lại danh mục KALA vào một phiên Firebase mới.
+Nhấn Ctrl+C trong terminal chạy setup để dừng phiên local.
 
 ### Dùng script Firebase Emulator riêng
 

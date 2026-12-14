@@ -164,6 +164,15 @@ internal class LocalLearningDatabase(context: Context) {
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             error("Unexpected local learning schema upgrade: $oldVersion -> $newVersion")
         }
+
+        override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion != 2 || newVersion != 1) {
+                super.onDowngrade(db, oldVersion, newVersion)
+                return
+            }
+            // Version 2 added a derived lookup table. All learning records remain in learning_item.
+            db.execSQL("DROP TABLE IF EXISTS learning_meaning_ref")
+        }
     }
 
     private companion object { val gate = Any() }

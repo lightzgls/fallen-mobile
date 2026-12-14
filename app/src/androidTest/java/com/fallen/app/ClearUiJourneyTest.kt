@@ -12,7 +12,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.core.errors.LearningException
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.features.home.PracticeModeSection
@@ -50,6 +49,7 @@ class ClearUiJourneyTest {
                         mapOf("dayKey" to it.toString(), "learnedCount" to if (it <= day.minusDays(7)) 9 else 12)
                     }.toList())
                 }
+                "getStats" -> mapOf("learnedCount" to 12, "studyStreak" to 1)
                 "getHeatmap" -> mapOf("items" to emptyList<Any>())
                 "getDayActivity" -> mapOf("totalCount" to 0, "flashcardCount" to 0,
                     "srsCount" to 0, "matchCount" to 0, "listenCount" to 0)
@@ -75,26 +75,21 @@ class ClearUiJourneyTest {
             }
         }
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_choose_practice").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_toggle").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("+3 từ trong 7 ngày qua").assertExists()
-        compose.onNodeWithTag("home_growth_toggle").performScrollTo().performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_growth_chart").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home_growth_chart").performScrollTo().performTouchInput { click(centerLeft) }
-        compose.onNodeWithTag("home_growth_selection").assertTextEquals("1 tháng 11 · tổng 9 từ đã học")
+        compose.onNodeWithText("Thống kê").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("home_next_action").performScrollTo().performClick()
         assertEquals(1, reviews)
         compose.onNodeWithText("Hiện nghĩa").assertDoesNotExist()
         compose.onNodeWithText("Những từ bạn vừa lưu").assertDoesNotExist()
         compose.onNodeWithTag("home_choose_practice").performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithText("Nối nghĩa").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("home_match").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, matches)
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
         compose.onNodeWithText("Nghe điền từ").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, listens)
-        compose.onNodeWithText("Hoạt động trong 365 ngày").assertDoesNotExist()
+        compose.onNodeWithText("Chưa có hoạt động").assertDoesNotExist()
         screenshot("clear-home")
         compose.onNodeWithText("Thống kê").performScrollTo().performClick()
-        compose.onNodeWithText("Hoạt động trong 365 ngày").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Chưa có hoạt động").performScrollTo().assertIsDisplayed()
         screenshot("clear-statistics")
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_choose_practice").fetchSemanticsNodes().isNotEmpty() }
@@ -102,11 +97,15 @@ class ClearUiJourneyTest {
         assertEquals(1, dashboardLoads)
     }
 
-    @Test fun failedHistoryLeavesNewLearnerActionAndPracticeAvailable() {
+    @Test fun newLearnerCanExploreAndPracticeWithoutChartRequest() {
+        var chartRequests = 0
         val store = TodayStore(LearningCallable { name, _ ->
             when (name) {
                 "getDashboard" -> mapOf("asOfDay" to "2026-11-24", "dueCount" to 0, "learnedCount" to 0)
-                "getChart" -> throw LearningException("UNAVAILABLE")
+                "getChart" -> {
+                    chartRequests++
+                    emptyMap<String, Any?>()
+                }
                 else -> error("Unexpected request: $name")
             }
         })
@@ -121,10 +120,11 @@ class ClearUiJourneyTest {
                 }
             }
         }
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Tải lại biểu đồ").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("home_next_action").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Bước tiếp theo").assertDoesNotExist()
         compose.onNodeWithText("Khởi động").assertDoesNotExist()
         compose.onNodeWithText("Chọn chủ đề").performScrollTo().performClick()
+        assertEquals(0, chartRequests)
         assertEquals(1, explorations)
         assertEquals(0, reviews)
         compose.onNodeWithTag("home_choose_practice").performScrollTo().assertIsDisplayed()

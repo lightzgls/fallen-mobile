@@ -115,7 +115,7 @@ class TodayStatsUxTest {
         compose.onNodeWithText("B1 · 10 từ · 6 phút").assertIsDisplayed()
         compose.onNodeWithTag("recommended_adaptation_badge").assertIsDisplayed()
         compose.onNodeWithTag("recommended_offline_badge").assertIsDisplayed()
-        compose.onNodeWithText("word1 · thử thách").assertIsDisplayed()
+        compose.onNodeWithTag("recommended_study_now").assertIsDisplayed()
         val refreshBounds = compose.onNodeWithTag("recommended_refresh").fetchSemanticsNode().boundsInRoot
         assertTrue("Refresh button height >= 48dp", refreshBounds.height >= 47.5f * densityDp)
     }
@@ -178,12 +178,13 @@ class TodayStatsUxTest {
         assertEquals(1, retries)
     }
 
-    @Test fun statsScreenSupportsWeekStripDataBrushingAndDarkBreakdown() {
+    @Test fun statsCalendarSelectsActiveAndEmptyDaysInDarkTheme() {
         val today = LocalDate.of(2026, 11, 20)
         val yesterday = today.minusDays(1)
         val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         val callable = LearningCallable { name, payload ->
             when (name) {
+                "getStats" -> mapOf("learnedCount" to 4, "studyStreak" to 2)
                 "getChart" -> mapOf(
                     "items" to (0L..6L).map { offset ->
                         val d = today.minusDays(6 - offset)
@@ -239,37 +240,20 @@ class TodayStatsUxTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithTag("stats_week_strip").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("activity_calendar").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("12 hoạt động").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Thẻ từ: 6 đánh giá").performScrollTo().assertIsDisplayed()
-
-        val prevBounds = compose.onNodeWithText("‹ Ngày trước").fetchSemanticsNode().boundsInRoot
-        assertTrue("Prev day button height >= 48dp", prevBounds.height >= 47.5f * densityDp)
-
-        compose.onNodeWithTag("stats_choose_day").performScrollTo().performClick()
-        capture("activity_calendar", "calendar")
-        val targetDay = compose.onNodeWithTag("calendar_$yesterday")
-        val bounds = targetDay.fetchSemanticsNode().boundsInRoot
-        assertTrue("Calendar target >= 48dp", minOf(bounds.width, bounds.height) >= 47.5f * densityDp)
-        targetDay.performClick()
+        compose.onNodeWithText("2 ngày").assertExists()
+        compose.onNodeWithText("Thẻ từ").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Trò chơi").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("calendar_$yesterday").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Không có hoạt động trong ngày này.").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("stats_choose_day").performScrollTo().performClick()
-        compose.onNodeWithTag("calendar_$today").performClick()
-        compose.onNodeWithText("12 hoạt động").performScrollTo().assertIsDisplayed()
-
+        compose.onNodeWithTag("calendar_$today").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Thẻ từ").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Chi tiết trò chơi").performScrollTo().performClick()
+        compose.onNodeWithText("Nối nghĩa").performScrollTo().assertIsDisplayed()
         capture("statistics_screen", "stats")
-        val yesterdaySelector = "Chọn tuần ${yesterday.format(formatter)}"
-        val weekCellBounds = compose.onNodeWithContentDescription(yesterdaySelector).fetchSemanticsNode().boundsInRoot
-        assertTrue("Week strip day height >= 48dp", weekCellBounds.height >= 47.5f * densityDp)
-        compose.onNodeWithContentDescription(yesterdaySelector).performScrollTo().performClick()
-
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("Không có hoạt động trong ngày này.").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Không có hoạt động trong ngày này.").performScrollTo().assertIsDisplayed()
     }
 
     private fun capture(tag: String, name: String) {
@@ -290,7 +274,7 @@ class TodayStatsUxTest {
         compose.setContent {
             FallenTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.5f)) {
-                    com.fallen.presentation.features.stats.ActivityCalendar(days, active, {}) { selected = it }
+                    com.fallen.presentation.features.stats.ActivityCalendar(days, active) { selected = it }
                 }
             }
         }
@@ -330,13 +314,13 @@ class TodayStatsUxTest {
         assertTrue("Choose practice button height >= 48dp", trigger.fetchSemanticsNode().boundsInRoot.height >= 47.5f * densityDp)
         compose.onNodeWithText("Đổi cách luyện tập").assertDoesNotExist()
         compose.onNodeWithText("Thực hành thêm").assertDoesNotExist()
-        compose.onNodeWithText("Nối nghĩa").assertDoesNotExist()
+        compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
 
         trigger.performClick()
         compose.onNodeWithTag("practice_mode_sheet").assertIsDisplayed()
         compose.onNodeWithText("Luyện tập nhanh").assertIsDisplayed()
         compose.onNodeWithText("Thực hành nâng cao").assertIsDisplayed()
-        compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
+        compose.onNodeWithTag("home_match").assertIsDisplayed()
         compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
         compose.onNodeWithText("Luyện hội thoại AI").assertIsDisplayed()
         compose.onNodeWithText("Sinh tồn từ vựng").assertIsDisplayed()
@@ -418,11 +402,11 @@ class TodayStatsUxTest {
             }
         }
 
-        // Case 1: due > 0 -> ReviewAction is primary above compact "Gợi ý thêm"
+        // Case 1: due > 0 -> ReviewAction is primary above compact "Gợi ý hôm nay"
         val reviewTop = compose.onNodeWithTag("home_next_action").fetchSemanticsNode().boundsInRoot.top
         val recStudyNode = compose.onNodeWithTag("recommended_study_now").fetchSemanticsNode()
         assertTrue("Recommended button height >= 48dp", recStudyNode.boundsInRoot.height >= 47.5f * densityDp)
-        compose.onNodeWithText("Gợi ý thêm").assertIsDisplayed()
+        compose.onNodeWithText("Gợi ý hôm nay").assertIsDisplayed()
         assertTrue("Review CTA appears above secondary recommendation when due > 0", reviewTop < recStudyNode.boundsInRoot.top)
 
         // Case 2: due == 0 & hasSession -> Recommendation is primary above compact ReviewAction

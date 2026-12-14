@@ -6,11 +6,17 @@ import com.fallen.data.remote.callable.LearningCallable
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
+internal data class Overview(val learned: Int, val streak: Int)
 internal data class ChartDay(val date: LocalDate, val learnedCount: Int)
 internal data class HeatmapDay(val date: LocalDate, val totalCount: Int)
 internal data class DayActivity(val total: Int, val flashcards: Int, val reviews: Int, val matches: Int, val listens: Int, val survival: Int)
 
 internal class StatsStore(private val callable: LearningCallable) {
+    suspend fun overview(): Overview {
+        val data = callable.call("getStats", emptyMap())
+        return Overview(data.number("learnedCount"), data.number("studyStreak"))
+    }
+
     suspend fun chart(to: LocalDate, from: LocalDate = to.minusDays(6)): List<ChartDay> =
         rows("getChart", from, to).map { ChartDay(it.date("dayKey"), it.number("learnedCount")) }
 

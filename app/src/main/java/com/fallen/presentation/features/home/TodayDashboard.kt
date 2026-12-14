@@ -5,6 +5,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -114,9 +116,6 @@ internal fun TodayDashboard(
     var data by remember(store) { mutableStateOf<Dashboard?>(null) }
     var error by remember(store) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    var history by remember(store) { mutableStateOf<List<ChartDay>?>(null) }
-    var historyError by remember(store) { mutableStateOf(false) }
-    var historyRetry by remember { mutableIntStateOf(0) }
     LaunchedEffect(store, retry) {
         error = false
         try {
@@ -128,32 +127,13 @@ internal fun TodayDashboard(
         }
     }
     val dashboard = data
-    LaunchedEffect(store, dashboard?.date, historyRetry) {
-        val date = dashboard?.date ?: return@LaunchedEffect
-        historyError = false
-        try {
-            history = store.growth(date)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            historyError = true
-        }
-    }
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     Column(
         Modifier.fillMaxWidth().animateContentSize(if (reduceMotion) snap() else spring()),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
             dashboard != null -> {
-                VocabularyGrowth(
-                    dashboard.date,
-                    dashboard.remembered,
-                    history,
-                    historyError,
-                    onRetry = { historyRetry++ },
-                    onStatistics = { onStatistics(dashboard.date) },
-                )
                 val effectiveDue = localDue ?: dashboard.due
                 TodayPrioritizedActions(
                     due = effectiveDue,
@@ -165,6 +145,17 @@ internal fun TodayDashboard(
                     recommendedSlot = recommendedSlot,
                     practiceSlot = practiceSlot,
                 )
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .clickable(role = Role.Button) { onStatistics(dashboard.date) }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FallenIcon(AppIcon.Stats, Modifier.size(22.dp), tint = Primary)
+                    Text("Thống kê", Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.titleMedium)
+                    FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
+                }
             }
             error -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -314,10 +305,9 @@ private fun ReviewAction(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = White,
-        border = BorderStroke(1.dp, Rule),
+        color = Tint,
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -337,7 +327,9 @@ private fun ReviewAction(
                     },
                     color = Ink,
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
                 )
+                ReviewCards()
             }
             ActionButton(
                 label = if (due > 0) "Bắt đầu ôn" else "Chọn chủ đề",

@@ -140,7 +140,7 @@ class FlashcardGestureTest {
         compose.onNodeWithText("hành trình").assertIsDisplayed()
         compose.onNodeWithText(example).assertIsDisplayed()
         compose.onNodeWithText(translation).assertIsDisplayed()
-        compose.onNodeWithTag("study_swipe_hint", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("← Chưa nhớ · Đã nhớ →").assertDoesNotExist()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("study_card_image", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithTag("rate_remembered").performClick()
@@ -153,8 +153,7 @@ class FlashcardGestureTest {
         val fixture = StudyFixture()
         start(fixture)
 
-        compose.onNodeWithText("Nghe phát âm").assertIsDisplayed()
-        compose.onNodeWithText("Giữ để nghe chậm").assertIsDisplayed()
+        compose.onNodeWithText("Giữ để nghe chậm").assertDoesNotExist()
         val pronunciation = compose.onNodeWithTag("study_pronunciation")
             .assertIsDisplayed()
             .assertHeightIsAtLeast(48.dp)
@@ -184,8 +183,10 @@ class FlashcardGestureTest {
         compose.waitForIdle()
         assertEquals(0, fixture.entryCount.get())
 
-        compose.onNodeWithTag("flip_card").performClick()
-        compose.onNodeWithText("Lật thẻ").assertExists()
+        compose.onNodeWithText("one").assertExists()
+        compose.onNodeWithTag("study_card_surface", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("one").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("first").assertExists()
         compose.waitUntil(5_000) { buttonEnabled("rate_remembered") }
         swipeRight()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("second").fetchSemanticsNodes().isNotEmpty() }

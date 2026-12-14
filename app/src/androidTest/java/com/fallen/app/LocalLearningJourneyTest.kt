@@ -202,7 +202,7 @@ class LocalLearningJourneyTest {
         compose.onNodeWithTag("confirm_unsave_study_word").performClick()
         awaitEnabled("study_bookmark")
         bookmark.assertTextEquals("Lưu từ")
-        compose.onNodeWithTag("flip_card").assertTextEquals("Xem mặt trước")
+        compose.onNodeWithTag("rate_remembered").assertIsDisplayed()
         assertEquals(null, runBlocking { device.savedWord(word.id) })
 
         bookmark.performTouchInput { doubleClick() }
@@ -212,7 +212,7 @@ class LocalLearningJourneyTest {
         releaseSave.complete(Unit)
         awaitEnabled("study_bookmark")
         bookmark.assertTextEquals("Đã lưu")
-        compose.onNodeWithTag("flip_card").assertTextEquals("Xem mặt trước")
+        compose.onNodeWithTag("rate_remembered").assertIsDisplayed()
         assertEquals(1, saves.get())
         assertTrue(runBlocking { device.savedWord(word.id) != null })
     }

@@ -1,6 +1,9 @@
 package com.fallen.presentation.features.home
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -28,13 +31,47 @@ internal fun PracticeModeSection(
     if (onMatch == null && onListen == null && onChat == null && onSurvival == null) return
     var showSheet by rememberSaveable { mutableStateOf(false) }
 
-    HomeShortcutCard(
-        title = "Chọn cách luyện tập",
-        description = "Nối nghĩa, Nghe điền từ, Hội thoại AI, Sinh tồn",
-        icon = { FallenIcon(AppIcon.Grid, Modifier.size(22.dp), tint = Primary) },
-        modifier = modifier.testTag("home_choose_practice"),
-        onClick = { showSheet = true },
-    )
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("home_choose_practice")
+                .clickable(role = Role.Button) { showSheet = true },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Luyện tập", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Ink)
+            FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val modes = listOf(
+                Triple("Nối nghĩa", AppIcon.Match, onMatch),
+                Triple("Nghe", AppIcon.Listen, onListen),
+                Triple("Hội thoại", AppIcon.Chat, onChat),
+                Triple("Sinh tồn", AppIcon.Play, onSurvival),
+            )
+            modes.forEachIndexed { index, (title, icon, action) ->
+                if (action != null) {
+                    Column(
+                        Modifier.weight(1f).clickable(role = Role.Button, onClick = action),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Surface(
+                            color = if (index % 2 == 0) Tint else Warning.copy(alpha = 0.12f),
+                            shape = MaterialTheme.shapes.large,
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                                if (icon == AppIcon.Play) {
+                                    V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(36.dp))
+                                } else {
+                                    FallenIcon(icon, Modifier.size(34.dp), tint = Primary)
+                                }
+                            }
+                        }
+                        Text(title, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = Ink)
+                    }
+                }
+            }
+        }
+    }
 
     if (showSheet) {
         PracticeModeSheet(

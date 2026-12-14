@@ -421,9 +421,8 @@ internal data class RatingColors(val container: Color, val content: Color)
 @Composable
 internal fun ratingColors(remembered: Boolean): RatingColors {
     val colors = MaterialTheme.colorScheme
-    val brand = LocalFallenBrandColors.current
-    return if (remembered) RatingColors(brand.successSurface, brand.success)
-    else RatingColors(colors.tertiaryContainer, colors.tertiary)
+    return if (remembered) RatingColors(colors.primary, colors.onPrimary)
+    else RatingColors(colors.surface, colors.primary)
 }
 
 @Composable internal fun RatingButton(

@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.MeaningExample
 
 @Composable
-internal fun ContextExample(example: MeaningExample, headword: String) {
+internal fun ContextExample(example: MeaningExample, headword: String, centered: Boolean = false) {
     val accent = Primary
     val sentence = remember(example.text, headword, accent) {
         buildAnnotatedString {
@@ -26,6 +26,13 @@ internal fun ContextExample(example: MeaningExample, headword: String) {
                 }
             }
         }
+    }
+    if (centered) {
+        Text(sentence, Modifier.fillMaxWidth(), color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        if (example.translation.isNotBlank()) {
+            Text(example.translation, Modifier.fillMaxWidth(), color = Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        return
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Spacer(Modifier.width(2.dp).fillMaxHeight().background(Primary.copy(alpha = 0.35f)))

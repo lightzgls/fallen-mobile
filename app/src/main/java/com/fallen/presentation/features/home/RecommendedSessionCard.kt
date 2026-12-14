@@ -1,6 +1,12 @@
 package com.fallen.presentation.features.home
 
 import androidx.compose.material3.IconButton
+import com.fallen.domain.model.AdaptiveFeedbackSnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.ContentScale
@@ -13,7 +19,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,14 +47,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.LocalStudyPreferences
-import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedSessionSource
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.RecommendedSessionCache
-import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
@@ -60,17 +62,8 @@ import com.fallen.presentation.components.Ink
 import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.StatusPill
-import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.Warning
 import com.fallen.presentation.components.White
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal data class RecommendedSessionUiState(
@@ -202,15 +195,6 @@ internal fun RecommendedSessionCard(
     compactUnavailable: Boolean = false,
 ) {
     val session = uiState.session
-    if (session != null && hasDueReviews) {
-        RecommendedSessionCompactCard(
-            session = session,
-            loading = uiState.loading,
-            onStartNow = { onStartNow(session) },
-            onRefresh = onRefresh,
-        )
-        return
-    }
     if (session == null && compactUnavailable) {
         RecommendedSessionCompactStatus(uiState = uiState, onRefresh = onRefresh)
         return
@@ -231,8 +215,8 @@ internal fun RecommendedSessionCard(
             Text(
                 "Gợi ý hôm nay",
                 modifier = Modifier.weight(1f),
-                color = Muted,
-                style = MaterialTheme.typography.labelLarge,
+                color = Ink,
+                style = MaterialTheme.typography.titleLarge,
             )
             session?.adaptationSummary?.let {
                 IconButton(
@@ -242,42 +226,26 @@ internal fun RecommendedSessionCard(
                     FallenIcon(AppIcon.Info, Modifier.size(20.dp), if (showReason) "Ẩn lý do gợi ý" else "Vì sao gợi ý buổi học này?", tint = Primary)
                 }
             }
-            TextButton(
+            IconButton(
                 onClick = onRefresh,
                 enabled = !uiState.loading,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("recommended_refresh"),
+                modifier = Modifier.size(48.dp).testTag("recommended_refresh"),
             ) {
-                FallenIcon(
-                    AppIcon.Refresh,
-                    Modifier.size(16.dp),
-                    tint = if (uiState.loading) Muted else Primary,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (uiState.loading && uiState.session != null) "Đang tải..." else "Làm mới",
-                    color = if (uiState.loading) Muted else Primary,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                FallenIcon(AppIcon.Refresh, Modifier.size(22.dp), "Làm mới", tint = Primary)
             }
         }
 
         when {
             session != null -> {
                 val minutes = estimatedRecommendedMinutes(session.wordCount)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (session.topicId in setOf("food", "daily", "travel", "camping", "work")) {
-                        Asset(
-                            filename = "topic-${session.topicId}.jpg",
-                            modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.medium),
-                            scale = ContentScale.Crop,
-                        )
-                    }
+                if (session.topicId in setOf("food", "daily", "travel", "camping", "work")) {
+                    Asset(
+                        filename = "topic-${session.topicId}.jpg",
+                        modifier = Modifier.fillMaxWidth().height(if (hasDueReviews) 96.dp else 128.dp).clip(MaterialTheme.shapes.medium),
+                        scale = ContentScale.Crop,
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(session.title.removePrefix("Buổi học · "), color = Ink, style = MaterialTheme.typography.headlineSmall)
                         Text(
@@ -294,21 +262,17 @@ internal fun RecommendedSessionCard(
                             )
                         }
                     }
+                    IconButton(
+                        onClick = { onStartNow(session) },
+                        modifier = Modifier.size(48.dp).testTag("recommended_study_now"),
+                        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(),
+                    ) {
+                        FallenIcon(AppIcon.Play, Modifier.size(26.dp), "Học ngay")
+                    }
                 }
                 if (showReason) {
                     session.adaptationSummary?.let {
                         Text(it.reasonLabel, color = Muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                if (session.items.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        session.items.take(3).forEach { item ->
-                            Text(
-                                if (item.isChallenge) "${item.spelling} · thử thách" else item.spelling,
-                                color = if (item.isChallenge) Warning else Ink,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
                     }
                 }
                 if (uiState.loading) {
@@ -319,12 +283,6 @@ internal fun RecommendedSessionCard(
                     )
                 }
 
-                ActionButton(
-                    label = "Học ngay",
-                    modifier = Modifier.testTag("recommended_study_now"),
-                    trailingIcon = AppIcon.Next,
-                    onClick = { onStartNow(session) },
-                )
             }
             uiState.loading -> {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -366,93 +324,6 @@ internal fun RecommendedSessionCard(
                     actionLabel = "Làm mới gợi ý",
                     onAction = onRefresh,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecommendedSessionCompactCard(
-    session: RecommendedSession,
-    loading: Boolean,
-    onStartNow: () -> Unit,
-    onRefresh: () -> Unit,
-) {
-    val minutes = estimatedRecommendedMinutes(session.wordCount)
-    FallenCard(
-        modifier = Modifier.testTag("recommended_session_card"),
-        color = Tint,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Gợi ý thêm",
-                    color = Primary,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                StatusPill(label = session.effectiveLevel.code, tone = StatusTone.INFO)
-            }
-            TextButton(
-                onClick = onRefresh,
-                enabled = !loading,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("recommended_refresh"),
-            ) {
-                Text(
-                    text = if (loading) "Đang tải..." else "Làm mới",
-                    color = if (loading) Muted else Primary,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = session.title.removePrefix("Buổi học · "),
-                    color = Ink,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${session.wordCount} từ · $minutes phút",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Surface(
-                onClick = onStartNow,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("recommended_study_now"),
-                shape = MaterialTheme.shapes.medium,
-                color = White,
-                border = BorderStroke(1.dp, Rule),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("Học", color = Primary, style = MaterialTheme.typography.labelLarge)
-                    FallenIcon(AppIcon.Next, Modifier.size(16.dp), tint = Primary)
-                }
             }
         }
     }

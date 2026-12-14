@@ -250,33 +250,6 @@ internal fun ColumnScope.StudyContent(
             }
             onFlip()
         }
-        // Keep control zone height constant before and after reveal so the card deck never jumps.
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!uiState.revealedOnce) {
-                Text(
-                    "Chạm vào thẻ để lật xem nghĩa",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                )
-            } else {
-                TextButton(
-                    onClick = ::triggerFlip,
-                    enabled = canFlip,
-                    modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = 48.dp).testTag("flip_card"),
-                ) {
-                    Text(
-                        if (uiState.flipped) "Xem mặt trước" else "Lật thẻ",
-                        color = Muted,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-        }
-
         val canRate = uiState.revealedOnce && !uiState.busy && !uiState.conflict && !uiState.awaitingResult
         Box(
             Modifier.fillMaxWidth().heightIn(min = 56.dp),

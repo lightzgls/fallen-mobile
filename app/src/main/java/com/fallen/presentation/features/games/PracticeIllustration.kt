@@ -37,6 +37,7 @@ internal fun PracticeIllustration(
     speaking: Boolean,
     canPreview: Boolean,
     onPreview: () -> Unit,
+    showLetters: Boolean = true,
 ) {
     val motion = !LocalStudyPreferences.current.reduceMotion
     val phase = remember { Animatable(0f) }
@@ -96,7 +97,7 @@ internal fun PracticeIllustration(
             }
         }
         if (listen) {
-            PreviewLetters(sample, speaking, motion)
+            if (showLetters) PreviewLetters(sample, speaking, motion)
         } else Text("5 cặp mỗi lượt", color = Ink, style = MaterialTheme.typography.titleMedium)
     }
 }

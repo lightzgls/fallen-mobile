@@ -3,7 +3,9 @@ package com.fallen.presentation.features.games
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -92,9 +94,8 @@ internal fun ListenGameRound(
             return
         }
         if (model.wrong) {
-            input = TextFieldValue()
+            input = input.copy(selection = TextRange(0, input.text.length))
             overflowWarning = false
-            model.type("", maxLength)
             inputFocus.requestFocus()
         } else {
             overflowWarning = false
@@ -102,47 +103,45 @@ internal fun ListenGameRound(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding()) {
-        Header("Nghe điền từ", onBack, trailing = {
-            TextButton(onStop, enabled = canAct, colors = ButtonDefaults.textButtonColors(containerColor = Tint, contentColor = Primary)) {
-                Text("Dừng")
-            }
-        })
+    val speaking by speech.speaking.collectAsState()
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(saved, round.id) {
+        if (saved && !model.roundSkipped && hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+    }
+    Column(Modifier.fillMaxSize().background(Paper).imePadding()) {
+        RoundHeader(model, round, canAct, { speech.stop(); onBack() }, { speech.stop(); onStop() })
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(model.deck?.name ?: "Kho từ cá nhân", Modifier.weight(1f), color = Muted, style = typography.labelLarge)
-                Text("Lượt ${round.order}", color = Primary, style = typography.labelLarge)
-            }
-            FallenCard(color = Tint) {
-                Text("Viết lại từ bạn nghe.", color = Primary, style = typography.titleSmall)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(question.meaning, color = colors.onPrimaryContainer, style = typography.headlineMedium)
-                    if (question.partOfSpeech.isNotBlank()) {
-                        Text(partOfSpeechLabel(question.partOfSpeech), color = Muted, style = typography.bodySmall)
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                Box(Modifier.width(if (keyboard) 84.dp else 208.dp)) {
+                    PracticeIllustration(true, emptyList(), "", speaking, voice != null && canAct, { play(false) }, false)
                 }
+                if (keyboard) TextButton({ play(true) }, enabled = voice != null && canAct) { Text("Nghe chậm") }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("1×" to false, "0,75×" to true).forEach { (label, slow) ->
-                    OutlinedButton({ play(slow) }, Modifier.weight(1f).height(48.dp), enabled = voice != null && canAct) {
-                        Asset("57071.svg", Modifier.size(20.dp), "Nghe")
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, color = Primary)
-                    }
-                }
+            if (!keyboard) TextButton({ play(true) }, enabled = voice != null && canAct) {
+                FallenIcon(AppIcon.Audio, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Nghe chậm")
+            }
+            Text(question.meaning, color = Ink, style = typography.headlineSmall, textAlign = TextAlign.Center)
+            if (question.partOfSpeech.isNotBlank() && !keyboard) {
+                Text(partOfSpeechLabel(question.partOfSpeech), color = Muted, style = typography.bodySmall)
             }
             audioError?.let { Text(it, color = colors.error, style = typography.bodySmall) }
             Surface(Modifier.fillMaxWidth(), shape = Radius, color = White, border = BorderStroke(1.dp, Rule)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     key(round.id) {
                         ListenAnswer(
-                            value = input,
-                            length = maxLength,
+                            value = if (saved) TextFieldValue(question.spelling) else input,
+                            length = if (saved) question.spelling.length else maxLength,
+                            reveal = saved,
+                            correct = saved && !model.roundSkipped,
                             enabled = canAct && !saved,
-                            wrong = model.wrong,
+                            wrong = model.wrong && !saved,
                             modifier = Modifier.focusRequester(inputFocus),
                             onCheck = ::check,
                             enforceMaxLength = true,
@@ -196,23 +195,10 @@ internal fun ListenGameRound(
                         }
                     }
                     if (saved) {
-                        val result = when {
-                            model.roundSkipped -> "Đã bỏ qua"
-                            else -> "Đúng"
+                        val examples by produceState(question.examples, round.id) {
+                            value = model.examples(question)
                         }
-                        Text("$result · ${question.spelling}", color = if (model.roundSkipped) Ink else Green, style = typography.titleMedium)
-                        if (!model.roundSkipped) {
-                            val examples by produceState(question.examples, round.id) {
-                                value = model.examples(question)
-                            }
-                            Text("Nghĩa: ${question.meaning}", color = Ink, style = typography.bodyMedium)
-                            if (examples.isNotEmpty()) {
-                                Text("Ví dụ", color = Ink, style = typography.titleSmall)
-                                examples.forEach { example ->
-                                    ExamplePassage(example.text, example.translation)
-                                }
-                            }
-                        }
+                        examples.firstOrNull()?.let { ExamplePassage(it.text, it.translation) }
                     } else {
                         TextButton(
                             onClick = model::hint,
@@ -233,9 +219,7 @@ internal fun ListenGameRound(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         ) {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
-                if (model.wrong && !saved) {
-                    Text("Chưa đúng. Hãy thử lại.", Modifier.padding(bottom = 8.dp), color = colors.error, style = typography.bodyMedium)
-                } else if (missingAnswer && !saved) {
+                if (missingAnswer && !saved) {
                     Text(
                         "Hãy nhập đáp án",
                         modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -258,6 +242,7 @@ internal fun ListenGameRound(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ListenAnswer(
     value: TextFieldValue,
@@ -267,18 +252,27 @@ internal fun ListenAnswer(
     modifier: Modifier,
     onCheck: () -> Unit,
     enforceMaxLength: Boolean = false,
+    reveal: Boolean = false,
+    correct: Boolean = false,
     overflowWarning: Boolean = false,
     hintPrefix: String = "",
     onChange: (TextFieldValue) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scroll = rememberScrollState()
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
     val slotCount = if (enforceMaxLength) {
         length.coerceAtLeast(1)
     } else {
         maxOf(length, value.text.length, if (focused && value.selection.end == value.text.length) value.text.length + 1 else 0)
+    }
+    val reduced = LocalStudyPreferences.current.reduceMotion
+    var lit by remember(reveal, reduced) { mutableIntStateOf(if (reduced && reveal) slotCount else 0) }
+    LaunchedEffect(reveal, reduced) {
+        if (reveal && !reduced) repeat(slotCount) {
+            lit = it + 1
+            delay(320L / slotCount)
+        }
     }
     BasicTextField(
         value = value,
@@ -292,25 +286,29 @@ internal fun ListenAnswer(
         keyboardActions = KeyboardActions(onDone = { onCheck() }),
         decorationBox = { inner ->
             Box {
-                Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(slotCount) { index ->
+                        val litSlot = reveal && index < lit
                         val active = enabled && focused && index == value.selection.end
                         val isOverflowSlot = enforceMaxLength && overflowWarning && !wrong && index == slotCount - 1
-                        val reveal = remember { BringIntoViewRequester() }
-                        LaunchedEffect(active, isOverflowSlot) { if (active || isOverflowSlot) reveal.bringIntoView() }
+                        val requester = remember { BringIntoViewRequester() }
+                        LaunchedEffect(active, isOverflowSlot) { if (active || isOverflowSlot) requester.bringIntoView() }
                         val fill = when {
+                            litSlot -> if (correct) SuccessSurface else Tint
                             wrong || isOverflowSlot -> colors.errorContainer
                             active -> Tint
                             else -> colors.surfaceContainerLow
                         }
                         val outline = when {
+                            litSlot -> if (correct) Green else Primary
                             wrong || isOverflowSlot -> colors.error
                             active -> Primary
                             else -> Rule
                         }
                         val slotModifier = Modifier
-                            .bringIntoViewRequester(reveal)
-                            .size(35.dp, 48.dp)
+                            .bringIntoViewRequester(requester)
+                            .size(if (slotCount > 8) 26.dp else 33.dp, 48.dp)
                             .background(fill, shape)
                             .border(if (active || isOverflowSlot) 2.dp else 1.dp, outline, shape)
                             .testTag("listen_slot_$index")
@@ -321,7 +319,7 @@ internal fun ListenAnswer(
                         Box(slotModifier, contentAlignment = Alignment.Center) {
                             val typed = value.text.getOrNull(index)
                             val displayed = typed ?: hintPrefix.getOrNull(index)
-                            if (displayed != null) {
+                            if (displayed != null && (!reveal || litSlot)) {
                                 Text(
                                     displayed.toString(),
                                     color = when {

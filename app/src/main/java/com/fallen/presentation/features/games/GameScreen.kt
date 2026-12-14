@@ -18,11 +18,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,16 +60,11 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
         MatchGameRound(model, session.round, canAct, back) { confirmEnd = true }
     } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            val title = when {
-                result == null -> model.mode.title
-                model.mode == GameMode.LISTEN_AND_TYPE -> "Tổng kết nghe điền từ"
-                else -> "Tổng kết nối nghĩa"
-            }
             if (result == null) {
-                Header(title, back, trailing = { GameHelp(model.mode) })
+                Header(model.mode.title, back, trailing = { GameHelp(model.mode) })
                 GameSetup(model, speech, canAct, Modifier.weight(1f))
             } else {
-                Header(title, back)
+                Header("Kết quả", back, trailing = { GameHelp(model.mode) })
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -102,46 +102,65 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
     val listen = mode == GameMode.LISTEN_AND_TYPE
     val answered = result.correct + result.incorrect
     val noScore = answered == 0
-    FallenCard(color = Tint) {
-        var showRules by rememberSaveable { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (noScore) "Chưa có câu trả lời" else "Kết quả lượt chơi",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                color = Ink,
-            )
-            IconButton(onClick = { showRules = true }) {
-                FallenIcon(AppIcon.Info, Modifier.size(22.dp), description = "Cách tính điểm", tint = Primary)
+    val color = Primary
+    val reduce = LocalStudyPreferences.current.reduceMotion
+    val score = remember { Animatable(0f) }
+    LaunchedEffect(result, reduce) {
+        val target = result.accuracy?.toFloat() ?: 0f
+        if (reduce) score.snapTo(target) else score.animateTo(target, tween(850))
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (noScore) {
+            FallenIcon(if (listen) AppIcon.Listen else AppIcon.Match, Modifier.size(64.dp), tint = color)
+            Text("Chưa có câu trả lời", style = MaterialTheme.typography.titleLarge)
+        } else {
+            Box(Modifier.size(188.dp), contentAlignment = Alignment.Center) {
+                val track = Tint
+                Canvas(Modifier.fillMaxSize().padding(10.dp)) {
+                    val stroke = Stroke(12.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(track, style = stroke)
+                    drawArc(color, -90f, score.value * 3.6f, false, style = stroke)
+                    if (score.value >= 80f) drawCircle(androidx.compose.ui.graphics.Color(0xFFFFBE38), 6.dp.toPx(),
+                        androidx.compose.ui.geometry.Offset(center.x, 0f))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    FallenIcon(if (listen) AppIcon.Listen else AppIcon.Match, tint = color)
+                    Text("${score.value.toInt()}%", style = MaterialTheme.typography.displaySmall, color = color)
+                    Text("Tỷ lệ đúng", color = Muted)
+                }
+            }
+            Text("${result.correct}/$answered từ đúng", style = MaterialTheme.typography.titleLarge)
+        }
+        FallenCard(color = Tint) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ResultMetric(result.practiced.toString(), "Từ đã luyện", Modifier.weight(1f))
+                if (!noScore) ResultMetric(result.bestStreak.toString(), "Chuỗi đúng", Modifier.weight(1f))
+                if (listen && result.unanswered > 0) ResultMetric(result.unanswered.toString(), "Bỏ qua", Modifier.weight(1f))
             }
         }
-        if (showRules) {
-            AlertDialog(
-                onDismissRequest = { showRules = false },
-                title = { Text("Cách tính điểm") },
-                text = {
-                    Text(
-                        if (listen) "Từ bỏ qua không tính vào tỷ lệ đúng."
-                        else "Mỗi từ chỉ tính lần ghép đầu tiên."
-                    )
-                },
-                confirmButton = { TextButton(onClick = { showRules = false }) { Text("Đóng") } },
-            )
+        ActionButton("Chơi lại", onClick = playAgain)
+        TextButton(onClick = onBack) { Text("Về Hôm nay") }
+    }
+}
+
+@Composable
+internal fun RoundHeader(model: GameViewModel, round: GameRound, enabled: Boolean, back: () -> Unit, pause: () -> Unit) {
+    val color = Primary
+    Header(model.mode.title, back, trailing = {
+        IconButton(onClick = pause, enabled = enabled) {
+            Canvas(Modifier.size(22.dp).semantics { contentDescription = "Tạm dừng" }) {
+                for (x in listOf(.34f, .66f)) {
+                    drawLine(color, center.copy(x = size.width * x, y = size.height * .18f),
+                        center.copy(x = size.width * x, y = size.height * .82f), 4.dp.toPx(), StrokeCap.Round)
+                }
+            }
         }
-        if (!noScore) {
-            Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = Primary)
-        }
+    })
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Text(model.deck?.name ?: "Đã lưu", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelLarge)
+        Text("Lượt ${round.order}", color = Primary, style = MaterialTheme.typography.labelLarge)
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ResultMetric(result.accuracy?.let { "$it%" } ?: "Chưa có dữ liệu", "Tỷ lệ đúng", Modifier.weight(1f))
-        ResultMetric(result.bestStreak.toString(), "Chuỗi đúng cao nhất", Modifier.weight(1f))
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ResultMetric(result.practiced.toString(), "Từ đã luyện", Modifier.weight(1f))
-        if (listen) ResultMetric(result.unanswered.toString(), "Từ bỏ qua", Modifier.weight(1f))
-    }
-    ActionButton("Chơi lại", onClick = playAgain)
-    OutlineButton("Về Hôm nay", onClick = onBack)
 }
 
 @Composable

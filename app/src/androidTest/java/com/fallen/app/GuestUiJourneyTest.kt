@@ -62,7 +62,7 @@ class GuestUiJourneyTest {
         compose.onNodeWithTag("results_done").performClick()
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
         compose.onNodeWithTag("home_match").performScrollTo().performClick()
-        compose.onNodeWithText("Trò chơi ôn từ").assertIsDisplayed()
+        compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
         compose.onNodeWithTag("home_chat").assertDoesNotExist()

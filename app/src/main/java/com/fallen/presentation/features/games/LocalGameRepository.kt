@@ -22,6 +22,7 @@ internal class LocalGameRepository(context: Context, private val learning: Learn
     private suspend fun words(deck: Deck?): List<Word> = learning.source(StudySource(deck?.id, deck?.revisionId)).words
         .filter { it.spelling.isNotBlank() && it.meanings.firstOrNull()?.text?.isNotBlank() == true }
         .distinctBy { normalize(it.meanings.first().text) }
+    override suspend fun preview(deck: Deck?) = words(deck).take(2)
     override suspend fun eligible(mode: GameMode, deck: Deck?) = words(deck).size
 
     override suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession = mutex.withLock {

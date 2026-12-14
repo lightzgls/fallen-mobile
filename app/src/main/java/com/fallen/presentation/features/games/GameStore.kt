@@ -4,6 +4,8 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.asMap
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.Word
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.MeaningExample
@@ -38,6 +40,7 @@ internal data class GameSession(val id: String, val version: Int, val round: Gam
 
 internal interface GameRepository {
     suspend fun decks(): List<Deck>
+    suspend fun preview(deck: Deck?): List<Word> = emptyList()
     suspend fun examples(question: GameQuestion): List<MeaningExample> = question.examples
     suspend fun eligible(mode: GameMode, deck: Deck?): Int
     suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession
@@ -51,6 +54,9 @@ internal class GameStore(private val learning: FirebaseLearningStore) : GameRepo
     private val receipts = CommandReceipts(callable)
 
     override suspend fun decks() = learning.decks()
+
+    override suspend fun preview(deck: Deck?) =
+        learning.previewWords(StudySource(deck?.id, deck?.revisionId))
 
     override suspend fun examples(question: GameQuestion): List<MeaningExample> {
         val wordId = question.wordId ?: return emptyList()

@@ -16,6 +16,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.presentation.features.chat.ChatScreen
+import com.fallen.presentation.features.games.GameMode
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
 import com.fallen.presentation.theme.FallenTheme
@@ -75,11 +76,47 @@ class SupportingUiJourneyTest {
         assertEquals(true, closed)
     }
 
+    @Test fun listeningSetupSwitchesSourceAndPreviewsSelectedAccent() {
+        val heard = mutableListOf<Boolean>()
+        val player = object : SpeechPlayer by speech {
+            override fun configuration(british: Boolean, slow: Boolean) =
+                SpeechConfiguration(if (british) "en-GB" else "en-US", "test", "voice", 1f)
+            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+                heard += british
+            }
+        }
+        var checks = 0
+        val store = FirebaseLearningStore(LearningCallable { name, _ ->
+            when (name) {
+                "getPublishedDecks" -> mapOf("items" to listOf(deck))
+                "getEligibleGameSource" -> mapOf("count" to if (checks++ == 0) 0 else 8)
+                "getStudySource" -> mapOf("words" to emptyList<Any>())
+                else -> error("Unexpected request: $name")
+            }
+        }, null)
+        compose.setContent {
+            FallenTheme(darkTheme = true) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    GameScreen(store, player, GameMode.LISTEN_AND_TYPE) {}
+                }
+            }
+        }
+        compose.onNodeWithText("Nối nghĩa").assertDoesNotExist()
+        compose.onNodeWithText("Chọn nguồn khác").performClick()
+        compose.onNodeWithText("Du lịch").performClick()
+        compose.onNodeWithText("8 từ").assertExists()
+        compose.onNodeWithText("Anh–Mỹ").performScrollTo().performClick()
+        compose.onNodeWithText("Nghe thử").performScrollTo().performClick()
+        assertEquals(listOf(false), heard)
+        compose.onNodeWithText("Bắt đầu").assertIsEnabled()
+    }
+
     @Test fun practiceSetupCanStartMatchingFromPersonalWords() {
         val store = FirebaseLearningStore(LearningCallable { name, _ ->
             when (name) {
                 "getPublishedDecks" -> mapOf("items" to listOf(deck))
                 "getEligibleGameSource" -> mapOf("count" to 5)
+                "getStudySource" -> mapOf("words" to emptyList<Any>())
                 "startGame" -> mapOf("game" to mapOf("id" to "game-1", "version" to 1),
                     "firstRound" to mapOf("id" to "round-1", "order" to 1, "questions" to (1..5).map {
                         mapOf("id" to "word-$it", "wordCopy" to mapOf("spelling" to "word $it",
@@ -91,10 +128,10 @@ class SupportingUiJourneyTest {
         compose.setContent { FallenTheme(darkTheme = false) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(store, speech) {} }
         } }
-        compose.onNodeWithText("Kho cá nhân").performScrollTo().performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ phù hợp").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Đã lưu").assertExists()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-practice-setup")
-        compose.onNodeWithText("Bắt đầu nối nghĩa").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Bắt đầu").assertIsDisplayed().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("word 1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("word 1").performClick()
         compose.onNodeWithText("nghĩa 1").performClick()

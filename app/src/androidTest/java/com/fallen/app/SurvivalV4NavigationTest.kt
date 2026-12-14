@@ -54,9 +54,7 @@ class SurvivalV4NavigationTest {
                 click(hasTestTag("onboarding_skip"), scroll = false)
                 click(hasText("Hôm nay"), scroll = false)
                 click(hasTestTag("home_choose_practice"))
-                click(hasText("Nối nghĩa"))
-                waitFor(hasText("Trò chơi ôn từ"))
-                click(hasTestTag("open_survival_v4"))
+                click(hasTestTag("home_survival"))
                 waitFor(hasTestTag("v4_mode_journey") and isEnabled())
                 compose.onNodeWithText("Cách chơi").assertDoesNotExist()
                 click(hasTestTag("v4_entry_guide"))
@@ -131,8 +129,8 @@ class SurvivalV4NavigationTest {
                 compose.onNodeWithContentDescription("Quay lại").performClick()
                 waitFor(hasTestTag("v4_mode_journey"))
                 compose.onNodeWithContentDescription("Quay lại").performClick()
-                waitFor(hasText("Trò chơi ôn từ"))
-                click(hasTestTag("open_survival_v4"))
+                click(hasTestTag("home_choose_practice"))
+                click(hasTestTag("home_survival"))
                 click(hasTestTag("v4_mode_journey"))
                 click(hasTestTag("v4_entry_resume"))
                 waitFor(instruction)
@@ -159,8 +157,6 @@ class SurvivalV4NavigationTest {
 
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 waitFor(hasTestTag("v4_mode_journey"))
-                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                waitFor(hasText("Trò chơi ôn từ"))
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 waitFor(hasText("Hôm nay"))
                 compose.onNodeWithTag("open_survival_v4").assertDoesNotExist()

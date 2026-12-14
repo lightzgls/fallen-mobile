@@ -32,7 +32,7 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
 
 @Composable
-internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, guest: GameRepository? = null, onSurvival: (() -> Unit)? = null, onSurvivalV4: (() -> Unit)? = null, onBack: () -> Unit) {
+internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, guest: GameRepository? = null, onBack: () -> Unit) {
     val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(guest ?: GameStore(learning), initialMode) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.game
@@ -56,14 +56,15 @@ internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, i
     } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             val title = when {
-                result == null -> "Trò chơi ôn từ"
+                result == null -> model.mode.title
                 model.mode == GameMode.LISTEN_AND_TYPE -> "Tổng kết nghe điền từ"
                 else -> "Tổng kết nối nghĩa"
             }
-            Header(title, back)
             if (result == null) {
-                GameSetup(model, speech, canAct, Modifier.weight(1f), onSurvival, onSurvivalV4)
+                Header(title, back, trailing = { GameHelp(model.mode) })
+                GameSetup(model, speech, canAct, Modifier.weight(1f))
             } else {
+                Header(title, back)
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),

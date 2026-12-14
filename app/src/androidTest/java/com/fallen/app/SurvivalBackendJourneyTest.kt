@@ -28,7 +28,6 @@ import com.fallen.domain.model.StudySource
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.model.Word
-import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.SurvivalCommand
 import com.fallen.presentation.features.games.SurvivalFeedback
 import com.fallen.presentation.features.games.SurvivalIntent
@@ -119,7 +118,7 @@ class SurvivalBackendJourneyTest {
         assertEquals(result.game.xp, survival.get(game.id).xp)
     }
 
-    @Test fun startsFromGamesAndCanWinOrLoseWithTheTravelDeck() {
+    @Test fun canWinOrLoseWithTheTravelDeck() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val graph = LearningGraph.get(context)
         Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
@@ -131,17 +130,14 @@ class SurvivalBackendJourneyTest {
         assertEquals(12, words.size)
         val spellings = words.associate { it.spelling to it.meanings.first().text }
         val meanings = spellings.entries.associate { it.value to it.key }
-        var survival by mutableStateOf(false)
         var dark by mutableStateOf(false)
         compose.setContent {
             FallenTheme(darkTheme = dark) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-                    if (survival) SurvivalScreen(store, speech) { survival = false }
-                    else GameScreen(store, speech, onSurvival = { survival = true }) {}
+                    SurvivalScreen(store, speech) {}
                 }
             }
         }
-        click("Sinh tồn từ vựng")
         await("Có 0 từ phù hợp, cần ít nhất 12.")
         compose.onNodeWithText("Vào ải").assertIsNotEnabled()
         click("Kho cá nhân")

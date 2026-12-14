@@ -190,7 +190,6 @@ internal fun LearningApp(
         onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
     }
     var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
-    var survivalFromGames by rememberSaveable { mutableStateOf(false) }
     var survivalLookup by rememberSaveable { mutableStateOf(false) }
     val entryScreenState = rememberSaveableStateHolder()
     val firebaseStore = (store as? FirebaseLearningStore) ?: (store as? GuestLearningStore)?.catalog
@@ -199,13 +198,11 @@ internal fun LearningApp(
     LaunchedEffect(pendingFeature, firebaseStore, owner) {
         if (!quick && pendingFeature != null && firebaseStore != null && owner != "guest") {
             viewModel.navigate(if (pendingFeature == ConnectedFeature.CHAT) LearningPage.DECKS else LearningPage.TODAY)
-            if (pendingFeature == ConnectedFeature.SURVIVAL_V4) survivalFromGames = false
             feature = pendingFeature
             onFeatureOpened()
         }
     }
     fun openFeature(target: ConnectedFeature) {
-        if (target == ConnectedFeature.SURVIVAL_V4) survivalFromGames = false
         when {
             owner == "guest" && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && guestGames != null -> feature = target
             owner == "guest" && target == ConnectedFeature.CHAT -> demoFeature = target
@@ -243,24 +240,17 @@ internal fun LearningApp(
         val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             when (feature) {
-                ConnectedFeature.GAMES -> GameScreen(
-                    firebaseStore, speech, guest = guestGames,
-                    onSurvival = ({ feature = ConnectedFeature.SURVIVAL }).takeIf { owner != "guest" },
-                    onSurvivalV4 = if (BuildConfig.SURVIVAL_V4_ENABLED && owner != "guest") ({
-                        survivalFromGames = true
-                        feature = ConnectedFeature.SURVIVAL_V4
-                    }) else null,
-                ) { feature = null }
+                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, guest = guestGames) { feature = null }
                 ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
                 ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE, guest = guestGames) { feature = null }
-                ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore, speech, owner) { feature = ConnectedFeature.GAMES }
+                ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore, speech, owner) { feature = null }
                 ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
                     entryScreenState.SaveableStateProvider("survival-v4:$owner") {
                         SurvivalV4Screen(firebaseStore, speech, owner, history, onLookup = {
                             viewModel.navigate(LearningPage.SEARCH)
                             survivalLookup = true
                             feature = null
-                        }, showEntry = true, savedWordIds = uiState.savedWordIds, onSaveWord = viewModel::saveEncounteredWord) { feature = ConnectedFeature.GAMES.takeIf { survivalFromGames } }
+                        }, showEntry = true, savedWordIds = uiState.savedWordIds, onSaveWord = viewModel::saveEncounteredWord) { feature = null }
                     }
                 }
                 null -> Unit

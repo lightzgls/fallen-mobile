@@ -79,6 +79,8 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
 
     private fun checkSource() = launchRead({ eligible = store.eligible(mode, deck) }, ::checkSource)
 
+    suspend fun preview() = store.preview(deck)
+
     fun start(configuration: SpeechConfiguration?) {
         if (!ready || busy || retry != null) return
         if (mode == GameMode.LISTEN_AND_TYPE && configuration == null) {

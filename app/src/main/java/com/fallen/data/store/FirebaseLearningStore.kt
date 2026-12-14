@@ -145,13 +145,18 @@ class FirebaseLearningStore internal constructor(
     internal suspend fun publicSource(source: StudySource): SourceContent = decodeSource(
         call("getPublicDeckSource", mapOf("source" to LearningResponseMapper.sourcePayload(source))))
 
-    private suspend fun decodeSource(response: Map<String, Any?>): SourceContent {
+    internal suspend fun previewWords(source: StudySource): List<Word> {
+        val response = call("getStudySource", mapOf("source" to LearningResponseMapper.sourcePayload(source)))
+        return decodeSource(response, limit = 2).words
+    }
+
+    private suspend fun decodeSource(response: Map<String, Any?>, limit: Int = Int.MAX_VALUE): SourceContent {
         val pinned = LearningResponseMapper.source(response.obj("source"))
         val release = response.string("releaseId").ifEmpty { null }
         val sourceRows = response.list("words").associateBy { sourceWordValue ->
             sourceWordValue.asMap().string("wordId")
         }
-        val refs = response.list("wordRefs").map { it.asMap() }
+        val refs = response.list("wordRefs").take(limit).map { it.asMap() }
         val words = if (refs.isNotEmpty()) {
             refs.map { wordReference ->
                 val sourceRow = sourceRows[wordReference.string("wordId")]?.asMap() ?: emptyMap()
@@ -165,7 +170,7 @@ class FirebaseLearningStore internal constructor(
                 }
             }
         } else {
-            response.list("words").map { sourceWordData ->
+            response.list("words").take(limit).map { sourceWordData ->
                 val sourceWord = sourceWordData.asMap()
                 val embeddedWord = sourceWord.obj("word")
                 if (embeddedWord.isNotEmpty()) {

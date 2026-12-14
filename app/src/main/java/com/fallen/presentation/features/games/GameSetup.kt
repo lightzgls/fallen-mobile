@@ -1,80 +1,93 @@
 package com.fallen.presentation.features.games
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.domain.model.Deck
+import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.components.ActionButton
-import com.fallen.presentation.components.AppIcon
-import com.fallen.presentation.components.ErrorText
-import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.*
+import kotlinx.coroutines.CancellationException
+
+private const val missingVoice = "Thiết bị chưa có giọng này. Hãy thử giọng khác."
 
 @Composable
-internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean, modifier: Modifier, onSurvival: (() -> Unit)? = null, onSurvivalV4: (() -> Unit)? = null) {
-    val defaultBritish = com.fallen.data.local.LocalStudyPreferences.current.britishAccent
-    var british by rememberSaveable(defaultBritish) { mutableStateOf(defaultBritish) }
-    var choosingSource by rememberSaveable { mutableStateOf(false) }
-    val listen = model.mode == GameMode.LISTEN_AND_TYPE
-    val colors = MaterialTheme.colorScheme
-
-    Column(modifier.fillMaxWidth()) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeading("Cách luyện")
-                GameMode.entries.forEach { mode ->
-                    GameModeOption(mode, selected = model.mode == mode, enabled = canAct) {
-                        if (model.mode != mode) model.selectSource(mode, model.deck)
-                    }
-                }
-            }
-            if (onSurvival != null) {
-                OutlineButton("Sinh tồn từ vựng", enabled = canAct, onClick = onSurvival)
-            }
-            if (onSurvivalV4 != null) {
-                OutlineButton(
-                    SurvivalV4Title,
-                    modifier = Modifier.testTag("open_survival_v4"),
-                    enabled = !model.waitingForWrite,
-                    onClick = onSurvivalV4,
+internal fun GameHelp(mode: GameMode) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        FallenIcon(AppIcon.Info, description = "Cách chơi", tint = Primary)
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(mode.title) },
+            text = {
+                Text(
+                    if (mode == GameMode.MATCH_MEANINGS)
+                        "Chọn một từ tiếng Anh rồi chạm vào nghĩa tương ứng. Ghép đủ 5 cặp để hoàn thành lượt. Điểm tính theo lần ghép đầu tiên."
+                    else
+                        "Nghe và gõ từ tiếng Anh. Bạn có thể nghe chậm hoặc dùng gợi ý. Từ bỏ qua không tính vào tỷ lệ đúng."
                 )
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Đóng") } },
+        )
+    }
+}
+
+@Composable
+internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boolean, modifier: Modifier) {
+    val listen = model.mode == GameMode.LISTEN_AND_TYPE
+    val defaultBritish = LocalStudyPreferences.current.britishAccent
+    var british by rememberSaveable(defaultBritish) { mutableStateOf(defaultBritish) }
+    val initializing by speech.initializing.collectAsState()
+    var voiceError by remember(british, model.deck) { mutableStateOf<String?>(null) }
+    DisposableEffect(speech) { onDispose { speech.stop() } }
+    LaunchedEffect(speech, listen) {
+        if (listen && !initializing) speech.configuration(british, false)
+    }
+    var choosingSource by rememberSaveable { mutableStateOf(false) }
+    val count = model.eligible
+    val insufficient = count != null && !model.ready
+    val deck = model.deck
+    val words by produceState<List<Word>>(emptyList(), deck, count) {
+        value = emptyList()
+        if (count != null && count > 0) {
+            value = try {
+                model.preview()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
             }
+        }
+    }
+    fun select(source: Deck?) {
+        choosingSource = false
+        if (deck?.id != source?.id) model.selectSource(model.mode, source)
+    }
+
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            PracticeIllustration(listen, words)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeading("Nguồn từ")
                 Surface(
@@ -82,125 +95,181 @@ internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
                     modifier = Modifier.fillMaxWidth(),
                     enabled = canAct,
                     shape = MaterialTheme.shapes.medium,
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    color = White,
+                    border = BorderStroke(1.dp, Rule),
                 ) {
                     Row(
-                        Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                        Modifier.heightIn(min = 66.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        FallenIcon(if (model.deck == null) AppIcon.Library else AppIcon.Decks, tint = colors.primary)
-                        Text(sourceName(model.deck), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                        Surface(shape = MaterialTheme.shapes.small, color = Tint) {
+                            FallenIcon(if (deck == null) AppIcon.Bookmark else AppIcon.Decks, Modifier.padding(10.dp), tint = Primary)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(deck?.name ?: "Đã lưu", style = MaterialTheme.typography.titleMedium)
+                            if (count != null) Text("$count từ", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (model.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Muted)
                     }
+                }
+                if (insufficient) {
+                    Text(
+                        if (listen) "Nguồn này chưa có từ để nghe." else "Cần thêm ${5 - (count ?: 0)} từ để ghép đủ 5 cặp.",
+                        color = Muted, style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             if (listen) {
-                Column {
-                    SectionHeading("Giọng đọc")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(british, { british = true }, { Text("Anh–Anh") },
-                            modifier = Modifier.heightIn(min = 48.dp), enabled = canAct)
-                        FilterChip(!british, { british = false }, { Text("Anh–Mỹ") },
-                            modifier = Modifier.heightIn(min = 48.dp), enabled = canAct)
+                VoicePicker(british, canAct && !initializing, onSelect = {
+                    speech.stop()
+                    british = it
+                }, onPreview = {
+                    voiceError = null
+                    if (speech.configuration(british, false) == null) {
+                        voiceError = missingVoice
+                    } else {
+                        val sample = words.firstOrNull() ?: Word("voice-preview", 1, "Hello")
+                        speech.speak(sample, british) { voiceError = it }
                     }
-                }
-            } else {
-                Text(
-                    "Mỗi lượt 5 cặp, tính điểm lần ghép đầu.",
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                })
+            } else if (model.decks.isNotEmpty()) {
+                TopicChoices(model.decks, deck, canAct, ::select)
             }
         }
-
-        GameSetupActions(model, listen, canAct) {
-            model.start(if (listen) speech.configuration(british, false) else null)
+        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            voiceError?.let { Text(it, color = Muted) }
+            model.error?.let { ErrorText(it, model.retry) }
+            val switchSource = insufficient && (deck != null || model.decks.isNotEmpty())
+            Button(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = MaterialTheme.shapes.medium,
+                enabled = canAct && (switchSource || model.ready && (!listen || !initializing)),
+                onClick = {
+                    if (switchSource) choosingSource = true
+                    else {
+                        speech.stop()
+                        val voice = if (listen) speech.configuration(british, false) else null
+                        if (listen && voice == null) voiceError = missingVoice
+                        else model.start(voice)
+                    }
+                },
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(if (switchSource) "Chọn nguồn khác" else "Bắt đầu",
+                        Modifier.padding(horizontal = 26.dp), style = MaterialTheme.typography.titleMedium)
+                    FallenIcon(AppIcon.Next, Modifier.align(Alignment.CenterEnd))
+                }
+            }
         }
     }
 
     if (choosingSource) {
-        GameSourceDialog(model.decks, model.deck, { choosingSource = false }) { deck ->
-            choosingSource = false
-            if (model.deck?.id != deck?.id) model.selectSource(model.mode, deck)
-        }
+        GameSourceDialog(model.decks, deck, { choosingSource = false }, ::select)
     }
 }
 
 @Composable
-private fun GameModeOption(mode: GameMode, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val listen = mode == GameMode.LISTEN_AND_TYPE
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) colors.primaryContainer else colors.surface,
-        border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
-    ) {
-        Row(
-            Modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-                .heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+private fun TopicChoices(decks: List<Deck>, selected: Deck?, enabled: Boolean, select: (Deck) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeading("Hoặc chọn chủ đề")
+        if (decks.size == 1) {
+            val deck = decks.single()
+            val active = selected?.id == deck.id
             Surface(
-                shape = MaterialTheme.shapes.small,
-                color = if (selected) colors.primary else colors.surfaceContainerHigh,
-                contentColor = if (selected) colors.onPrimary else colors.primary,
+                onClick = { select(deck) },
+                enabled = enabled,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, if (active) Primary else Rule),
+                color = if (active) Tint else White,
             ) {
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    FallenIcon(if (listen) AppIcon.Listen else AppIcon.Match)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    TopicImage(deck, Modifier.size(108.dp, 80.dp))
+                    Text(deck.topic.ifBlank { deck.name }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    FallenIcon(if (active) AppIcon.Check else AppIcon.Next, Modifier.padding(end = 14.dp), tint = Primary)
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(mode.title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (listen) "Nghe và gõ một từ" else "Ghép từ với nghĩa",
-                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            return@Column
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = ((maxWidth - 24.dp) / 3).coerceIn(92.dp, 148.dp)
+            LazyRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(decks, key = { it.id }) { deck ->
+                    val active = deck.id == selected?.id
+                    Column(
+                        Modifier.width(width).selectable(active, enabled, Role.RadioButton) { select(deck) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Surface(
+                            Modifier.fillMaxWidth().aspectRatio(1.18f),
+                            shape = MaterialTheme.shapes.medium,
+                            color = Tint,
+                            border = if (active) BorderStroke(2.dp, Primary) else null,
+                        ) {
+                            TopicImage(deck, Modifier.fillMaxSize())
+                        }
+                        Text(deck.topic.ifBlank { deck.name }, color = if (active) Primary else Ink,
+                            style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
-            RadioButton(selected, onClick = null, enabled = enabled)
         }
     }
 }
 
 @Composable
-private fun GameSetupActions(model: GameViewModel, listen: Boolean, canAct: Boolean, onStart: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val count = model.eligible
-    val showError = model.error != null || model.retry != null
-    val status = when {
-        model.busy && count == null -> "Đang kiểm tra nguồn từ…"
-        model.busy -> "Đang chuẩn bị lượt chơi…"
-        count == null -> null
-        model.ready -> "$count từ phù hợp"
-        listen -> "Nguồn này chưa có từ có âm thanh."
-        else -> "Có $count từ phù hợp, cần ít nhất 5."
-    }
-    Surface(color = colors.surface) {
-        Column {
-            HorizontalDivider(color = colors.outlineVariant)
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (showError) {
-                    ErrorText(model.error ?: "Chưa hoàn tất lượt chơi.", model.retry)
-                } else if (status != null) {
-                    Text(
-                        status,
-                        color = if (count != null && !model.ready) colors.error else colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                ActionButton(
-                    if (listen) "Bắt đầu nghe điền từ" else "Bắt đầu nối nghĩa",
-                    enabled = canAct && model.ready,
-                    onClick = onStart,
-                )
+private fun TopicImage(deck: Deck, modifier: Modifier) {
+    Box(modifier) {
+        val cover = deck.image ?: when (deck.id) {
+            "travel", "food", "daily", "work", "camping" -> "topic-${deck.id}.jpg"
+            else -> null
+        }
+        Asset(cover, Modifier.fillMaxSize(), scale = ContentScale.Crop, fallback = {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FallenIcon(AppIcon.Decks, Modifier.size(32.dp), tint = Primary)
             }
+        })
+    }
+}
+
+@Composable
+private fun VoicePicker(british: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit, onPreview: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeading("Giọng đọc")
+        Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, Rule), color = White) {
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                listOf(true, false).forEach { uk ->
+                    val active = british == uk
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (active) Tint else White,
+                    ) {
+                        Row(
+                            Modifier.selectable(active, enabled, Role.RadioButton) {
+                                onSelect(uk)
+                            }.heightIn(min = 52.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        ) {
+                            if (active) FallenIcon(AppIcon.Check, Modifier.size(20.dp), tint = Primary)
+                            Text(if (uk) "Anh–Anh" else "Anh–Mỹ", color = if (active) Primary else Ink, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+        }
+        TextButton(
+            onClick = onPreview,
+            enabled = enabled,
+            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+        ) {
+            FallenIcon(AppIcon.Audio, Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Nghe thử")
         }
     }
 }
@@ -214,7 +283,7 @@ internal fun GameSourceDialog(decks: List<Deck>, selected: Deck?, onDismiss: () 
             LazyColumn(Modifier.heightIn(max = 320.dp).selectableGroup()) {
                 item { GameSourceOption(null, selected == null, onSelect) }
                 if (decks.isNotEmpty()) {
-                    item { SectionHeading("Bộ hệ thống") }
+                    item { SectionHeading("Chủ đề") }
                     items(decks, key = { it.id }) { deck ->
                         GameSourceOption(deck, selected?.id == deck.id, onSelect)
                     }
@@ -238,4 +307,4 @@ private fun GameSourceOption(deck: Deck?, selected: Boolean, onSelect: (Deck?) -
     }
 }
 
-private fun sourceName(deck: Deck?) = deck?.name ?: "Kho cá nhân"
+private fun sourceName(deck: Deck?) = deck?.name ?: "Đã lưu"

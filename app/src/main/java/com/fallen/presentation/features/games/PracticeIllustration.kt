@@ -5,7 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -27,36 +30,44 @@ import kotlin.math.sin
 private val honey = Color(0xFFFFBE38)
 
 @Composable
-internal fun PracticeIllustration(listen: Boolean, words: List<Word>) {
+internal fun PracticeIllustration(
+    listen: Boolean,
+    words: List<Word>,
+    sample: String,
+    speaking: Boolean,
+    canPreview: Boolean,
+    onPreview: () -> Unit,
+) {
     val motion = !LocalStudyPreferences.current.reduceMotion
-    val phase = if (motion) {
-        val transition = rememberInfiniteTransition(label = "practice")
-        transition.animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(if (listen) 1800 else 3200, easing = LinearEasing)),
-            label = "pulse",
-        )
-    } else null
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(listen, words, speaking, motion) {
+        phase.snapTo(0f)
+        if (!motion) return@LaunchedEffect
+        if (!listen) phase.animateTo(1f, tween(800))
+        else if (speaking) phase.animateTo(1f, infiniteRepeatable(tween(460, easing = LinearEasing)))
+    }
     val ink = Ink
     val accent = Primary
     val wash = Tint
     val paper = White
-    Column(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(1.78f)) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val interaction = if (listen) Modifier.clickable(enabled = canPreview, onClickLabel = "Nghe thử", role = Role.Button, onClick = onPreview)
+        else Modifier.clearAndSetSemantics { }
+        Box(Modifier.widthIn(max = 380.dp).fillMaxWidth().aspectRatio(1.62f).then(interaction)) {
             Canvas(Modifier.matchParentSize()) {
                 val scale = size.width / 340f
                 scale(scale, scale, Offset.Zero) {
-                    val tick = phase?.value ?: 0f
+                    val tick = phase.value
                     drawOval(wash, Offset(21f, 31f), Size(298f, 146f))
                     drawCircle(wash, 82f, Offset(163f, 96f))
                     val sparkle = 10f + 1.5f * sin(tick * 2f * PI).toFloat()
                     star(Offset(52f, 16f), sparkle)
-                    star(Offset(305f, 176f), sparkle * .85f)
+                    if (listen) star(Offset(305f, 176f), sparkle * .85f)
                     if (listen) {
                         headphones(tick)
                     } else {
                         repeat(2) { index ->
-                            val y = if (index == 0) 56f else 133f
+                            val y = if (index == 0) 60f else 149f
                             val connector = Path().apply {
                                 moveTo(117f, y)
                                 quadraticTo(170f, y - 16f, 223f, y)
@@ -77,22 +88,47 @@ internal fun PracticeIllustration(listen: Boolean, words: List<Word>) {
                         val word = words.getOrNull(i)
                         val meaning = word?.meanings?.firstOrNull()?.text?.substringBefore(';')?.substringBefore(',')
                         Box(Modifier.fillMaxWidth()) {
-                            ExampleTile(Modifier.align(Alignment.CenterStart).fillMaxWidth(.32f), word?.spelling, if (i == 0) -5f else 3f, paper, ink, i)
-                            ExampleTile(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.32f), meaning, if (i == 0) 3f else -3f, if (i == 0) Color(0xFFFFE6A1) else Color(0xFFD9DCFF), Color(0xFF192B48), i)
+                            ExampleTile(Modifier.align(Alignment.CenterStart).fillMaxWidth(.34f), word?.spelling, if (i == 0) -5f else 3f, paper, ink, i)
+                            ExampleTile(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.34f), meaning, if (i == 0) 3f else -3f, if (i == 0) Color(0xFFFFE6A1) else Color(0xFFD9DCFF), Color(0xFF192B48), i)
                         }
                     }
                 }
             }
         }
         if (listen) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(5) {
-                    Canvas(Modifier.size(34.dp)) {
-                        drawRoundRect(accent.copy(alpha = .62f), cornerRadius = CornerRadius(7.dp.toPx()), style = Stroke(1.dp.toPx()))
-                    }
-                }
-            }
+            PreviewLetters(sample, speaking, motion)
         } else Text("5 cặp mỗi lượt", color = Ink, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PreviewLetters(sample: String, speaking: Boolean, motion: Boolean) {
+    val letters = sample.trim()
+    var revealed by remember(letters) { mutableIntStateOf(0) }
+    LaunchedEffect(letters, speaking, motion) {
+        if (speaking && motion) {
+            revealed = 0
+            for (i in letters.indices) {
+                revealed = i + 1
+                delay(360L / letters.length)
+            }
+        } else if (speaking || revealed > 0) revealed = letters.length
+    }
+    val accent = Primary
+    FlowRow(
+        Modifier.fillMaxWidth().clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        letters.forEachIndexed { i, letter ->
+            Box(Modifier.size(if (letters.length > 8) 26.dp else 34.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize()) {
+                    drawRoundRect(accent.copy(alpha = .62f), cornerRadius = CornerRadius(7.dp.toPx()), style = Stroke(1.dp.toPx()))
+                }
+                if (i < revealed) Text(letter.toString(), color = Ink, style = MaterialTheme.typography.titleMedium)
+            }
+        }
     }
 }
 
@@ -111,7 +147,11 @@ private fun ExampleTile(modifier: Modifier, label: String?, angle: Float, fill: 
         } else {
             Text(label, Modifier.align(Alignment.Center).padding(horizontal = 6.dp), color = ink,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = if (label.length > 8) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium)
+                style = when {
+                    label.length > 14 -> MaterialTheme.typography.labelLarge
+                    label.length > 10 -> MaterialTheme.typography.titleMedium
+                    else -> MaterialTheme.typography.titleLarge
+                })
         }
     }
 }

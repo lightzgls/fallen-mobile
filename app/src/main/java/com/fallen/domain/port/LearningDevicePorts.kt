@@ -19,6 +19,7 @@ data class SpeechConfiguration(val locale: String, val engineId: String, val voi
 private val speechNotInitializing: StateFlow<Boolean> = MutableStateFlow(false)
 
 interface SpeechPlayer {
+    val speaking: StateFlow<Boolean> get() = speechNotInitializing
     val initializing: StateFlow<Boolean> get() = speechNotInitializing
     fun configuration(british: Boolean, slow: Boolean): SpeechConfiguration? = null
     fun speak(word: Word, british: Boolean, slow: Boolean = false, onError: (String) -> Unit = {})

@@ -31,6 +31,8 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
     private var initAttempt = 0
     private var enginePackage: String? = null
     @Volatile private var state = State.IDLE
+    private val playback = MutableStateFlow(false)
+    override val speaking = playback.asStateFlow()
     private val startup = MutableStateFlow(false)
     override val initializing = startup.asStateFlow()
     @Volatile private var engine: TextToSpeech? = null
@@ -67,11 +69,19 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build())
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = Unit
+                override fun onStart(utteranceId: String?) {
+                    synchronized(errors) {
+                        if (errors.containsKey(utteranceId)) playback.value = true
+                    }
+                }
+
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    finish(utteranceId)
+                }
 
                 override fun onDone(utteranceId: String?) {
                     if (utteranceId == null) return
-                    val completed = synchronized(errors) { errors.remove(utteranceId) != null }
+                    val completed = finish(utteranceId) != null
                     if (completed) onUtteranceDone?.invoke()
                 }
 
@@ -123,7 +133,7 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
         }
         val requestToken = generation.incrementAndGet()
         val tts = engine
-        synchronized(errors) { errors.clear() }
+        resetPlayback()
         tts?.stop()
         if (state != State.READY || tts == null) {
             onError("Không thể khởi tạo trình đọc văn bản của Android.")
@@ -147,7 +157,7 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
             if (generation.get() == requestToken && state == State.READY) onError(message)
         } }
         if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) != TextToSpeech.SUCCESS) {
-            synchronized(errors) { errors.remove(utteranceId) }
+            finish(utteranceId)
             onError("Không thể bắt đầu phát âm.")
         }
     }
@@ -155,7 +165,7 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
     override fun stop() {
         pendingSpeech = null
         generation.incrementAndGet()
-        synchronized(errors) { errors.clear() }
+        resetPlayback()
         if (state == State.READY) engine?.stop()
     }
 
@@ -164,7 +174,7 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
         generation.incrementAndGet()
         state = State.CLOSED
         startup.value = false
-        synchronized(errors) { errors.clear() }
+        resetPlayback()
         engine?.let {
             it.stop()
             it.shutdown()
@@ -182,9 +192,18 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
                 .thenBy { it.locale.country != wanted.country }
                 .thenByDescending { it.quality }.thenBy { it.latency }.thenBy { it.name })
 
+    private fun resetPlayback() = synchronized(errors) {
+        errors.clear()
+        playback.value = false
+    }
+
+    private fun finish(id: String?) = synchronized(errors) {
+        errors.remove(id)?.also { playback.value = false }
+    }
+
     private fun reportFailure(utteranceId: String?, message: String) {
         if (utteranceId == null) return
-        val callback = synchronized(errors) { errors.remove(utteranceId) }
+        val callback = finish(utteranceId)
         callback?.invoke(message)
     }
 }

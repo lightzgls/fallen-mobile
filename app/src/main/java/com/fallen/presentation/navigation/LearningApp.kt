@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -424,24 +423,10 @@ internal fun LearningApp(
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
-                Text(
-                    date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'tháng' M", java.util.Locale.forLanguageTag("vi"))),
-                    color = Muted,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Text(
-                    "Hôm nay",
-                    modifier = Modifier.semantics { heading() },
-                    color = Ink,
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-            }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             onSignIn?.let {
                 TextButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Đăng nhập", color = Primary, style = MaterialTheme.typography.labelLarge)
@@ -460,6 +445,7 @@ internal fun LearningApp(
                     if (profileAvatar != null) profileAvatar() else FallenIcon(AppIcon.User, tint = Primary)
                 }
             }
+            Spacer(Modifier.weight(1f))
             if (onSettings != null || onReports != null) {
                 Box {
                     androidx.compose.material3.IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {

@@ -68,7 +68,7 @@ class ClearUiJourneyTest {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         TodayDashboard(store, { reviews++ }, {}, { statistics = it })
-                        PracticeModeSection(onMatch = { matches++ }, onListen = { listens++ }, onChat = null, onSurvival = null)
+                        PracticeModeSection(onMatch = { matches++ }, onListen = { listens++ }, onSurvival = null)
                     }
                 }
                 if (statistics != null) StatsScreen(store.stats, statistics!!) { statistics = null }
@@ -116,7 +116,7 @@ class ClearUiJourneyTest {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     TodayDashboard(store, { reviews++ }, { explorations++ }, {})
-                    PracticeModeSection(onMatch = {}, onListen = {}, onChat = null, onSurvival = null)
+                    PracticeModeSection(onMatch = {}, onListen = {}, onSurvival = null)
                 }
             }
         }

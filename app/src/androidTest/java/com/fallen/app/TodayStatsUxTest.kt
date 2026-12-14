@@ -287,7 +287,6 @@ class TodayStatsUxTest {
     @Test fun practiceModeSectionOpensGroupedBottomSheetAndGuestBadges() {
         var matches by mutableIntStateOf(0)
         var listens by mutableIntStateOf(0)
-        var chats by mutableIntStateOf(0)
         var survivals by mutableIntStateOf(0)
         var requiresSignIn by mutableStateOf(false)
         val densityDp = compose.density.density
@@ -300,7 +299,6 @@ class TodayStatsUxTest {
                         PracticeModeSection(
                             onMatch = { matches++ },
                             onListen = { listens++ },
-                            onChat = { chats++ },
                             onSurvival = { survivals++ },
                             requiresSignInForConnected = requiresSignIn,
                         )
@@ -322,7 +320,7 @@ class TodayStatsUxTest {
         compose.onNodeWithText("Thực hành nâng cao").assertIsDisplayed()
         compose.onNodeWithTag("home_match").assertIsDisplayed()
         compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
-        compose.onNodeWithText("Luyện hội thoại AI").assertIsDisplayed()
+        compose.onNodeWithText("Luyện hội thoại AI").assertDoesNotExist()
         compose.onNodeWithText("Sinh tồn từ vựng").assertIsDisplayed()
         compose.onNodeWithText("Sinh tồn từ vựng V4").assertDoesNotExist()
         compose.onNodeWithText("Cần đăng nhập").assertDoesNotExist()
@@ -334,7 +332,7 @@ class TodayStatsUxTest {
 
         requiresSignIn = true
         trigger.performClick()
-        assertEquals(2, compose.onAllNodesWithText("Cần đăng nhập").fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodesWithText("Cần đăng nhập").fetchSemanticsNodes().size)
 
         compose.onNodeWithTag("home_survival").performScrollTo().performClick()
         assertEquals(1, survivals)
@@ -344,7 +342,6 @@ class TodayStatsUxTest {
         compose.onNodeWithTag("home_match").performScrollTo().performClick()
         assertEquals(1, matches)
         assertEquals(0, listens)
-        assertEquals(0, chats)
     }
 
     @Test fun dynamicTodayHierarchyPutsSinglePrimaryCtaAndCompactsUnavailableRecommendation() {
@@ -395,7 +392,7 @@ class TodayStatsUxTest {
                             )
                         },
                         practiceSlot = {
-                            PracticeModeSection(onMatch = {}, onListen = {}, onChat = null, onSurvival = null)
+                            PracticeModeSection(onMatch = {}, onListen = {}, onSurvival = null)
                         },
                     )
                 }

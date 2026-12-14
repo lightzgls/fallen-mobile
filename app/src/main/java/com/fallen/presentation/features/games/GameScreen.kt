@@ -129,7 +129,6 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
         }
         if (!noScore) {
             Text("${result.correct} / $answered", style = MaterialTheme.typography.displayMedium, color = Primary)
-            Text("Đúng ngay lần đầu", style = MaterialTheme.typography.bodyMedium, color = Muted)
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -298,7 +298,6 @@ internal fun LearningApp(
                         recommended = recommendedContent?.let { content -> { content(viewModel) } },
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
-                        onChat = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.CHAT) }) else null,
                         onSurvival = if (BuildConfig.SURVIVAL_V4_ENABLED && showConnectedFeatures) {
                             { openFeature(ConnectedFeature.SURVIVAL_V4) }
                         } else null,
@@ -413,7 +412,6 @@ internal fun LearningApp(
     onSignIn: (() -> Unit)?,
     onGames: (() -> Unit)?,
     onListen: (() -> Unit)?,
-    onChat: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     profileAvatar: (@Composable () -> Unit)?,
@@ -478,7 +476,6 @@ internal fun LearningApp(
             PracticeModeSection(
                 onMatch = onGames,
                 onListen = onListen,
-                onChat = onChat,
                 onSurvival = onSurvival,
                 requiresSignInForConnected = requiresSignInForConnected,
             )

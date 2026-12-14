@@ -330,7 +330,7 @@ internal fun LearningEntry(
             RecommendedSessionSection(
                 owner = owner,
                 profileStore = graph.learnerProfiles,
-                repository = graph.recommendationRepository(mode),
+                repository = remember(graph, mode, owner) { graph.recommendationRepository(mode) },
                 cache = graph.recommendedSessionCache,
                 feedbackStore = graph.adaptiveFeedback,
                 refreshKey = learningState.adaptiveFeedbackVersion + if (BuildConfig.USE_FIREBASE_EMULATORS) queryRevision else 0,

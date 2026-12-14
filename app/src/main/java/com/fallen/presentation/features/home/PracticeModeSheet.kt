@@ -23,12 +23,11 @@ import com.fallen.presentation.features.games.V4PixelMark
 internal fun PracticeModeSection(
     onMatch: (() -> Unit)?,
     onListen: (() -> Unit)?,
-    onChat: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
     modifier: Modifier = Modifier,
     requiresSignInForConnected: Boolean = false,
 ) {
-    if (onMatch == null && onListen == null && onChat == null && onSurvival == null) return
+    if (onMatch == null && onListen == null && onSurvival == null) return
     var showSheet by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
@@ -44,7 +43,6 @@ internal fun PracticeModeSection(
             val modes = listOf(
                 Triple("Nối nghĩa", AppIcon.Match, onMatch),
                 Triple("Nghe", AppIcon.Listen, onListen),
-                Triple("Hội thoại", AppIcon.Chat, onChat),
                 Triple("Sinh tồn", AppIcon.Play, onSurvival),
             )
             modes.forEachIndexed { index, (title, icon, action) ->
@@ -77,7 +75,6 @@ internal fun PracticeModeSection(
         PracticeModeSheet(
             onMatch = onMatch,
             onListen = onListen,
-            onChat = onChat,
             onSurvival = onSurvival,
             requiresSignInForConnected = requiresSignInForConnected,
             onDismiss = { showSheet = false },
@@ -90,7 +87,6 @@ internal fun PracticeModeSection(
 internal fun PracticeModeSheet(
     onMatch: (() -> Unit)?,
     onListen: (() -> Unit)?,
-    onChat: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
     requiresSignInForConnected: Boolean = false,
     onDismiss: () -> Unit,
@@ -167,36 +163,21 @@ internal fun PracticeModeSheet(
                 }
             }
 
-            if (onChat != null || onSurvival != null) {
+            if (onSurvival != null) {
                 val signInBadge = if (requiresSignInForConnected) "Cần đăng nhập" else null
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeading("Thực hành nâng cao")
-                    onChat?.let { chat ->
-                        HomeShortcutCard(
-                            title = "Luyện hội thoại AI",
-                            description = "Dùng từ đã học trong hội thoại",
-                            icon = { FallenIcon(AppIcon.Chat, Modifier.size(22.dp), tint = Primary) },
-                            modifier = Modifier.testTag("home_chat"),
-                            badge = signInBadge,
-                            onClick = {
-                                onDismiss()
-                                chat()
-                            },
-                        )
-                    }
-                    onSurvival?.let { survival ->
-                        HomeShortcutCard(
-                            title = "Sinh tồn từ vựng",
-                            description = "Hành trình hoặc Vô tận",
-                            icon = { V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(28.dp)) },
-                            modifier = Modifier.testTag("home_survival"),
-                            badge = signInBadge,
-                            onClick = {
-                                onDismiss()
-                                survival()
-                            },
-                        )
-                    }
+                    HomeShortcutCard(
+                        title = "Sinh tồn từ vựng",
+                        description = "Hành trình hoặc Vô tận",
+                        icon = { V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(28.dp)) },
+                        modifier = Modifier.testTag("home_survival"),
+                        badge = signInBadge,
+                        onClick = {
+                            onDismiss()
+                            onSurvival()
+                        },
+                    )
                 }
             }
         }

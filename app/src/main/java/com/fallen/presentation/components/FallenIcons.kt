@@ -89,8 +89,8 @@ internal fun FallenIcon(icon: AppIcon, modifier: Modifier = Modifier, descriptio
                 drawCircle(tint, 1.1f * u, point(12f, 16.8f))
             }
             AppIcon.Refresh -> {
-                drawArc(tint, -45f, 275f, false, point(4f, 4f), Size(16f * u, 16f * u), style = stroke)
-                path(15.5f, 4.5f, 19.5f, 5.5f, 18.5f, 9.5f)
+                drawArc(tint, 0f, 315f, false, point(4f, 4f), Size(16f * u, 16f * u), style = stroke)
+                path(13f, 6f, 18f, 6f, 18f, 1.5f)
             }
             AppIcon.Grid -> {
                 box(4f, 4f, 6.8f, 6.8f, 1.5f)

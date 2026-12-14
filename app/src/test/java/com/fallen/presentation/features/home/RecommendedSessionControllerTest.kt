@@ -52,6 +52,18 @@ class RecommendedSessionControllerTest {
         assertEquals(state.session, cache.read("u1"))
     }
 
+    @Test fun manualRefreshKeepsSessionWhenNoAlternativeExists() = runBlocking {
+        val cache = FakeSessionCache()
+        val controller = RecommendedSessionController("u1", FakeProfileStore(profile), sampleRepo, cache)
+        controller.refresh()
+        val original = cache.read("u1")
+        controller.refresh(manual = true)
+        assertTrue(controller.state.value.unchanged)
+        assertFalse(controller.state.value.loading)
+        assertEquals(original, controller.state.value.session)
+        assertEquals(original, cache.read("u1"))
+    }
+
     @Test fun offlineFailureFallsBackToCachedSession() = runBlocking {
         val cache = FakeSessionCache()
         val cached = sampleRepo.fetchSession("u1", profile)

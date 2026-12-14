@@ -198,15 +198,9 @@ internal fun ListenGameRound(
                     if (saved) {
                         val result = when {
                             model.roundSkipped -> "Đã bỏ qua"
-                            question.firstResult == "INCORRECT" -> "Đã sửa đúng"
                             else -> "Đúng"
                         }
                         Text("$result · ${question.spelling}", color = if (model.roundSkipped) Ink else Green, style = typography.titleMedium)
-                        when (question.firstResult) {
-                            "INCORRECT" -> Text("Lần đầu chưa đúng", color = Muted, style = typography.bodySmall)
-                            "CORRECT" -> Text("Đúng ngay lần đầu", color = Muted, style = typography.bodySmall)
-                            else -> if (model.roundSkipped) Text("Từ này không nằm trong tỷ lệ đúng.", color = Muted, style = typography.bodySmall)
-                        }
                         if (!model.roundSkipped) {
                             val examples by produceState(question.examples, round.id) {
                                 value = model.examples(question)

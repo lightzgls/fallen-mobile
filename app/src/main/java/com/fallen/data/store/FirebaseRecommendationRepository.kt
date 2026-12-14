@@ -58,6 +58,13 @@ internal class FirebaseRecommendationRepository(
         owner: String,
         profile: LearnerProfile,
         feedback: AdaptiveFeedbackSnapshot,
+    ): RecommendedSession = fetchAlternative(owner, profile, feedback, emptySet())
+
+    override suspend fun fetchAlternative(
+        owner: String,
+        profile: LearnerProfile,
+        feedback: AdaptiveFeedbackSnapshot,
+        excluded: Set<String>,
     ): RecommendedSession {
         val isSignedIn = owner != "guest" && owner != "demo"
         val catalogResponse = callable.call(
@@ -96,8 +103,8 @@ internal class FirebaseRecommendationRepository(
                 put("cefrLevel", requestedLevel.code)
                 put("interestTopicIds", normalizedInterests)
                 put("useLearningProgress", isSignedIn)
-                val learnedIds = localLearned.filter { CALLABLE_MEANING_ID.matches(it) }
-                if (learnedIds.isNotEmpty()) put("excludeMeaningIds", learnedIds)
+                val excludedIds = (localLearned + excluded).filter { CALLABLE_MEANING_ID.matches(it) }
+                if (excludedIds.isNotEmpty()) put("excludeMeaningIds", excludedIds)
                 if (lookupHistory != null) {
                     if (previouslySeen.isNotEmpty()) put("seenMeaningIds", previouslySeen)
                     feedback.recentAccuracyPercent?.let { put("recentRecallPercent", it) }

@@ -18,6 +18,13 @@ internal interface RecommendationRepository {
         profile: LearnerProfile,
         feedback: AdaptiveFeedbackSnapshot = AdaptiveFeedbackSnapshot(),
     ): RecommendedSession
+
+    suspend fun fetchAlternative(
+        owner: String,
+        profile: LearnerProfile,
+        feedback: AdaptiveFeedbackSnapshot,
+        excluded: Set<String>,
+    ): RecommendedSession = fetchSession(owner, profile, feedback)
 }
 
 internal interface RecommendedSessionCache {

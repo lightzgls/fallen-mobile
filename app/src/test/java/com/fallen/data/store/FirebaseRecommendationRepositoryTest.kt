@@ -91,6 +91,10 @@ class FirebaseRecommendationRepositoryTest {
         assertEquals("A1", recommendCall["cefrLevel"])
         assertEquals(listOf("culture"), recommendCall["interestTopicIds"])
         assertEquals(true, recommendCall["useLearningProgress"])
+        assertEquals(null, recommendCall["excludeMeaningIds"])
+        repo.fetchAlternative("uid-123", LearnerProfile(selectedTopicIds = listOf("culture")), AdaptiveFeedbackSnapshot(), setOf("m-festival"))
+        val alternative = calls.last { it.first == "getLearningTopicRecommendations" }.second
+        assertEquals(listOf("m-festival"), alternative["excludeMeaningIds"])
 
         assertEquals(CefrLevel.A2, session.effectiveLevel)
         assertEquals("personalization-pilot-v2", session.releaseId)

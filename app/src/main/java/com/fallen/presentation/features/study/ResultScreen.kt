@@ -144,7 +144,7 @@ internal fun ColumnScope.ResultContent(
             FallenCard {
                 Text(practiceResult.mode.title, color = Ink, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${practiceResult.correct}/${practiceResult.total} từ đúng lần đầu",
+                    "${practiceResult.correct}/${practiceResult.total} từ đúng",
                     color = Primary,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 )

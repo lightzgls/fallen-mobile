@@ -71,6 +71,8 @@ internal data class RecommendedSessionUiState(
     val source: RecommendedSessionSource? = null,
     val loading: Boolean = false,
     val offlineFallback: Boolean = false,
+    val unchanged: Boolean = false,
+    val preview: Boolean = false,
     val error: String? = null,
 )
 
@@ -102,17 +104,28 @@ internal class RecommendedSessionController(
         return session.copy(items = remaining).takeIf { remaining.isNotEmpty() }
     }
 
-    suspend fun refresh() {
-        mutable.update { it.copy(session = available(it.session), loading = true, error = null) }
+    suspend fun refresh(manual: Boolean = false) {
+        val current = mutable.value.session
+        val excluded = if (manual) current?.items.orEmpty().map { it.meaningId }.toSet() else emptySet()
+        mutable.update { it.copy(session = available(it.session), loading = true, error = null, unchanged = false) }
         try {
             val profile = profileStore.read(owner)
             val feedback = feedbackStore?.snapshot(owner) ?: AdaptiveFeedbackSnapshot()
-            val fresh = repository.fetchSession(owner, profile, feedback)
-            cache.save(owner, fresh)
-            val ready = available(fresh)
+            val fresh = if (excluded.isEmpty()) {
+                repository.fetchSession(owner, profile, feedback)
+            } else {
+                repository.fetchAlternative(owner, profile, feedback, excluded)
+            }
+            val ready = available(fresh)?.takeIf { it.items.isNotEmpty() }
+            if (manual && current != null && ready?.items.orEmpty().none { it.meaningId !in excluded }) {
+                mutable.update { it.copy(loading = false, offlineFallback = false, unchanged = true) }
+                return
+            }
+            if (ready != null) cache.save(owner, fresh)
             mutable.update {
                 it.copy(
                     session = ready,
+                    preview = manual,
                     source = ready?.let { RecommendedSessionSource.LIVE },
                     loading = false,
                     offlineFallback = false,
@@ -176,7 +189,7 @@ internal fun RecommendedSessionSection(
     RecommendedSessionCard(
         uiState = uiState,
         onStartNow = onStartNow,
-        onRefresh = { scope.launch { controller.refresh() } },
+        onRefresh = { scope.launch { controller.refresh(manual = true) } },
         hasDueReviews = hasDueReviews,
         compactUnavailable = compactUnavailable,
     )
@@ -231,7 +244,11 @@ internal fun RecommendedSessionCard(
                 enabled = !uiState.loading,
                 modifier = Modifier.size(48.dp).testTag("recommended_refresh"),
             ) {
-                FallenIcon(AppIcon.Refresh, Modifier.size(22.dp), "Làm mới", tint = Primary)
+                if (uiState.loading) {
+                    CircularProgressIndicator(Modifier.size(20.dp), color = Primary, strokeWidth = 2.dp)
+                } else {
+                    FallenIcon(AppIcon.Refresh, Modifier.size(22.dp), "Làm mới", tint = Primary)
+                }
             }
         }
 
@@ -253,12 +270,22 @@ internal fun RecommendedSessionCard(
                             color = Muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
+                        if (uiState.unchanged) {
+                            Text("Chưa có gợi ý khác", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        } else if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
                             Text(
-                                "Có thể học ngoại tuyến",
+                                if (uiState.offlineFallback) "Không thể làm mới. Đang dùng bản đã lưu." else "Có thể học ngoại tuyến",
                                 Modifier.testTag("recommended_offline_badge"),
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall,
+                            )
+                        } else if (uiState.preview) {
+                            Text(
+                                session.items.take(3).joinToString(" · ") { it.spelling },
+                                color = Primary,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -275,14 +302,6 @@ internal fun RecommendedSessionCard(
                         Text(it.reasonLabel, color = Muted, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                if (uiState.loading) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().clip(CircleShape),
-                        color = Primary,
-                        trackColor = Rule,
-                    )
-                }
-
             }
             uiState.loading -> {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

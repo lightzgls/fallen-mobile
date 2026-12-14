@@ -47,6 +47,14 @@ internal class GuestLearningStore(
         cachedDecks() ?: throw error
     }
 
+    override suspend fun gameDecks(): List<Deck> = try {
+        catalog.gameDecks()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        cachedDecks() ?: throw error
+    }
+
     override suspend fun source(source: StudySource): SourceContent {
         if (source.deckId == null) return device.source(source)
         if (!device.hasDeck(source)) device.cacheDeck(catalog.publicSource(source))

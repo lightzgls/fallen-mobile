@@ -53,7 +53,7 @@ internal class GameStore(private val learning: FirebaseLearningStore) : GameRepo
     private val callable = learning.callable
     private val receipts = CommandReceipts(callable)
 
-    override suspend fun decks() = learning.decks()
+    override suspend fun decks() = learning.gameDecks()
 
     override suspend fun preview(deck: Deck?) =
         learning.previewWords(StudySource(deck?.id, deck?.revisionId))

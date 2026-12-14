@@ -16,6 +16,7 @@ interface DictionaryReader {
 
 interface DeckReader {
     suspend fun decks(): List<Deck>
+    suspend fun gameDecks(): List<Deck> = decks()
     suspend fun cachedDecks(): List<Deck>? = null
     suspend fun source(source: StudySource): SourceContent
     suspend fun deckProgress(deck: Deck): DeckProgress {

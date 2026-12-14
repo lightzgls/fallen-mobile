@@ -18,7 +18,7 @@ import java.util.UUID
 internal class LocalGameRepository(context: Context, private val learning: LearningStore, preferenceName: String = "guest_games") : GameRepository {
     private val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
     private val mutex = Mutex()
-    override suspend fun decks() = learning.decks()
+    override suspend fun decks() = learning.gameDecks()
     private suspend fun words(deck: Deck?): List<Word> = learning.source(StudySource(deck?.id, deck?.revisionId)).words
         .filter { it.spelling.isNotBlank() && it.meanings.firstOrNull()?.text?.isNotBlank() == true }
         .distinctBy { normalize(it.meanings.first().text) }

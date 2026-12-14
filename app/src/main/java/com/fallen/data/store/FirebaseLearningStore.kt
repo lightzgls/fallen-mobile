@@ -110,7 +110,17 @@ class FirebaseLearningStore internal constructor(
         val result = call("findConnections", mapOf("wordId" to word.id, "wordVersion" to word.version, "releaseId" to release, "type" to type.name))
         return result.list("items").map { item -> val row = item.asMap(); Connection(resolveWordAssets(LearningResponseMapper.word(row.obj("targetWord"))), row.string("sourceMeaningId").ifEmpty { null }) }
     }
-    override suspend fun decks(): List<Deck> = call("getPublishedDecks").list("items").map { item ->
+    override suspend fun decks(): List<Deck> = publishedDecks(forGames = false)
+
+    override suspend fun gameDecks(): List<Deck> = publishedDecks(forGames = true)
+
+    private suspend fun publishedDecks(forGames: Boolean): List<Deck> {
+        val response = call("getPublishedDecks")
+        val gameTopics = if (forGames) response["gameTopics"] as? List<*> else null
+        return (gameTopics?.takeIf { it.isNotEmpty() } ?: response.list("items")).map { publishedDeck(it) }
+    }
+
+    private suspend fun publishedDeck(item: Any?): Deck {
         val deckData = item.asMap()
         val deckId = deckData.string("id", deckData.string("wordSetId"))
         val publishedRevisionId = deckData.string("publishedRevisionId")
@@ -119,7 +129,7 @@ class FirebaseLearningStore internal constructor(
         val coverImage = if (coverAssetId.isNotEmpty()) {
             resolveAsset(coverAssetId, mapOf("wordSetId" to deckId, "revisionId" to publishedRevisionId)) ?: "asset://$coverAssetId"
         } else deckData.string("imageUrl").ifEmpty { null }
-        Deck(
+        return Deck(
             id = deckId,
             revisionId = publishedRevisionId,
             name = deckData.string("name"),

@@ -236,7 +236,10 @@ internal fun SurvivalV4Screen(
         if (active.mode != V4Mode.ENDLESS || !foreground || active.status == V4Status.LOST) return@LaunchedEffect
         try {
             val profile = LocalLearnerProfileStore(context).read(owner)
-            store.prepareVocabulary(active.id, profile.selectedTopicIds, profile.level?.code ?: "A1")
+            store.prepareVocabulary(
+                active.id, profile.selectedTopicIds, profile.level?.code ?: "A1",
+                history?.recentQueries(owner).orEmpty(),
+            )
         } catch (failure: CancellationException) {
             throw failure
         } catch (_: Exception) {

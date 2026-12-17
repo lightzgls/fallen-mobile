@@ -131,8 +131,19 @@ internal class SurvivalV4Store(
     suspend fun vocabulary(runId: String): List<V4VocabularyWord> =
         decodeV4Vocabulary(callable.call("getSurvivalV4Vocabulary", mapOf("runId" to runId)))
 
-    suspend fun prepareVocabulary(runId: String, interests: List<String>, level: String) {
-        callable.call("prepareSurvivalV4Vocabulary", mapOf("runId" to runId, "interestTopicIds" to interests, "cefrLevel" to level))
+    suspend fun prepareVocabulary(runId: String, interests: List<String>, level: String, recentQueries: List<String>) {
+        val request = mapOf("runId" to runId, "interestTopicIds" to interests, "cefrLevel" to level)
+        val queries = recentQueries.take(12)
+        try {
+            callable.call(
+                "prepareSurvivalV4Vocabulary",
+                if (queries.isEmpty()) request else request + ("recentQueries" to queries),
+            )
+        } catch (failure: LearningException) {
+            // Older backend versions reject additional fields in the refill request.
+            if (queries.isEmpty() || failure.code != "VALIDATION_FAILED") throw failure
+            callable.call("prepareSurvivalV4Vocabulary", request)
+        }
     }
 
     suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run

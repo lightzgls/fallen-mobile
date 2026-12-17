@@ -69,6 +69,6 @@ db.commit()
 for table in ("word","sense","topic","synonym"):
     print(table,db.execute("select count(*) from "+table).fetchone()[0])
 data = db.serialize()
-with gzip.open(out/"kala.db.gz","wb",compresslevel=4) as stream:
+with gzip.open(out/"kala.pack","wb",compresslevel=4) as stream:
     stream.write(data)
 (out/"kala.sha256").write_text(hashlib.sha256(data).hexdigest(),encoding="ascii")

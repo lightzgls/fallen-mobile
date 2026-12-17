@@ -99,7 +99,7 @@ internal class OfflineKala private constructor(private val db: SQLiteDatabase) {
             if (!file.exists()) {
                 val temp = File(file.parentFile, "kala.tmp")
                 val digest = MessageDigest.getInstance("SHA-256")
-                DigestInputStream(GZIPInputStream(context.assets.open("kala.db.gz")), digest).use { input ->
+                DigestInputStream(GZIPInputStream(context.assets.open("kala.pack")), digest).use { input ->
                     temp.outputStream().use { input.copyTo(it, 65536) }
                 }
                 check(digest.digest().joinToString("") { "%02x".format(it) } == hash)

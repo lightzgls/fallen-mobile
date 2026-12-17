@@ -1,6 +1,7 @@
 package com.fallen.platform.tts
 
 import android.content.Context
+import com.fallen.data.local.dictionary.offline
 import android.content.Intent
 import android.media.AudioAttributes
 import android.os.Handler
@@ -187,6 +188,7 @@ class TtsSpeechPlayer internal constructor(context: Context, private val onUtter
 
     private fun englishVoices(tts: TextToSpeech, wanted: Locale): List<Voice> =
         tts.voices.orEmpty()
+            .filterNot { it.isNetworkConnectionRequired && appContext.offline() }
             .filter { it.locale.language == wanted.language && Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
             .sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }
                 .thenBy { it.locale.country != wanted.country }

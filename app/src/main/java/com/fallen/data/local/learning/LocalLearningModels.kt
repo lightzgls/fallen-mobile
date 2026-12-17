@@ -81,6 +81,7 @@ internal data class OfflineTopic(
     val pending: Set<String> = emptySet(),
     val hasSyncedCollection: Boolean = false,
     val recalls: List<TopicRecall> = emptyList(),
+    val levels: Map<String, TopicLevel> = emptyMap(),
 )
 
 internal class LocalLearningState {

@@ -78,6 +78,8 @@ import com.fallen.data.local.LocalStudyPreferences
 import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.SurvivalMotion
 import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.local.dictionary.offline
+import com.fallen.data.store.TopicStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.model.Word
@@ -102,6 +104,7 @@ internal fun SurvivalV4Screen(
     speech: SpeechPlayer,
     owner: String,
     history: HistoryStore? = null,
+    topics: TopicStore? = null,
     onLookup: (() -> Unit)? = null,
     onAnimationMeasured: ((startNanos: Long, endNanos: Long) -> Unit)? = null,
     showEntry: Boolean = false,
@@ -111,8 +114,11 @@ internal fun SurvivalV4Screen(
 ) {
     val context = LocalContext.current.applicationContext
     val artwork = remember(context) { SurvivalV4Art(context.assets) }
-    val store = remember(learning, owner) {
-        SurvivalV4Store(learning.callable, SurvivalWriteJournal(context, "v4:$owner"))
+    val offlineGame = remember(owner, topics) { OfflineEndless(context, owner, history, topics) }
+    DisposableEffect(offlineGame) { onDispose { offlineGame.close() } }
+    var localMode by rememberSaveable(owner) { mutableStateOf((owner == "guest" || context.offline()) && offlineGame.available) }
+    val store = remember(learning, owner, offlineGame) {
+        SurvivalV4Store(learning.callable, SurvivalWriteJournal(context, "v4:$owner"), offlineGame)
     }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -225,12 +231,17 @@ internal fun SurvivalV4Screen(
     }
 
     suspend fun refresh(recover: Boolean = true): V4Run? {
+        store.localMode = localMode && mode == V4Mode.ENDLESS
+        if (mode == V4Mode.JOURNEY && (owner == "guest" || context.offline())) throw LearningException("UNAVAILABLE")
         val saved = if (recover) store.recover(mode) else store.latestMode(mode)
         if (mode == V4Mode.ENDLESS) endlessRecord = saved.endlessRecord ?: saved.run?.endlessResult?.record
         return saved.run
     }
 
-    LaunchedEffect(store) { load({ refresh() }) }
+    LaunchedEffect(store) {
+        if (atEntry && mode == V4Mode.JOURNEY && (owner == "guest" || context.offline())) busy = false
+        else load({ refresh() })
+    }
     LaunchedEffect(store, run?.id, run?.answers?.div(5), foreground) {
         val active = run ?: return@LaunchedEffect
         if (active.mode != V4Mode.ENDLESS || !foreground || active.status == V4Status.LOST) return@LaunchedEffect
@@ -361,6 +372,12 @@ internal fun SurvivalV4Screen(
             },
             mode = mode,
             endlessRecord = endlessRecord,
+            localMode = localMode,
+            guest = owner == "guest",
+            switchStorage = if (owner != "guest" && offlineGame.available) ({
+                localMode = !localMode
+                selectMode(V4Mode.ENDLESS)
+            }) else null,
             selectMode = ::selectMode,
         )
         return

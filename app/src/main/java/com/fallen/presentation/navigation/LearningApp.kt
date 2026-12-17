@@ -202,8 +202,11 @@ internal fun LearningApp(
             onFeatureOpened()
         }
     }
+    val guestEndless = owner == "guest" && firebaseStore != null &&
+        remember(context) { "endless.js" in context.assets.list("").orEmpty() && "kala.sha256" in context.assets.list("").orEmpty() }
     fun openFeature(target: ConnectedFeature) {
         when {
+            guestEndless && target == ConnectedFeature.SURVIVAL_V4 -> feature = target
             owner == "guest" && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && guestGames != null -> feature = target
             owner == "guest" && target == ConnectedFeature.CHAT -> demoFeature = target
             firebaseStore == null -> demoFeature = target
@@ -236,7 +239,7 @@ internal fun LearningApp(
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose)
-    } else if (feature != null && firebaseStore != null && (owner != "guest" || (guestGames != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
+    } else if (feature != null && firebaseStore != null && (owner != "guest" || (guestEndless && feature == ConnectedFeature.SURVIVAL_V4) || (guestGames != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
         val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             when (feature) {
@@ -246,7 +249,7 @@ internal fun LearningApp(
                 ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore, speech, owner) { feature = null }
                 ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
                     entryScreenState.SaveableStateProvider("survival-v4:$owner") {
-                        SurvivalV4Screen(firebaseStore, speech, owner, history, onLookup = {
+                        SurvivalV4Screen(firebaseStore, speech, owner, history, topics = topics, onLookup = {
                             viewModel.navigate(LearningPage.SEARCH)
                             survivalLookup = true
                             feature = null

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -42,7 +43,7 @@ internal data class TopicLesson(
 
 internal val Word.topicMeaningId: String get() = meanings.single().id
 
-private fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
+internal fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
 
 private const val STUDY_BATCH_SIZE = 10
 
@@ -57,6 +58,7 @@ internal class TopicStore(
     private val packLock = Mutex()
     private var rankedPackKey: Pair<String, List<String>>? = null
     private var rankedPack: OfflineTopicPack? = null
+    private var lookupPack: Pair<String, OfflineTopicPack>? = null
     private val offlineChanges = MutableStateFlow(0)
     val offlineRevision = offlineChanges.asStateFlow()
     val offlineSync = OfflineTopicSync(
@@ -184,6 +186,16 @@ internal class TopicStore(
             if (!force && cached != null && (recentQueries.isNotEmpty() || needsFullIndex)) return@withLock cached
             throw e
         }
+        val pack = readPack(response, now)
+        val order = pack.recentSearchOrder
+        local.updateOfflineTopic(topicId) { it.copy(pack = pack) }
+        pack.also {
+            rankedPackKey = rankingKey
+            rankedPack = it.takeIf { recentQueries.isEmpty() || order.isNotEmpty() }
+        }
+    }
+
+    private fun readPack(response: Map<String, Any?>, now: Long): OfflineTopicPack {
         val releaseId = response.requiredText("releaseId")
         val items = response["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
         val candidates = items.map { item ->
@@ -195,15 +207,39 @@ internal class TopicStore(
             )
         }
         val order = (response["recentSearchOrder"] as? List<*>).orEmpty().filterIsInstance<String>()
-        val pack = OfflineTopicPack(
+        return OfflineTopicPack(
             releaseId, now, candidates, includesHarder = true, recentSearchOrder = order,
             indexedMeaningCount = (response["indexedMeaningCount"] as? Number)?.toInt() ?: 0,
         )
-        local.updateOfflineTopic(topicId) { it.copy(pack = pack) }
-        pack.also {
-            rankedPackKey = rankingKey
-            rankedPack = it.takeIf { recentQueries.isEmpty() || order.isNotEmpty() }
+    }
+
+    // The search-ranked pack can omit the exact headwords in its lookup context.
+    // Reuse the regular topic pack to recover those headwords without bypassing topic or level checks.
+    private suspend fun lookupCandidates(
+        topicId: String,
+        pack: OfflineTopicPack,
+        queries: List<String>,
+    ): List<OfflineTopicCandidate> {
+        if (queries.isEmpty() || pack.indexedMeaningCount == 0 || pack.recentSearchOrder.isEmpty()) return emptyList()
+        val lookedUp = queries.take(12).map(::lookupKey).toSet()
+        val base = withTimeoutOrNull(1_200) {
+            packLock.withLock {
+                val now = System.currentTimeMillis()
+                lookupPack?.takeIf { (cachedTopic, saved) ->
+                    cachedTopic == topicId && saved.releaseId == pack.releaseId &&
+                        now - saved.cachedAtMillis < TimeUnit.DAYS.toMillis(1)
+                }?.second ?: try {
+                    readPack(callable.call("getOfflineTopicPack", mapOf("topicId" to topicId, "includeHarder" to true)), now)
+                        .takeIf { it.releaseId == pack.releaseId }
+                        ?.also { lookupPack = topicId to it }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            }
         }
+        return base?.candidates.orEmpty().filter { lookupKey(it.word.spelling) in lookedUp }
     }
 
     private suspend fun localLesson(
@@ -212,11 +248,15 @@ internal class TopicStore(
         interests: List<String>,
         signedIn: Boolean,
         excluded: Set<String>,
+        flashcardRanking: Boolean = false,
     ): TopicLesson {
         val pack = loadPack(topicId)
+        val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
+        val extra = if (flashcardRanking) lookupCandidates(topicId, pack, recentQueries) else emptyList()
         val otherTopics = interests.filter { it != topicId }
         val recentRank = pack.recentSearchOrder.withIndex().associate { it.value to it.index }
-        val ranked = pack.candidates.sortedWith(compareBy<OfflineTopicCandidate> {
+        val candidates = if (extra.isEmpty()) pack.candidates else (pack.candidates + extra).distinctBy { it.word.topicMeaningId }
+        val ranked = candidates.sortedWith(compareBy<OfflineTopicCandidate> {
             recentRank[it.word.topicMeaningId] ?: Int.MAX_VALUE
         }.thenByDescending { candidate ->
             val topicScore = candidate.scores[topicId] ?: 0.0
@@ -224,16 +264,24 @@ internal class TopicStore(
             if (liked == null) topicScore else 0.6 * topicScore + 0.4 * liked
         }.thenBy { it.word.topicMeaningId })
         val learned = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty()
-        val lookedUp = lookupHistory?.recentQueries(owner).orEmpty().map { lookupKey(it) }.toSet()
+        val lookedUp = recentQueries.map(::lookupKey).toSet()
+        val today = topicToday()
         var selected = emptyList<Word>()
         var level = initial
         local.updateOfflineTopic(topicId) { current ->
             val alreadyCollected = current.words.mapTo(mutableSetOf(), Word::topicMeaningId)
-            val difficulty = selectTopicDifficulty(initial, current.recalls, topicToday())
+            val difficulty = selectTopicDifficulty(initial, current.recalls, today)
             level = difficulty.level
+            val seenSpellings = if (flashcardRanking && excluded.isNotEmpty()) {
+                (current.words.asSequence() + ranked.asSequence().map { it.word })
+                    .filter { it.topicMeaningId in excluded }.map { lookupKey(it.spelling) }.toSet()
+            } else {
+                emptySet()
+            }
             val unseen = ranked.filterNot {
                 it.word.topicMeaningId in learned || it.word.topicMeaningId in current.learned ||
-                    it.word.topicMeaningId in excluded || lookupKey(it.word.spelling) in lookedUp
+                    it.word.topicMeaningId in excluded || lookupKey(it.word.spelling) in seenSpellings ||
+                    (!flashcardRanking && lookupKey(it.word.spelling) in lookedUp)
             }
             val fresh = unseen.filterNot { it.word.topicMeaningId in alreadyCollected }
             fun select(pool: List<OfflineTopicCandidate>): List<Word> {
@@ -244,7 +292,11 @@ internal class TopicStore(
                     .sortedByDescending { it.level }.distinctBy { it.word.id }
                 return (regular.take(STUDY_BATCH_SIZE - challenges.size) + challenges).map(OfflineTopicCandidate::word)
             }
-            selected = select(fresh).ifEmpty { select(unseen) }
+            selected = if (flashcardRanking) {
+                selectTopicFlashcards(unseen, alreadyCollected, recentQueries, difficulty, current.recalls, today, STUDY_BATCH_SIZE)
+            } else {
+                select(fresh).ifEmpty { select(unseen) }
+            }
             val additions = selected.filter { alreadyCollected.add(it.topicMeaningId) }
             current.copy(
                 words = current.words + additions,
@@ -264,10 +316,10 @@ internal class TopicStore(
         refreshPackIfEmpty: Boolean = false,
     ): TopicLesson {
         val initial = TopicLevel.parse(level) ?: TopicLevel.A1
-        val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
+        val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, flashcardRanking = true)
         if (!refreshPackIfEmpty || cached.words.isNotEmpty()) return cached
         loadPack(topicId, force = true, excluded = excludeMeaningIds)
-        return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds)
+        return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, flashcardRanking = true)
     }
 }
 

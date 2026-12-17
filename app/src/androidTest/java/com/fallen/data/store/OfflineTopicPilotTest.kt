@@ -16,6 +16,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflineTopicPilotTest {
+    @Test fun flashcardRefillCanUseALookedUpSenseFromTheRegularTopicPack() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = "lookup-food-" + UUID.randomUUID()
+        val local = SQLiteLocalLearningStore(context, owner)
+        fun candidate(id: String, cefr: String = "A1") = mapOf(
+            "wordId" to id, "meaningId" to id, "spelling" to id, "wordVersion" to 1,
+            "cefr" to cefr, "scores" to mapOf("food" to 0.85),
+            "meaning" to mapOf("id" to id, "text" to id),
+        )
+        val history = object : com.fallen.domain.port.HistoryStore {
+            override suspend fun list(owner: String): List<Word> = emptyList()
+            override suspend fun recentQueries(owner: String) = listOf("coffee", "dessert")
+            override suspend fun record(owner: String, word: Word) = Unit
+            override suspend fun clear(owner: String) = Unit
+        }
+        var requests = 0
+        val callable = LearningCallable { name, payload ->
+            assertEquals("getOfflineTopicPack", name)
+            assertEquals("food", payload["topicId"])
+            requests++
+            val personalized = "recentQueries" in payload
+            val items = if (personalized) listOf(candidate("meal"), candidate("fruit")) else {
+                listOf(candidate("coffee"), candidate("dessert", "A2"), candidate("bread"))
+            }
+            mapOf(
+                "releaseId" to "pilot",
+                "indexedMeaningCount" to 100,
+                "recentSearchOrder" to if (personalized) listOf("fruit", "meal") else emptyList<String>(),
+                "items" to items,
+            )
+        }
+        val store = TopicStore(context, callable, owner, local, lookupHistory = history)
+        val initial = store.lesson("food", "A1", emptyList(), signedIn = false)
+        assertEquals(listOf("coffee", "fruit", "meal"), initial.words.map(Word::topicMeaningId))
+
+        val next = store.lesson("food", "A1", emptyList(), signedIn = false, excludeMeaningIds = setOf("coffee"))
+        assertEquals(listOf("fruit", "meal"), next.words.map(Word::topicMeaningId))
+        assertEquals(2, requests)
+    }
+
     @Test fun reopensOfflineAndSyncsNewCardsInOrderAfterReturningOnline() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val owner = "offline-food-" + UUID.randomUUID()

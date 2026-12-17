@@ -31,9 +31,9 @@ internal class StudyReminders(private val context: Context) {
             manager.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    fun update(owner: String?) {
+    fun update() {
         val prefs = LearningGraph.get(context).preferences.state.value
-        if (owner == null || prefs.reminderOwner != owner || !allowed()) {
+        if (!prefs.reminderEnabled || !allowed()) {
             alarm.cancel(action)
             manager.cancel(notificationId)
             return
@@ -45,9 +45,9 @@ internal class StudyReminders(private val context: Context) {
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), action)
     }
 
-    fun deliver(owner: String?) {
+    fun deliver() {
         val prefs = LearningGraph.get(context).preferences.state.value
-        if (owner == null || prefs.reminderOwner != owner || !allowed()) return
+        if (!prefs.reminderEnabled || !allowed()) return
         manager.createNotificationChannel(NotificationChannel(channel, "Nhắc học & ôn tập", NotificationManager.IMPORTANCE_DEFAULT))
         val target = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.REVIEW, true)
@@ -71,10 +71,8 @@ internal class StudyReminders(private val context: Context) {
 
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val graph = LearningGraph.get(context)
-        val owner = runCatching { graph.auth().currentUser?.uid ?: "guest" }.getOrNull()
         val reminders = StudyReminders(context)
-        if (intent.action == StudyReminders.fire) reminders.deliver(owner)
-        reminders.update(owner)
+        if (intent.action == StudyReminders.fire) reminders.deliver()
+        reminders.update()
     }
 }

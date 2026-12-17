@@ -25,7 +25,7 @@ internal data class StudyPreferences(
     val survivalRelaxed: Boolean = false,
     val widgetMinutes: Int = 60,
     val reminderMinutes: Int = 19 * 60,
-    val reminderOwner: String? = null,
+    val reminderEnabled: Boolean = false,
     val survivalMotion: SurvivalMotion = SurvivalMotion.NORMAL,
 ) {
     val effectiveSurvivalMotion: SurvivalMotion
@@ -54,7 +54,8 @@ internal class StudyPreferencesStore(context: Context) {
             .putBoolean("survival_relaxed", value.survivalRelaxed)
             .putInt("widget_minutes", value.widgetMinutes)
             .putInt("reminder_minutes", value.reminderMinutes)
-            .putString("reminder_owner", value.reminderOwner)
+            .putBoolean("reminder_enabled", value.reminderEnabled)
+            .remove("reminder_owner")
             .apply()
         current.value = value
     }
@@ -71,7 +72,7 @@ internal class StudyPreferencesStore(context: Context) {
         survivalRelaxed = prefs.getBoolean("survival_relaxed", false),
         widgetMinutes = prefs.getInt("widget_minutes", 60),
         reminderMinutes = prefs.getInt("reminder_minutes", 19 * 60),
-        reminderOwner = prefs.getString("reminder_owner", null),
+        reminderEnabled = prefs.getBoolean("reminder_enabled", prefs.contains("reminder_owner")),
         survivalMotion = SurvivalMotion.entries.firstOrNull { it.name == prefs.getString("survival_motion", null) }
             ?: SurvivalMotion.NORMAL,
     )

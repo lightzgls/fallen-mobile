@@ -49,7 +49,7 @@ class SupportingUiJourneyTest {
         }
         compose.setContent {
             FallenTheme(darkTheme = prefs.appearance == Appearance.DARK) {
-                SettingsScreen(prefs, { prefs = it(prefs) }, null, settingsSpeech) { closed = true }
+                SettingsScreen(prefs, { prefs = it(prefs) }, settingsSpeech) { closed = true }
             }
         }
         screenshot("new-settings")
@@ -63,7 +63,7 @@ class SupportingUiJourneyTest {
         compose.onNodeWithText("Tự đọc từ mới").performClick().assertIsOn()
         compose.onNodeWithText("Tắt").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Nhắc học").performClick()
-        compose.onNodeWithText("Nhắc mỗi ngày").assertIsNotEnabled()
+        compose.onNodeWithText("Nhắc mỗi ngày").assertIsEnabled()
         compose.onNodeWithText("Nhắc học").performClick()
         compose.onNodeWithText("Giảm chuyển động").assertDoesNotExist()
         compose.onNodeWithText("Tối").performScrollTo().performClick()

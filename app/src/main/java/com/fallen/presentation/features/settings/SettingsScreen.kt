@@ -80,7 +80,6 @@ import java.time.format.DateTimeFormatter
 internal fun SettingsScreen(
     prefs: StudyPreferences,
     update: ((StudyPreferences) -> StudyPreferences) -> Unit,
-    owner: String?,
     speech: SpeechPlayer,
     onEditInterests: (() -> Unit)? = null,
     onEditLevel: (() -> Unit)? = null,
@@ -156,7 +155,7 @@ internal fun SettingsScreen(
             SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
         SettingsSection("Nhắc học và widget") {
-            ReminderSetting(prefs, update, owner, reminders) {
+            ReminderSetting(prefs, update, reminders) {
                 reminders = !reminders
                 if (reminders) frequency = false
             }
@@ -256,7 +255,6 @@ private fun VoiceSetting(british: Boolean, onAccent: (Boolean) -> Unit, speech: 
 private fun ReminderSetting(
     prefs: StudyPreferences,
     update: ((StudyPreferences) -> StudyPreferences) -> Unit,
-    owner: String?,
     expanded: Boolean,
     onExpand: () -> Unit,
 ) {
@@ -264,10 +262,10 @@ private fun ReminderSetting(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scheduler = remember(context) { StudyReminders(context) }
     var allowed by remember { mutableStateOf(scheduler.allowed()) }
-    var denied by rememberSaveable(owner) { mutableStateOf(false) }
+    var denied by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
-    val enabled = owner != null && owner == prefs.reminderOwner
+    val enabled = prefs.reminderEnabled
     val blocked = !allowed && (enabled || denied)
     val time = LocalTime.of(prefs.reminderMinutes / 60, prefs.reminderMinutes % 60)
     val timeLabel = time.format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -277,11 +275,11 @@ private fun ReminderSetting(
         else -> "Tắt"
     }
 
-    DisposableEffect(lifecycle, owner, scheduler) {
+    DisposableEffect(lifecycle, scheduler) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 allowed = scheduler.allowed()
-                scheduler.update(owner)
+                scheduler.update()
             }
         }
         lifecycle.addObserver(observer)
@@ -291,7 +289,7 @@ private fun ReminderSetting(
     fun schedule(change: (StudyPreferences) -> StudyPreferences) {
         try {
             update(change)
-            scheduler.update(owner)
+            scheduler.update()
             error = null
         } catch (_: RuntimeException) {
             error = "Chưa đặt được lịch nhắc. Hãy thử lại."
@@ -301,7 +299,7 @@ private fun ReminderSetting(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = scheduler.allowed()
         denied = !granted || !allowed
-        if (granted && allowed && owner != null) schedule { it.copy(reminderOwner = owner) }
+        if (granted && allowed) schedule { it.copy(reminderEnabled = true) }
     }
     val statusColor = when {
         blocked -> MaterialTheme.colorScheme.tertiary
@@ -311,24 +309,16 @@ private fun ReminderSetting(
     SettingsDisclosure(AppIcon.Bell, "Nhắc học", status, expanded, statusColor, onExpand)
     if (expanded) {
         HorizontalDivider(color = Rule)
-        SettingsSwitch("Nhắc mỗi ngày", enabled, enabled = owner != null) { wanted ->
+        SettingsSwitch("Nhắc mỗi ngày", enabled) { wanted ->
             when {
                 !wanted -> {
                     denied = false
-                    schedule { it.copy(reminderOwner = null) }
+                    schedule { it.copy(reminderEnabled = false) }
                 }
-                allowed -> schedule { it.copy(reminderOwner = owner) }
+                allowed -> schedule { it.copy(reminderEnabled = true) }
                 Build.VERSION.SDK_INT >= 33 && !denied -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else -> denied = true
             }
-        }
-        if (owner == null) {
-            Text(
-                "Đăng nhập để bật nhắc học.",
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-                color = Muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
         if (blocked) {
             StatusBanner(

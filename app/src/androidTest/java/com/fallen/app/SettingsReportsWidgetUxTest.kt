@@ -78,7 +78,6 @@ class SettingsReportsWidgetUxTest {
                         SettingsScreen(
                             prefs = prefs,
                             update = { prefs = it(prefs) },
-                            owner = null,
                             speech = noopSpeech,
                             onEditInterests = { editInterestsClicks++ },
                             onEditLevel = { editLevelClicks++ },

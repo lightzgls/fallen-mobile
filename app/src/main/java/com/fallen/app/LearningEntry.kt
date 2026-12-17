@@ -166,8 +166,10 @@ internal fun LearningEntry(
         if (pendingFeature != null && owner == "guest") showAuth = true
     }
     val preferences = LocalStudyPreferences.current
+    LaunchedEffect(mode) {
+        StudyReminders(context).update()
+    }
     LaunchedEffect(uid, preferences.appearance, preferences.widgetMinutes) {
-        StudyReminders(context).update(if (mode == "firebase") owner else uid)
         StudyWidget.refresh(context)
     }
     LaunchedEffect(launch, uid) {
@@ -249,7 +251,6 @@ internal fun LearningEntry(
             prefs = preferences,
             speech = speech,
             update = graph.preferences::update,
-            owner = if (mode == "firebase") owner else uid,
             onEditInterests = {
                 showSettings = false
                 editingInterests = true

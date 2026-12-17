@@ -1,6 +1,8 @@
 package com.fallen.data.store
 
 import android.content.Context
+import com.fallen.data.local.dictionary.OfflineKala
+import com.fallen.data.local.dictionary.offline
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.data.local.learning.OfflineTopic
@@ -55,6 +57,7 @@ internal class TopicStore(
     private val lookupHistory: HistoryStore? = null,
     private val feedback: AdaptiveFeedbackStore? = null,
 ) {
+    private val app = context.applicationContext
     private val packLock = Mutex()
     private var rankedPackKey: Pair<String, List<String>>? = null
     private var rankedPack: OfflineTopicPack? = null
@@ -83,6 +86,11 @@ internal class TopicStore(
     }
 
     suspend fun topics(interests: List<String>, signedIn: Boolean): List<LearningTopic> {
+        if (app.offline()) {
+            val catalog = withContext(Dispatchers.IO) { OfflineKala.open(app)?.topics() }
+            if (catalog != null) return catalog.map { LearningTopic(it.first, it.second) }
+            cachedTopics()?.let { return it }
+        }
         val input = mapOf("interestTopicIds" to interests, "useLearningProgress" to signedIn)
         val items = (callable.call("getLearningTopics", input)["items"] as? List<*>)
             ?: throw LearningException("INVALID_RESPONSE")
@@ -132,7 +140,7 @@ internal class TopicStore(
             }
         }
         if (saved.words.isNotEmpty()) return saved.asLesson(initial)
-        if (signedIn && !saved.hasSyncedCollection) {
+        if (signedIn && !saved.hasSyncedCollection && !app.offline()) {
             offlineSync.refreshCollection(topicId, signedIn = true, timeoutMillis = 3_000)
             cachedOfflineCollection(topicId, level)?.let { return it }
         }
@@ -250,8 +258,12 @@ internal class TopicStore(
         excluded: Set<String>,
         flashcardRanking: Boolean = false,
     ): TopicLesson {
-        val pack = loadPack(topicId)
         val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
+        val learned = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty()
+        val offline = if (app.offline()) OfflineKala.open(app) else null
+        val pack = if (offline != null) {
+            withContext(Dispatchers.IO) { offline.pack(topicId, recentQueries, learned + excluded) }
+        } else loadPack(topicId)
         val extra = if (flashcardRanking) lookupCandidates(topicId, pack, recentQueries) else emptyList()
         val otherTopics = interests.filter { it != topicId }
         val recentRank = pack.recentSearchOrder.withIndex().associate { it.value to it.index }
@@ -263,7 +275,6 @@ internal class TopicStore(
             val liked = otherTopics.mapNotNull(candidate.scores::get).maxOrNull()
             if (liked == null) topicScore else 0.6 * topicScore + 0.4 * liked
         }.thenBy { it.word.topicMeaningId })
-        val learned = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty()
         val lookedUp = recentQueries.map(::lookupKey).toSet()
         val today = topicToday()
         var selected = emptyList<Word>()
@@ -317,7 +328,7 @@ internal class TopicStore(
     ): TopicLesson {
         val initial = TopicLevel.parse(level) ?: TopicLevel.A1
         val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, flashcardRanking = true)
-        if (!refreshPackIfEmpty || cached.words.isNotEmpty()) return cached
+        if (!refreshPackIfEmpty || cached.words.isNotEmpty() || app.offline()) return cached
         loadPack(topicId, force = true, excluded = excludeMeaningIds)
         return localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, flashcardRanking = true)
     }

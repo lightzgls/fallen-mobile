@@ -12,6 +12,7 @@ import com.fallen.domain.model.TopicLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 import java.security.DigestInputStream
 import java.security.MessageDigest
@@ -55,7 +56,7 @@ internal class OfflineKala private constructor(private val db: SQLiteDatabase) {
         val candidates = linkedMapOf<String, OfflineTopicCandidate>()
         fun collect(filter: String, args: Array<String>, count: Int) {
             db.rawQuery(
-                """SELECT s.id,s.level,s.review,w.payload FROM sense s JOIN word w ON w.id=s.word
+                """SELECT s.id,s.level,s.review,s.word FROM sense s
                    WHERE s.topic=? AND $filter ORDER BY s.review, s.example DESC, s.rowid""",
                 arrayOf(topic, *args),
             ).use { rows ->
@@ -64,7 +65,7 @@ internal class OfflineKala private constructor(private val db: SQLiteDatabase) {
                     val id = rows.getString(0)
                     if (id in excluded || id in candidates) continue
                     val level = TopicLevel.parse(rows.getString(1)) ?: continue
-                    val word = decode(rows.getString(3))
+                    val word = word(rows.getString(3)) ?: continue
                     val sense = word.meanings.find { it.id == id } ?: continue
                     candidates[id] = OfflineTopicCandidate(
                         word.copy(meanings = listOf(sense)),
@@ -81,6 +82,44 @@ internal class OfflineKala private constructor(private val db: SQLiteDatabase) {
         }
         TopicLevel.entries.forEach { collect("s.level=?", arrayOf(it.name), 40) }
         return OfflineTopicPack(release, System.currentTimeMillis(), candidates.values.toList(), includesHarder = true)
+    }
+
+    fun addChallenges(pool: JSONArray, misses: JSONArray) {
+        fun add(id: String, target: String? = null) {
+            val source = sense(id) ?: return
+            val row = JSONObject().put("word", LocalLearningCodec.word(source))
+            if (target != null) {
+                val other = sense(target) ?: return
+                row.put("target", JSONObject().put("wordId", other.id).put("senseId", target))
+            }
+            pool.put(row)
+        }
+        for (i in 0 until misses.length()) {
+            val id = misses.getJSONObject(i).getString("senseId")
+            val other = db.rawQuery("SELECT other FROM synonym WHERE id=? LIMIT 1", arrayOf(id)).use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+            add(id, other)
+            if (other != null) add(other, id)
+        }
+        db.rawQuery("SELECT id,other FROM synonym ORDER BY random() LIMIT 5", null).use {
+            while (it.moveToNext()) {
+                add(it.getString(0), it.getString(1))
+                add(it.getString(1), it.getString(0))
+            }
+        }
+        db.rawQuery("SELECT id FROM sense WHERE example=1 AND level IN ('A1','A2') ORDER BY random() LIMIT 10", null).use {
+            while (it.moveToNext()) add(it.getString(0))
+        }
+    }
+
+    private fun sense(id: String): Word? {
+        val key = db.rawQuery("SELECT word FROM sense WHERE id=? LIMIT 1", arrayOf(id)).use {
+            if (!it.moveToFirst()) return null
+            it.getString(0)
+        }
+        val word = word(key) ?: return null
+        return word.copy(meanings = listOf(word.meanings.first { it.id == id }))
     }
 
     companion object {

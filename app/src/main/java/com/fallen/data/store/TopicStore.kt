@@ -311,11 +311,24 @@ internal class TopicStore(
             val additions = selected.filter { alreadyCollected.add(it.topicMeaningId) }
             current.copy(
                 words = current.words + additions,
+                levels = current.levels + ranked.filter { it.word.topicMeaningId in alreadyCollected }
+                    .associate { it.word.topicMeaningId to it.level },
                 pending = if (signedIn) current.pending + additions.map(Word::topicMeaningId) else current.pending,
             )
         }
         if (selected.isNotEmpty()) offlineChanges.update { it + 1 }
         return TopicLesson(pack.releaseId, level.name, selected)
+    }
+
+    suspend fun battleWords(kala: OfflineKala, topic: String, level: String?, queries: List<String>): List<Word> {
+        val current = local.offlineTopic(topic)
+        val recalls = current?.recalls.orEmpty()
+        val difficulty = selectTopicDifficulty(TopicLevel.parse(level) ?: TopicLevel.A1, recalls, topicToday())
+        val pack = kala.pack(topic, queries, emptySet())
+        val ranked = selectTopicFlashcards(
+            pack.candidates, current?.learned.orEmpty(), queries, difficulty, recalls, topicToday(), 28,
+        )
+        return (current?.words.orEmpty().shuffled().take(5) + ranked).distinctBy { it.id }
     }
 
     suspend fun lesson(

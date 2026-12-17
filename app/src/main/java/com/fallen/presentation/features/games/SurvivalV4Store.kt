@@ -125,13 +125,17 @@ internal val V4Run.scoreLabel: String
 internal class SurvivalV4Store(
     private val callable: LearningCallable,
     private val journal: SurvivalWriteJournal,
+    private val offline: OfflineEndless? = null,
 ) {
+    var localMode = false
     private val receipts = CommandReceipts(callable)
 
     suspend fun vocabulary(runId: String): List<V4VocabularyWord> =
-        decodeV4Vocabulary(callable.call("getSurvivalV4Vocabulary", mapOf("runId" to runId)))
+        if (runId.startsWith("offline-")) checkNotNull(offline).vocabulary(runId)
+        else decodeV4Vocabulary(callable.call("getSurvivalV4Vocabulary", mapOf("runId" to runId)))
 
     suspend fun prepareVocabulary(runId: String, interests: List<String>, level: String, recentQueries: List<String>) {
+        if (runId.startsWith("offline-")) return
         val request = mapOf("runId" to runId, "interestTopicIds" to interests, "cefrLevel" to level)
         val queries = recentQueries.take(12)
         try {
@@ -149,6 +153,9 @@ internal class SurvivalV4Store(
     suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run
 
     suspend fun latestMode(mode: V4Mode): V4SavedMode {
+        if (localMode && mode == V4Mode.ENDLESS && offline != null) {
+            return V4SavedMode(offline.execute("resume")?.let(::decode), offline.record)
+        }
         val response = callable.call("getSurvivalV4", mode.request())
         if ("run" !in response) invalidResponse()
         val run = response["run"]?.let { decode(it.asMap()) }
@@ -174,6 +181,7 @@ internal class SurvivalV4Store(
     }
 
     suspend fun recover(mode: V4Mode): V4SavedMode {
+        if (localMode && mode == V4Mode.ENDLESS) return latestMode(mode)
         val pending = journal.pending()
         try {
             if (pending != null) resolve(pending, recovering = true)
@@ -219,6 +227,10 @@ internal class SurvivalV4Store(
         })
 
     private suspend fun submit(name: String, run: V4Run? = null, input: Map<String, Any?> = emptyMap()): V4Run {
+        if (run?.id?.startsWith("offline-") == true || (localMode && input["mode"] == "ENDLESS")) {
+            val result = checkNotNull(offline).execute(name, run, input)
+            return decode(result ?: invalidResponse())
+        }
         val version = run?.let { mapOf("runId" to it.id, "expectedVersion" to it.version) }.orEmpty()
         val pending = SurvivalWrite(name, UUID.randomUUID().toString(), version + input)
         journal.save(pending, requireEmpty = true)

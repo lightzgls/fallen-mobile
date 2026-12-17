@@ -23,6 +23,8 @@ internal class PublishedDictionaryDatabase(
     name: String = "fallen-published-dictionary.db",
     private val includeSample: Boolean = false,
 ) : PublishedDictionary, AutoCloseable {
+    private val app = context.applicationContext
+    val offline get() = includeSample && app.offline()
     private val helper = Helper(context.applicationContext, name)
     private val syncLock = Mutex()
 
@@ -45,7 +47,9 @@ internal class PublishedDictionaryDatabase(
 
     override fun close() = helper.close()
 
-    override suspend fun search(query: String): List<Word> = read { db ->
+    override suspend fun search(query: String): List<Word> = withContext(Dispatchers.IO) {
+        if (offline) OfflineKala.open(app)?.let { return@withContext it.search(normalize(query)) }
+        read { db ->
         val key = normalize(query)
         val release = db.checkpoint().base
         if (includeSample && release in sampleBases) {
@@ -70,13 +74,19 @@ internal class PublishedDictionaryDatabase(
         ).use { rows -> buildList { while (rows.moveToNext()) add(decode(rows.getString(0), release)) } }
     }
 
-    override suspend fun word(id: String): Word? = read { db ->
+    }
+
+    override suspend fun word(id: String): Word? = withContext(Dispatchers.IO) {
+        if (offline) OfflineKala.open(app)?.let { return@withContext it.word(id) }
+        read { db ->
         val release = db.checkpoint().base
         if (includeSample && release in sampleBases) return@read SampleDictionary.byId[id]
         if (release == null) return@read null
         db.rawQuery("SELECT payload FROM word WHERE slot = 0 AND id = ?", arrayOf(id)).use { rows ->
             if (rows.moveToFirst()) decode(rows.getString(0), release) else null
         }
+    }
+
     }
 
     override suspend fun resolveLegacy(entry: LocalDictionaryEntry): Word? = read { db ->

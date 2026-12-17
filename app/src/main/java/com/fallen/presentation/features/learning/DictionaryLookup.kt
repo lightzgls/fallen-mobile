@@ -47,6 +47,9 @@ internal class DictionaryLookup(
         currentCoroutineContext().ensureActive()
         if (entries.isNotEmpty()) return Results.Bundled(entries)
 
+        if ((published as? com.fallen.data.local.dictionary.PublishedDictionaryDatabase)?.offline == true) {
+            return Results.Canonical(WordPage(published.search(query)))
+        }
         val page = try {
             withSearchTimeout {
                 if (quick) remote.quickLookup(query) else remote.search(query)

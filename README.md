@@ -128,7 +128,7 @@ debug được bật cờ này và dùng để đánh giá nội bộ vì quyề
 
 Bản debug vào thẳng ứng dụng. Dùng `-PshowEnvironmentPicker=true` khi cần hiện màn chọn dữ liệu mẫu dành cho phát triển.
 
-### Nạp đủ 18 chủ đề KALA bằng `setup:all`
+### Nạp bộ 14 chủ đề KALA v3 bằng `setup:all`
 
 Clone hai repo cạnh nhau từ cùng một thư mục.
 
@@ -158,10 +158,10 @@ Trên Windows, có thể chạy `powershell -NoProfile -ExecutionPolicy Bypass -
 từ checkout Android để mở cả app. Nếu có nhiều thiết bị, lấy serial bằng `adb devices`
 rồi truyền `-Serial emulator-5554` trên Windows hoặc `--serial emulator-5554` trên Ubuntu.
 
-Lần đầu, setup tải mô hình E5, chuẩn bị chỉ mục FAISS và nhập từ điển KALA vào
+Lần đầu, setup tải mô hình E5 và gói KALA v3 chứa nhãn chủ đề cùng chỉ mục FAISS, kiểm tra SHA-256 rồi nhập từ điển vào
 Firebase Emulator (`demo-fallen`). Giữ terminal mở. Chờ dòng
-`KALA local topics ready (18 topics, full meaning index).` và thông báo server sẵn sàng.
-Trong app, tab **Chủ đề** sẽ hiện **18 chủ đề**. Nếu tab đang mở từ trước, chuyển
+`KALA local topics ready (14 topics, full meaning index).` và thông báo server sẵn sàng.
+Trong app, tab **Chủ đề** sẽ hiện **14 chủ đề**. Nếu tab đang mở từ trước, chuyển
 sang tab khác rồi mở lại **Chủ đề** để tải danh mục mới.
 
 Một phiên Firebase mới chạy `start:local` và seed mặc định có 4 chủ đề mẫu.

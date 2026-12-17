@@ -8,15 +8,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $mobileRoot = Split-Path -Parent $PSScriptRoot
-$backendRoot = Join-Path (Split-Path -Parent $mobileRoot) 'fallEN'
+. (Join-Path $PSScriptRoot 'resolve-fallen-backend.ps1')
+$backendRoot = Resolve-FallenBackendRoot -WorkspaceRoot (Split-Path -Parent $mobileRoot)
 $manifest = Join-Path $backendRoot 'package.json'
-if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
-  throw "Hay clone backend vao thu muc fallEN canh fallen-mobile. Thu muc mong doi la $backendRoot."
-}
 
 $backendPackage = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
 if (-not $backendPackage.scripts.'setup:all') {
-  throw 'Hay cap nhat fallEN sang nhanh beta de co lenh setup:all.'
+  throw 'Hay cap nhat fallen-backend sang nhanh beta de co lenh setup:all.'
 }
 
 $npm = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1

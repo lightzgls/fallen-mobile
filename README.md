@@ -130,13 +130,18 @@ Bản debug vào thẳng ứng dụng. Dùng `-PshowEnvironmentPicker=true` khi 
 
 ### Nạp đủ 18 chủ đề KALA bằng `setup:all`
 
-Đặt hai checkout `fallEN` và `fallen-mobile` cạnh nhau, rồi cập nhật nhánh
-[`beta` của backend](https://github.com/lightzgls/fallen-backend/tree/beta) và nhánh
-`beta` của Android. Cần Node.js 22, npm, Java 21 trở lên và Python 3.12 64-bit.
-Để mở app cùng backend, cài Android SDK và khởi động emulator trước.
+Clone hai repo cạnh nhau từ cùng một thư mục.
+
+```text
+git clone --branch beta https://github.com/lightzgls/fallen-backend.git
+git clone --branch beta https://github.com/lightzgls/fallen-mobile.git
+```
+
+Cần Node.js 22, npm, Java 21 trở lên, Python 3.12 64-bit và Android SDK
+Platform 37. Bật Android Emulator hoặc kết nối thiết bị đã bật USB debugging.
 Dừng phiên Firebase local đang dùng các cổng mặc định trước khi chạy setup.
 
-Từ thư mục backend `fallEN` trên Windows, chạy:
+Từ thư mục `fallen-backend` trên Windows, chạy lệnh sau.
 
 ```powershell
 npm.cmd run setup:all -- -Mobile
@@ -166,8 +171,9 @@ Nhấn Ctrl+C trong terminal chạy setup để dừng phiên local.
 ### Dùng script Firebase Emulator riêng
 
 Trên Windows, khởi động Android emulator hoặc kết nối đúng một thiết bị đã bật
-USB debugging. Đảm bảo repo backend `fallEN` nằm cạnh `fallen-mobile`, đã chạy
-`npm ci` trong `fallEN`, và `node`, `npm`, `adb`, Java cùng Android SDK có trên
+USB debugging. Đảm bảo repo `fallen-backend` nằm cạnh `fallen-mobile` và đã chạy
+`npm ci` trong `fallen-backend`. Script Windows cũng nhận thư mục backend tên
+`fallEN` từ các bản cài cũ. Cần có `node`, `npm`, `adb`, Java cùng Android SDK trên
 PATH/cấu hình máy. Tại thư mục `fallen-mobile`, chạy:
 
 ```powershell
@@ -186,7 +192,7 @@ khi dùng app. `Ctrl+C` dừng phiên do script khởi động; emulator có s�
 Nếu backend đang chạy, dùng `.\tools\start-firebase-emulator.ps1 -ConnectOnly`
 để nạp dữ liệu demo, cài và mở app. Lệnh kết thúc sau khi mở app và giữ các
 cổng `adb reverse` đã thiết lập. Để khởi động cả backend, web admin và app trong
-một lệnh, chạy `npm.cmd run start:local -- -Mobile` từ thư mục `fallEN`.
+một lệnh, chạy `npm.cmd run start:local -- -Mobile` từ thư mục `fallen-backend`.
 
 Mở app và đăng nhập bằng
 `learner@fallen.local` / `Local-demo-2026!` (chỉ dành cho emulator). Seed lặp

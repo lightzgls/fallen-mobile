@@ -110,7 +110,8 @@ function Find-AdbExecutable {
 
 $mobileRoot = Split-Path -Parent $PSScriptRoot
 $workspaceRoot = Split-Path -Parent $mobileRoot
-$backendRoot = Join-Path $workspaceRoot 'fallEN'
+. (Join-Path $PSScriptRoot 'resolve-fallen-backend.ps1')
+$backendRoot = Resolve-FallenBackendRoot -WorkspaceRoot $workspaceRoot
 $firebaseCli = Join-Path $backendRoot 'node_modules\firebase-tools\lib\bin\firebase.js'
 $seedCli = Join-Path $backendRoot 'node_modules\tsx\dist\cli.mjs'
 $seedScript = Join-Path $backendRoot 'tools\seed.ts'
@@ -131,13 +132,10 @@ $adbPath = $null
 
 Push-Location -LiteralPath $mobileRoot
 try {
-  if (-not (Test-Path -LiteralPath $backendRoot -PathType Container)) {
-    throw "Could not find sibling fallEN repository: $backendRoot"
-  }
   if (-not (Test-Path -LiteralPath $firebaseCli -PathType Leaf) -or
       -not (Test-Path -LiteralPath $seedCli -PathType Leaf) -or
       -not (Test-Path -LiteralPath $seedScript -PathType Leaf)) {
-    throw "fallEN dependencies are missing. Run 'npm ci' in $backendRoot first."
+    throw "Backend dependencies are missing. Run 'npm ci' in $backendRoot first."
   }
   if (-not (Test-Path -LiteralPath $gradleWrapper -PathType Leaf)) {
     throw "Could not find the Android Gradle wrapper: $gradleWrapper"
@@ -193,7 +191,7 @@ try {
     Write-Host 'Using the Firebase emulators already running on ports 9099, 8080, 9199, and 5001.' -ForegroundColor Yellow
   }
   else {
-    Write-Host 'Building fallEN Functions for the local emulator...' -ForegroundColor Cyan
+    Write-Host 'Building backend Functions for the local emulator...' -ForegroundColor Cyan
     Push-Location -LiteralPath $backendRoot
     try {
       & $npmCommand.Source run build -w functions

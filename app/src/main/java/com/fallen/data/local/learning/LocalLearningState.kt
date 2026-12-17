@@ -151,6 +151,7 @@ internal object LocalLearningCodec {
         put("learned", JSONArray(value.learned.toList()))
         put("pending", JSONArray(value.pending.toList()))
         put("hasSyncedCollection", value.hasSyncedCollection)
+        put("levels", JSONObject(value.levels.mapValues { it.value.name }))
         put("recalls", JSONArray().apply {
             value.recalls.forEach { recall ->
                 put(JSONObject().put("meaningId", recall.meaningId).put("level", recall.level.name)
@@ -187,7 +188,13 @@ internal object LocalLearningCodec {
                 add(TopicRecall(row.getString("meaningId"), level, LocalDate.parse(row.getString("day")), row.getBoolean("remembered")))
             }
         }
-        return OfflineTopic(pack, words, ids("learned"), ids("pending"), source.optBoolean("hasSyncedCollection"), recalls)
+        val levels = buildMap<String, TopicLevel> {
+            val stored = source.optJSONObject("levels") ?: return@buildMap
+            for (id in stored.keys()) {
+                TopicLevel.parse(stored.optString(id))?.let { put(id, it) }
+            }
+        }
+        return OfflineTopic(pack, words, ids("learned"), ids("pending"), source.optBoolean("hasSyncedCollection"), recalls, levels)
     }
 
     private fun <T> map(source: Map<String, T>, encode: (T) -> Any): JSONObject = JSONObject().apply {

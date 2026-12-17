@@ -81,7 +81,7 @@ android {
     }
 
     sourceSets.getByName("debug").assets.directories.add(survivalAssets.path)
-    sourceSets.getByName("debug").assets.directories.add(rootProject.file("build/offline/assets").path)
+    sourceSets.getByName("debug").assets.directories.add(rootProject.file(".local/offline/assets").path)
     if (enableSurvivalV4) sourceSets.getByName("release").assets.directories.add(survivalAssets.path)
 
     if (withKalaDictionary) {

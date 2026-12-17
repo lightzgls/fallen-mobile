@@ -8,7 +8,7 @@ from pathlib import Path
 source, backend, storage = map(Path, sys.argv[1:])
 topics = backend / ".local/kala-topics-v3"
 relations = backend / "tools/personalization/data/kala-tu-dien-day-du-v2/connections.review.json"
-out = Path("build/offline/assets")
+out = Path(".local/offline/assets")
 out.mkdir(parents=True, exist_ok=True)
 db = sqlite3.connect(":memory:", uri=True)
 db.execute("attach database ? as published", (source.resolve().as_uri()+"?mode=ro",))

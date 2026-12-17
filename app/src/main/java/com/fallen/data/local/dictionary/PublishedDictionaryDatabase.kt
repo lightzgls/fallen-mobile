@@ -50,43 +50,41 @@ internal class PublishedDictionaryDatabase(
     override suspend fun search(query: String): List<Word> = withContext(Dispatchers.IO) {
         if (offline) OfflineKala.open(app)?.let { return@withContext it.search(normalize(query)) }
         read { db ->
-        val key = normalize(query)
-        val release = db.checkpoint().base
-        if (includeSample && release in sampleBases) {
-            if (key.isEmpty()) return@read emptyList()
-            return@read SampleDictionary.words.mapNotNull { word ->
-                val lookup = (listOf(word.spelling) + SampleDictionary.aliases[word.id].orEmpty()).map(::normalize)
-                when {
-                    key in lookup -> 0 to word
-                    lookup.any { it.startsWith(key) } -> 1 to word
-                    else -> null
-                }
-            }.sortedWith(compareBy({ it.first }, { it.second.spelling })).take(20).map { it.second }
+            val key = normalize(query)
+            val release = db.checkpoint().base
+            if (includeSample && release in sampleBases) {
+                if (key.isEmpty()) return@read emptyList()
+                return@read SampleDictionary.words.mapNotNull { word ->
+                    val lookup = (listOf(word.spelling) + SampleDictionary.aliases[word.id].orEmpty()).map(::normalize)
+                    when {
+                        key in lookup -> 0 to word
+                        lookup.any { it.startsWith(key) } -> 1 to word
+                        else -> null
+                    }
+                }.sortedWith(compareBy({ it.first }, { it.second.spelling })).take(20).map { it.second }
+            }
+            if (key.isEmpty() || release == null) return@read emptyList()
+            val pattern = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            db.rawQuery(
+                """SELECT w.payload FROM (SELECT word_id, MIN(CASE WHEN lookup = ? THEN 0 ELSE 1 END) AS rank,
+                    MIN(lookup) AS sort_key FROM lookup WHERE slot = 0 AND kind = 0 AND lookup LIKE ? ESCAPE '\'
+                    GROUP BY word_id ORDER BY rank, sort_key LIMIT 20) k
+                    JOIN word w ON w.slot = 0 AND w.id = k.word_id ORDER BY k.rank, k.sort_key""",
+                arrayOf(key, pattern),
+            ).use { rows -> buildList { while (rows.moveToNext()) add(decode(rows.getString(0), release)) } }
         }
-        if (key.isEmpty() || release == null) return@read emptyList()
-        val pattern = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        db.rawQuery(
-            """SELECT w.payload FROM (SELECT word_id, MIN(CASE WHEN lookup = ? THEN 0 ELSE 1 END) AS rank,
-                MIN(lookup) AS sort_key FROM lookup WHERE slot = 0 AND kind = 0 AND lookup LIKE ? ESCAPE '\'
-                GROUP BY word_id ORDER BY rank, sort_key LIMIT 20) k
-                JOIN word w ON w.slot = 0 AND w.id = k.word_id ORDER BY k.rank, k.sort_key""",
-            arrayOf(key, pattern),
-        ).use { rows -> buildList { while (rows.moveToNext()) add(decode(rows.getString(0), release)) } }
-    }
-
     }
 
     override suspend fun word(id: String): Word? = withContext(Dispatchers.IO) {
         if (offline) OfflineKala.open(app)?.let { return@withContext it.word(id) }
         read { db ->
-        val release = db.checkpoint().base
-        if (includeSample && release in sampleBases) return@read SampleDictionary.byId[id]
-        if (release == null) return@read null
-        db.rawQuery("SELECT payload FROM word WHERE slot = 0 AND id = ?", arrayOf(id)).use { rows ->
-            if (rows.moveToFirst()) decode(rows.getString(0), release) else null
+            val release = db.checkpoint().base
+            if (includeSample && release in sampleBases) return@read SampleDictionary.byId[id]
+            if (release == null) return@read null
+            db.rawQuery("SELECT payload FROM word WHERE slot = 0 AND id = ?", arrayOf(id)).use { rows ->
+                if (rows.moveToFirst()) decode(rows.getString(0), release) else null
+            }
         }
-    }
-
     }
 
     override suspend fun resolveLegacy(entry: LocalDictionaryEntry): Word? = read { db ->

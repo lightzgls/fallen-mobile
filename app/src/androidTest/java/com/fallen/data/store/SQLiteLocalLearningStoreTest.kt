@@ -56,7 +56,8 @@ class SQLiteLocalLearningStoreTest {
         expectConflict {
             original.removeCurrentReviewWord(session.id, saved[0].copy(membershipVersion = 99), "stale-version")
         }
-        assertEquals(saved[0], original.savedWord(words[0].id))
+        // The save receipt predates the review plan, so compare everything but the current review level.
+        assertEquals(saved[0], original.savedWord(words[0].id)?.copy(reviewLevel = null))
         assertEquals(5, original.due().items.size)
 
         val afterFirst = original.removeCurrentReviewWord(session.id, saved[0], "skip-first")

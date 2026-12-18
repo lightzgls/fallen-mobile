@@ -28,10 +28,15 @@ class TopicStudyStoreTest {
                         "meaning" to mapOf("id" to meaningId, "text" to text))
                 })
         }, owner, local)
-        val online = store.lesson("food", "A2", listOf("food"), signedIn = true)
+        // A batch shows one card per headword, so the second meaning of "meal" arrives in the next batch.
+        val first = store.lesson("food", "A2", listOf("food"), signedIn = true)
+        val second = store.lesson("food", "A2", listOf("food"), signedIn = true)
+        assertEquals(listOf("food"), first.words.map { it.meanings.single().id })
+        assertEquals(listOf("event"), second.words.map { it.meanings.single().id })
         val offline = TopicStore(context, LearningCallable { _, _ -> error("Unexpected network call") }, owner, local)
         val lesson = checkNotNull(offline.cachedOfflineCollection("food", "A2"))
-        assertEquals(online, lesson)
+        assertEquals(first.releaseId, lesson.releaseId)
+        assertEquals(first.words + second.words, lesson.words)
 
         val session = local.startTopic("food", lesson.releaseId, lesson.words)
         assertEquals(listOf("food", "event"), session.words.map { it.meanings.single().id })
@@ -82,8 +87,11 @@ class TopicStudyStoreTest {
                 else -> error("Unexpected call: " + name)
             }
         }, owner, reopened)
-        val lesson = store.lesson("food", "A2", listOf("food"), signedIn = true)
-        val session = local.startTopic("food", lesson.releaseId, lesson.words)
+        // One card per headword in a batch: take two batches to study two meanings of "meal".
+        val words = store.lesson("food", "A2", listOf("food"), signedIn = true).words +
+            store.lesson("food", "A2", listOf("food"), signedIn = true).words
+        assertEquals(listOf("event", "food"), words.map { it.meanings.single().id })
+        val session = local.startTopic("food", "test-release", words)
         val ratings = listOf(RatingChoice.NOT_REMEMBERED, RatingChoice.REMEMBERED)
         session.words.zip(ratings).forEach { (word, choice) ->
             val request = RatingRequest(session.id, word.id, choice, UUID.randomUUID().toString(),
@@ -98,7 +106,7 @@ class TopicStudyStoreTest {
         } catch (error: LearningException) {
             assertEquals("UNAVAILABLE", error.code)
         }
-        assertEquals(lesson.words, store.cachedOfflineCollection("food", "A2")?.words)
+        assertEquals(words, store.cachedOfflineCollection("food", "A2")?.words)
         assertEquals(1, reopened.pendingTopicStudy().size)
         store.offlineSync.syncStudy()
         assertTrue(reopened.pendingTopicStudy().isEmpty())

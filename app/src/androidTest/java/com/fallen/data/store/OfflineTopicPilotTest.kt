@@ -244,11 +244,12 @@ class OfflineTopicPilotTest {
             }
         }
         val store = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner))
+        // Once every word has been handed out, a batch is topped up with cards already collected.
         val expected = buildList {
             repeat(4) {
                 addAll(store.lesson("food", "A1", emptyList(), signedIn = true).words.map(Word::topicMeaningId))
             }
-        }
+        }.distinct()
         assertEquals(inventory.keys.toList(), expected)
 
         store.offlineSync.syncPendingTopics("food", signedIn = true)

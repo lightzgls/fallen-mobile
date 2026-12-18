@@ -56,7 +56,6 @@ import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.games.GameMode
 import com.fallen.presentation.features.games.ReviewPracticeScreen
 import com.fallen.presentation.features.games.SurvivalV4Screen
-import com.fallen.presentation.theme.FallenTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.fallen.presentation.theme.LocalStudyPreferences
@@ -76,6 +75,7 @@ import com.fallen.presentation.features.reports.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.fallen.data.remote.FirebaseChatRepository
 
 enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL_V4 }
 
@@ -242,7 +242,7 @@ internal fun LearningApp(
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             when (feature) {
                 ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, guest = guestGames) { feature = null }
-                ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
+                ConnectedFeature.CHAT -> ChatScreen(remember(firebaseStore) { FirebaseChatRepository(firebaseStore) }) { feature = null }
                 ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE, guest = guestGames) { feature = null }
                 ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
                     entryScreenState.SaveableStateProvider("survival-v4:$owner") {

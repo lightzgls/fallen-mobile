@@ -10,8 +10,16 @@ import com.fallen.domain.model.Deck
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.fallen.domain.model.ChatTopic
+import com.fallen.domain.model.ChatWords
+import com.fallen.domain.model.ChatSession
+import com.fallen.domain.model.ChatPair
+import com.fallen.domain.model.ChatReply
+import com.fallen.domain.model.ChatSummary
+import com.fallen.domain.model.ChatHistory
+import com.fallen.domain.port.ChatRepository
 
-internal class ChatViewModel(private val store: ChatStore) : ViewModel() {
+internal class ChatViewModel(private val store: ChatRepository) : ViewModel() {
     var decks by mutableStateOf<List<Deck>>(emptyList())
         private set
     var topics by mutableStateOf<List<ChatTopic>>(emptyList())

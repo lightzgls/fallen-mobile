@@ -24,6 +24,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import com.fallen.data.remote.FirebaseChatRepository
 
 class SupportingUiJourneyTest {
     @get:Rule val compose = createComposeRule()
@@ -167,7 +168,7 @@ class SupportingUiJourneyTest {
             }
         }, null)
         compose.setContent { FallenTheme(darkTheme = false) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) { ChatScreen(store) {} }
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) { ChatScreen(FirebaseChatRepository(store)) {} }
         } }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Ở khách sạn").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-chat-setup")

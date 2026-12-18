@@ -59,13 +59,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.data.store.FirebaseLearningStore
 import java.time.Instant
 import java.time.ZoneOffset
+import com.fallen.domain.model.ChatSession
+import com.fallen.domain.model.ChatSummary
+import com.fallen.domain.port.ChatRepository
 
 @Composable
-internal fun ChatScreen(learning: FirebaseLearningStore, onBack: () -> Unit) {
-    val model: ChatViewModel = viewModel { ChatViewModel(ChatStore(learning)) }
+internal fun ChatScreen(chat: ChatRepository, onBack: () -> Unit) {
+    val model: ChatViewModel = viewModel { ChatViewModel(chat) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.session
     val summary = model.summary

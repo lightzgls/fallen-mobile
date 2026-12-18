@@ -70,8 +70,9 @@ receipt is encrypted with a Keystore key a restore would not bring.
 
 Every backend read has a deadline: Firebase callables give up after 20 seconds (AI chat after 70), and screens
 that chain several calls bound the whole wait. When it passes, the screen shows cached data, the offline pack,
-or a retry. Dictionary lookups read the on-device dictionary first and only ask the backend for words it does
-not have.
+or a retry. Where the device already holds an answer, the screen shows it first and lets the server replace it:
+dictionary lookups read the on-device dictionary and only ask the backend for words it does not have, and the
+onboarding topics come from the last server list or the offline pack while the server is asked.
 
 ## Tests
 

@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import com.fallen.BuildConfig
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
+import com.fallen.data.local.PreferencesFile
 import com.fallen.data.local.learning.*
 import com.fallen.domain.model.Appearance
 import com.fallen.data.mapper.LearningResponseMapper
@@ -50,7 +51,7 @@ class SampleDataActivity : ComponentActivity() {
                 Text("Kịch bản kiểm tra", style = MaterialTheme.typography.titleMedium)
                 SampleScenarioCallable.scenarios.forEach { (key, label) ->
                     OutlinedButton(onClick = {
-                        getSharedPreferences("sample_scenarios", MODE_PRIVATE).edit().putString("mode", key).apply()
+                        PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", key) }
                         openApp()
                     }, enabled = !busy) { Text(label) }
                 }
@@ -60,7 +61,7 @@ class SampleDataActivity : ComponentActivity() {
         intent.getStringExtra("profile")?.let { load(it, intent.getBooleanExtra("reset", false)) }
         intent.getStringExtra("scenario")?.let {
             require(it in SampleScenarioCallable.scenarios)
-            getSharedPreferences("sample_scenarios", MODE_PRIVATE).edit().putString("mode", it).commit()
+            PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", it) }
             openApp()
         }
     }
@@ -68,19 +69,19 @@ class SampleDataActivity : ComponentActivity() {
     private fun load(key: String, reset: Boolean) {
         if (busy) return
         busy = true
-        getSharedPreferences("sample_data", MODE_PRIVATE).edit().putString("last_result", "LOADING:$key").commit()
+        PreferencesFile.get(this@SampleDataActivity, "sample_data").edit { put("last_result", "LOADING:$key") }
         lifecycleScope.launch {
             try {
                 status = "Đang nạp tài khoản và từ điển…"
-                getSharedPreferences("sample_scenarios", MODE_PRIVATE).edit().putString("mode", "live").commit()
+                PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", "live") }
                 val profile = fixture.getJSONArray("profiles").objects().firstOrNull { it.optString("key") == key }
                 require(key == "guest" || profile != null)
                 val owner = profile?.getString("uid") ?: "guest"
                 if (key == "guest") graph.auth().signOut() else {
                     graph.account.signIn(profile!!.getString("email"), "Local-demo-2026!")
                 }
-                val marker = getSharedPreferences("sample_data", MODE_PRIVATE)
-                if (reset || marker.getString(owner, null) != fixture.getString("asOfDay")) {
+                val marker = PreferencesFile.get(this@SampleDataActivity, "sample_data")
+                if (reset || marker.string(owner) != fixture.getString("asOfDay")) {
                     val local = graph.localLearning(owner)
                     if (key != "guest") {
                         graph.offlineSync(owner).updateDictionary()
@@ -126,20 +127,20 @@ class SampleDataActivity : ComponentActivity() {
                         check(local.due().items.size == due) { "Due-word fixture count differs for $key" }
                     }
                     check(graph.history.list(owner).size <= 30)
-                    marker.edit().putString(owner, fixture.getString("asOfDay")).commit()
+                    marker.edit { put(owner, fixture.getString("asOfDay")) }
                 }
-                getSharedPreferences("sample_data", MODE_PRIVATE).edit().putString("last_result", "OK:$key").commit()
+                PreferencesFile.get(this@SampleDataActivity, "sample_data").edit { put("last_result", "OK:$key") }
                 status = "Đã nạp $key"
                 intent.getStringExtra("after_scenario")?.let { scenario ->
                     require(scenario in SampleScenarioCallable.scenarios)
-                    getSharedPreferences("sample_scenarios", MODE_PRIVATE).edit().putString("mode", scenario).commit()
+                    PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", scenario) }
                 }
                 openApp()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 status = "Nạp dữ liệu thất bại: ${error.message}"
-                getSharedPreferences("sample_data", MODE_PRIVATE).edit().putString("last_result", "FAILED:${error.message}").commit()
+                PreferencesFile.get(this@SampleDataActivity, "sample_data").edit { put("last_result", "FAILED:${error.message}") }
             } finally { busy = false }
         }
     }

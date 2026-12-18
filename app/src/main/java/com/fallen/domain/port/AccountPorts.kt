@@ -40,6 +40,7 @@ internal interface AccountDeletionRepository {
 /** The one pending deletion receipt on this device. */
 internal interface DeletionReceiptStore {
     fun read(): DeletionReceipt?
-    fun save(receipt: DeletionReceipt)
-    fun clear()
+    /** Returns once the receipt is on disk, so a deletion interrupted by a restart can be resumed. */
+    suspend fun save(receipt: DeletionReceipt)
+    suspend fun clear()
 }

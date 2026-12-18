@@ -74,7 +74,7 @@ class StudyWidget : AppWidgetProvider() {
         val graph = LearningGraph.get(context)
         val prefs = graph.preferences.state.value
         val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull() ?: GUEST_OWNER
-        val cache = context.getSharedPreferences("study_widget", Context.MODE_PRIVATE)
+        val cache = graph.widgetWordCache
         val dark = when (prefs.appearance) {
             Appearance.DARK -> true
             Appearance.LIGHT -> false
@@ -89,7 +89,7 @@ class StudyWidget : AppWidgetProvider() {
             null
         }
         if ((graph.auth().currentUser?.uid ?: GUEST_OWNER) != owner) return
-        val cached = cache.getString("word", null)?.let { decode(it, owner) }
+        val cached = cache.read()?.let { decode(it, owner) }
         if (cached == null) updateWidgets(context, manager, ids, dark, owner, dueCount, "Đang tải từ…")
         else updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", cached)
         val slot = System.currentTimeMillis() / (prefs.widgetMinutes.coerceAtLeast(30) * 60_000L)
@@ -116,7 +116,7 @@ class StudyWidget : AppWidgetProvider() {
             result == null ->
                 updateWidgets(context, manager, ids, dark, owner, dueCount, "Chưa tải được từ")
             word == null -> {
-                cache.edit().clear().apply()
+                cache.clear()
                 updateWidgets(context, manager, ids, dark, owner, dueCount, "Kho từ còn trống")
             }
             else -> {
@@ -124,7 +124,7 @@ class StudyWidget : AppWidgetProvider() {
                     .put("word", word.word)
                     .put("meanings", JSONArray().apply { word.meanings.forEach { put(JSONObject().put("part", it.part).put("text", it.text)) } })
                     .put("example", word.example).put("translation", word.translation)
-                cache.edit().putString("word", data.toString()).apply()
+                cache.write(data.toString())
                 updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", word)
             }
         }

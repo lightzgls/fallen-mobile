@@ -8,42 +8,46 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal class StudyPreferencesStore(context: Context) {
-    private val prefs = context.getSharedPreferences("study_preferences", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, FILE)
     private val current = MutableStateFlow(read())
     val state = current.asStateFlow()
 
     fun update(change: (StudyPreferences) -> StudyPreferences) {
         val value = change(current.value)
-        prefs.edit()
-            .putString("appearance", value.appearance.name)
-            .putBoolean("british_accent", value.britishAccent)
-            .putBoolean("auto_read", value.autoRead)
-            .putBoolean("haptics", value.haptics)
-            .putBoolean("reduce_motion", value.reduceMotion)
-            .putBoolean("survival_sounds", value.survivalSounds)
-            .putBoolean("survival_haptics", value.survivalHaptics)
-            .putBoolean("survival_effects", value.survivalEffects)
-            .putString("survival_motion", value.survivalMotion.name)
-            .putInt("widget_minutes", value.widgetMinutes)
-            .putInt("reminder_minutes", value.reminderMinutes)
-            .putString("reminder_owner", value.reminderOwner)
-            .apply()
+        prefs.edit {
+            put("appearance", value.appearance.name)
+            put("british_accent", value.britishAccent)
+            put("auto_read", value.autoRead)
+            put("haptics", value.haptics)
+            put("reduce_motion", value.reduceMotion)
+            put("survival_sounds", value.survivalSounds)
+            put("survival_haptics", value.survivalHaptics)
+            put("survival_effects", value.survivalEffects)
+            put("survival_motion", value.survivalMotion.name)
+            put("widget_minutes", value.widgetMinutes)
+            put("reminder_minutes", value.reminderMinutes)
+            put("reminder_owner", value.reminderOwner)
+        }
         current.value = value
     }
 
     private fun read() = StudyPreferences(
-        appearance = Appearance.entries.firstOrNull { it.name == prefs.getString("appearance", null) } ?: Appearance.SYSTEM,
-        britishAccent = prefs.getBoolean("british_accent", true),
-        autoRead = prefs.getBoolean("auto_read", false),
-        haptics = prefs.getBoolean("haptics", true),
-        reduceMotion = prefs.getBoolean("reduce_motion", false),
-        survivalSounds = prefs.getBoolean("survival_sounds", true),
-        survivalHaptics = prefs.getBoolean("survival_haptics", true),
-        survivalEffects = prefs.getBoolean("survival_effects", true),
-        widgetMinutes = prefs.getInt("widget_minutes", 60),
-        reminderMinutes = prefs.getInt("reminder_minutes", 19 * 60),
-        reminderOwner = prefs.getString("reminder_owner", null),
-        survivalMotion = SurvivalMotion.entries.firstOrNull { it.name == prefs.getString("survival_motion", null) }
+        appearance = Appearance.entries.firstOrNull { it.name == prefs.string("appearance") } ?: Appearance.SYSTEM,
+        britishAccent = prefs.boolean("british_accent", true),
+        autoRead = prefs.boolean("auto_read", false),
+        haptics = prefs.boolean("haptics", true),
+        reduceMotion = prefs.boolean("reduce_motion", false),
+        survivalSounds = prefs.boolean("survival_sounds", true),
+        survivalHaptics = prefs.boolean("survival_haptics", true),
+        survivalEffects = prefs.boolean("survival_effects", true),
+        widgetMinutes = prefs.int("widget_minutes", 60),
+        reminderMinutes = prefs.int("reminder_minutes", 19 * 60),
+        reminderOwner = prefs.string("reminder_owner"),
+        survivalMotion = SurvivalMotion.entries.firstOrNull { it.name == prefs.string("survival_motion") }
             ?: SurvivalMotion.NORMAL,
     )
+
+    companion object {
+        const val FILE = "study_preferences"
+    }
 }

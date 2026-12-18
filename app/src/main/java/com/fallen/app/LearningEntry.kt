@@ -1,5 +1,7 @@
 package com.fallen.app
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import com.fallen.domain.model.DEMO_OWNER
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.data.store.FirebaseLearningStore
@@ -180,8 +182,10 @@ internal fun LearningEntry(
         statisticsDay = null
     }
     var pendingDeletion by remember(auth) { mutableStateOf(if (auth == null) null else graph.deletionReceipts.read()) }
+    val deletionScope = rememberCoroutineScope()
     val trackDeletion: (DeletionReceipt) -> Unit = { receipt ->
-        graph.deletionReceipts.save(receipt)
+        // The deletion screen saved the receipt before submitting; this records the backend's answer.
+        deletionScope.launch { graph.deletionReceipts.save(receipt) }
         if (receipt.accepted && auth?.currentUser?.uid == receipt.uid) auth.signOut()
         pendingDeletion = receipt
         showProfile = false

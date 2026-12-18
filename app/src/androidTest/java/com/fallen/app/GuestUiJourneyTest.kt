@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.data.local.PreferencesFile
 import com.fallen.app.di.AppConnectedFeatures
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -75,7 +76,7 @@ class GuestUiJourneyTest {
         compose.onNodeWithTag("nav_home").assertIsDisplayed()
         assertEquals(0, signIns.get())
         runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
-        context.getSharedPreferences("ui-$owner", 0).edit().clear().commit()
+        PreferencesFile.get(context, "ui-$owner").edit { clear() }
     }
 
     private fun awaitTag(tag: String) {

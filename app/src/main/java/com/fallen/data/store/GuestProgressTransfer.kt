@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.data.local.PreferencesFile
 import com.fallen.domain.model.GUEST_OWNER
 import android.content.Context
 import com.fallen.data.remote.callable.CommandReceipts
@@ -19,7 +20,7 @@ internal class GuestProgressTransfer(
     private val guestOwner: String = GUEST_OWNER,
     preferenceName: String = "guest_transfers",
 ) {
-    private val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, preferenceName)
     private val mutex = Mutex()
     private val receipts = CommandReceipts(callable)
 
@@ -29,26 +30,26 @@ internal class GuestProgressTransfer(
             val remembered = snapshot.getJSONArray("remembered")
             val positions = snapshot.getJSONArray("positions")
             val batches = maxOf((remembered.length() + 99) / 100, (positions.length() + 19) / 20)
-            val editor = prefs.edit()
+            val commands = mutableMapOf<String, String>()
             repeat(batches) { batch ->
                 val id = UUID.randomUUID().toString()
                 val payload = JSONObject().put("commandId", id)
                     .put("remembered", JSONArray().apply { for (index in batch * 100 until minOf(remembered.length(), (batch + 1) * 100)) put(remembered.get(index)) })
                     .put("positions", JSONArray().apply { for (index in batch * 20 until minOf(positions.length(), (batch + 1) * 20)) put(positions.get(index)) })
-                editor.putString("$uid:$id", payload.toString())
+                commands["$uid:$id"] = payload.toString()
             }
-            check(editor.commit())
+            prefs.commit { commands.forEach { (key, value) -> put(key, value) } }
         }
         account(uid).adoptGuestVocabularyFrom(guestOwner)
     }
 
     suspend fun flush(uid: String): Boolean = mutex.withLock {
         var changed = false
-        for ((key, value) in prefs.all.filterKeys { it.startsWith("$uid:") }) {
-            val payload = JSONObject(value as String).toValues()
+        for (key in prefs.keys.filter { it.startsWith("$uid:") }) {
+            val payload = JSONObject(prefs.string(key) ?: continue).toValues()
             val id = payload.getValue("commandId") as String
             receipts.submit("importGuestProgress", id, payload - "commandId", "commandId")
-            check(prefs.edit().remove(key).commit())
+            prefs.commit { remove(key) }
             changed = true
         }
         changed

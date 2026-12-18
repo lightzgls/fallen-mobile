@@ -12,6 +12,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
+import com.fallen.domain.port.WidgetWordCache
 import com.fallen.domain.port.LearningStore
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
@@ -36,6 +37,8 @@ import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.LocalLearningTopicsCache
 import com.fallen.data.local.LocalRecommendedSessionCache
 import com.fallen.data.local.OnboardingDraftStore
+import com.fallen.data.local.PreferencesFile
+import com.fallen.data.local.PreferencesWidgetWordCache
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
 import com.fallen.data.store.FirebasePlacementRepository
@@ -51,6 +54,12 @@ import com.fallen.domain.port.TopicStudyOutbox
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
+    init {
+        // Read the settings the first screen needs off the main thread; a read before this finishes waits for it.
+        listOf(StudyPreferencesStore.FILE, LocalLearnerProfileStore.FILE, OnboardingDraftStore.FILE, KeystoreDeletionReceiptStore.FILE)
+            .forEach { PreferencesFile.get(context, it).preload() }
+    }
+
     internal val database by lazy { AppDatabase.get(context) }
     val history by lazy { RoomHistoryStore(database) }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
@@ -183,6 +192,7 @@ class LearningGraph(private val context: Context) {
     )
     internal val deletion by lazy { FirebaseAccountDeletionRepository(callable()) }
     internal val deletionReceipts by lazy { KeystoreDeletionReceiptStore(context) }
+    internal val widgetWordCache: WidgetWordCache by lazy { PreferencesWidgetWordCache(context) }
     internal val avatars by lazy {
         val transport = callable()
         val storage = FirebaseStorage.getInstance(firebaseApp())

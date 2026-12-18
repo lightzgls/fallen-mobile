@@ -1,5 +1,6 @@
 package com.fallen.data.game
 
+import com.fallen.data.local.PreferencesFile
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.WebView
@@ -36,12 +37,12 @@ internal class OfflineEndless(
     private val history: HistoryStore?,
     private val topics: TopicStore?,
 ) {
-    private val preferences = context.getSharedPreferences("endless_offline", Context.MODE_PRIVATE)
+    private val preferences = PreferencesFile.get(context, "endless_offline")
     private var engine: WebView? = null
     private var script: String? = null
     private var batch: Pair<String, Int>? = null
     private var pool = JSONArray()
-    val record get() = preferences.getInt("record:$owner", 0)
+    val record get() = preferences.int("record:$owner", 0)
     val available by lazy { bundled(context) }
 
     fun close() {
@@ -52,7 +53,7 @@ internal class OfflineEndless(
     private fun runKey(mode: V4Mode) = if (mode == V4Mode.ENDLESS) "run:$owner" else "journey:$owner"
     private val bossKey get() = "journeyBoss:$owner"
 
-    private fun saved(mode: V4Mode) = preferences.getString(runKey(mode), null)?.let(::JSONObject)
+    private fun saved(mode: V4Mode) = preferences.string(runKey(mode))?.let(::JSONObject)
 
     suspend fun vocabulary(id: String): List<V4VocabularyWord> = withContext(Dispatchers.IO) {
         val run = saved(V4Mode.ENDLESS)?.takeIf { it.getString("id") == id }
@@ -104,7 +105,7 @@ internal class OfflineEndless(
                 if (command == "resume" && state == null) return@withLock null
                 val data = JSONObject().put("command", command).put("input", JSONObject(input))
                     .put("run", state).put("record", record).put("version", prior?.version)
-                    .put("bossDefeatedBefore", preferences.getBoolean(bossKey, false))
+                    .put("bossDefeatedBefore", preferences.boolean(bossKey, false))
                 if (command == "startSurvivalV4") {
                     data.put("id", "offline-" + UUID.randomUUID())
                 } else {
@@ -121,9 +122,11 @@ internal class OfflineEndless(
                 val run = result.getJSONObject("run")
                 if (command != "resume") {
                     val best = run.optJSONObject("endlessResult")?.optInt("record") ?: record
-                    val edit = preferences.edit().putString(runKey(mode), run.toString()).putInt("record:$owner", best)
-                    if (run.optJSONObject("rewards") != null) edit.putBoolean(bossKey, true)
-                    check(edit.commit())
+                    preferences.commit {
+                        put(runKey(mode), run.toString())
+                        put("record:$owner", best)
+                        if (run.optJSONObject("rewards") != null) put(bossKey, true)
+                    }
                 }
                 result.getJSONObject("view").toValues()
             } catch (cancelled: CancellationException) {

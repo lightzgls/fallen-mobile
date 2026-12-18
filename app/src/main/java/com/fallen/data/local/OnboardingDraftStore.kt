@@ -8,21 +8,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
-    private val prefs = context.getSharedPreferences("onboarding_drafts", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, FILE)
 
     override fun hasDraftOrDecision(owner: String): Boolean = prefs.contains(key(owner))
 
     override fun read(owner: String): InterestDraft {
-        val raw = prefs.getString(key(owner), null) ?: return InterestDraft()
+        val raw = prefs.string(key(owner)) ?: return InterestDraft()
         return runCatching { decode(JSONObject(raw)) }.getOrDefault(InterestDraft())
     }
 
     override fun save(owner: String, draft: InterestDraft) {
-        prefs.edit().putString(key(owner), encode(draft).toString()).apply()
+        prefs.edit { put(key(owner), encode(draft).toString()) }
     }
 
     override fun clear(owner: String) {
-        prefs.edit().remove(key(owner)).apply()
+        prefs.edit { remove(key(owner)) }
     }
 
     private fun key(owner: String) = "draft:$owner"
@@ -44,5 +44,9 @@ internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
     private fun JSONArray?.toStringList(): List<String> {
         if (this == null) return emptyList()
         return (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
+    }
+
+    companion object {
+        const val FILE = "onboarding_drafts"
     }
 }

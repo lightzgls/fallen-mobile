@@ -15,10 +15,10 @@ import org.json.JSONObject
 
 /** Keeps the pending deletion receipt encrypted with a key in the Android keystore. */
 internal class KeystoreDeletionReceiptStore(context: Context) : DeletionReceiptStore {
-    private val prefs = context.getSharedPreferences("account_deletion", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, FILE)
 
     override fun read(): DeletionReceipt? {
-        val saved = prefs.getString("receipt", null) ?: return null
+        val saved = prefs.string("receipt") ?: return null
         val bytes = Base64.decode(saved, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
@@ -26,7 +26,7 @@ internal class KeystoreDeletionReceiptStore(context: Context) : DeletionReceiptS
         return DeletionReceipt(json.getString("uid"), json.getString("jobId"), json.getString("token"), json.getBoolean("accepted"))
     }
 
-    override fun save(receipt: DeletionReceipt) {
+    override suspend fun save(receipt: DeletionReceipt) {
         val json = JSONObject()
             .put("uid", receipt.uid)
             .put("jobId", receipt.jobId)
@@ -35,11 +35,11 @@ internal class KeystoreDeletionReceiptStore(context: Context) : DeletionReceiptS
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val encoded = Base64.encodeToString(cipher.iv + cipher.doFinal(json.toString().encodeToByteArray()), Base64.NO_WRAP)
-        check(prefs.edit().putString("receipt", encoded).commit())
+        prefs.commit { put("receipt", encoded) }
     }
 
-    override fun clear() {
-        check(prefs.edit().remove("receipt").commit())
+    override suspend fun clear() {
+        prefs.commit { remove("receipt") }
     }
 
     private fun key(): SecretKey {
@@ -56,8 +56,9 @@ internal class KeystoreDeletionReceiptStore(context: Context) : DeletionReceiptS
         return generator.generateKey()
     }
 
-    private companion object {
-        const val keyName = "fallen-deletion"
-        const val transformation = "AES/GCM/NoPadding"
+    companion object {
+        const val FILE = "account_deletion"
+        private const val keyName = "fallen-deletion"
+        private const val transformation = "AES/GCM/NoPadding"
     }
 }

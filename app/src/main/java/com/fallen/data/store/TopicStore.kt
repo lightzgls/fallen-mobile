@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.data.local.PreferencesFile
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.port.TopicRepository
@@ -63,7 +64,7 @@ internal class TopicStore(
         refreshPack = { topicId -> loadPack(topicId, refreshExpired = true) },
         collectionChanged = { offlineChanges.update { it + 1 } },
     )
-    private val cache = context.getSharedPreferences("learning_topics", Context.MODE_PRIVATE)
+    private val cache = PreferencesFile.get(context, "learning_topics")
     private val prefix = "$owner:"
 
     override suspend fun refreshCollection(topicId: String, signedIn: Boolean) =
@@ -73,7 +74,7 @@ internal class TopicStore(
         offlineSync.syncPendingTopics(activeTopicId, signedIn)
 
     override suspend fun cachedTopics(): List<LearningTopic>? = withContext(Dispatchers.IO) {
-        cache.getString(prefix + "catalog", null)?.let { saved ->
+        cache.string(prefix + "catalog")?.let { saved ->
             runCatching {
                 val items = JSONArray(saved)
                 List(items.length()) { index ->
@@ -97,16 +98,14 @@ internal class TopicStore(
             val row = item.asMap()
             LearningTopic(row.requiredText("id"), row.requiredText("title"))
         }
-        withContext(Dispatchers.IO) {
-            val saved = JSONArray()
-            topics.forEach { saved.put(JSONObject().put("id", it.id).put("title", it.title)) }
-            cache.edit().putString(prefix + "catalog", saved.toString()).apply()
-        }
+        val saved = JSONArray()
+        topics.forEach { saved.put(JSONObject().put("id", it.id).put("title", it.title)) }
+        cache.edit { put(prefix + "catalog", saved.toString()) }
         return topics
     }
 
     override suspend fun cachedLesson(topicId: String): TopicLesson? = withContext(Dispatchers.IO) {
-        cache.getString(prefix + "lesson:" + topicId, null)?.let { saved ->
+        cache.string(prefix + "lesson:" + topicId)?.let { saved ->
             runCatching {
                 val row = JSONObject(saved)
                 val words = row.getJSONArray("words")

@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.data.local.PreferencesFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
@@ -40,10 +41,10 @@ class SampleDataSmokeTest {
     }
 
     @Test fun deterministicChatSupportsSeveralAcknowledgedTurns() = runBlocking {
-        val prefs = context.getSharedPreferences("sample_scenarios", 0)
-        val previous = prefs.getString("mode", "live")
+        val prefs = PreferencesFile.get(context, "sample_scenarios")
+        val previous = prefs.string("mode")
         try {
-            prefs.edit().putString("mode", "ai-demo").commit()
+            prefs.edit { put("mode", "ai-demo") }
             val callable = SampleScenarioCallable(context, LearningCallable { _, _ -> error("AI fixture called network") })
             val session = callable.call("startChat", mapOf("wordSetId" to "sample-travel", "scenarioId" to "sample-cafe"))
             var version = 1
@@ -57,18 +58,18 @@ class SampleDataSmokeTest {
             val summary = callable.call("endChat", mapOf("sessionId" to session["id"]))
             assertEquals(3, summary["completedTurns"])
             assertEquals("AVAILABLE", summary["feedbackStatus"])
-        } finally { prefs.edit().putString("mode", previous).commit() }
+        } finally { prefs.edit { put("mode", previous) } }
     }
 
     @Test fun retryScenarioFailsOnceAndThenDelegates() = runBlocking {
-        val prefs = context.getSharedPreferences("sample_scenarios", 0)
-        val previous = prefs.getString("mode", "live")
+        val prefs = PreferencesFile.get(context, "sample_scenarios")
+        val previous = prefs.string("mode")
         try {
-            prefs.edit().putString("mode", "retry").commit()
+            prefs.edit { put("mode", "retry") }
             val callable = SampleScenarioCallable(context, LearningCallable { _, _ -> mapOf("ok" to true) })
             try { callable.call("getDashboard", emptyMap()); fail("Expected first attempt failure") }
             catch (failure: LearningException) { assertEquals("UNAVAILABLE", failure.code) }
             assertEquals(true, callable.call("getDashboard", emptyMap())["ok"])
-        } finally { prefs.edit().putString("mode", previous).commit() }
+        } finally { prefs.edit { put("mode", previous) } }
     }
 }

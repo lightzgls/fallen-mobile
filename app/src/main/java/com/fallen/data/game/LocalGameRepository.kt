@@ -1,5 +1,6 @@
 package com.fallen.data.game
 
+import com.fallen.data.local.PreferencesFile
 import android.content.Context
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
@@ -17,7 +18,7 @@ import java.util.UUID
 
 /** Guest rounds are graded and committed on-device, without account or server requests. */
 internal class LocalGameRepository(context: Context, private val learning: LearningStore, preferenceName: String = "guest_games") : GameRepository {
-    private val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, preferenceName)
     private val mutex = Mutex()
     override suspend fun decks() = learning.decks()
     private suspend fun words(deck: Deck?): List<Word> = learning.source(StudySource(deck?.id, deck?.revisionId)).words
@@ -119,17 +120,18 @@ internal class LocalGameRepository(context: Context, private val learning: Learn
         return GameResult(correct, incorrect, state.getInt("unanswered"), state.getInt("best"), if (correct + incorrect == 0) null else correct * 100 / (correct + incorrect), correct + incorrect)
     }
     private fun read(game: GameSession): JSONObject {
-        val state = JSONObject(prefs.getString(game.id, null) ?: throw LearningException("NOT_FOUND"))
+        val state = JSONObject(prefs.string(game.id) ?: throw LearningException("NOT_FOUND"))
         if (state.getInt("version") != game.version || state.getBoolean("ended")) throw LearningException("CONFLICT")
         return state
     }
     private fun replay(id: String, kind: String, fingerprint: String): JSONObject? {
-        val cached = prefs.getString("command:$id", null)?.let(::JSONObject) ?: return null
+        val cached = prefs.string("command:$id")?.let(::JSONObject) ?: return null
         if (cached.getString("kind") != kind || cached.getString("request") != fingerprint) throw LearningException("CONFLICT")
         return cached.getJSONObject("state")
     }
-    private fun commit(id: String, kind: String, fingerprint: String, state: JSONObject) {
-        check(prefs.edit().putString(state.getString("id"), state.toString()).putString("command:$id", JSONObject().put("kind", kind).put("request", fingerprint).put("state", state).toString()).commit())
+    private suspend fun commit(id: String, kind: String, fingerprint: String, state: JSONObject) = prefs.commit {
+        put(state.getString("id"), state.toString())
+        put("command:$id", JSONObject().put("kind", kind).put("request", fingerprint).put("state", state).toString())
     }
     private fun normalize(value: String) = Normalizer.normalize(value, Normalizer.Form.NFKC).trim().replace(Regex("[\\s\\p{Z}]+"), " ").lowercase(Locale.ENGLISH)
 }

@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.data.local.PreferencesFile
 import android.content.Context
 import com.fallen.domain.model.*
 import com.fallen.domain.port.LearningStore
@@ -16,14 +17,14 @@ internal class GuestLearningStore(
     internal val catalog: FirebaseLearningStore,
     private val device: SQLiteLocalLearningStore,
 ) : LearningStore by device {
-    private val prefs = context.getSharedPreferences("guest_catalog", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, "guest_catalog")
     override suspend fun search(query: String, cursor: String?, releaseId: String?) = catalog.search(query, cursor, releaseId)
     override suspend fun quickLookup(query: String) = catalog.quickLookup(query)
     override suspend fun word(id: String, releaseId: String?) = if (id.startsWith("local:")) device.word(id) else catalog.word(id, releaseId)
     override suspend fun connections(word: Word, type: ConnectionType) = if (word.id.startsWith("local:")) emptyList() else catalog.connections(word, type)
 
     override suspend fun cachedDecks(): List<Deck>? = withContext(Dispatchers.IO) {
-        val cached = prefs.getString("decks", null) ?: return@withContext null
+        val cached = prefs.string("decks") ?: return@withContext null
         try {
             val rows = JSONArray(cached)
             (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
@@ -36,11 +37,10 @@ internal class GuestLearningStore(
 
     override suspend fun decks(): List<Deck> = try {
         val decks = catalog.decks()
-        withContext(Dispatchers.IO) {
-            prefs.edit().putString("decks", JSONArray().apply { decks.forEach { deck ->
-                put(JSONObject().put("id", deck.id).put("revision", deck.revisionId).put("name", deck.name).put("topic", deck.topic).put("description", deck.description).put("image", deck.image ?: JSONObject.NULL).put("count", deck.count))
-            } }.toString()).apply()
-        }
+        val saved = JSONArray().apply { decks.forEach { deck ->
+            put(JSONObject().put("id", deck.id).put("revision", deck.revisionId).put("name", deck.name).put("topic", deck.topic).put("description", deck.description).put("image", deck.image ?: JSONObject.NULL).put("count", deck.count))
+        } }
+        prefs.edit { put("decks", saved.toString()) }
         decks
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (error: Exception) {

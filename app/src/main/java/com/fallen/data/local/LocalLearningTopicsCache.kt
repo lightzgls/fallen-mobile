@@ -10,10 +10,10 @@ internal data class CachedBackendTopic(
 )
 
 internal class LocalLearningTopicsCache(context: Context) {
-    private val prefs = context.getSharedPreferences("learning_topics_cache", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, "learning_topics_cache")
 
     fun read(): List<CachedBackendTopic> {
-        val raw = prefs.getString(KEY_TOPICS, null) ?: return emptyList()
+        val raw = prefs.string(KEY_TOPICS) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
@@ -35,11 +35,11 @@ internal class LocalLearningTopicsCache(context: Context) {
                 )
             }
         }
-        prefs.edit().putString(KEY_TOPICS, array.toString()).apply()
+        prefs.edit { put(KEY_TOPICS, array.toString()) }
     }
 
     fun clear() {
-        prefs.edit().remove(KEY_TOPICS).apply()
+        prefs.edit { remove(KEY_TOPICS) }
     }
 
     private companion object {

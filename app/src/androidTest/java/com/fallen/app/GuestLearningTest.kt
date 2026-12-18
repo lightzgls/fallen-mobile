@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.data.local.PreferencesFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.local.learning.LocalLearningDatabase
@@ -95,7 +96,7 @@ class GuestLearningTest {
         assertEquals(1, result.unanswered)
         assertEquals(75, result.accuracy)
         assertEquals(result, game.end("end", saved, false))
-        context.getSharedPreferences(prefs, 0).edit().clear().commit()
+        PreferencesFile.get(context, prefs).edit { clear() }
         LocalLearningDatabase(context).removeOwner(owner)
     }
 
@@ -127,7 +128,7 @@ class GuestLearningTest {
         assertTrue(transfer().flush(accountOwner))
         assertEquals(requests.first(), requests.last())
         assertFalse(transfer().flush(accountOwner))
-        context.getSharedPreferences(prefs, 0).edit().clear().commit()
+        PreferencesFile.get(context, prefs).edit { clear() }
         LocalLearningDatabase(context).removeOwner(guestOwner)
         LocalLearningDatabase(context).removeOwner(accountOwner)
     }

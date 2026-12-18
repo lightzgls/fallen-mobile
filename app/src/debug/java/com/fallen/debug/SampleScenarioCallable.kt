@@ -2,6 +2,7 @@ package com.fallen.debug
 
 import android.content.Context
 import com.fallen.core.errors.LearningException
+import com.fallen.data.local.PreferencesFile
 import com.fallen.data.remote.callable.LearningCallable
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -10,7 +11,7 @@ import org.json.JSONObject
 
 /** Faults and deterministic AI are opt-in and restricted to this debug source set. */
 internal class SampleScenarioCallable(context: Context, private val delegate: LearningCallable) : LearningCallable {
-    private val prefs = context.getSharedPreferences("sample_scenarios", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, "sample_scenarios")
     private val fixture by lazy { JSONObject(context.assets.open("sample-data/device.json").bufferedReader().use { it.readText() }) }
     private var failedMode: String? = null
     private val sessions = mutableMapOf<String, Map<String, Any?>>()
@@ -19,7 +20,7 @@ internal class SampleScenarioCallable(context: Context, private val delegate: Le
         callNullable(name, payload) ?: throw LearningException("INVALID_RESPONSE")
 
     override suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? {
-        val mode = prefs.getString("mode", "live") ?: "live"
+        val mode = prefs.string("mode") ?: "live"
         when {
             mode == "offline" -> throw LearningException("UNAVAILABLE")
             mode == "slow" -> delay(1800)

@@ -10,19 +10,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore {
-    private val prefs = context.getSharedPreferences("learner_profiles", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, FILE)
 
     override fun read(owner: String): LearnerProfile {
-        val raw = prefs.getString(key(owner), null) ?: return LearnerProfile()
+        val raw = prefs.string(key(owner)) ?: return LearnerProfile()
         return runCatching { decode(JSONObject(raw)) }.getOrDefault(LearnerProfile())
     }
 
     override fun save(owner: String, profile: LearnerProfile) {
-        prefs.edit().putString(key(owner), encode(profile).toString()).apply()
+        prefs.edit { put(key(owner), encode(profile).toString()) }
     }
 
     override fun clear(owner: String) {
-        prefs.edit().remove(key(owner)).apply()
+        prefs.edit { remove(key(owner)) }
     }
 
     private fun key(owner: String) = "profile:$owner"
@@ -55,5 +55,9 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
     private fun JSONArray?.toStringList(): List<String> {
         if (this == null) return emptyList()
         return (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
+    }
+
+    companion object {
+        const val FILE = "learner_profiles"
     }
 }

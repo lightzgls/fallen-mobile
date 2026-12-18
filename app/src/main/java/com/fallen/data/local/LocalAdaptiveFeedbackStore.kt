@@ -10,18 +10,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class LocalAdaptiveFeedbackStore(context: Context) : AdaptiveFeedbackStore {
-    private val prefs = context.getSharedPreferences("adaptive_feedback", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, "adaptive_feedback")
 
     override fun record(owner: String, outcome: SessionOutcomeRecord) {
         val updated = (history(owner) + outcome)
             .sortedBy(SessionOutcomeRecord::completedAtMillis)
             .takeLast(MAX_RECORDS)
         val array = JSONArray().apply { updated.forEach { put(encode(it)) } }
-        prefs.edit().putString(key(owner), array.toString()).apply()
+        prefs.edit { put(key(owner), array.toString()) }
     }
 
     override fun history(owner: String): List<SessionOutcomeRecord> {
-        val raw = prefs.getString(key(owner), null) ?: return emptyList()
+        val raw = prefs.string(key(owner)) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
@@ -34,18 +34,21 @@ internal class LocalAdaptiveFeedbackStore(context: Context) : AdaptiveFeedbackSt
         buildAdaptiveFeedbackSnapshot(history(owner))
 
     override fun encountered(owner: String): Set<String> =
-        prefs.getStringSet("encountered:$owner", emptySet()).orEmpty().toSet()
+        prefs.stringSet("encountered:$owner")
 
     @Synchronized
     override fun recordEncountered(owner: String, meaningIds: List<String>) {
         val before = encountered(owner)
         val next = before + meaningIds
-        if (next.size != before.size) prefs.edit().putStringSet("encountered:$owner", next).apply()
+        if (next.size != before.size) prefs.edit { put("encountered:$owner", next) }
     }
 
     @Synchronized
     override fun clear(owner: String) {
-        prefs.edit().remove(key(owner)).remove("encountered:$owner").apply()
+        prefs.edit {
+            remove(key(owner))
+            remove("encountered:$owner")
+        }
     }
 
     private fun key(owner: String) = "outcomes:$owner"

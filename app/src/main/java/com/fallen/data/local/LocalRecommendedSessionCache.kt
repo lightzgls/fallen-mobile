@@ -10,19 +10,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class LocalRecommendedSessionCache(context: Context) : RecommendedSessionCache {
-    private val prefs = context.getSharedPreferences("recommended_sessions", Context.MODE_PRIVATE)
+    private val prefs = PreferencesFile.get(context, "recommended_sessions")
 
     override fun read(owner: String): RecommendedSession? {
-        val raw = prefs.getString(key(owner), null) ?: return null
+        val raw = prefs.string(key(owner)) ?: return null
         return runCatching { decode(JSONObject(raw)) }.getOrNull()
     }
 
     override fun save(owner: String, session: RecommendedSession) {
-        prefs.edit().putString(key(owner), encode(session).toString()).apply()
+        prefs.edit { put(key(owner), encode(session).toString()) }
     }
 
     override fun clear(owner: String) {
-        prefs.edit().remove(key(owner)).apply()
+        prefs.edit { remove(key(owner)) }
     }
 
     private fun key(owner: String) = "session:$owner"

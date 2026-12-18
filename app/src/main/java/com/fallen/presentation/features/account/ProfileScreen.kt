@@ -333,9 +333,9 @@ internal fun ProfileContent(
 private fun AccountRow(
     icon: AppIcon,
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     val action = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)

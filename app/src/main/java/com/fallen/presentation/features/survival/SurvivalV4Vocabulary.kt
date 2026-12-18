@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,7 +71,7 @@ internal fun SurvivalV4VocabularySheet(
     var selected by remember(runId) { mutableStateOf<String?>(null) }
     var saving by remember(runId) { mutableStateOf<String?>(null) }
     var error by remember(runId) { mutableStateOf<String?>(null) }
-    var retry by remember(runId) { mutableStateOf(0) }
+    var retry by remember(runId) { mutableIntStateOf(0) }
     var others by remember(runId) { mutableStateOf(false) }
     DisposableEffect(speech) { onDispose { speech.stop() } }
     LaunchedEffect(runId, retry) {

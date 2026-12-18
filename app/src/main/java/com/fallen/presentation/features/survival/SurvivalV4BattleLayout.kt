@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.unit.IntOffset
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -325,7 +326,7 @@ internal fun SurvivalV4BattleStage(
 
 @Composable
 internal fun V4IconButton(
-    icon: AppIcon, label: String, click: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier,
+    icon: AppIcon, label: String, click: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(13.dp)
     Surface(
@@ -620,7 +621,7 @@ internal fun SurvivalV4PixelKey(
     val pressed by interactions.collectIsPressedAsState()
     val focused by interactions.collectIsFocusedAsState()
     val motion = LocalStudyPreferences.current.effectiveSurvivalMotion
-    val travel by animateDpAsState(
+    val travel = animateDpAsState(
         targetValue = if (pressed && motion != SurvivalMotion.REDUCED) 2.dp else 0.dp,
         animationSpec = tween(motion.duration(90f)),
         label = "command key press",
@@ -632,7 +633,7 @@ internal fun SurvivalV4PixelKey(
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 2.dp, top = 2.dp, end = 2.dp, bottom = 5.dp)
-                .offset(y = travel)
+                .offset { IntOffset(0, travel.value.roundToPx()) }
                 .background(if (pressed) colors.face.copy(alpha = .88f) else colors.face, V4KeyFace)
                 .border(if (focused) 2.dp else 1.dp, colors.highlight, V4KeyFace).padding(padding),
             horizontalArrangement = arrangement,

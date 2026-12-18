@@ -1,6 +1,7 @@
 package com.fallen.presentation.features.practice
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fallen.domain.model.Word
@@ -15,7 +16,7 @@ internal class ReviewPractice(
     val mode: GameMode
     private val rounds: List<List<Word>>
     private val answers = mutableMapOf<String, Boolean>()
-    private var index by mutableStateOf(0)
+    private var index by mutableIntStateOf(0)
     private var meaningOrder: List<Word> = emptyList()
     var selectedId by mutableStateOf<String?>(null)
         private set

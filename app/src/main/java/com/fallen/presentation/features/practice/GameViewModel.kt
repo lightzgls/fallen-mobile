@@ -1,6 +1,7 @@
 package com.fallen.presentation.features.practice
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -52,7 +53,7 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         private set
     var answer by mutableStateOf("")
         private set
-    var hintLevel by mutableStateOf(0)
+    var hintLevel by mutableIntStateOf(0)
         private set
     var wrong by mutableStateOf(false)
         private set

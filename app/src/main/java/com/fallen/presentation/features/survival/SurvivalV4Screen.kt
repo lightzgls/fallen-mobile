@@ -831,9 +831,10 @@ private fun SurvivalV4Battlefield(
             V4EnemyIntent.entries.firstOrNull { it.name == fight.intent } ?: V4EnemyIntent.ATTACK
         }
         SurvivalV4Arena(
-            run.encounter, artwork, motion, playback?.takeIf { motion && it.duration > 0 }, elapsed,
+            run.encounter, artwork, Modifier.fillMaxSize(),
+            motion = motion, playback = playback?.takeIf { motion && it.duration > 0 }, elapsed = elapsed,
             effects = LocalStudyPreferences.current.survivalEffects, charging = charging,
-            modifier = Modifier.fillMaxSize(), battleLayout = true,
+            battleLayout = true,
             waitingStageFrom = waitingStageFrom,
             victoryScene = won,
         )

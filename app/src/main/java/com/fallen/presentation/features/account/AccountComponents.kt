@@ -121,9 +121,9 @@ internal fun AccountPage(
 @Composable
 internal fun AccountButton(
     label: String,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     ActionButton(label, modifier = modifier, enabled = enabled, loading = loading, onClick = onClick)

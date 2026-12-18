@@ -224,12 +224,12 @@ internal fun SurvivalV4Portrait(artwork: SurvivalV4Art, enemy: String?, modifier
 internal fun SurvivalV4Arena(
     encounter: V4Encounter,
     artwork: SurvivalV4Art,
+    modifier: Modifier = Modifier,
     motion: Boolean = false,
     playback: V4Playback? = null,
     elapsed: State<Float>? = null,
     effects: Boolean = true,
     charging: Boolean = false,
-    modifier: Modifier = Modifier,
     battleLayout: Boolean = false,
     victoryScene: Boolean = false,
     waitingStageFrom: String? = null,

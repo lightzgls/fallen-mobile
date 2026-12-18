@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.practice
 
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,13 +110,13 @@ internal fun MatchGameRound(
                             val cell = Modifier.weight(1f).fillMaxHeight()
                             MatchCell(word.spelling, selected, saved || word.id in model.matched,
                                 selected && bad, canAct && !saved && word.id !in model.matched,
-                                cell.offset(x = if (selected && bad) shake.value.dp else 0.dp)) {
+                                cell.offset { IntOffset(if (selected && bad) shake.value.dp.roundToPx() else 0, 0) }) {
                                 model.selectWord(word)
                             }
                             val wrong = bad && model.wrongMeaningId == meaning.id
                             MatchCell(meaning.meaning, false, saved || meaning.id in model.matched,
                                 wrong, canAct && !saved && model.selected != null && meaning.id !in model.matched,
-                                cell.offset(x = if (wrong) shake.value.dp else 0.dp)) {
+                                cell.offset { IntOffset(if (wrong) shake.value.dp.roundToPx() else 0, 0) }) {
                                 val from = model.selected ?: return@MatchCell
                                 model.selectMeaning(meaning)
                                 if (model.wrong) {

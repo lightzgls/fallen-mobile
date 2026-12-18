@@ -49,6 +49,11 @@ android {
     sourceSets.getByName("main").assets.directories.add(survivalAssets.path)
     sourceSets.getByName("debug").assets.directories.add(rootProject.file(".local/offline/assets").path)
 
+    lint {
+        // Library upgrades are their own change, tested against the lockfile; lint should report the code.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

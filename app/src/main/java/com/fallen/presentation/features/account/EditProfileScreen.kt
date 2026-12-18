@@ -80,7 +80,7 @@ import kotlinx.coroutines.withContext
 internal fun ProfileAvatar(
     displayName: String,
     avatarUrl: String?,
-    modifier: Modifier = Modifier.size(48.dp),
+    modifier: Modifier = Modifier,
     preview: ImageBitmap? = null,
     description: String? = "Ảnh đại diện",
     onClick: (() -> Unit)? = null,
@@ -106,7 +106,7 @@ internal fun ProfileAvatar(
         Modifier
     }
     Box(
-        modifier = modifier.then(clickModifier),
+        modifier = modifier.size(48.dp).then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(

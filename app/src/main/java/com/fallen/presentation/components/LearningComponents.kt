@@ -1,7 +1,7 @@
 package com.fallen.presentation.components
 
+import androidx.core.graphics.createBitmap
 import com.fallen.presentation.features.learning.*
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.foundation.BorderStroke
@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -647,8 +648,8 @@ internal fun SettingsNavRow(
 
 @Composable internal fun EmptyState(
     title: String,
-    subtitle: String? = null,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     icon: AppIcon? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -706,7 +707,7 @@ internal fun SettingsNavRow(
     }
     if (symbol != null) { FallenIcon(symbol, modifier, description, tint ?: Primary); return }
     val context = LocalContext.current
-    val displayDensity = context.resources.displayMetrics.density
+    val displayDensity = LocalDensity.current.density
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = filename, key2 = context) {
         value = withContext(Dispatchers.IO) {
             if (filename.isNullOrBlank()) null else try {
@@ -719,7 +720,7 @@ internal fun SettingsNavRow(
                         val canvasScale = minOf(displayDensity, 1024f / maxOf(picture.width, picture.height).coerceAtLeast(1))
                         val width = (picture.width * canvasScale).roundToInt().coerceAtLeast(1)
                         val height = (picture.height * canvasScale).roundToInt().coerceAtLeast(1)
-                        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        createBitmap(width, height).also { bitmap ->
                             AndroidCanvas(bitmap).apply { scale(canvasScale, canvasScale); drawPicture(picture) }
                         }.asImageBitmap()
                     } else BitmapFactory.decodeStream(stream)?.asImageBitmap()

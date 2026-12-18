@@ -20,7 +20,7 @@ function ask(run, input, items) {
   const order = questionOrder(run.seed, run.answers, run.wins, run.questionBag)
   const question = nextSurvivalV4Question(
     { words, synonyms, speech }, run.seed, run.answers, run.wins,
-    run.recent, run.misses, true, order
+    run.recent, run.misses, run.mode === "ENDLESS", order
   )
   return { ...run, question, turn: issueSurvivalV4Question(turn, question.id), feedback: null, openingUltimate: undefined }
 }
@@ -42,16 +42,22 @@ function advance(run, command, input, words) {
   }
 }
 
-export function execute({ run, command, input, id, version, words, record }) {
+// Runs one Survival V4 command on the device. Journey and Endless use the same
+// rules as the server; the caller keeps one saved run per mode.
+export function execute({ run, command, input, id, version, words, record, bossDefeatedBefore }) {
   try {
     if (command === "startSurvivalV4") {
-      run = journey.newSurvivalV4Run(id, id, run?.misses, "ENDLESS")
+      const mode = input?.mode === "ENDLESS" ? "ENDLESS" : "JOURNEY"
+      run = journey.newSurvivalV4Run(id, id, run?.misses, mode)
     } else if (command !== "resume") {
       if (run.id !== id || run.version !== version) throw Error("CONFLICT")
       run = advance(run, command, input, words)
       run.version++
-      if (run.status === "LOST") {
+      if (run.status === "LOST" && run.mode === "ENDLESS") {
         run.endlessResult = { record: Math.max(record, run.wins), newRecord: run.wins > record }
+      }
+      if (run.status === "WON" && !run.rewards) {
+        run.rewards = { firstBossDefeated: !bossDefeatedBefore }
       }
     }
     return { run, view: journey.survivalV4View(run) }

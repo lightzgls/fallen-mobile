@@ -230,16 +230,20 @@ internal fun SurvivalV4Screen(
         scope.launch { load(operation, turnFrom, selectedOption) }
     }
 
+    // Guests run both modes on the device; signed-in learners keep Journey on their account.
+    fun runsLocally(mode: V4Mode) = localMode && (mode == V4Mode.ENDLESS || owner == "guest")
+    fun journeyUnavailable() = mode == V4Mode.JOURNEY && !runsLocally(mode) && (owner == "guest" || context.offline())
+
     suspend fun refresh(recover: Boolean = true): V4Run? {
-        store.localMode = localMode && mode == V4Mode.ENDLESS
-        if (mode == V4Mode.JOURNEY && (owner == "guest" || context.offline())) throw LearningException("UNAVAILABLE")
+        store.localMode = runsLocally(mode)
+        if (journeyUnavailable()) throw LearningException("UNAVAILABLE")
         val saved = if (recover) store.recover(mode) else store.latestMode(mode)
         if (mode == V4Mode.ENDLESS) endlessRecord = saved.endlessRecord ?: saved.run?.endlessResult?.record
         return saved.run
     }
 
     LaunchedEffect(store) {
-        if (atEntry && mode == V4Mode.JOURNEY && (owner == "guest" || context.offline())) busy = false
+        if (atEntry && journeyUnavailable()) busy = false
         else load({ refresh() })
     }
     LaunchedEffect(store, run?.id, run?.answers?.div(5), foreground) {
@@ -372,8 +376,8 @@ internal fun SurvivalV4Screen(
             },
             mode = mode,
             endlessRecord = endlessRecord,
-            localMode = localMode,
-            guest = owner == "guest",
+            localMode = runsLocally(mode),
+            journeyAvailable = owner != "guest" || offlineGame.available,
             switchStorage = if (owner != "guest" && offlineGame.available) ({
                 localMode = !localMode
                 selectMode(V4Mode.ENDLESS)

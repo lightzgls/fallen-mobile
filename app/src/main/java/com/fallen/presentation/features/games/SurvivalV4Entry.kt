@@ -80,7 +80,7 @@ internal fun SurvivalV4Entry(
     mode: V4Mode,
     endlessRecord: Int?,
     localMode: Boolean = false,
-    guest: Boolean = false,
+    journeyAvailable: Boolean = true,
     switchStorage: (() -> Unit)? = null,
     selectMode: (V4Mode) -> Unit,
 ) {
@@ -135,7 +135,7 @@ internal fun SurvivalV4Entry(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        for (option in if (guest) listOf(V4Mode.ENDLESS) else listOf(V4Mode.ENDLESS, V4Mode.JOURNEY)) {
+                        for (option in if (journeyAvailable) listOf(V4Mode.ENDLESS, V4Mode.JOURNEY) else listOf(V4Mode.ENDLESS)) {
                             SurvivalV4ModeCard(option, enabled = !busy) {
                                 selected = option
                                 if (option != mode) selectMode(option)
@@ -240,7 +240,7 @@ private fun SurvivalV4ModeDialog(
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
-                if (mode == V4Mode.ENDLESS && (localMode || switchStorage != null)) {
+                if (localMode || (mode == V4Mode.ENDLESS && switchStorage != null)) {
                     Text(if (localMode) "Ván trên máy" else "Ván trực tuyến", color = V4BattleColors.Light)
                     if (switchStorage != null) TextButton(onClick = switchStorage) {
                         Text(if (localMode) "Chuyển sang trực tuyến" else "Chơi ngoại tuyến", color = mode.accent)

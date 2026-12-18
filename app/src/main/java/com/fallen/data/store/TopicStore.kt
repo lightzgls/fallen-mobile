@@ -331,6 +331,18 @@ internal class TopicStore(
         return (current?.words.orEmpty().shuffled().take(5) + ranked).distinctBy { it.id }
     }
 
+    /** Words saved on this device, newest first; Survival Journey draws from them when it runs locally. */
+    suspend fun savedBattleWords(limit: Int = 60): List<Word> {
+        val words = mutableListOf<Word>()
+        var cursor: String? = null
+        do {
+            val page = local.saved(cursor)
+            page.items.mapNotNullTo(words) { it.word?.takeIf { word -> word.meanings.isNotEmpty() } }
+            cursor = page.cursor
+        } while (cursor != null && words.size < limit)
+        return words.take(limit)
+    }
+
     suspend fun lesson(
         topicId: String,
         level: String?,

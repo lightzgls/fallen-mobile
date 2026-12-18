@@ -21,6 +21,10 @@ import org.json.JSONObject
 import java.util.UUID
 import kotlin.coroutines.resume
 
+/**
+ * Runs Survival V4 on the device with the bundled rules (endless.js) and the KALA pack.
+ * Endless works for every learner; Journey runs here only for guests. Each mode keeps its own saved run.
+ */
 internal class OfflineEndless(
     private val context: Context,
     private val owner: String,
@@ -40,10 +44,13 @@ internal class OfflineEndless(
         engine = null
     }
 
-    private fun saved() = preferences.getString("run:$owner", null)?.let(::JSONObject)
+    private fun runKey(mode: V4Mode) = if (mode == V4Mode.ENDLESS) "run:$owner" else "journey:$owner"
+    private val bossKey get() = "journeyBoss:$owner"
+
+    private fun saved(mode: V4Mode) = preferences.getString(runKey(mode), null)?.let(::JSONObject)
 
     suspend fun vocabulary(id: String): List<V4VocabularyWord> = withContext(Dispatchers.IO) {
-        val run = saved()?.takeIf { it.getString("id") == id }
+        val run = saved(V4Mode.ENDLESS)?.takeIf { it.getString("id") == id }
         val words = run?.optJSONObject("lastVocabulary")?.optJSONArray("words") ?: return@withContext emptyList()
         val kala = OfflineKala.open(context) ?: return@withContext emptyList()
         List(words.length()) { index ->
@@ -53,14 +60,17 @@ internal class OfflineEndless(
         }.filterNotNull()
     }
 
-    private suspend fun vocabularyPool(kala: OfflineKala, state: JSONObject): JSONArray {
+    private suspend fun vocabularyPool(kala: OfflineKala, state: JSONObject, mode: V4Mode): JSONArray {
         val key = state.getString("id") to state.getInt("answers") / 12
         if (key == batch) return pool
         val profile = LocalLearnerProfileStore(context).read(owner)
         val queries = history?.recentQueries(owner).orEmpty()
         val interests = profile.selectedTopicIds.ifEmpty { kala.topics().map { it.first } }
         val topic = interests[(state.getInt("answers") / 12) % interests.size]
-        val ranked = topics?.battleWords(kala, topic, profile.level?.code, queries).orEmpty()
+        // Journey practises the learner's own words, as it does online; KALA topic words fill a small store.
+        val own = if (mode == V4Mode.JOURNEY) topics?.savedBattleWords().orEmpty() else emptyList()
+        val ranked = if (own.size >= journeyMinimumWords) own
+        else (own + topics?.battleWords(kala, topic, profile.level?.code, queries).orEmpty()).distinctBy { it.id }
         val pool = JSONArray()
         for (word in ranked) pool.put(JSONObject().put("word", LocalLearningCodec.word(word)))
         kala.addChallenges(pool, state.optJSONArray("misses") ?: JSONArray())
@@ -69,17 +79,27 @@ internal class OfflineEndless(
         return pool
     }
 
+    suspend fun summary(runId: String): V4Summary = withContext(Dispatchers.IO) {
+        val run = saved(V4Mode.JOURNEY)?.takeIf { it.getString("id") == runId }
+            ?: saved(V4Mode.ENDLESS)?.takeIf { it.getString("id") == runId }
+            ?: throw LearningException("SESSION_NOT_FOUND")
+        val rewards = run.optJSONObject("rewards")?.let { V4Rewards(it.optBoolean("firstBossDefeated")) }
+        V4Summary(emptyList(), run.optString("status") == "WON" && run.optInt("wins") >= 12, rewards)
+    }
+
     suspend fun execute(
         command: String,
         prior: V4Run? = null,
         input: Map<String, Any?> = emptyMap(),
+        mode: V4Mode = prior?.mode ?: if (input["mode"] == V4Mode.ENDLESS.name) V4Mode.ENDLESS else V4Mode.JOURNEY,
     ): Map<String, Any?>? = withContext(Dispatchers.IO) {
         lock.withLock {
             try {
-                val state = saved()
+                val state = saved(mode)
                 if (command == "resume" && state == null) return@withLock null
                 val data = JSONObject().put("command", command).put("input", JSONObject(input))
                     .put("run", state).put("record", record).put("version", prior?.version)
+                    .put("bossDefeatedBefore", preferences.getBoolean(bossKey, false))
                 if (command == "startSurvivalV4") {
                     data.put("id", "offline-" + UUID.randomUUID())
                 } else {
@@ -87,7 +107,7 @@ internal class OfflineEndless(
                 }
                 if (command == "chooseSurvivalV4Action") {
                     val kala = OfflineKala.open(context) ?: throw LearningException("EMPTY_SOURCE")
-                    data.put("words", vocabularyPool(kala, checkNotNull(state)))
+                    data.put("words", vocabularyPool(kala, checkNotNull(state), mode))
                 }
                 val js = script ?: context.assets.open("endless.js").bufferedReader().use { it.readText() }
                     .also { script = it }
@@ -96,7 +116,9 @@ internal class OfflineEndless(
                 val run = result.getJSONObject("run")
                 if (command != "resume") {
                     val best = run.optJSONObject("endlessResult")?.optInt("record") ?: record
-                    check(preferences.edit().putString("run:$owner", run.toString()).putInt("record:$owner", best).commit())
+                    val edit = preferences.edit().putString(runKey(mode), run.toString()).putInt("record:$owner", best)
+                    if (run.optJSONObject("rewards") != null) edit.putBoolean(bossKey, true)
+                    check(edit.commit())
                 }
                 result.getJSONObject("view").toValues()
             } catch (cancelled: CancellationException) {
@@ -137,5 +159,6 @@ internal class OfflineEndless(
 
     private companion object {
         val lock = Mutex()
+        const val journeyMinimumWords = 12
     }
 }

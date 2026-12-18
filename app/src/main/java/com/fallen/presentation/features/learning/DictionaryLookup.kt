@@ -7,7 +7,6 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.model.WordPage
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.LocalDictionaryReader
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.PublishedDictionary
 import com.fallen.domain.store.LearningStore
@@ -23,43 +22,30 @@ private val unavailableErrors = retiredErrors + setOf("RELEASE_UNAVAILABLE", "NO
 
 internal class DictionaryLookup(
     private val remote: LearningStore,
-    private val bundled: LocalDictionaryReader?,
     private val published: PublishedDictionary?,
     private val local: LocalLearningStore?,
     private val history: HistoryStore,
     private val owner: String,
 ) {
-    sealed interface Results {
-        data class Bundled(val entries: List<LocalDictionaryEntry>) : Results
-        data class Canonical(val page: WordPage) : Results
-    }
-
-    data class OpenedEntry(
-        val entry: LocalDictionaryEntry,
-        val snapshot: Word?,
-        val matchedForm: Boolean = false,
-    )
+    /** A word saved from the old bundled dictionary, with the local copy made when it was saved. */
+    data class OpenedEntry(val entry: LocalDictionaryEntry, val snapshot: Word?)
 
     data class OpenedWord(val word: Word, val loadConnections: Boolean)
 
-    suspend fun search(query: String, quick: Boolean): Results {
-        val entries = readLocal { bundled?.search(query) }.orEmpty()
-        currentCoroutineContext().ensureActive()
-        if (entries.isNotEmpty()) return Results.Bundled(entries)
-
+    suspend fun search(query: String, quick: Boolean): WordPage {
         // A complete release on the device answers without a network round trip; the server
         // is asked only for queries it cannot match, such as Vietnamese or newer words.
         val searchedOnDevice = readLocal { published?.hasCompleteRelease() } == true
         if (searchedOnDevice) {
             val onDevice = readLocal { published?.search(query) }.orEmpty()
             currentCoroutineContext().ensureActive()
-            if (onDevice.isNotEmpty()) return Results.Canonical(WordPage(onDevice))
+            if (onDevice.isNotEmpty()) return WordPage(onDevice)
         }
 
         if ((published as? com.fallen.data.local.dictionary.PublishedDictionaryDatabase)?.offline == true) {
-            return Results.Canonical(WordPage(published.search(query)))
+            return WordPage(published.search(query))
         }
-        val page = try {
+        return try {
             withSearchTimeout {
                 if (quick) remote.quickLookup(query) else remote.search(query)
             }
@@ -69,27 +55,12 @@ internal class DictionaryLookup(
             if (cached.isEmpty()) throw error
             WordPage(cached)
         }
-        return Results.Canonical(page)
     }
 
     suspend fun more(query: String, cursor: String, release: String?): WordPage =
         withSearchTimeout { remote.search(query, cursor, release) }
 
-    suspend fun openQuickEntry(query: String, summary: LocalDictionaryEntry): OpenedEntry {
-        val exact = readLocal { bundled?.entry(summary.direction, query) }
-        val entry = exact ?: enrich(summary)
-        currentCoroutineContext().ensureActive()
-        val snapshot = readLocal { local?.importEntry(entry) }
-        return OpenedEntry(entry, snapshot, exact != null && !entry.headword.equals(query, ignoreCase = true))
-    }
-
-    suspend fun openEntry(summary: LocalDictionaryEntry): OpenedEntry {
-        val entry = enrich(summary)
-        return OpenedEntry(entry, local?.importEntry(entry))
-    }
-
-    suspend fun enrich(summary: LocalDictionaryEntry): LocalDictionaryEntry =
-        readLocal { bundled?.entry(summary.direction, summary.headword) } ?: summary
+    suspend fun openEntry(entry: LocalDictionaryEntry): OpenedEntry = OpenedEntry(entry, local?.importEntry(entry))
 
     suspend fun originalEntry(id: String): LocalDictionaryEntry? = local?.originalEntry(id)
 

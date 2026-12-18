@@ -40,7 +40,7 @@ class DictionaryLookupTest {
         }
         val lookup = lookup(remote) { error("A successful remote lookup must not need the published cache") }
 
-        assertEquals(DictionaryLookup.Results.Canonical(page), lookup.search("remote", quick = true))
+        assertEquals(page, lookup.search("remote", quick = true))
         assertEquals(listOf("remote"), calls)
     }
 
@@ -53,7 +53,7 @@ class DictionaryLookupTest {
         }
         val lookup = lookup(remote) { cached }
 
-        assertEquals(DictionaryLookup.Results.Canonical(WordPage(cached)), lookup.search("cache", quick = false))
+        assertEquals(WordPage(cached), lookup.search("cache", quick = false))
         cached = emptyList()
         assertEquals("UNAVAILABLE", searchFailure(lookup))
         cached = listOf(savedWord)
@@ -89,7 +89,7 @@ class DictionaryLookupTest {
         val lookup = lookup(remote, complete = true) { listOf(savedWord) }
 
         for (quick in listOf(false, true)) {
-            assertEquals(DictionaryLookup.Results.Canonical(WordPage(listOf(savedWord))), lookup.search("cache", quick))
+            assertEquals(WordPage(listOf(savedWord)), lookup.search("cache", quick))
         }
     }
 
@@ -103,7 +103,7 @@ class DictionaryLookupTest {
         }
         val lookup = lookup(remote, complete = true) { deviceSearches++; emptyList() }
 
-        assertEquals(DictionaryLookup.Results.Canonical(page), lookup.search("sách", quick = false))
+        assertEquals(page, lookup.search("sách", quick = false))
         failure = "UNAVAILABLE"
         assertEquals("UNAVAILABLE", searchFailure(lookup))
         assertEquals(2, deviceSearches)
@@ -123,6 +123,6 @@ class DictionaryLookupTest {
             override suspend fun resolveLegacy(entry: LocalDictionaryEntry): Word? = null
             override suspend fun hasCompleteRelease() = complete
         }
-        return DictionaryLookup(remote, bundled = null, published = published, local = null, history = history, owner = "owner")
+        return DictionaryLookup(remote, published = published, local = null, history = history, owner = "owner")
     }
 }

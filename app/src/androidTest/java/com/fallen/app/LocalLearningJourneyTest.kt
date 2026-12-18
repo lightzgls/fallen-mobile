@@ -14,7 +14,6 @@ import com.fallen.presentation.theme.FallenTheme
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.time.LocalDate
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -31,10 +30,6 @@ class LocalLearningJourneyTest {
         DictionaryDirection.ENGLISH_VIETNAMESE, "sprint", "/sprɪnt/", "chạy nước rút",
         "<section><div class=\"m\">chạy nước rút</div></section>", "chạy nước rút",
     )
-    private val dictionary = object : LocalDictionaryReader {
-        override suspend fun search(query: String, limit: Int) = if (query == "sprint") listOf(entry) else emptyList()
-        override suspend fun entry(direction: DictionaryDirection, headword: String) = entry.takeIf { it.direction == direction && it.headword == headword }
-    }
     private val history = object : HistoryStore {
         val words = linkedMapOf<String, Word>()
         override suspend fun list(owner: String) = words.values.toList()
@@ -93,20 +88,15 @@ class LocalLearningJourneyTest {
     @Test fun saveHistoryVocabularyFlashcardAndResultStayOnDevice() {
         val owner = "local-ui-${UUID.randomUUID()}"
         val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
+        // A word saved from the old bundled dictionary, as a device-only copy.
+        runBlocking {
+            val word = local.importEntry(entry)
+            local.save(word, "seed-$owner")
+            history.record(owner, word)
+        }
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
 
-        compose.onNodeWithTag("search_input").performTextInput("sprint")
-        awaitTag("local_ENGLISH_VIETNAMESE:sprint")
-        assertEquals(0, cloudSearches.get())
-        compose.onNodeWithTag("local_ENGLISH_VIETNAMESE:sprint").performClick()
-        awaitTag("save_local_word")
-        compose.onNodeWithTag("save_local_word").performClick()
-        compose.waitUntil(15_000) { history.words.values.any { it.id.startsWith("local:") } }
-        compose.waitUntil(15_000) { runBlocking { local.savedCount() == 1 } }
-        compose.onNodeWithText("Đã lưu sprint").assertIsDisplayed()
-
-        compose.onNodeWithTag("nav_dictionary").performClick()
-        compose.onNodeWithTag("search_input").performTextClearance()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("sprint").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("sprint").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Nghĩa của từ").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Nghĩa của từ").performScrollTo().assertIsDisplayed()
@@ -126,6 +116,7 @@ class LocalLearningJourneyTest {
         compose.onNodeWithTag("result_not_remembered").assertTextEquals("0")
         compose.onNodeWithTag("result_unrated").assertTextEquals("0")
         assertTrue(history.words.keys.all { it.startsWith("local:") })
+        assertEquals(0, cloudSearches.get())
     }
 
     @Test fun localDueReviewPersistsRescheduledDate() {
@@ -140,7 +131,7 @@ class LocalLearningJourneyTest {
         day = day.plusDays(1)
         assertTrue(runBlocking { local.due().items.size == 1 })
         assertEquals(1, runBlocking { local.saved().items.single().reviewLevel })
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localDictionary = dictionary, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ").fetchSemanticsNodes().isNotEmpty() }
@@ -283,49 +274,13 @@ class LocalLearningJourneyTest {
         awaitEnabled("study_bookmark")
     }
 
-    @Test fun quickLookupWaitsForDeviceHitAndSkipsBackend() {
-        val slowDictionary = object : LocalDictionaryReader {
-            override suspend fun search(query: String, limit: Int): List<LocalDictionaryEntry> {
-                delay(700)
-                return listOf(entry.copy(headword = "book"))
-            }
-            override suspend fun entry(direction: DictionaryDirection, headword: String) = entry.copy(headword = "book")
-        }
-        val owner = "quick-ui-${UUID.randomUUID()}"
-        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, initialQuery = "book", quick = true, localDictionary = slowDictionary, localLearningStore = local) } }
-
-        awaitTag("save_local_word")
-        compose.onNodeWithTag("save_local_word").assertIsDisplayed()
-        compose.onNodeWithTag("save_word").assertDoesNotExist()
-        assertEquals(0, cloudSearches.get())
-    }
-
-    @Test fun quickLookupFallsBackToBackendOnDeviceMiss() {
+    @Test fun quickLookupAsksTheBackendWithoutADeviceRelease() {
         compose.setContent {
-            FallenTheme { LearningApp(cloud, history, speech, "quick-miss", initialQuery = "book", quick = true, localDictionary = dictionary) }
+            FallenTheme { LearningApp(cloud, history, speech, "quick-miss", initialQuery = "book", quick = true) }
         }
 
         awaitTag("save_word")
         compose.onNodeWithTag("save_word").assertIsDisplayed()
         assertEquals(1, cloudSearches.get())
-    }
-
-    @Test fun quickLookupLabelsOnlyVerifiedInflections() {
-        val reader = object : LocalDictionaryReader {
-            override suspend fun search(query: String, limit: Int) = listOf(entry)
-            override suspend fun entry(direction: DictionaryDirection, headword: String) =
-                entry.takeIf { headword == "sprints" || headword == "sprint" }
-        }
-        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, "quick-form-${UUID.randomUUID()}")
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, "quick-form", initialQuery = "sprints", quick = true, localDictionary = reader, localLearningStore = local) } }
-        awaitTag("save_local_word")
-        compose.onNodeWithText("Dạng gốc của “sprints”").assertIsDisplayed()
-        compose.onNodeWithTag("quick_slow").performClick().assertIsSelected()
-        compose.onNodeWithTag("quick_audio_us").performClick()
-        compose.onNodeWithTag("search_input").performTextClearance()
-        compose.onNodeWithTag("search_input").performTextInput("spr")
-        awaitTag("save_local_word")
-        compose.onNodeWithText("Dạng gốc của “spr”").assertDoesNotExist()
     }
 }

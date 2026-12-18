@@ -28,10 +28,10 @@ try {
   New-Item -ItemType Directory -Force app/src/debug/assets/sample-data | Out-Null
   Copy-Item -LiteralPath .local/sample-data/device.json -Destination app/src/debug/assets/sample-data/device.json
   if(-not $SkipBuild) {
-    & .\gradlew.bat :app:assembleDebug '-PkalaDatabase=.local/kala-full/kala-structured-v2.sqlite' --offline
-    if($LASTEXITCODE -ne 0){throw 'KALA build failed.'}
+    & .\gradlew.bat :app:assembleDebug --offline
+    if($LASTEXITCODE -ne 0){throw 'Debug build failed.'}
     & $taskAdb -s $Serial install -r app/build/outputs/apk/debug/app-debug.apk
-    if($LASTEXITCODE -ne 0){throw 'KALA install failed.'}
+    if($LASTEXITCODE -ne 0){throw 'Debug install failed.'}
   }
   foreach($taskPort in @(9099,5001,9199)){& $taskAdb -s $Serial reverse "tcp:$taskPort" "tcp:$taskPort" | Out-Null}
   & $taskAdb -s $Serial shell am force-stop vn.fallen.mobile.debug

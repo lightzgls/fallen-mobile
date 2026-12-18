@@ -17,12 +17,8 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.presentation.features.games.LocalGameRepository
-import com.fallen.data.local.dictionary.KalaDictionary
-import com.fallen.data.local.dictionary.DictionaryPreview
-import com.fallen.data.local.dictionary.FormattedKalaDictionary
 import com.fallen.data.local.dictionary.AssetDictionaryBundle
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
-import com.fallen.domain.port.LocalDictionaryReader
 import com.fallen.data.local.room.RoomHistoryStore
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
@@ -52,21 +48,7 @@ import com.fallen.domain.port.TopicStudyOutbox
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
     val history by lazy { RoomHistoryStore(context.applicationContext) }
-    val demoStore: LearningStore by lazy {
-        if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) {
-            localLearning("dictionary-preview")
-        } else if (BuildConfig.DICTIONARY_PREVIEW) {
-            val preview = DictionaryPreview.load(context.applicationContext)
-            DemoLearningStore(preview.words, preview.aliases, preview.releaseId)
-        } else DemoLearningStore()
-    }
-    val bundledDictionary: LocalDictionaryReader? by lazy {
-        when {
-            BuildConfig.FORMATTED_DICTIONARY_PREVIEW -> FormattedKalaDictionary(context.applicationContext)
-            BuildConfig.USE_KALA_DICTIONARY -> KalaDictionary(context.applicationContext)
-            else -> null
-        }
-    }
+    val demoStore: LearningStore by lazy { DemoLearningStore() }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }

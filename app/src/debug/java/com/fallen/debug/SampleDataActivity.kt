@@ -18,7 +18,6 @@ import com.fallen.app.di.LearningGraph
 import com.fallen.data.local.learning.*
 import com.fallen.data.local.Appearance
 import com.fallen.data.mapper.LearningResponseMapper
-import com.fallen.domain.port.DictionaryDirection
 import com.fallen.presentation.theme.StudyTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -111,11 +110,11 @@ class SampleDataActivity : ComponentActivity() {
                     }
                     graph.history.clear(owner)
                     if (key != "new") words.take(if (key == "stress") 35 else 8).forEach { graph.history.record(owner, it) }
-                    // Rich KALA entries stay available offline in history, including optional lexical fields.
+                    // Rich KALA entries from the bundled release stay available offline in history.
                     if (key in setOf("active", "stress", "guest")) {
+                        val published = graph.offlineSync(owner).published
                         for (spelling in listOf("complete", "photosynthesis", "serendipity", "electricity")) {
-                            graph.bundledDictionary?.entry(DictionaryDirection.ENGLISH_VIETNAMESE, spelling)?.let { entry ->
-                                val word = local.importEntry(entry)
+                            published.search(spelling).firstOrNull { it.spelling.equals(spelling, ignoreCase = true) }?.let { word ->
                                 graph.history.record(owner, word)
                                 if (key == "guest") local.save(word, "sample-guest-${word.id}")
                             }

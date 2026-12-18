@@ -76,7 +76,7 @@ Kiểm tra thủ công trên thiết bị: Light/Dark/System, cỡ chữ lớn, 
 
 ```powershell
 node tools/sample-data/verify.mjs
-.\gradlew.bat :app:testDebugUnitTest --tests com.fallen.data.store.FirebaseLearningStoreTest -PkalaDatabase=.local/kala-full/kala-structured-v2.sqlite
+.\gradlew.bat :app:testDebugUnitTest --tests com.fallen.data.store.FirebaseLearningStoreTest
 & "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" shell am instrument -w -r -e class com.fallen.app.SampleDataSmokeTest vn.fallen.mobile.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

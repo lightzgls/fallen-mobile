@@ -15,7 +15,6 @@ import com.fallen.R
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
 import com.fallen.data.local.Appearance
-import com.fallen.domain.port.DictionaryDirection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,21 +108,7 @@ class StudyWidget : AppWidgetProvider() {
         }
         if ((graph.auth().currentUser?.uid ?: "guest") != owner) return
         val next = result?.takeIf { it.isNotEmpty() }?.let { words -> words[(slot % words.size).toInt()] }
-        val word = next?.let { saved ->
-            val bundled = try {
-                withTimeoutOrNull(2_000) {
-                    graph.bundledDictionary?.entry(DictionaryDirection.ENGLISH_VIETNAMESE, saved.spelling)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            val detailed = bundled?.formattedWord?.takeIf {
-                bundled.headword.equals(saved.spelling, ignoreCase = true) && it.meanings.any { meaning -> meaning.text.isNotBlank() }
-            }
-            (detailed ?: saved).toWidgetWord().copy(id = saved.id)
-        }
+        val word = next?.toWidgetWord()
         when {
             result == null && cached != null ->
                 updateWidgets(context, manager, ids, dark, owner, dueCount, "Dữ liệu gần nhất", cached)

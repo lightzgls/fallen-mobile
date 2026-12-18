@@ -54,18 +54,8 @@ class DictionaryUxTest {
 
     @Test
     fun searchScreenShowsExactMatchWithInlineAudioAndAllStates() {
-        val exact = LocalDictionaryEntry(
-            direction = DictionaryDirection.ENGLISH_VIETNAMESE,
-            headword = "sprint",
-            phonetic = "/sprɪnt/",
-            shortMeaning = "chạy nước rút",
-        )
-        val other = LocalDictionaryEntry(
-            direction = DictionaryDirection.ENGLISH_VIETNAMESE,
-            headword = "sprinter",
-            phonetic = "/ˈsprɪntər/",
-            shortMeaning = "vận động viên chạy nước rút",
-        )
+        val exact = Word("sprint", 1, "sprint", "/sprɪnt/", listOf(Meaning("sprint-1", "verb", "chạy nước rút")))
+        val other = Word("sprinter", 1, "sprinter", "/ˈsprɪntər/", listOf(Meaning("sprinter-1", "noun", "vận động viên chạy nước rút")))
         var uiState by mutableStateOf(LearningUiState(query = "", historyLoaded = true))
         val spoken = mutableListOf<String>()
         val opened = mutableListOf<String>()
@@ -81,8 +71,7 @@ class DictionaryUxTest {
                             uiState = uiState,
                             onQueryChange = { uiState = uiState.copy(query = it) },
                             onClearHistory = {},
-                            onOpenLocal = { opened += it.headword },
-                            onOpenWord = {},
+                            onOpenWord = { opened += it.spelling },
                             onSpeak = { word, _ -> spoken += word.spelling },
                             onMoreSearch = {},
                             onRetry = {},
@@ -106,13 +95,13 @@ class DictionaryUxTest {
         // Exact match card with sibling inline audio button (zero nested clickables) + top audio error.
         uiState = LearningUiState(
             query = "sprint",
-            localSearchItems = listOf(other, exact),
+            searchItems = listOf(other, exact),
             audioError = "Chưa phát được âm thanh.",
         )
         compose.onNodeWithTag("search_audio_error").assertIsDisplayed()
         compose.onNodeWithText("Khớp chính xác").assertIsDisplayed()
         compose.onNodeWithText("Kết quả khác").assertIsDisplayed()
-        val exactTag = "local_${exact.key}"
+        val exactTag = "word_${exact.id}"
         val errBounds = compose.onNodeWithTag("search_audio_error").fetchSemanticsNode().boundsInRoot
         val exactBounds = compose.onNodeWithTag(exactTag).fetchSemanticsNode().boundsInRoot
         assertTrue("Audio error should appear above ExactSearchCard", errBounds.bottom <= exactBounds.top)
@@ -229,7 +218,6 @@ class DictionaryUxTest {
                         uiState = LearningUiState(
                             query = "sprints",
                             localEntry = entry,
-                            quickMatchedForm = true,
                             audioError = "Chưa tải được giọng đọc.",
                             notice = "Đã lưu sprint",
                         ),

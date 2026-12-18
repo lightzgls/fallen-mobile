@@ -90,7 +90,6 @@ internal fun LearningApp(
     quick: Boolean = false,
     onClose: () -> Unit = {},
     onSignIn: () -> Unit = {},
-    localDictionary: LocalDictionaryReader? = null,
     localLearningStore: LocalLearningStore? = null,
     offlineSync: OfflineLearningSync? = null,
     onConnectForFeature: ((ConnectedFeature) -> Unit)? = null,
@@ -113,8 +112,8 @@ internal fun LearningApp(
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",
-        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync) {
-            LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync)
+        factory = remember(store, history, speech, owner, initialQuery, quick, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync) {
+            LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync)
         },
     )
     val uiState by viewModel.state.collectAsStateWithLifecycle()

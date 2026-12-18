@@ -6,7 +6,6 @@ __pycache__/
 *.iml
 local.properties
 **/build/
-app/src/localDictionary/assets/dictionary/kala-9.5.2.sqlite
 captures/
 .externalNativeBuild/
 .cxx/

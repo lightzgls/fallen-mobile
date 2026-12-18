@@ -40,7 +40,6 @@ internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: Learn
         uiState = uiState,
         onQueryChange = viewModel::setQuery,
         onClearHistory = viewModel::askClearHistory,
-        onOpenLocal = { entry -> viewModel.openLocalEntry(entry, LearningPage.SEARCH) },
         onOpenWord = { word -> viewModel.openWord(word, LearningPage.SEARCH) },
         onSpeak = { word, british -> viewModel.speak(word, british) },
         onMoreSearch = viewModel::moreSearch,
@@ -56,7 +55,6 @@ internal fun ColumnScope.SearchContent(
     uiState: LearningUiState,
     onQueryChange: (String) -> Unit,
     onClearHistory: () -> Unit,
-    onOpenLocal: (LocalDictionaryEntry) -> Unit,
     onOpenWord: (Word) -> Unit,
     onSpeak: (Word, Boolean) -> Unit,
     onMoreSearch: () -> Unit,
@@ -125,7 +123,6 @@ internal fun ColumnScope.SearchContent(
         } else {
             DictionarySearchResultsContent(
                 uiState = uiState,
-                onOpenLocal = onOpenLocal,
                 onOpenWord = onOpenWord,
                 onSpeak = { word -> onSpeak(word, uiState.britishAccent) },
                 onMoreSearch = onMoreSearch,
@@ -506,13 +503,6 @@ internal fun QuickLearningContent(
                                             color = Ink,
                                             style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif),
                                         )
-                                        if (uiState.quickMatchedForm) {
-                                            Text(
-                                                "Dạng gốc của “${uiState.query.trim()}”",
-                                                color = Muted,
-                                                style = MaterialTheme.typography.bodySmall,
-                                            )
-                                        }
                                     }
                                     IconButton(
                                         onClick = { if (entry != null) onSaveLocal(entry) else if (word != null) onSaveWord(word) },

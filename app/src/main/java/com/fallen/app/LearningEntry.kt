@@ -77,7 +77,6 @@ internal fun LearningEntry(
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
     var mode by rememberSaveable { mutableStateOf(when {
-        BuildConfig.DICTIONARY_PREVIEW -> "demo"
         BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick -> "choose"
         else -> "firebase"
     }) }
@@ -142,9 +141,7 @@ internal fun LearningEntry(
         auth?.addAuthStateListener(listener)
         onDispose { auth?.removeAuthStateListener(listener) }
     }
-    val owner = if (mode == "demo") {
-        if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) "dictionary-preview" else "demo"
-    } else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
+    val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
     val uid = owner.takeIf { auth != null && it != "guest" }
     var headerProfile by remember(uid) { mutableStateOf<AccountProfile?>(null) }
     LaunchedEffect(uid, quick, showAuth, showProfile) {
@@ -158,7 +155,7 @@ internal fun LearningEntry(
         }
     }
     var showOnboarding by rememberSaveable(mode, owner) {
-        mutableStateOf(!quick && !BuildConfig.FORMATTED_DICTIONARY_PREVIEW && !graph.onboardingDrafts.hasDraftOrDecision(owner))
+        mutableStateOf(!quick && !graph.onboardingDrafts.hasDraftOrDecision(owner))
     }
     var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
     var showLevelSettings by rememberSaveable(mode, owner) { mutableStateOf(false) }
@@ -343,7 +340,6 @@ internal fun LearningEntry(
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
                 if (mode == "firebase" && owner == "guest") graph.guestStore else store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
-                localDictionary = graph.bundledDictionary,
                 onConnectForFeature = { target ->
                     pendingFeature = target
                     mode = "firebase"

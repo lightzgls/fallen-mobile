@@ -29,7 +29,6 @@ data class LearningUiState(
     val previousPage: LearningPage = LearningPage.SEARCH,
     val query: String = "",
     val searchItems: List<Word> = emptyList(),
-    val localSearchItems: List<LocalDictionaryEntry> = emptyList(),
     val searchCursor: String? = null,
     val searchRelease: String? = null,
     val searching: Boolean = false,
@@ -37,7 +36,6 @@ data class LearningUiState(
     val historyLoaded: Boolean = false,
     val word: Word? = null,
     val localEntry: LocalDictionaryEntry? = null,
-    val quickMatchedForm: Boolean = false,
     val wordUnavailable: Boolean = false,
     val connections: List<Connection> = emptyList(),
     val connectionsLoading: Boolean = false,
@@ -91,7 +89,6 @@ class LearningViewModel(
     private val owner: String,
     initialQuery: String?,
     private val quick: Boolean,
-    localDictionary: LocalDictionaryReader? = null,
     private val localLearningStore: LocalLearningStore? = null,
     private val offlineSync: OfflineLearningSync? = null,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
@@ -100,7 +97,7 @@ class LearningViewModel(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty(), page = if (owner == "guest" && initialQuery.isNullOrBlank() && !quick) LearningPage.TODAY else LearningPage.SEARCH))
     val state = mutable.asStateFlow()
-    private val dictionary = DictionaryLookup(store, localDictionary, offlineSync?.published, localLearningStore, historyStore, owner)
+    private val dictionary = DictionaryLookup(store, offlineSync?.published, localLearningStore, historyStore, owner)
     private var searchJob: Job? = null
     private var searchGeneration = 0
     private var connectionGeneration = 0
@@ -229,48 +226,27 @@ class LearningViewModel(
         searchJob?.cancel()
         if (quick) speech.stop()
         val generation = ++searchGeneration
-        mutable.update { it.copy(query = query, searchItems = emptyList(), localSearchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, quickMatchedForm = false, wordUnavailable = false, error = null, audioError = null) }
+        mutable.update { it.copy(query = query, searchItems = emptyList(), searchCursor = null, searchRelease = null, searching = query.isNotBlank(), word = if (quick) null else it.word, localEntry = if (quick) null else it.localEntry, wordUnavailable = false, error = null, audioError = null) }
         if (query.isBlank()) return
         searchJob = viewModelScope.launch {
             if (debounce) delay(300)
             val key = query.trim()
             try {
-                val found = dictionary.search(key, quick)
+                val page = dictionary.search(key, quick)
                 if (generation != searchGeneration) return@launch
-                when (found) {
-                    is DictionaryLookup.Results.Bundled -> {
-                        mutable.update { it.copy(localSearchItems = found.entries, searching = false) }
-                        dictionary.recordQuery(key)
-                        if (quick && generation == searchGeneration) {
-                            val opened = dictionary.openQuickEntry(key, found.entries.first())
-                            if (generation != searchGeneration) return@launch
-                            mutable.update {
-                                it.copy(
-                                    localEntry = if (it.word == null) opened.entry else it.localEntry,
-                                    word = opened.snapshot,
-                                    quickMatchedForm = opened.matchedForm,
-                                )
-                            }
-                            recordLookup(opened.snapshot)
-                        }
-                    }
-                    is DictionaryLookup.Results.Canonical -> {
-                        val page = found.page
-                        val word = if (quick) page.items.firstOrNull() else null
-                        mutable.update {
-                            it.copy(
-                                searchItems = page.items,
-                                searchCursor = page.cursor,
-                                searchRelease = page.releaseId,
-                                searching = false,
-                                word = word ?: it.word,
-                                localEntry = if (word == null) it.localEntry else null,
-                            )
-                        }
-                        dictionary.recordQuery(key)
-                        if (generation == searchGeneration) recordLookup(word)
-                    }
+                val word = if (quick) page.items.firstOrNull() else null
+                mutable.update {
+                    it.copy(
+                        searchItems = page.items,
+                        searchCursor = page.cursor,
+                        searchRelease = page.releaseId,
+                        searching = false,
+                        word = word ?: it.word,
+                        localEntry = if (word == null) it.localEntry else null,
+                    )
                 }
+                dictionary.recordQuery(key)
+                if (generation == searchGeneration) recordLookup(word)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (generation == searchGeneration) fail(e, searching = true)
@@ -518,10 +494,9 @@ class LearningViewModel(
         if (state.value.busy) return@launch
         mutable.update { it.copy(busy = true, error = null) }
         try {
-            val full = dictionary.enrich(entry)
-            val word = offlineSync?.published?.resolveLegacy(full) ?: local.importEntry(full)
+            val word = offlineSync?.published?.resolveLegacy(entry) ?: local.importEntry(entry)
             local.save(word, UUID.randomUUID().toString())
-            mutable.update { it.copy(word = word, localEntry = full, savedWordIds = it.savedWordIds + word.id, notice = "Đã lưu ${word.spelling}") }
+            mutable.update { it.copy(word = word, localEntry = entry, savedWordIds = it.savedWordIds + word.id, notice = "Đã lưu ${word.spelling}") }
             refreshLocalMembership()
             syncVocabulary()
         } catch (e: Exception) { fail(e) }
@@ -1112,7 +1087,6 @@ class LearningViewModelFactory(
     private val owner: String,
     private val initialQuery: String?,
     private val quick: Boolean,
-    private val localDictionary: LocalDictionaryReader? = null,
     private val localLearningStore: LocalLearningStore? = null,
     private val offlineSync: OfflineLearningSync? = null,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
@@ -1127,7 +1101,6 @@ class LearningViewModelFactory(
         owner,
         initialQuery,
         quick,
-        localDictionary,
         localLearningStore,
         offlineSync,
         adaptiveFeedback,

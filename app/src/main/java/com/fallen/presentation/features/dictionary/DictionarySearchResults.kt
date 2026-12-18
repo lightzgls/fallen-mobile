@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
-import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
 import java.text.Normalizer
@@ -41,7 +40,6 @@ private data class SearchResult(
     val phonetic: String,
     val partOfSpeech: String,
     val meaning: String,
-    val direction: DictionaryDirection?,
     val onOpen: () -> Unit,
     val onAudio: (() -> Unit)?,
 )
@@ -57,47 +55,19 @@ internal fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
 @Composable
 internal fun ColumnScope.DictionarySearchResultsContent(
     uiState: LearningUiState,
-    onOpenLocal: (LocalDictionaryEntry) -> Unit,
     onOpenWord: (Word) -> Unit,
     onSpeak: (Word) -> Unit,
     onMoreSearch: () -> Unit,
     onRetry: () -> Unit,
     onClearQuery: () -> Unit,
 ) {
-    val mixedDirections = remember(uiState.localSearchItems) {
-        uiState.localSearchItems.map { it.direction }.distinct().size > 1
-    }
     val (exact, others) = remember(
         uiState.query,
-        uiState.localSearchItems,
         uiState.searchItems,
-        onOpenLocal,
         onOpenWord,
         onSpeak,
     ) {
         val query = exactSpelling(uiState.query)
-        val local = uiState.localSearchItems.map { entry ->
-            val word = entry.formattedWord
-            val meaningText = word?.meanings.orEmpty()
-                .map { it.text }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .take(2)
-                .joinToString("; ")
-                .ifBlank { entry.shortMeaning }
-            SearchResult(
-                tag = "local_${entry.key}",
-                spelling = entry.headword,
-                phonetic = entry.phonetic,
-                partOfSpeech = searchPartsOfSpeech(word?.meanings.orEmpty()),
-                meaning = meaningText,
-                direction = entry.direction,
-                onOpen = { onOpenLocal(entry) },
-                onAudio = if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) {
-                    { onSpeak(word ?: Word(entry.key, 1, entry.headword)) }
-                } else null,
-            )
-        }
         val words = uiState.searchItems.map { word ->
             val meaningText = word.meanings
                 .map { it.text }
@@ -111,12 +81,11 @@ internal fun ColumnScope.DictionarySearchResultsContent(
                 phonetic = word.phonetic,
                 partOfSpeech = searchPartsOfSpeech(word.meanings),
                 meaning = meaningText,
-                direction = null,
                 onOpen = { onOpenWord(word) },
                 onAudio = { onSpeak(word) },
             )
         }
-        (local + words).partition { exactSpelling(it.spelling) == query }
+        words.partition { exactSpelling(it.spelling) == query }
     }
     val totalCount = exact.size + others.size
 
@@ -186,7 +155,6 @@ internal fun ColumnScope.DictionarySearchResultsContent(
                         partOfSpeech = result.partOfSpeech,
                         meaning = result.meaning,
                         modifier = Modifier.testTag(result.tag),
-                        direction = if (mixedDirections) result.direction?.directionLabel() else null,
                         onClick = result.onOpen,
                         onAudio = result.onAudio,
                         audioTag = "audio_${result.tag}",
@@ -247,14 +215,11 @@ private fun ExactSearchCard(result: SearchResult) {
                     .padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = if (result.onAudio != null) 4.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                result.direction?.let {
-                    StatusPill(it.directionLabel(), tone = StatusTone.INFO)
-                }
                 Text(
                     result.spelling,
                     color = colors.onPrimaryContainer,
                     style = typography.headlineMedium,
-                    fontFamily = if (result.direction == DictionaryDirection.VIETNAMESE_ENGLISH) DictionaryFont else FontFamily.Serif,
+                    fontFamily = FontFamily.Serif,
                 )
                 if (phonetic.any(Char::isLetter)) {
                     Text(phonetic, color = colors.onSurfaceVariant, style = typography.bodyMedium)
@@ -295,7 +260,6 @@ internal fun SearchResultRow(
     partOfSpeech: String,
     meaning: String,
     modifier: Modifier = Modifier,
-    direction: String? = null,
     onClick: () -> Unit,
     onAudio: (() -> Unit)? = null,
     audioTag: String? = null,
@@ -321,7 +285,6 @@ internal fun SearchResultRow(
                 val metadata = listOfNotNull(
                     phonetic.takeIf { it.any(Char::isLetter) },
                     partOfSpeech.takeIf { it.isNotBlank() },
-                    direction,
                 ).joinToString(" · ")
                 if (metadata.isNotBlank()) {
                     Text(metadata, color = Muted, style = MaterialTheme.typography.bodySmall)

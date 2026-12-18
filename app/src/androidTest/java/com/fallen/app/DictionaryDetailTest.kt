@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.store.DemoLearningStore
+import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.*
@@ -16,6 +17,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
 
 class DictionaryDetailTest {
     @get:Rule val compose = createComposeRule()
@@ -63,12 +66,12 @@ class DictionaryDetailTest {
 
     @Test fun localDetailUsesNativeCardsAndCorrectPronunciationRequests() {
         val entry = complete()
-        val dictionary = object : LocalDictionaryReader {
-            override suspend fun search(query: String, limit: Int) = listOf(entry)
-            override suspend fun entry(direction: DictionaryDirection, headword: String) = entry
-        }
+        // A word saved from the old bundled dictionary opens its original entry from history.
+        val owner = "detail-design-${UUID.randomUUID()}"
+        val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner)
+        val saved = runBlocking { local.importEntry(entry) }
         val history = object : HistoryStore {
-            override suspend fun list(owner: String) = emptyList<Word>()
+            override suspend fun list(owner: String) = listOf(saved)
             override suspend fun record(owner: String, word: Word) = Unit
             override suspend fun clear(owner: String) = Unit
         }
@@ -78,10 +81,10 @@ class DictionaryDetailTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
-        compose.setContent { FallenTheme { LearningApp(DemoLearningStore(), history, speech, "detail-design", localDictionary = dictionary) } }
-        compose.onNodeWithTag("search_input").performTextInput("complete")
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("local_${entry.key}").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("local_${entry.key}").performClick()
+        compose.setContent { FallenTheme { LearningApp(DemoLearningStore(), history, speech, owner, localLearningStore = local) } }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("complete").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("complete").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("[kəmˈpliːt]").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("[kəmˈpliːt]").assertIsDisplayed()
         compose.onNodeWithText("Nghĩa của từ").assertIsDisplayed()
         compose.onNodeWithTag("dictionary_sense_0").assertIsDisplayed()

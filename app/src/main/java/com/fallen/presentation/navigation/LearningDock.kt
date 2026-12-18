@@ -39,11 +39,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 import com.fallen.presentation.features.learning.LearningPage
 
 private const val traceDuration = 536

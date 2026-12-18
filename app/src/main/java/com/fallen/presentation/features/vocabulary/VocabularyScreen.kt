@@ -23,6 +23,12 @@ import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
 import com.fallen.domain.model.partOfSpeechLabel
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Radius
 
 @Composable
 internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: LearningViewModel) {

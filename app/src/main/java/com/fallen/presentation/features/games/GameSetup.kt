@@ -23,6 +23,12 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.GameMode
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
 
 private const val missingVoice = "Thiết bị chưa có giọng này. Hãy thử giọng khác."
 

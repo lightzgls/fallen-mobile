@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
 
 @Composable
 internal fun LearningListLoading(label: String) {

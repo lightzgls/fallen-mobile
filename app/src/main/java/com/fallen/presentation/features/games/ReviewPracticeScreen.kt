@@ -19,6 +19,11 @@ import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
 import com.fallen.domain.model.GameMode
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Green
 
 @Composable
 internal fun ColumnScope.ReviewPracticeScreen(

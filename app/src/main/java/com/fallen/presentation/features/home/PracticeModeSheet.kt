@@ -18,6 +18,13 @@ import androidx.compose.ui.unit.dp
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.games.V4PixelIcon
 import com.fallen.presentation.features.games.V4PixelMark
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Warning
 
 @Composable
 internal fun PracticeModeSection(

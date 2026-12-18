@@ -37,6 +37,11 @@ import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.partOfSpeechLabel
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
 
 @Composable
 internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean, modifier: Modifier) {

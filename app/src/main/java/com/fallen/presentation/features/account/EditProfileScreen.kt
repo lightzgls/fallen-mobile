@@ -63,13 +63,13 @@ import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.OnPrimary
+import com.fallen.presentation.theme.OnPrimary
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.White
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

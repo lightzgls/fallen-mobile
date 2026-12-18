@@ -42,6 +42,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.*
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.SurfaceLow
 
 internal fun weeklyVocabularyIncrease(history: List<ChartDay>, today: LocalDate): Int? {
     val now = history.find { it.date == today } ?: return null

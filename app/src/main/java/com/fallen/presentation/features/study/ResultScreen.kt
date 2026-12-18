@@ -26,6 +26,14 @@ import com.fallen.presentation.features.games.ReviewPracticeResult
 import com.fallen.presentation.features.learning.LearningPage
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.Warning
 
 @Composable
 internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {

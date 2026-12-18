@@ -26,6 +26,10 @@ import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import kotlin.math.PI
 import kotlin.math.sin
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 
 private val honey = Color(0xFFFFBE38)
 

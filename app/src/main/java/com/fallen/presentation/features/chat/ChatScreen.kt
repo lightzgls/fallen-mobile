@@ -64,6 +64,12 @@ import java.time.ZoneOffset
 import com.fallen.domain.model.ChatSession
 import com.fallen.domain.model.ChatSummary
 import com.fallen.domain.port.ChatRepository
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun ChatScreen(chat: ChatRepository, onBack: () -> Unit) {

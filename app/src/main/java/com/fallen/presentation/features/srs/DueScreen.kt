@@ -17,6 +17,10 @@ import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningPage
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun ColumnScope.DueScreen(uiState: LearningUiState, viewModel: LearningViewModel) {

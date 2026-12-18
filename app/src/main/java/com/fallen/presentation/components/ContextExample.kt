@@ -12,6 +12,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.MeaningExample
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
 
 @Composable
 internal fun ContextExample(example: MeaningExample, headword: String, centered: Boolean = false) {

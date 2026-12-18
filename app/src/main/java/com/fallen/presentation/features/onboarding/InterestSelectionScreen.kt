@@ -73,15 +73,15 @@ import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.OnPrimary
-import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.OnPrimary
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun InterestSelectionFlow(

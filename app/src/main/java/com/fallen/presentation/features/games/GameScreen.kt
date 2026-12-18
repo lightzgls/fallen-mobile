@@ -38,6 +38,9 @@ import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.GameRound
 import com.fallen.domain.model.GameResult
 import com.fallen.domain.port.GameRepository
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
 
 @Composable
 internal fun GameScreen(games: GameRepository, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onBack: () -> Unit) {

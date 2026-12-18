@@ -58,12 +58,12 @@ import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
 import kotlinx.coroutines.launch
 
 internal data class RecommendedSessionUiState(

@@ -35,6 +35,13 @@ import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.WordForm
 import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.FallenFont
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.SurfaceLow
 
 internal val DictionaryFont = FallenFont
 

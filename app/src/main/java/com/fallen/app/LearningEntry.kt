@@ -15,10 +15,10 @@ import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.FallenCard
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Paper
+import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
 import com.fallen.platform.tts.TtsSpeechPlayer

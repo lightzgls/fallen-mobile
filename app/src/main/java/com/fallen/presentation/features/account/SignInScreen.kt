@@ -51,18 +51,18 @@ import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Green
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.SuccessSurface
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

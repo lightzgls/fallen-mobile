@@ -73,26 +73,23 @@ import java.net.URL
 import kotlin.math.roundToInt
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Warning
+import com.fallen.presentation.theme.WarningSurface
+import com.fallen.presentation.theme.Danger
+import com.fallen.presentation.theme.OnDanger
+import com.fallen.presentation.theme.DangerSurface
+import com.fallen.presentation.theme.OnDangerSurface
+import com.fallen.presentation.theme.Radius
 
-
-internal val Paper: Color @Composable get() = MaterialTheme.colorScheme.background
-internal val Ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
-internal val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
-internal val Primary: Color @Composable get() = MaterialTheme.colorScheme.primary
-internal val OnPrimary: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
-internal val Tint: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
-internal val Rule: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
-internal val Green: Color @Composable get() = LocalFallenBrandColors.current.success
-internal val SuccessSurface: Color @Composable get() = LocalFallenBrandColors.current.successSurface
-internal val White: Color @Composable get() = MaterialTheme.colorScheme.surface
-internal val SurfaceLow: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
-internal val Warning: Color @Composable get() = MaterialTheme.colorScheme.tertiary
-internal val WarningSurface: Color @Composable get() = MaterialTheme.colorScheme.tertiaryContainer
-internal val Danger: Color @Composable get() = MaterialTheme.colorScheme.error
-internal val OnDanger: Color @Composable get() = MaterialTheme.colorScheme.onError
-internal val DangerSurface: Color @Composable get() = MaterialTheme.colorScheme.errorContainer
-internal val OnDangerSurface: Color @Composable get() = MaterialTheme.colorScheme.onErrorContainer
-internal val Radius = RoundedCornerShape(24.dp)
 
 @Composable
 internal fun PronounceButton(

@@ -25,6 +25,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import com.fallen.domain.model.HeatmapDay
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.White
 
 private val calendarDate = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 

@@ -34,6 +34,12 @@ import com.fallen.presentation.features.learning.LearningUiState
 import java.text.Normalizer
 import java.util.Locale
 import com.fallen.domain.model.partOfSpeechLabel
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Radius
 
 private data class SearchResult(
     val tag: String,

@@ -25,6 +25,13 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.Dashboard
 import com.fallen.domain.port.TodayRepository
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.SurfaceLow
 
 @Composable
 internal fun GuestTodayDashboard(

@@ -22,9 +22,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
 

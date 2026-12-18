@@ -34,6 +34,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fallen.presentation.components.*
 import com.fallen.domain.model.GameRound
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.Radius
 
 private val WrongInk: Color @Composable get() = MaterialTheme.colorScheme.error
 private val WrongTint: Color @Composable get() = MaterialTheme.colorScheme.errorContainer

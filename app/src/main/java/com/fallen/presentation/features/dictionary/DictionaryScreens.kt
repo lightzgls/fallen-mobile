@@ -33,6 +33,15 @@ import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.OnPrimary
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.Radius
 
 @Composable
 internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: LearningViewModel) {

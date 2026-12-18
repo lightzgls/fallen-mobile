@@ -9,7 +9,7 @@ import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.games.LocalGameRepository
+import com.fallen.data.game.LocalGameRepository
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
 import kotlinx.coroutines.runBlocking

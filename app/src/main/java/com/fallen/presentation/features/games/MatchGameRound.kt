@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fallen.presentation.components.*
+import com.fallen.domain.model.GameRound
 
 private val WrongInk: Color @Composable get() = MaterialTheme.colorScheme.error
 private val WrongTint: Color @Composable get() = MaterialTheme.colorScheme.errorContainer

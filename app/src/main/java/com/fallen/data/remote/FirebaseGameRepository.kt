@@ -1,55 +1,24 @@
-package com.fallen.presentation.features.games
+package com.fallen.data.remote
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.asMap
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.StudySource
-import com.fallen.domain.model.Word
 import com.fallen.domain.model.Deck
-import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.MeaningExample
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameQuestion
+import com.fallen.domain.model.GameResult
+import com.fallen.domain.model.GameRound
+import com.fallen.domain.model.GameSession
+import com.fallen.domain.model.gameExamples
+import com.fallen.domain.port.GameRepository
 import com.fallen.domain.port.SpeechConfiguration
 import kotlinx.coroutines.delay
 
-internal enum class GameMode(val title: String) {
-    MATCH_MEANINGS("Nối nghĩa"),
-    LISTEN_AND_TYPE("Nghe điền từ"),
-}
-
-internal data class GameQuestion(
-    val id: String,
-    val spelling: String,
-    val alternatives: List<String>,
-    val meaningId: String,
-    val meaning: String,
-    val firstResult: String?,
-    val partOfSpeech: String,
-    val wordId: String? = null,
-    val examples: List<MeaningExample> = emptyList(),
-)
-
-internal fun Meaning.gameExamples(): List<MeaningExample> =
-    examples.filter { it.text.isNotBlank() }.ifEmpty {
-        if (example.isBlank()) emptyList() else listOf(MeaningExample(example, translation))
-    }
-
-internal data class GameRound(val id: String, val order: Int, val questions: List<GameQuestion>)
-internal data class GameResult(val correct: Int, val incorrect: Int, val unanswered: Int, val bestStreak: Int, val accuracy: Int?, val practiced: Int)
-internal data class GameSession(val id: String, val version: Int, val round: GameRound, val bestStreak: Int = 0)
-
-internal interface GameRepository {
-    suspend fun decks(): List<Deck>
-    suspend fun preview(deck: Deck?): List<Word> = emptyList()
-    suspend fun examples(question: GameQuestion): List<MeaningExample> = question.examples
-    suspend fun eligible(mode: GameMode, deck: Deck?): Int
-    suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession
-    suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?): GameSession
-    suspend fun save(id: String, game: GameSession, reason: String, first: List<Map<String, Any?>>, completion: List<Map<String, Any?>>): GameSession
-    suspend fun end(id: String, game: GameSession, cancelRound: Boolean): GameResult
-}
-
-internal class GameStore(private val learning: FirebaseLearningStore) : GameRepository {
+/** Match and listen games played through the backend callables. */
+internal class FirebaseGameRepository(private val learning: FirebaseLearningStore) : GameRepository {
     private val callable = learning.callable
     private val receipts = CommandReceipts(callable)
 

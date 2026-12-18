@@ -16,7 +16,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.presentation.features.chat.ChatScreen
-import com.fallen.presentation.features.games.GameMode
+import com.fallen.domain.model.GameMode
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
 import com.fallen.presentation.theme.FallenTheme
@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import com.fallen.data.remote.FirebaseChatRepository
+import com.fallen.data.remote.FirebaseGameRepository
 
 class SupportingUiJourneyTest {
     @get:Rule val compose = createComposeRule()
@@ -98,7 +99,7 @@ class SupportingUiJourneyTest {
         compose.setContent {
             FallenTheme(darkTheme = true) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    GameScreen(store, player, GameMode.LISTEN_AND_TYPE) {}
+                    GameScreen(FirebaseGameRepository(store), player, GameMode.LISTEN_AND_TYPE) {}
                 }
             }
         }
@@ -127,7 +128,7 @@ class SupportingUiJourneyTest {
             }
         }, null)
         compose.setContent { FallenTheme(darkTheme = false) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(store, speech) {} }
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(FirebaseGameRepository(store), speech) {} }
         } }
         compose.onNodeWithText("Đã lưu").assertExists()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ").fetchSemanticsNodes().isNotEmpty() }

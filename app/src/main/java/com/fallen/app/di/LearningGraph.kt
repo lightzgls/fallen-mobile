@@ -16,7 +16,7 @@ import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.GuestProgressTransfer
-import com.fallen.presentation.features.games.LocalGameRepository
+import com.fallen.data.game.LocalGameRepository
 import com.fallen.data.local.dictionary.AssetDictionaryBundle
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.data.local.room.RoomHistoryStore

@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.util.UUID
+import com.fallen.data.game.LocalGameRepository
 
 @RunWith(AndroidJUnit4::class)
 class GuestLearningTest {

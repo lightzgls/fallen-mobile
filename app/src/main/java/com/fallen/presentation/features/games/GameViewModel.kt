@@ -13,6 +13,11 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameQuestion
+import com.fallen.domain.model.GameResult
+import com.fallen.domain.model.GameSession
+import com.fallen.domain.port.GameRepository
 
 internal class GameViewModel(private val store: GameRepository, initialMode: GameMode = GameMode.MATCH_MEANINGS) : ViewModel() {
     var decks by mutableStateOf<List<Deck>>(emptyList())

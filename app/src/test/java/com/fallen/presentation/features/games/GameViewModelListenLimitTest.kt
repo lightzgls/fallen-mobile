@@ -2,6 +2,7 @@ package com.fallen.presentation.features.games
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.fallen.domain.model.GameQuestion
 
 class GameViewModelListenLimitTest {
     @Test fun maxLengthUsesSpellingLengthOrLongestAlternative() {

@@ -32,13 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameRound
+import com.fallen.domain.model.GameResult
+import com.fallen.domain.port.GameRepository
 
 @Composable
-internal fun GameScreen(learning: FirebaseLearningStore, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, guest: GameRepository? = null, onBack: () -> Unit) {
-    val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(guest ?: GameStore(learning), initialMode) }
+internal fun GameScreen(games: GameRepository, speech: SpeechPlayer, initialMode: GameMode = GameMode.MATCH_MEANINGS, onBack: () -> Unit) {
+    val model: GameViewModel = viewModel(key = initialMode.name) { GameViewModel(games, initialMode) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.game
     val result = model.result

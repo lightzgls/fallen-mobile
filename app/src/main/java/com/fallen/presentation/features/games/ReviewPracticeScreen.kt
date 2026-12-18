@@ -18,6 +18,7 @@ import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.domain.model.GameMode
 
 @Composable
 internal fun ColumnScope.ReviewPracticeScreen(

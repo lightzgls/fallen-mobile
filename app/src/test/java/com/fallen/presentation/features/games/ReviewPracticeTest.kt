@@ -6,6 +6,7 @@ import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.fallen.domain.model.GameMode
 
 class ReviewPracticeTest {
     private fun word(index: Int, meaning: String = "nghĩa $index") =

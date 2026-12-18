@@ -40,7 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.components.partOfSpeechLabel
+import com.fallen.domain.model.partOfSpeechLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.fallen.domain.model.V4VocabularyWord

@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.account
 
+import com.fallen.platform.auth.GoogleCredentials
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,12 +43,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.DeletionReceipt
-import com.fallen.data.local.DeletionReceiptStore
-import com.fallen.data.store.AccountDeletionStore
-import com.fallen.data.store.AccountProfile
-import com.fallen.data.store.AccountStore
-import com.fallen.data.store.AvatarStore
+import com.fallen.domain.model.DeletionReceipt
+import com.fallen.domain.port.DeletionReceiptStore
+import com.fallen.domain.port.AccountDeletionRepository
+import com.fallen.domain.model.AccountProfile
+import com.fallen.domain.port.AccountRepository
+import com.fallen.domain.port.AvatarRepository
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.CenterLoading
@@ -74,9 +75,9 @@ private enum class ProfilePage { PROFILE, PASSWORD, DELETE }
 
 @Composable
 internal fun ProfileScreen(
-    store: AccountStore,
-    avatars: AvatarStore,
-    deletion: AccountDeletionStore,
+    store: AccountRepository,
+    avatars: AvatarRepository,
+    deletion: AccountDeletionRepository,
     receipts: DeletionReceiptStore,
     onTracking: (DeletionReceipt) -> Unit,
     onBack: () -> Unit,
@@ -168,7 +169,10 @@ internal fun ProfileScreen(
                 TextButton(
                     onClick = {
                         confirmSignOut = false
-                        scope.launch { store.signOut(context) }
+                        scope.launch {
+                            store.signOut()
+                            GoogleCredentials.clear(context)
+                        }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text("Đăng xuất", color = Danger) }
@@ -357,7 +361,7 @@ private fun AccountRow(
 }
 
 @Composable
-private fun ChangePasswordScreen(store: AccountStore, onBack: () -> Unit, onChanged: () -> Unit) {
+private fun ChangePasswordScreen(store: AccountRepository, onBack: () -> Unit, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf("") }
     var replacement by remember { mutableStateOf("") }

@@ -21,7 +21,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.BuildConfig
 import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.store.awaitResult
+import com.fallen.data.remote.awaitResult
 import com.fallen.data.game.SurvivalV4Store
 import com.fallen.data.game.SurvivalWriteJournal
 import com.fallen.presentation.theme.FallenTheme

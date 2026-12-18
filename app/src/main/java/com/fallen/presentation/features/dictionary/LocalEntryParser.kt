@@ -1,7 +1,7 @@
 package com.fallen.presentation.features.dictionary
 
 import android.text.Html
-import com.fallen.presentation.components.partOfSpeechLabel
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.WordForm
 import com.fallen.domain.port.LocalDictionaryEntry

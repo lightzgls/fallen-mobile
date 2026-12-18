@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.account
 
+import com.fallen.platform.auth.GoogleCredentials
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +35,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.fallen.R
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.DeletionReceipt
-import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.domain.model.DeletionReceipt
+import com.fallen.domain.port.DeletionReceiptStore
 import com.fallen.core.errors.uncertainCallableWrites
-import com.fallen.data.store.AccountDeletionStore
-import com.fallen.data.store.AccountStore
+import com.fallen.domain.port.AccountDeletionRepository
+import com.fallen.domain.port.AccountRepository
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.CenterLoading
 import com.fallen.presentation.components.Danger
@@ -60,8 +61,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun DeleteAccountScreen(
-    account: AccountStore,
-    deletion: AccountDeletionStore,
+    account: AccountRepository,
+    deletion: AccountDeletionRepository,
     receipts: DeletionReceiptStore,
     onBack: () -> Unit,
     onTracking: (DeletionReceipt) -> Unit,
@@ -185,8 +186,8 @@ internal fun DeleteAccountContent(
 
 @Composable
 internal fun DeletionStatusScreen(
-    account: AccountStore,
-    deletion: AccountDeletionStore,
+    account: AccountRepository,
+    deletion: AccountDeletionRepository,
     receipt: DeletionReceipt,
     onTracking: (DeletionReceipt) -> Unit,
     onComplete: suspend () -> Unit,
@@ -330,7 +331,7 @@ internal fun DeletionStatusContent(
 
 @Composable
 private fun DeletionConfirmButton(
-    account: AccountStore,
+    account: AccountRepository,
     onBusy: (Boolean) -> Unit,
     onError: (String?) -> Unit,
     onConfirmed: suspend () -> Unit,
@@ -354,7 +355,7 @@ private fun DeletionConfirmButton(
             scope.launch {
                 try {
                     if (account.hasPassword) account.reauthenticate(password)
-                    else account.reauthenticateWithGoogle(context, googleClientId)
+                    else account.reauthenticateWithGoogle(GoogleCredentials.idToken(context, googleClientId))
                     password = ""
                     onConfirmed()
                 } catch (cancelled: CancellationException) {

@@ -22,10 +22,10 @@ import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.data.local.room.RoomHistoryStore
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.store.AccountStore
-import com.fallen.data.store.AccountDeletionStore
-import com.fallen.data.store.AvatarStore
-import com.fallen.data.local.DeletionReceiptStore
+import com.fallen.data.remote.FirebaseAccountRepository
+import com.fallen.data.remote.FirebaseAccountDeletionRepository
+import com.fallen.data.remote.FirebaseAvatarRepository
+import com.fallen.data.local.KeystoreDeletionReceiptStore
 import com.fallen.data.local.LocalAdaptiveFeedbackStore
 import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.LocalLearningTopicsCache
@@ -139,7 +139,7 @@ class LearningGraph(private val context: Context) {
         return checkNotNull(firebaseCallable)
     }
 
-    internal val account by lazy { AccountStore(auth(), callable()) }
+    internal val account by lazy { FirebaseAccountRepository(auth(), callable()) }
     internal val preferences by lazy { StudyPreferencesStore(context) }
     internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
@@ -188,13 +188,13 @@ class LearningGraph(private val context: Context) {
         callable = callable(),
         isSignedIn = { auth().currentUser?.uid == owner },
     )
-    internal val deletion by lazy { AccountDeletionStore(callable()) }
-    internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
+    internal val deletion by lazy { FirebaseAccountDeletionRepository(callable()) }
+    internal val deletionReceipts by lazy { KeystoreDeletionReceiptStore(context) }
     internal val avatars by lazy {
         val transport = callable()
         val storage = FirebaseStorage.getInstance(firebaseApp())
         if (BuildConfig.USE_FIREBASE_EMULATORS) storage.useEmulator(BuildConfig.EMULATOR_HOST, 9199)
-        AvatarStore(storage, transport)
+        FirebaseAvatarRepository(storage, transport)
     }
 
     internal suspend fun clearDeletedAccount(uid: String) {

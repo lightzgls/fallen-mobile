@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.account
 
+import com.fallen.platform.auth.GoogleCredentials
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -45,7 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.fallen.R
-import com.fallen.data.store.AccountStore
+import com.fallen.domain.port.AccountRepository
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
@@ -77,7 +78,7 @@ internal enum class AuthBusyAction { NONE, PRIMARY, GOOGLE, RESEND, SKIP }
 
 @Composable
 internal fun SignInScreen(
-    store: AccountStore,
+    store: AccountRepository,
     initializing: Boolean,
     guestProgress: String? = null,
     complete: suspend (String) -> Unit,
@@ -201,7 +202,7 @@ internal fun SignInScreen(
         onSubmitReset = ::submitReset,
         onSignInWithGoogle = {
             submit(AuthBusyAction.GOOGLE) {
-                store.signInWithGoogle(context, googleClientId)
+                store.signInWithGoogle(GoogleCredentials.idToken(context, googleClientId))
                 finish()
             }
         },

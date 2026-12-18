@@ -1,7 +1,7 @@
 package com.fallen.platform.widget
 
 import com.fallen.domain.model.Word
-import com.fallen.presentation.components.partOfSpeechLabel
+import com.fallen.domain.model.partOfSpeechLabel
 
 internal data class WidgetMeaning(val part: String, val text: String) {
     fun display(): String = listOf(part, text).filter(String::isNotBlank).joinToString(" · ")

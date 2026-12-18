@@ -22,6 +22,7 @@ import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*
+import com.fallen.domain.model.partOfSpeechLabel
 
 @Composable
 internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: LearningViewModel) {

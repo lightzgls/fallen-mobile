@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.account
 
+import com.fallen.platform.media.readAvatar
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -53,10 +54,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
 import com.fallen.core.errors.uncertainCallableWrites
-import com.fallen.data.store.AccountProfile
-import com.fallen.data.store.AccountStore
-import com.fallen.data.store.AvatarDraft
-import com.fallen.data.store.AvatarStore
+import com.fallen.domain.model.AccountProfile
+import com.fallen.domain.port.AccountRepository
+import com.fallen.domain.model.AvatarDraft
+import com.fallen.domain.port.AvatarRepository
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.Asset
@@ -144,8 +145,8 @@ internal fun ProfileAvatar(
 @Composable
 internal fun EditProfileCard(
     initial: AccountProfile,
-    account: AccountStore,
-    avatars: AvatarStore,
+    account: AccountRepository,
+    avatars: AvatarRepository,
     cancelRequest: Int,
     onCancel: () -> Unit,
     onSaved: () -> Unit,
@@ -188,7 +189,7 @@ internal fun EditProfileCard(
             error = null
             scope.launch {
                 try {
-                    val draft = avatars.read(context.contentResolver, uri)
+                    val draft = readAvatar(context.contentResolver, uri)
                     preview = decodeAvatarPreview(draft)
                     selected = draft
                     useDefault = false

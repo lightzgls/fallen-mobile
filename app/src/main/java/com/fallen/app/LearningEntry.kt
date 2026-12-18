@@ -26,9 +26,9 @@ import com.fallen.presentation.features.account.ProfileScreen
 import com.fallen.presentation.features.account.ProfileAvatar
 import com.fallen.presentation.features.account.SignInScreen
 import com.fallen.presentation.features.account.DeletionStatusScreen
-import com.fallen.data.local.DeletionReceipt
+import com.fallen.domain.model.DeletionReceipt
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.data.store.AccountProfile
+import com.fallen.domain.model.AccountProfile
 import com.fallen.data.store.TopicStore
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget

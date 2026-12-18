@@ -25,7 +25,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.data.store.AccountProfile
+import com.fallen.domain.model.AccountProfile
 import com.fallen.presentation.features.account.AuthBusyAction
 import com.fallen.presentation.features.account.AuthPage
 import com.fallen.presentation.features.account.ChangePasswordContent

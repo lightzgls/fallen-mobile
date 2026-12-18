@@ -4,28 +4,20 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.fallen.domain.model.DeletionReceipt
+import com.fallen.domain.port.DeletionReceiptStore
 import java.security.KeyStore
-import java.security.SecureRandom
-import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
-internal data class DeletionReceipt(
-    val uid: String,
-    val jobId: String = UUID.randomUUID().toString(),
-    val statusToken: String = Base64.encodeToString(
-        ByteArray(32).also(SecureRandom()::nextBytes), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-    ),
-    val accepted: Boolean = false,
-)
-
-internal class DeletionReceiptStore(context: Context) {
+/** Keeps the pending deletion receipt encrypted with a key in the Android keystore. */
+internal class KeystoreDeletionReceiptStore(context: Context) : DeletionReceiptStore {
     private val prefs = context.getSharedPreferences("account_deletion", Context.MODE_PRIVATE)
 
-    fun read(): DeletionReceipt? {
+    override fun read(): DeletionReceipt? {
         val saved = prefs.getString("receipt", null) ?: return null
         val bytes = Base64.decode(saved, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(transformation)
@@ -34,7 +26,7 @@ internal class DeletionReceiptStore(context: Context) {
         return DeletionReceipt(json.getString("uid"), json.getString("jobId"), json.getString("token"), json.getBoolean("accepted"))
     }
 
-    fun save(receipt: DeletionReceipt) {
+    override fun save(receipt: DeletionReceipt) {
         val json = JSONObject()
             .put("uid", receipt.uid)
             .put("jobId", receipt.jobId)
@@ -46,7 +38,7 @@ internal class DeletionReceiptStore(context: Context) {
         check(prefs.edit().putString("receipt", encoded).commit())
     }
 
-    fun clear() {
+    override fun clear() {
         check(prefs.edit().remove("receipt").commit())
     }
 

@@ -48,6 +48,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
 import com.fallen.domain.model.GameRound
+import com.fallen.domain.model.partOfSpeechLabel
 
 @Composable
 internal fun ListenGameRound(

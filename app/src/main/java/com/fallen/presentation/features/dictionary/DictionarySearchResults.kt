@@ -33,6 +33,7 @@ import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.LearningUiState
 import java.text.Normalizer
 import java.util.Locale
+import com.fallen.domain.model.partOfSpeechLabel
 
 private data class SearchResult(
     val tag: String,

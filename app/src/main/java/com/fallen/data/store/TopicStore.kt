@@ -1,5 +1,9 @@
 package com.fallen.data.store
 
+import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.TopicLesson
+import com.fallen.domain.port.TopicRepository
+import kotlinx.coroutines.flow.StateFlow
 import android.content.Context
 import com.fallen.data.local.dictionary.OfflineKala
 import com.fallen.core.network.offline
@@ -32,18 +36,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import java.text.Normalizer
 import java.util.Locale
-
-internal data class LearningTopic(val id: String, val title: String)
-internal data class TopicLesson(
-    val releaseId: String,
-    val level: String,
-    val words: List<Word>,
-    val learnedMeaningIds: Set<String> = emptySet(),
-    val total: Int = words.size,
-    val reviewOnly: Boolean = false,
-)
-
-internal val Word.topicMeaningId: String get() = meanings.single().id
+import com.fallen.domain.model.topicMeaningId
 
 internal fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
 
@@ -56,14 +49,14 @@ internal class TopicStore(
     private val local: SQLiteLocalLearningStore,
     private val lookupHistory: HistoryStore? = null,
     private val feedback: AdaptiveFeedbackStore? = null,
-) {
+) : TopicRepository {
     private val app = context.applicationContext
     private val packLock = Mutex()
     private var rankedPackKey: Pair<String, List<String>>? = null
     private var rankedPack: OfflineTopicPack? = null
     private var lookupPack: Pair<String, OfflineTopicPack>? = null
     private val offlineChanges = MutableStateFlow(0)
-    val offlineRevision = offlineChanges.asStateFlow()
+    override val offlineRevision: StateFlow<Int> = offlineChanges.asStateFlow()
     val offlineSync = OfflineTopicSync(
         callable,
         local,
@@ -73,7 +66,13 @@ internal class TopicStore(
     private val cache = context.getSharedPreferences("learning_topics", Context.MODE_PRIVATE)
     private val prefix = "$owner:"
 
-    suspend fun cachedTopics(): List<LearningTopic>? = withContext(Dispatchers.IO) {
+    override suspend fun refreshCollection(topicId: String, signedIn: Boolean) =
+        offlineSync.refreshCollection(topicId, signedIn)
+
+    override suspend fun syncPendingTopics(activeTopicId: String?, signedIn: Boolean) =
+        offlineSync.syncPendingTopics(activeTopicId, signedIn)
+
+    override suspend fun cachedTopics(): List<LearningTopic>? = withContext(Dispatchers.IO) {
         cache.getString(prefix + "catalog", null)?.let { saved ->
             runCatching {
                 val items = JSONArray(saved)
@@ -85,7 +84,7 @@ internal class TopicStore(
         }
     }
 
-    suspend fun topics(interests: List<String>, signedIn: Boolean): List<LearningTopic> {
+    override suspend fun topics(interests: List<String>, signedIn: Boolean): List<LearningTopic> {
         if (app.offline()) {
             val catalog = withContext(Dispatchers.IO) { OfflineKala.open(app)?.topics() }
             if (catalog != null) return catalog.map { LearningTopic(it.first, it.second) }
@@ -106,7 +105,7 @@ internal class TopicStore(
         return topics
     }
 
-    suspend fun cachedLesson(topicId: String): TopicLesson? = withContext(Dispatchers.IO) {
+    override suspend fun cachedLesson(topicId: String): TopicLesson? = withContext(Dispatchers.IO) {
         cache.getString(prefix + "lesson:" + topicId, null)?.let { saved ->
             runCatching {
                 val row = JSONObject(saved)
@@ -122,7 +121,7 @@ internal class TopicStore(
         }
     }
 
-    suspend fun collection(
+    override suspend fun collection(
         topicId: String,
         level: String?,
         interests: List<String>,
@@ -149,7 +148,7 @@ internal class TopicStore(
         }
     }
 
-    suspend fun cachedOfflineCollection(topicId: String, level: String? = null): TopicLesson? =
+    override suspend fun cachedOfflineCollection(topicId: String, level: String?): TopicLesson? =
         local.offlineTopic(topicId)?.takeIf { it.words.isNotEmpty() }
             ?.asLesson(TopicLevel.parse(level) ?: TopicLevel.A1)
 
@@ -343,13 +342,13 @@ internal class TopicStore(
         return words.take(limit)
     }
 
-    suspend fun lesson(
+    override suspend fun lesson(
         topicId: String,
         level: String?,
         interests: List<String>,
         signedIn: Boolean,
-        excludeMeaningIds: Set<String> = emptySet(),
-        refreshPackIfEmpty: Boolean = false,
+        excludeMeaningIds: Set<String>,
+        refreshPackIfEmpty: Boolean,
     ): TopicLesson {
         val initial = TopicLevel.parse(level) ?: TopicLevel.A1
         val cached = localLesson(topicId, initial, interests, signedIn, excludeMeaningIds, flashcardRanking = true)

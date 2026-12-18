@@ -31,6 +31,8 @@ import com.fallen.domain.model.SurvivalMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.fallen.domain.model.V4Status
+import com.fallen.domain.model.V4Run
 
 internal val V4Run.isRestCheckpoint: Boolean
     get() = status == V4Status.CHECKPOINT && rest && draft == null

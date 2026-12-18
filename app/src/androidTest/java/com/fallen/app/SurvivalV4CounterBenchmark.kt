@@ -22,9 +22,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.BuildConfig
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.awaitResult
-import com.fallen.presentation.features.games.SurvivalV4Screen
-import com.fallen.presentation.features.games.SurvivalV4Store
-import com.fallen.presentation.features.games.SurvivalWriteJournal
+import com.fallen.data.game.SurvivalV4Store
+import com.fallen.data.game.SurvivalWriteJournal
 import com.fallen.presentation.theme.FallenTheme
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -107,7 +106,7 @@ class SurvivalV4CounterBenchmark {
                     activity.setContent {
                         FallenTheme {
                             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                                SurvivalV4Screen(
+                                SurvivalV4ForStore(
                                     learning,
                                     silentSpeech,
                                     owner,

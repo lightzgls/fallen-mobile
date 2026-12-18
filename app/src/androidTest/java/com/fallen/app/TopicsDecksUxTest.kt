@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.StudyPreferences
-import com.fallen.data.store.LearningTopic
-import com.fallen.data.store.TopicLesson
+import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.DeckProgress
 import com.fallen.domain.model.Meaning

@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.app.di.AppConnectedFeatures
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,7 +41,10 @@ class GuestUiJourneyTest {
         compose.setContent {
             FallenTheme(darkTheme = false) {
                 LearningApp(store, graph.history, speech, "guest", localLearningStore = local,
-                    guestGames = LocalGameRepository(context, store, "ui-$owner"),
+                    connected = AppConnectedFeatures(
+                        context, graph.firebase(), "guest", graph.learnerProfiles,
+                        guestGames = LocalGameRepository(context, store, "ui-$owner"),
+                    ),
                     onSignIn = { signIns.incrementAndGet() })
             }
         }

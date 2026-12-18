@@ -59,6 +59,9 @@ import com.fallen.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.fallen.domain.model.V4Status
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.V4Mode
 
 private data class EntryArt(val forest: ImageBitmap, val title: BitmapPainter, val wizard: ImageBitmap)
 private val EntryPixelFont = FontFamily(Font(R.font.vt323))

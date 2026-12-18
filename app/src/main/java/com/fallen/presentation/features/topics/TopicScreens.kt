@@ -26,10 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.data.store.LearningTopic
-import com.fallen.data.store.TopicLesson
-import com.fallen.data.store.TopicStore
-import com.fallen.data.store.topicMeaningId
+import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.TopicLesson
+import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
@@ -39,10 +38,11 @@ import com.fallen.presentation.features.decks.DeckWordsHeading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.fallen.domain.port.TopicRepository
 
 @Composable
 internal fun ColumnScope.TopicsScreen(
-    store: TopicStore,
+    store: TopicRepository,
     interests: List<String>,
     signedIn: Boolean,
     onLegacyDecks: () -> Unit,
@@ -268,7 +268,7 @@ private fun TopicRow(topic: LearningTopic, open: (LearningTopic) -> Unit) {
 
 @Composable
 internal fun ColumnScope.TopicDetailScreen(
-    store: TopicStore,
+    store: TopicRepository,
     topic: LearningTopic,
     level: String?,
     interests: List<String>,
@@ -310,7 +310,7 @@ internal fun ColumnScope.TopicDetailScreen(
             loading = false
         }
         if (lesson != null) {
-            store.offlineSync.refreshCollection(topic.id, signedIn)
+            store.refreshCollection(topic.id, signedIn)
         }
     }
     fun studyMore() {

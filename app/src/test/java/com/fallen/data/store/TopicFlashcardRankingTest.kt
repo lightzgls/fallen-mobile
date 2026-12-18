@@ -9,6 +9,7 @@ import com.fallen.domain.model.Word
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.fallen.domain.model.topicMeaningId
 
 class TopicFlashcardRankingTest {
     private val today = LocalDate.of(2026, 12, 17)

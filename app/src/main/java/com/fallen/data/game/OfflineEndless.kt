@@ -1,4 +1,4 @@
-package com.fallen.presentation.features.games
+package com.fallen.data.game
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -20,6 +20,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import kotlin.coroutines.resume
+import com.fallen.domain.model.V4Mode
+import com.fallen.domain.model.V4Rewards
+import com.fallen.domain.model.V4Summary
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.V4VocabularyWord
 
 /**
  * Runs Survival V4 on the device with the bundled rules (endless.js) and the KALA pack.
@@ -37,7 +42,7 @@ internal class OfflineEndless(
     private var batch: Pair<String, Int>? = null
     private var pool = JSONArray()
     val record get() = preferences.getInt("record:$owner", 0)
-    val available by lazy { "endless.js" in context.assets.list("").orEmpty() && "kala.sha256" in context.assets.list("").orEmpty() }
+    val available by lazy { bundled(context) }
 
     fun close() {
         engine?.destroy()
@@ -157,8 +162,12 @@ internal class OfflineEndless(
         else -> value
     }
 
-    private companion object {
-        val lock = Mutex()
-        const val journeyMinimumWords = 12
+    companion object {
+        private val lock = Mutex()
+        private const val journeyMinimumWords = 12
+
+        /** Whether this build ships the offline rules and the KALA pack. */
+        fun bundled(context: Context): Boolean =
+            context.assets.list("").orEmpty().let { "endless.js" in it && "kala.sha256" in it }
     }
 }

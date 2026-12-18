@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.games
 
+import com.fallen.domain.port.SurvivalV4Repository
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,30 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.fallen.core.errors.LearningException
-import com.fallen.data.mapper.LearningResponseMapper
-import com.fallen.data.remote.callable.asMap
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.partOfSpeechLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
-internal data class V4VocabularyWord(val word: Word, val senseId: String, val primary: Boolean, val saved: Boolean) {
-    val key get() = "${word.id}/$senseId"
-}
-
-internal fun decodeV4Vocabulary(response: Map<String, Any?>): List<V4VocabularyWord> {
-    val items = response["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
-    return items.map { value ->
-        val row = value.asMap()
-        val word = LearningResponseMapper.word(row["word"].asMap())
-        val sense = row["senseId"] as? String ?: throw LearningException("INVALID_RESPONSE")
-        if (word.meanings.none { it.id == sense }) throw LearningException("INVALID_RESPONSE")
-        V4VocabularyWord(word, sense, row["primary"] as? Boolean ?: throw LearningException("INVALID_RESPONSE"),
-            row["saved"] as? Boolean ?: throw LearningException("INVALID_RESPONSE"))
-    }
-}
+import com.fallen.domain.model.V4VocabularyWord
 
 @Composable
 internal fun SurvivalV4VocabularyButton(enabled: Boolean, open: () -> Unit) {
@@ -76,7 +59,7 @@ internal fun SurvivalV4VocabularyButton(enabled: Boolean, open: () -> Unit) {
 @Composable
 internal fun SurvivalV4VocabularySheet(
     runId: String,
-    store: SurvivalV4Store,
+    store: SurvivalV4Repository,
     speech: SpeechPlayer,
     savedWordIds: Set<String>,
     save: suspend (Word) -> Unit,

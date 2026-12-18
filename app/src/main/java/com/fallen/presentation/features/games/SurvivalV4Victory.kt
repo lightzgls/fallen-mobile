@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
+import com.fallen.domain.model.V4Rewards
+import com.fallen.domain.port.SurvivalV4Repository
 
 internal data class V4VictoryAward(
     val rewards: V4Rewards?,
@@ -41,7 +43,7 @@ internal data class V4VictoryAward(
 )
 
 @Composable
-internal fun rememberV4VictoryAward(runId: String, store: SurvivalV4Store): V4VictoryAward {
+internal fun rememberV4VictoryAward(runId: String, store: SurvivalV4Repository): V4VictoryAward {
     var rewards by remember(runId, store) { mutableStateOf<V4Rewards?>(null) }
     var loading by remember(runId, store) { mutableStateOf(true) }
     var failed by remember(runId, store) { mutableStateOf(false) }

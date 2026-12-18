@@ -79,6 +79,10 @@ import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.SurvivalMotion
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.domain.model.V4Mode
+import com.fallen.domain.model.V4Fight
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.V4Action
 
 internal const val SurvivalV4Title = "Sinh tồn từ vựng"
 

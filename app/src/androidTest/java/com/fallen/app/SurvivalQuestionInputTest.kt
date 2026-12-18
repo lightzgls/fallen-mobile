@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.games.SurvivalChallenge
-import com.fallen.presentation.features.games.SurvivalQuestion
+import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.domain.model.SurvivalQuestion
 import com.fallen.presentation.features.games.SurvivalQuestionInput
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals

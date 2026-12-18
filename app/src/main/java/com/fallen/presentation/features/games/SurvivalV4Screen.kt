@@ -1,5 +1,8 @@
 package com.fallen.presentation.features.games
 
+import com.fallen.domain.port.VocabularyStore
+import com.fallen.domain.port.SurvivalV4Repository
+import com.fallen.domain.port.LearnerProfileStore
 import android.animation.ValueAnimator
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -75,11 +78,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.core.errors.LearningException
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.domain.model.SurvivalMotion
-import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.core.network.offline
-import com.fallen.data.store.TopicStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.model.Word
@@ -94,17 +94,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import com.fallen.domain.model.V4Status
+import com.fallen.domain.model.V4Mode
+import com.fallen.domain.model.V4Action
+import com.fallen.domain.model.V4Fight
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.domain.model.SurvivalQuestion
+import com.fallen.domain.model.V4Encounter
 
 private const val answerRevealLingerMs = 650L
 private const val staticAnswerRevealMs = 1200L
 
 @Composable
 internal fun SurvivalV4Screen(
-    learning: FirebaseLearningStore,
+    survival: SurvivalV4Repository,
     speech: SpeechPlayer,
     owner: String,
+    profiles: LearnerProfileStore,
+    vocabulary: VocabularyStore? = null,
     history: HistoryStore? = null,
-    topics: TopicStore? = null,
     onLookup: (() -> Unit)? = null,
     onAnimationMeasured: ((startNanos: Long, endNanos: Long) -> Unit)? = null,
     showEntry: Boolean = false,
@@ -114,12 +123,8 @@ internal fun SurvivalV4Screen(
 ) {
     val context = LocalContext.current.applicationContext
     val artwork = remember(context) { SurvivalV4Art(context.assets) }
-    val offlineGame = remember(owner, topics) { OfflineEndless(context, owner, history, topics) }
-    DisposableEffect(offlineGame) { onDispose { offlineGame.close() } }
-    var localMode by rememberSaveable(owner) { mutableStateOf((owner == "guest" || context.offline()) && offlineGame.available) }
-    val store = remember(learning, owner, offlineGame) {
-        SurvivalV4Store(learning.callable, SurvivalWriteJournal(context, "v4:$owner"), offlineGame)
-    }
+    var localMode by rememberSaveable(owner) { mutableStateOf((owner == "guest" || context.offline()) && survival.offlineAvailable) }
+    val store = survival
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val questionState = rememberSaveableStateHolder()
@@ -250,7 +255,7 @@ internal fun SurvivalV4Screen(
         val active = run ?: return@LaunchedEffect
         if (active.mode != V4Mode.ENDLESS || !foreground || active.status == V4Status.LOST) return@LaunchedEffect
         try {
-            val profile = LocalLearnerProfileStore(context).read(owner)
+            val profile = profiles.read(owner)
             store.prepareVocabulary(
                 active.id, profile.selectedTopicIds, profile.level?.code ?: "A1",
                 history?.recentQueries(owner).orEmpty(),
@@ -377,8 +382,8 @@ internal fun SurvivalV4Screen(
             mode = mode,
             endlessRecord = endlessRecord,
             localMode = runsLocally(mode),
-            journeyAvailable = owner != "guest" || offlineGame.available,
-            switchStorage = if (owner != "guest" && offlineGame.available) ({
+            journeyAvailable = owner != "guest" || survival.offlineAvailable,
+            switchStorage = if (owner != "guest" && survival.offlineAvailable) ({
                 localMode = !localMode
                 selectMode(V4Mode.ENDLESS)
             }) else null,
@@ -392,7 +397,7 @@ internal fun SurvivalV4Screen(
             save = { word ->
                 if (onSaveWord != null) onSaveWord(word) else {
                     val id = wordCommands.getOrPut(word.id) { UUID.randomUUID().toString() }
-                    learning.save(word, id)
+                    checkNotNull(vocabulary) { "Survival needs onSaveWord or a vocabulary store" }.save(word, id)
                     wordCommands.remove(word.id)
                 }
             }, dismiss = { showingVocabulary = false })

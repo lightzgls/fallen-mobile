@@ -1,5 +1,7 @@
 package com.fallen.app
 
+import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.app.di.AppConnectedFeatures
 import com.fallen.BuildConfig
 import com.fallen.app.di.LearningGraph
 import androidx.compose.foundation.layout.*
@@ -346,7 +348,14 @@ internal fun LearningEntry(
                 },
                 pendingFeature = pendingFeature.takeUnless { showAuth },
                 onFeatureOpened = { pendingFeature = null },
-                guestGames = graph.guestGames.takeIf { mode == "firebase" && owner == "guest" },
+                connected = remember(store, owner, topics) {
+                    (store as? FirebaseLearningStore)?.takeIf { mode == "firebase" }?.let { learning ->
+                        AppConnectedFeatures(
+                            context, learning, owner, graph.learnerProfiles, graph.history, topics,
+                            guestGames = graph.guestGames.takeIf { owner == "guest" },
+                        )
+                    }
+                },
                 localLearningStore = graph.localLearning(owner),
                 offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },

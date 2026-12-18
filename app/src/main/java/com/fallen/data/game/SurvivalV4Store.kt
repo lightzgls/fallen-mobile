@@ -1,141 +1,57 @@
-package com.fallen.presentation.features.games
+package com.fallen.data.game
 
 import com.fallen.core.errors.LearningException
+import com.fallen.core.errors.uncertainCallableWrites
+import com.fallen.data.mapper.LearningResponseMapper
+import com.fallen.domain.port.SurvivalV4Repository
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
-import com.fallen.core.errors.uncertainCallableWrites
 import java.util.UUID
+import com.fallen.domain.model.V4Status
+import com.fallen.domain.model.V4Mode
+import com.fallen.domain.model.V4RestChoice
+import com.fallen.domain.model.V4IntentRead
+import com.fallen.domain.model.V4Action
+import com.fallen.domain.model.V4Encounter
+import com.fallen.domain.model.V4Fight
+import com.fallen.domain.model.V4ChargePreview
+import com.fallen.domain.model.V4Seals
+import com.fallen.domain.model.V4Upgrade
+import com.fallen.domain.model.V4Synergy
+import com.fallen.domain.model.V4Draft
+import com.fallen.domain.model.V4RestRewards
+import com.fallen.domain.model.V4Feedback
+import com.fallen.domain.model.V4TurnEvent
+import com.fallen.domain.model.V4Practice
+import com.fallen.domain.model.V4Rewards
+import com.fallen.domain.model.V4Summary
+import com.fallen.domain.model.V4EndlessResult
+import com.fallen.domain.model.V4SavedMode
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.V4VocabularyWord
+import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.domain.model.SurvivalQuestion
 
-internal enum class V4Status { CHECKPOINT, BATTLE, WON, LOST }
-internal enum class V4Mode { JOURNEY, ENDLESS }
-internal enum class V4RestChoice { HEAL, TOKEN, PASS }
-internal enum class V4IntentRead { WAITING, READY, SPENT }
-internal enum class V4Action(val label: String) {
-    ATTACK("Tấn Công"), GUARD("Đỡ Đòn"),
-}
-
-internal data class V4Encounter(
-    val number: Int,
-    val stage: Int,
-    val enemy: String,
-    val background: String,
-)
-
-internal data class V4Fight(
-    val enemyHp: Double,
-    val enemyMaxHp: Double,
-    val shield: Double,
-    val heroShield: Double,
-    val intent: String,
-    val intentAmount: Double?,
-    val pendingAction: V4Action?,
-    val guardAvailable: Boolean,
-    val intentDamage: Double?,
-    val guardedDamage: Double?,
-    val chargePreview: V4ChargePreview?,
-    val guardCost: Int?,
-    val burnStacks: Int,
-    val burnTurns: Int,
-    val cloneCopies: Int,
-    val intentRead: V4IntentRead?,
-    val seals: V4Seals?,
-    val attackEnergyGain: Int? = null,
-    val guardEnergyGain: Int? = null,
-)
-
-internal data class V4ChargePreview(val damage: Double, val guardedDamage: Double)
-internal data class V4Seals(val war: Boolean, val guard: Boolean, val wisdom: Boolean, val used: Boolean)
-internal data class V4Upgrade(
-    val id: String,
-    val title: String,
-    val level: Int,
-    val rarity: String?,
-    val description: String?,
-    val synergies: List<V4Synergy>,
-)
-internal data class V4Synergy(val title: String, val effect: String)
-internal data class V4Draft(
-    val highQuality: Boolean,
-    val options: List<V4Upgrade>,
-    val background: String? = null,
-    val canReroll: Boolean = true,
-)
-internal data class V4RestRewards(val healedHp: Double, val ticketsAfter: Int, val maxTickets: Int)
-internal data class V4Feedback(
-    val correct: Boolean,
-    val solution: String,
-    val events: List<V4TurnEvent>,
-)
-internal data class V4TurnEvent(
-    val type: String,
-    val kind: String?,
-    val upgradeId: String?,
-    val amount: Double,
-    val damage: Double,
-    val shieldDamage: Double,
-)
-internal data class V4Practice(
-    val spelling: String,
-    val meaning: String,
-    val correct: Int,
-    val incorrect: Int,
-    val needsReview: Boolean,
-    val example: String?,
-)
-
-internal data class V4Rewards(val firstBossDefeated: Boolean)
-internal data class V4Summary(val words: List<V4Practice>, val bossDefeated: Boolean, val rewards: V4Rewards?)
-internal data class V4EndlessResult(val record: Int, val newRecord: Boolean)
-internal data class V4SavedMode(val run: V4Run?, val endlessRecord: Int?)
-
-internal data class V4Run(
-    val id: String,
-    val version: Int,
-    val status: V4Status,
-    val encounter: V4Encounter,
-    val heroHp: Double,
-    val heroMaxHp: Double,
-    val energy: Int,
-    val maxEnergy: Int,
-    val tokens: Int,
-    val wins: Int,
-    val answers: Int,
-    val correct: Int,
-    val rest: Boolean,
-    val restRewards: V4RestRewards?,
-    val upgrades: List<V4Upgrade>,
-    val draft: V4Draft?,
-    val combat: V4Fight?,
-    val question: SurvivalQuestion?,
-    val reviewQuestion: Boolean,
-    val feedback: V4Feedback?,
-    val openingUltimate: V4TurnEvent? = null,
-    val mode: V4Mode = V4Mode.JOURNEY,
-    val endlessResult: V4EndlessResult? = null,
-)
-
-internal val V4Run.positionLabel: String
-    get() = if (mode == V4Mode.ENDLESS) "Ải ${encounter.stage} · Trận ${encounter.number}"
-        else "Ải ${encounter.stage} · Trận ${encounter.number}/12"
-
-internal val V4Run.scoreLabel: String
-    get() = if (mode == V4Mode.ENDLESS) "${wins} trận đã vượt" else "${wins}/12 trận thắng"
-
+/** Survival runs through the backend, or on the device through [offline] when [localMode] is on. */
 internal class SurvivalV4Store(
     private val callable: LearningCallable,
     private val journal: SurvivalWriteJournal,
     private val offline: OfflineEndless? = null,
-) {
-    /** True when new runs and saved-run reads go to the device instead of Firebase. */
-    var localMode = false
+) : SurvivalV4Repository {
+    override var localMode = false
+    override val offlineAvailable: Boolean get() = offline?.available == true
+
+    override fun close() {
+        offline?.close()
+    }
     private val receipts = CommandReceipts(callable)
 
-    suspend fun vocabulary(runId: String): List<V4VocabularyWord> =
+    override suspend fun vocabulary(runId: String): List<V4VocabularyWord> =
         if (runId.startsWith("offline-")) checkNotNull(offline).vocabulary(runId)
         else decodeV4Vocabulary(callable.call("getSurvivalV4Vocabulary", mapOf("runId" to runId)))
 
-    suspend fun prepareVocabulary(runId: String, interests: List<String>, level: String, recentQueries: List<String>) {
+    override suspend fun prepareVocabulary(runId: String, interests: List<String>, level: String, recentQueries: List<String>) {
         if (runId.startsWith("offline-")) return
         val request = mapOf("runId" to runId, "interestTopicIds" to interests, "cefrLevel" to level)
         val queries = recentQueries.take(12)
@@ -151,9 +67,9 @@ internal class SurvivalV4Store(
         }
     }
 
-    suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run
+    override suspend fun latest(mode: V4Mode): V4Run? = latestMode(mode).run
 
-    suspend fun latestMode(mode: V4Mode): V4SavedMode {
+    override suspend fun latestMode(mode: V4Mode): V4SavedMode {
         if (localMode && offline != null) {
             val run = offline.execute("resume", mode = mode)?.let(::decode)
             return V4SavedMode(run, offline.record.takeIf { mode == V4Mode.ENDLESS })
@@ -165,7 +81,7 @@ internal class SurvivalV4Store(
         return V4SavedMode(run, record)
     }
 
-    suspend fun summary(runId: String): V4Summary {
+    override suspend fun summary(runId: String): V4Summary {
         if (runId.startsWith("offline-")) return checkNotNull(offline).summary(runId)
         val response = callable.call("getSurvivalV4Summary", mapOf("runId" to runId))
         val words = response.items("words").map { value ->
@@ -183,7 +99,7 @@ internal class SurvivalV4Store(
         return V4Summary(words, response["bossDefeated"] == true, rewards)
     }
 
-    suspend fun recover(mode: V4Mode): V4SavedMode {
+    override suspend fun recover(mode: V4Mode): V4SavedMode {
         if (localMode) return latestMode(mode)
         val pending = journal.pending()
         try {
@@ -194,35 +110,35 @@ internal class SurvivalV4Store(
         return latestMode(mode)
     }
 
-    suspend fun start(mode: V4Mode = V4Mode.JOURNEY): V4Run =
+    override suspend fun start(mode: V4Mode): V4Run =
         submit("startSurvivalV4", input = mode.request())
 
-    suspend fun restart(run: V4Run): V4Run = submit("startSurvivalV4", run, run.mode.request())
+    override suspend fun restart(run: V4Run): V4Run = submit("startSurvivalV4", run, run.mode.request())
 
     private fun V4Mode.request(): Map<String, Any?> =
         if (this == V4Mode.ENDLESS) mapOf("mode" to name) else emptyMap()
 
-    suspend fun begin(run: V4Run): V4Run = submit("beginSurvivalV4Encounter", run)
+    override suspend fun begin(run: V4Run): V4Run = submit("beginSurvivalV4Encounter", run)
 
-    suspend fun upgrade(run: V4Run, id: String): V4Run =
+    override suspend fun upgrade(run: V4Run, id: String): V4Run =
         submit("chooseSurvivalV4Upgrade", run, mapOf("upgradeId" to id))
 
-    suspend fun reroll(run: V4Run): V4Run = submit("rerollSurvivalV4Draft", run)
+    override suspend fun reroll(run: V4Run): V4Run = submit("rerollSurvivalV4Draft", run)
 
-    suspend fun rest(run: V4Run, choice: V4RestChoice): V4Run =
+    override suspend fun rest(run: V4Run, choice: V4RestChoice): V4Run =
         submit("chooseSurvivalV4Rest", run, mapOf("choice" to choice.name))
 
-    suspend fun action(run: V4Run, action: V4Action, canListen: Boolean, lookedUpWordIds: List<String>): V4Run =
+    override suspend fun action(run: V4Run, action: V4Action, canListen: Boolean, lookedUpWordIds: List<String>): V4Run =
         submit(
             "chooseSurvivalV4Action",
             run,
             mapOf("action" to action.name, "canListen" to canListen, "lookedUpWordIds" to lookedUpWordIds),
         )
 
-    suspend fun fallbackListening(run: V4Run, questionId: String): V4Run =
+    override suspend fun fallbackListening(run: V4Run, questionId: String): V4Run =
         submit("fallbackSurvivalV4Listening", run, mapOf("questionId" to questionId))
 
-    suspend fun answer(run: V4Run, questionId: String, choice: Any, responseMs: Int?): V4Run =
+    override suspend fun answer(run: V4Run, questionId: String, choice: Any, responseMs: Int?): V4Run =
         submit("answerSurvivalV4", run, buildMap {
             put("questionId", questionId)
             put("choice", choice)
@@ -360,4 +276,16 @@ internal class SurvivalV4Store(
     private fun Map<String, Any?>.flag(key: String) = this[key] as? Boolean ?: invalidResponse()
     private fun Map<String, Any?>.items(key: String) = this[key] as? List<*> ?: invalidResponse()
     private fun invalidResponse(): Nothing = throw LearningException("INVALID_RESPONSE")
+}
+
+internal fun decodeV4Vocabulary(response: Map<String, Any?>): List<V4VocabularyWord> {
+    val items = response["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
+    return items.map { value ->
+        val row = value.asMap()
+        val word = LearningResponseMapper.word(row["word"].asMap())
+        val sense = row["senseId"] as? String ?: throw LearningException("INVALID_RESPONSE")
+        if (word.meanings.none { it.id == sense }) throw LearningException("INVALID_RESPONSE")
+        V4VocabularyWord(word, sense, row["primary"] as? Boolean ?: throw LearningException("INVALID_RESPONSE"),
+            row["saved"] as? Boolean ?: throw LearningException("INVALID_RESPONSE"))
+    }
 }

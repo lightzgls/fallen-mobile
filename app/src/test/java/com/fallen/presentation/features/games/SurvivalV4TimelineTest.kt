@@ -5,6 +5,10 @@ import com.fallen.domain.model.SurvivalMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.fallen.domain.model.V4Status
+import com.fallen.domain.model.V4Encounter
+import com.fallen.domain.model.V4TurnEvent
+import com.fallen.domain.model.V4Run
 
 class SurvivalV4TimelineTest {
     @Test fun normalPacingLeavesMoreTimeForCombatAndTravel() {

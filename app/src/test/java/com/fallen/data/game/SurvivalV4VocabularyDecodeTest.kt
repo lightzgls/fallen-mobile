@@ -1,4 +1,4 @@
-package com.fallen.presentation.features.games
+package com.fallen.data.game
 
 import com.fallen.core.errors.LearningException
 import org.junit.Assert.assertEquals
@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SurvivalV4VocabularyTest {
+class SurvivalV4VocabularyDecodeTest {
     private fun row(id: String, saved: Boolean) = mapOf<String, Any?>(
         "word" to mapOf("wordId" to id, "version" to 3, "spelling" to id,
             "meanings" to listOf(mapOf("id" to "$id-adj", "partOfSpeech" to "adjective", "text" to "can đảm"))),

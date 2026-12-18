@@ -7,7 +7,7 @@ import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
-import com.fallen.data.store.topicMeaningId
+import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.Word

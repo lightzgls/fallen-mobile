@@ -1,8 +1,7 @@
 package com.fallen.presentation.navigation
 
 import android.util.Log
-import com.fallen.data.store.LearningTopic
-import com.fallen.data.store.TopicStore
+import com.fallen.domain.model.LearningTopic
 import com.fallen.presentation.features.topics.TopicDetailScreen
 import com.fallen.presentation.features.topics.TopicsScreen
 
@@ -48,9 +47,6 @@ import com.fallen.domain.port.*
 import com.fallen.BuildConfig
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.TopicStudySync
-import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.store.GuestLearningStore
-import com.fallen.domain.port.GameRepository
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.domain.model.GameMode
@@ -61,7 +57,6 @@ import androidx.compose.material3.DropdownMenuItem
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.features.dictionary.*
 import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
@@ -74,8 +69,6 @@ import com.fallen.domain.model.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.fallen.data.remote.FirebaseChatRepository
-import com.fallen.data.remote.FirebaseGameRepository
 
 enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL_V4 }
 
@@ -100,8 +93,8 @@ internal fun LearningApp(
     todayContent: (@Composable (LearningViewModel, Int?, @Composable () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
     reports: ReportRepository? = null,
-    guestGames: GameRepository? = null,
-    topics: TopicStore? = null,
+    connected: ConnectedFeatures? = null,
+    topics: TopicRepository? = null,
     topicInterests: List<String> = emptyList(),
     topicLevel: String? = null,
     recommendedContent: (@Composable (LearningViewModel) -> Unit)? = null,
@@ -139,7 +132,7 @@ internal fun LearningApp(
         if (topics != null && owner != "guest" && uiState.page == LearningPage.RESULT &&
             uiState.session?.source?.isTopic == true
         ) {
-            topics.offlineSync.syncPendingTopics(topicId, signedIn = true)
+            topics.syncPendingTopics(topicId, signedIn = true)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -148,7 +141,7 @@ internal fun LearningApp(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(30_000)
-                topics.offlineSync.syncPendingTopics(topicId, signedIn = owner != "guest")
+                topics.syncPendingTopics(topicId, signedIn = owner != "guest")
             }
         }
     }
@@ -190,24 +183,22 @@ internal fun LearningApp(
     var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     var survivalLookup by rememberSaveable { mutableStateOf(false) }
     val entryScreenState = rememberSaveableStateHolder()
-    val firebaseStore = (store as? FirebaseLearningStore) ?: (store as? GuestLearningStore)?.catalog
     var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
-    val showConnectedFeatures = firebaseStore != null || (store.isDemo && onConnectForFeature != null)
-    LaunchedEffect(pendingFeature, firebaseStore, owner) {
-        if (!quick && pendingFeature != null && firebaseStore != null && owner != "guest") {
+    val showConnectedFeatures = connected != null || (store.isDemo && onConnectForFeature != null)
+    LaunchedEffect(pendingFeature, connected, owner) {
+        if (!quick && pendingFeature != null && connected != null && owner != "guest") {
             viewModel.navigate(if (pendingFeature == ConnectedFeature.CHAT) LearningPage.DECKS else LearningPage.TODAY)
             feature = pendingFeature
             onFeatureOpened()
         }
     }
-    val guestEndless = owner == "guest" && firebaseStore != null &&
-        remember(context) { "endless.js" in context.assets.list("").orEmpty() && "kala.sha256" in context.assets.list("").orEmpty() }
+    val guestEndless = owner == "guest" && connected?.offlineSurvival == true
     fun openFeature(target: ConnectedFeature) {
         when {
             guestEndless && target == ConnectedFeature.SURVIVAL_V4 -> feature = target
-            owner == "guest" && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && guestGames != null -> feature = target
+            owner == "guest" && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && connected?.games != null -> feature = target
             owner == "guest" && target == ConnectedFeature.CHAT -> demoFeature = target
-            firebaseStore == null -> demoFeature = target
+            connected == null -> demoFeature = target
             owner != "guest" -> feature = target
             onConnectForFeature != null -> onConnectForFeature(target)
             else -> onSignIn()
@@ -237,16 +228,18 @@ internal fun LearningApp(
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose)
-    } else if (feature != null && firebaseStore != null && (owner != "guest" || (guestEndless && feature == ConnectedFeature.SURVIVAL_V4) || (guestGames != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
+    } else if (feature != null && connected != null && (owner != "guest" || (guestEndless && feature == ConnectedFeature.SURVIVAL_V4) || (connected.games != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
         val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             when (feature) {
-                ConnectedFeature.GAMES -> GameScreen(remember(firebaseStore, guestGames) { guestGames ?: FirebaseGameRepository(firebaseStore) }, speech) { feature = null }
-                ConnectedFeature.CHAT -> ChatScreen(remember(firebaseStore) { FirebaseChatRepository(firebaseStore) }) { feature = null }
-                ConnectedFeature.LISTEN -> GameScreen(remember(firebaseStore, guestGames) { guestGames ?: FirebaseGameRepository(firebaseStore) }, speech, GameMode.LISTEN_AND_TYPE) { feature = null }
+                ConnectedFeature.GAMES -> connected.games?.let { GameScreen(it, speech) { feature = null } }
+                ConnectedFeature.CHAT -> connected.chat?.let { ChatScreen(it) { feature = null } }
+                ConnectedFeature.LISTEN -> connected.games?.let { GameScreen(it, speech, GameMode.LISTEN_AND_TYPE) { feature = null } }
                 ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
                     entryScreenState.SaveableStateProvider("survival-v4:$owner") {
-                        SurvivalV4Screen(firebaseStore, speech, owner, history, topics = topics, onLookup = {
+                        val survival = remember(connected, owner) { connected.survival() }
+                        DisposableEffect(survival) { onDispose { survival.close() } }
+                        SurvivalV4Screen(survival, speech, owner, connected.profiles, history = history, onLookup = {
                             viewModel.navigate(LearningPage.SEARCH)
                             survivalLookup = true
                             feature = null
@@ -290,7 +283,7 @@ internal fun LearningApp(
                         onSurvival = if (BuildConfig.SURVIVAL_V4_ENABLED && showConnectedFeatures) {
                             { openFeature(ConnectedFeature.SURVIVAL_V4) }
                         } else null,
-                        requiresSignInForConnected = owner == "guest" || firebaseStore == null,
+                        requiresSignInForConnected = owner == "guest" || connected == null,
                     )
                 }
                 LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {

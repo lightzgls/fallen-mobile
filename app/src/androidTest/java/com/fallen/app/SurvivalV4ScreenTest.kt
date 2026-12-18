@@ -63,14 +63,13 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore
-import com.fallen.presentation.features.games.SurvivalChallenge
-import com.fallen.presentation.features.games.SurvivalQuestion
-import com.fallen.presentation.features.games.SurvivalV4Screen
-import com.fallen.presentation.features.games.SurvivalV4Store
-import com.fallen.presentation.features.games.SurvivalWrite
-import com.fallen.presentation.features.games.SurvivalWriteJournal
-import com.fallen.presentation.features.games.V4Run
-import com.fallen.presentation.features.games.V4Status
+import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.domain.model.SurvivalQuestion
+import com.fallen.data.game.SurvivalV4Store
+import com.fallen.data.game.SurvivalWrite
+import com.fallen.data.game.SurvivalWriteJournal
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.V4Status
 import com.fallen.presentation.features.games.V4UltimateAnimation
 import com.fallen.presentation.features.games.survivalV4BattleDuration
 import com.fallen.presentation.features.games.survivalV4Points
@@ -126,7 +125,7 @@ class SurvivalV4ScreenTest {
         }
         val learning = FirebaseLearningStore(callable, null)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} } }
+        compose.setContent { FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} } }
         waitFor("v4_advancing")
         compose.onNodeWithText("Đang sang trận tiếp theo").assertDoesNotExist()
         compose.onNodeWithText("Vào trận").assertDoesNotExist()
@@ -169,7 +168,7 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 CompositionLocalProvider(LocalHapticFeedback provides haptic) {
-                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                    SurvivalV4ForStore(learning, silentSpeech, owner) {}
                 }
             }
         }
@@ -273,7 +272,7 @@ class SurvivalV4ScreenTest {
         val learning = FirebaseLearningStore(TestV4Callable(successfulGuard = true), null)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner, lookupHistory) {} }
         }
         click("v4_start")
         click("v4_upgrade_C03")
@@ -312,7 +311,7 @@ class SurvivalV4ScreenTest {
         val learning = FirebaseLearningStore(restVictoryCallable(), null)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_arena")
         val choice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
@@ -351,7 +350,7 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 CompositionLocalProvider(LocalStudyPreferences provides StudyPreferences(reduceMotion = true)) {
-                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                    SurvivalV4ForStore(learning, silentSpeech, owner) {}
                 }
             }
         }
@@ -383,7 +382,7 @@ class SurvivalV4ScreenTest {
         val learning = FirebaseLearningStore(callable, null)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_draft_backdrop_CAVE")
         compose.onNodeWithTag("v4_checkpoint_energy", useUnmergedTree = true).assertIsDisplayed()
@@ -464,7 +463,7 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 CompositionLocalProvider(LocalStudyPreferences provides StudyPreferences(reduceMotion = reducedMotion)) {
-                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                    SurvivalV4ForStore(learning, silentSpeech, owner) {}
                 }
             }
         }
@@ -589,7 +588,7 @@ class SurvivalV4ScreenTest {
         val learning = FirebaseLearningStore(callable, null)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_arena")
         val option = compose.onNodeWithTag("survival_choice_0").performScrollTo()
@@ -701,7 +700,7 @@ class SurvivalV4ScreenTest {
             }
         }, null)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} } }
+        compose.setContent { FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} } }
 
         fun waitForArenaPhase(description: String) {
             val phase = hasTestTag("v4_arena") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
@@ -783,7 +782,7 @@ class SurvivalV4ScreenTest {
                     LocalStudyPreferences provides StudyPreferences(reduceMotion = true, survivalHaptics = false),
                     LocalHapticFeedback provides haptic,
                 ) {
-                    SurvivalV4Screen(learning, silentSpeech, owner) {}
+                    SurvivalV4ForStore(learning, silentSpeech, owner) {}
                 }
             }
         }
@@ -826,7 +825,7 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 if (showing.value) {
-                    SurvivalV4Screen(learning, speech, owner, lookupHistory) {
+                    SurvivalV4ForStore(learning, speech, owner, lookupHistory) {
                         showing.value = false
                     }
                 }
@@ -953,7 +952,7 @@ class SurvivalV4ScreenTest {
         val learning = FirebaseLearningStore(backend, null)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_upgrade_R01")
         compose.onNodeWithTag("v4_draft_backdrop_CAVE").assertIsDisplayed()
@@ -1006,7 +1005,7 @@ class SurvivalV4ScreenTest {
         val exitCalls = AtomicInteger()
         val restorer = StateRestorationTester(compose)
         restorer.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) { exitCalls.incrementAndGet() } }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) { exitCalls.incrementAndGet() } }
         }
         waitFor("v4_result_restart")
         compose.onNodeWithTag("v4_result_overview").assertIsDisplayed()
@@ -1065,7 +1064,7 @@ class SurvivalV4ScreenTest {
         }
         val learning = FirebaseLearningStore(callable, null)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, showEntry = true) {} } }
+        compose.setContent { FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner, showEntry = true) {} } }
         waitFor("v4_mode_journey")
         compose.onNodeWithTag("v4_mode_endless").assertIsDisplayed()
         compose.onNodeWithTag("v4_entry_guide").assertIsDisplayed()
@@ -1102,7 +1101,7 @@ class SurvivalV4ScreenTest {
         val learning = FirebaseLearningStore(TestV4Callable(result = V4Status.WON), null)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_result_restart")
         compose.waitUntil(8_000) { compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").isDisplayed() }
@@ -1128,7 +1127,7 @@ class SurvivalV4ScreenTest {
         }
         compose.setContent {
             FallenTheme {
-                Column { SurvivalV4Screen(learning, changingVoice, owner, lookupHistory) {} }
+                Column { SurvivalV4ForStore(learning, changingVoice, owner, lookupHistory) {} }
             }
         }
         click("v4_start")
@@ -1200,7 +1199,7 @@ class SurvivalV4ScreenTest {
         val owner = UUID.randomUUID().toString()
         val scenario = compose.activityRule.scenario
         compose.setContent {
-            FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+            FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
         }
         waitFor("v4_guard")
         compose.onNodeWithText("100/100 HP").performScrollTo().assertIsDisplayed()
@@ -1231,7 +1230,7 @@ class SurvivalV4ScreenTest {
         try {
             compose.setContent {
                 FallenTheme {
-                    Column { SurvivalV4Screen(learning, speech, owner, lookupHistory) {} }
+                    Column { SurvivalV4ForStore(learning, speech, owner, lookupHistory) {} }
                 }
             }
             click("v4_start")
@@ -1276,7 +1275,7 @@ class SurvivalV4ScreenTest {
         val owner = UUID.randomUUID().toString()
         compose.setContent {
             FallenTheme {
-                Column { SurvivalV4Screen(learning, silentSpeech, owner) {} }
+                Column { SurvivalV4ForStore(learning, silentSpeech, owner) {} }
             }
         }
         waitForRecoveryError()
@@ -1317,7 +1316,7 @@ class SurvivalV4ScreenTest {
             val showing = mutableStateOf(true)
             compose.setContent {
                 FallenTheme {
-                    if (showing.value) SurvivalV4Screen(learning, silentSpeech, owner, graph.history) {}
+                    if (showing.value) SurvivalV4ForStore(learning, silentSpeech, owner, graph.history) {}
                 }
             }
             click("v4_start")
@@ -1479,7 +1478,7 @@ class SurvivalV4ScreenTest {
         val backend = TestV4Callable(fullRest = true)
         val learning = FirebaseLearningStore(backend, null)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
+        compose.setContent { FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner, lookupHistory) {} } }
         compose.waitUntil(8_000) {
             compose.onAllNodes(hasText("Điểm nghỉ")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
@@ -1520,7 +1519,7 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 val index = map.value
-                key(index) { SurvivalV4Screen(stores[index], silentSpeech, owners[index]) {} }
+                key(index) { SurvivalV4ForStore(stores[index], silentSpeech, owners[index]) {} }
             }
         }
         checkpoints.forEachIndexed { index, (_, _, camp) ->
@@ -1537,7 +1536,7 @@ class SurvivalV4ScreenTest {
         val backend = TestV4Callable(guardFeedback = true)
         val learning = FirebaseLearningStore(backend, null)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {} } }
+        compose.setContent { FallenTheme { SurvivalV4ForStore(learning, silentSpeech, owner, lookupHistory) {} } }
         waitFor("v4_attack")
         compose.onNodeWithText("Bắt Bài ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Chính xác").assertDoesNotExist()
@@ -1560,7 +1559,7 @@ class SurvivalV4ScreenTest {
             ) {
                 FallenTheme(darkTheme = true) {
                     Column(Modifier.width(320.dp).height(430.dp)) {
-                        SurvivalV4Screen(learning, silentSpeech, owner, lookupHistory) {}
+                        SurvivalV4ForStore(learning, silentSpeech, owner, lookupHistory) {}
                     }
                 }
             }
@@ -1653,7 +1652,7 @@ class SurvivalV4ScreenTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
                 FallenTheme {
                     Column(Modifier.width(320.dp).height(430.dp)) {
-                        SurvivalV4Screen(learning, silentSpeech, owner) {}
+                        SurvivalV4ForStore(learning, silentSpeech, owner) {}
                     }
                 }
             }
@@ -1694,7 +1693,7 @@ class SurvivalV4ScreenTest {
             ) {
                 FallenTheme(darkTheme = true) {
                     Column(Modifier.width(320.dp).height(430.dp).background(MaterialTheme.colorScheme.background)) {
-                        SurvivalV4Screen(learning, silentSpeech, owner) {}
+                        SurvivalV4ForStore(learning, silentSpeech, owner) {}
                     }
                 }
             }
@@ -1744,7 +1743,7 @@ class SurvivalV4ScreenTest {
             compose.setContent {
                 FallenTheme {
                     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-                        if (showing.value) SurvivalV4Screen(learning, speech, owner, graph.history) {}
+                        if (showing.value) SurvivalV4ForStore(learning, speech, owner, graph.history) {}
                     }
                 }
             }

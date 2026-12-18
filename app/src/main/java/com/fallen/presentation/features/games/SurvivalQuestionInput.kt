@@ -65,6 +65,8 @@ import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.OutlineButton
+import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.domain.model.SurvivalQuestion
 
 internal sealed interface SurvivalAnswerReveal {
     data class Choices(val correctIndex: Int, val wrongIndex: Int? = null) : SurvivalAnswerReveal

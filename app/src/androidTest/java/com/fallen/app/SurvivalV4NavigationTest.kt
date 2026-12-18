@@ -20,9 +20,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.BuildConfig
 import com.fallen.app.di.LearningGraph
-import com.fallen.presentation.features.games.SurvivalChallenge
-import com.fallen.presentation.features.games.SurvivalV4Store
-import com.fallen.presentation.features.games.SurvivalWriteJournal
+import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.data.game.SurvivalV4Store
+import com.fallen.data.game.SurvivalWriteJournal
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals

@@ -27,6 +27,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.fallen.domain.model.V4Action
 
 private val gold = Color(0xFFFFCF79)
 private val paleGold = Color(0xFFFFEDB0)

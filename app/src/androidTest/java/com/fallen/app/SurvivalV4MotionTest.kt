@@ -17,10 +17,10 @@ import com.fallen.presentation.features.games.SurvivalV4Arena
 import com.fallen.presentation.features.games.SurvivalV4Art
 import com.fallen.presentation.features.games.V4Beat
 import com.fallen.presentation.features.games.V4BeatKind
-import com.fallen.presentation.features.games.V4Encounter
+import com.fallen.domain.model.V4Encounter
 import com.fallen.presentation.features.games.V4Playback
-import com.fallen.presentation.features.games.V4Run
-import com.fallen.presentation.features.games.V4Status
+import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.V4Status
 import com.fallen.presentation.features.games.V4UltimateAnimation
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File

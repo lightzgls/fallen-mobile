@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import com.fallen.domain.model.topicMeaningId
 
 private const val SYNC_BATCH_SIZE = 30
 private const val BACKGROUND_SYNC_TIMEOUT_MILLIS = 12_000L

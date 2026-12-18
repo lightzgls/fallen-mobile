@@ -61,6 +61,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.fallen.domain.model.V4Action
+import com.fallen.domain.model.V4Encounter
 
 private data class Sprite(
     val file: String,

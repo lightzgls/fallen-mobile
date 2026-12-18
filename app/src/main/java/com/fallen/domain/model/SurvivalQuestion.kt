@@ -1,4 +1,4 @@
-package com.fallen.presentation.features.games
+package com.fallen.domain.model
 
 /** The kinds of question a Survival round can ask. */
 internal enum class SurvivalChallenge { BLANK, LISTEN, SPELLING, SYNONYM }

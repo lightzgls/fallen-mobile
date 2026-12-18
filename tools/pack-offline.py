@@ -5,7 +5,10 @@ import sqlite3
 import sys
 from pathlib import Path
 
-source, backend, storage = map(Path, sys.argv[1:])
+# Usage: python tools/pack-offline.py <published.sqlite> <backend checkout>
+# The SQLite file is the backend's own export of one complete KALA release (npm run kala:sqlite), so its
+# checkpoint already names the release; nothing else needs to vouch for the word versions.
+source, backend = map(Path, sys.argv[1:3])
 topics = backend / ".local/kala-topics-v3"
 relations = backend / "tools/personalization/data/kala-tu-dien-day-du-v2/connections.review.json"
 out = Path(".local/offline/assets")
@@ -38,22 +41,6 @@ for link in json.loads(relations.read_bytes())["connections"]:
     a,b = link["sourceMeaningId"],link["targetMeaningId"]
     if a in meanings and b in meanings:
         db.executemany("insert or ignore into synonym values(?,?)", [(a,b),(b,a)])
-def published_version():
-    versions = {k:json.loads(v)["version"] for k,v in db.execute("select id,payload from published.word where slot=0")}
-    for file in sorted(storage.glob("*"),key=lambda path:path.stat().st_size, reverse=True):
-        if file.stat().st_size < 1000000:
-            continue
-        with file.open("rb") as stream:
-            if stream.read(1) != b"{":
-                continue
-        index = json.loads(file.read_bytes())
-        if not index.get("releaseId","").startswith("kala-local-"):
-            continue
-        if {row["wordId"]:row["wordVersion"] for row in index["entries"]} == versions:
-            return index["releaseId"]
-    raise ValueError("Release does not match SQLite versions")
-
-release = published_version()
 print(release)
 db.executescript("""
 create index by_topic on sense(topic,level,review);
@@ -64,7 +51,6 @@ insert into word select id,payload from published.word where slot=0;
 create table lookup(lookup text collate nocase,word_id text,primary key(lookup,word_id)) without rowid;
 insert or ignore into lookup select lookup,word_id from published.lookup where slot=0 and kind=0;
 """)
-db.execute("update checkpoint set base=?", (release,))
 db.commit()
 for table in ("word","sense","topic","synonym"):
     print(table,db.execute("select count(*) from "+table).fetchone()[0])

@@ -4,7 +4,7 @@ Bản debug có thể đóng gói dữ liệu KALA nội bộ và luật Sinh t�
 
 ## Chuẩn bị
 
-Dùng Python 3.12, Node 24 và bộ công cụ Android của dự án. Cài dependencies của backend, gồm esbuild ở thư mục gốc. Bản đã kiểm tra dùng backend `7d3baae`, thư mục `.local/kala-topics-v3`, tệp `connections.review.json` và bản xuất Storage của Firebase Emulator chứa manifest phát hành.
+Dùng Python 3.12, Node 24 và bộ công cụ Android của dự án. Cài dependencies của backend, gồm esbuild ở thư mục gốc. Công cụ đọc thư mục `.local/kala-topics-v3` và tệp `connections.review.json` của backend.
 
 ### Từ điển KALA đóng sẵn trong APK
 
@@ -20,24 +20,15 @@ Kết quả là `published.sqlite` và `published.sha256` trong `.local/offline/
 
 ### Gói ngoại tuyến cho chủ đề và Sinh tồn
 
-Gói này dùng `published.sqlite` ở trên làm nguồn, không cần xuất từ thiết bị:
+Một lệnh tạo đủ mọi thứ bản debug cần để chạy ngoại tuyến. Nếu chưa có `published.sqlite` thì lệnh tạo nó trước (mất vài phút). Sau đó lệnh đóng `kala.pack` (chủ đề, nghĩa và từ đồng nghĩa) từ chính tệp đó, dựng `endless.js` từ luật Sinh tồn của backend, rồi chạy thử Hành trình và Vô tận bằng Node:
 
 ```powershell
-Copy-Item .local/offline/assets/dictionary/published.sqlite .local/offline/source.db
-```
-
-Công cụ kiểm tra các cặp mã từ và phiên bản với manifest trước khi đóng gói. Nếu dữ liệu đang cập nhật hoặc phiên bản lệch, đồng bộ xong rồi xuất lại. Từ thư mục gốc Android, điều chỉnh đường dẫn backend và Storage theo máy:
-
-```powershell
-python tools/pack-offline.py .local/offline/source.db ../beta-backend ../../local-data/demo-fallen/current/storage_export/blobs
-node tools/build-endless.cjs ../beta-backend
-node tools/test-endless.cjs
-node tools/test-survival-local.cjs
-.\gradlew.bat assembleDebug testDebugUnitTest lintDebug
+.\tools\build-offline.ps1
+.\gradlew.bat assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Chạy lại lệnh đóng gói khi đổi dữ liệu và dựng lại endless.js khi đổi luật. Máy chơi đã cài APK có đủ tài sản có thể giải nén và kiểm tra SHA-256 lần đầu mà không cần kết nối. Nếu thiếu tài sản, app vẫn dùng luồng trực tuyến hiện có.
+`tools/setup-local.ps1` gọi lệnh này sau khi dựng backend; thêm `-SkipOffline` nếu không cần. Chạy lại khi bộ KALA hoặc luật Sinh tồn thay đổi. Máy đã cài APK có đủ tài sản sẽ giải nén và kiểm tra SHA-256 ở lần mở đầu mà không cần mạng. Nếu thiếu tài sản, app vẫn dùng luồng trực tuyến.
 
 ## Kiểm tra
 

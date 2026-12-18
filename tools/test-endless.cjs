@@ -30,7 +30,7 @@ function step(command, input = {}) {
   assert.equal(result.view.version, run.version)
   return result.view
 }
-let view = step("startSurvivalV4")
+let view = step("startSurvivalV4", {mode:"ENDLESS"})
 const kinds = new Set()
 for (let i = 0; i < 300 && run.wins < 13; i++) {
   if (view.draft) view = step("chooseSurvivalV4Upgrade", {upgradeId:view.draft.options[0].id})

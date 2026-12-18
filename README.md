@@ -10,7 +10,8 @@ Emulator. Firebase Emulator dùng một Firebase app có tên riêng. Không c�
 `google-services.json` để chạy hai môi trường debug này.
 
 Người chưa đăng nhập dùng được tra cứu, lưu từ, bộ từ, flashcard, SRS, nối nghĩa
-và nghe điền từ. Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
+và nghe điền từ. Bản debug có gói ngoại tuyến cho khách chơi cả Hành trình lẫn Vô tận
+của Sinh tồn từ vựng trên máy ([tools/OFFLINE.md](tools/OFFLINE.md)). Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
 đăng nhập, còn hội thoại AI yêu cầu tài khoản. Khi đăng nhập, app chuyển kho từ,
 lịch ôn và vị trí học local sang tài khoản. Từ thuộc từ điển đã xuất bản và vị trí
 bộ từ được đưa vào hàng đợi đồng bộ; mất mạng sẽ thử lại với cùng mã lệnh.

@@ -127,6 +127,7 @@ internal class SurvivalV4Store(
     private val journal: SurvivalWriteJournal,
     private val offline: OfflineEndless? = null,
 ) {
+    /** True when new runs and saved-run reads go to the device instead of Firebase. */
     var localMode = false
     private val receipts = CommandReceipts(callable)
 
@@ -153,8 +154,9 @@ internal class SurvivalV4Store(
     suspend fun latest(mode: V4Mode = V4Mode.JOURNEY): V4Run? = latestMode(mode).run
 
     suspend fun latestMode(mode: V4Mode): V4SavedMode {
-        if (localMode && mode == V4Mode.ENDLESS && offline != null) {
-            return V4SavedMode(offline.execute("resume")?.let(::decode), offline.record)
+        if (localMode && offline != null) {
+            val run = offline.execute("resume", mode = mode)?.let(::decode)
+            return V4SavedMode(run, offline.record.takeIf { mode == V4Mode.ENDLESS })
         }
         val response = callable.call("getSurvivalV4", mode.request())
         if ("run" !in response) invalidResponse()
@@ -164,6 +166,7 @@ internal class SurvivalV4Store(
     }
 
     suspend fun summary(runId: String): V4Summary {
+        if (runId.startsWith("offline-")) return checkNotNull(offline).summary(runId)
         val response = callable.call("getSurvivalV4Summary", mapOf("runId" to runId))
         val words = response.items("words").map { value ->
             val word = value.asMap()
@@ -181,7 +184,7 @@ internal class SurvivalV4Store(
     }
 
     suspend fun recover(mode: V4Mode): V4SavedMode {
-        if (localMode && mode == V4Mode.ENDLESS) return latestMode(mode)
+        if (localMode) return latestMode(mode)
         val pending = journal.pending()
         try {
             if (pending != null) resolve(pending, recovering = true)
@@ -227,7 +230,7 @@ internal class SurvivalV4Store(
         })
 
     private suspend fun submit(name: String, run: V4Run? = null, input: Map<String, Any?> = emptyMap()): V4Run {
-        if (run?.id?.startsWith("offline-") == true || (localMode && input["mode"] == "ENDLESS")) {
+        if (run?.id?.startsWith("offline-") == true || (localMode && name == "startSurvivalV4")) {
             val result = checkNotNull(offline).execute(name, run, input)
             return decode(result ?: invalidResponse())
         }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.LearningGraph
 import com.fallen.BuildConfig
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.remote.awaitResult
@@ -74,7 +75,7 @@ class SurvivalV4CounterBenchmark {
             val pending = firebase { checkNotNull(store.latest()) }
             val question = checkNotNull(pending.question)
             val meaning = firebase {
-                learning.search(question.prompt).items.single { it.spelling == question.prompt }.meanings.first().text
+                LearningGraph.get(context).dictionary.search(question.prompt).first().meanings.first { it.text in question.options }.text
             }
             check(meaning in question.options)
             val frames = ConcurrentLinkedQueue<Frame>()

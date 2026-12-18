@@ -12,6 +12,7 @@ import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearnerProfile
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedWordItem
 import com.fallen.domain.model.enrichBackendTopic
@@ -37,7 +38,7 @@ internal class FirebaseRecommendationRepository(
     private val encounteredMeanings: (String) -> Set<String> = { emptySet() },
     private val activeStudyTopic: suspend (String) -> String? = { null },
     /** Topic ids and titles from the offline pack, for a first launch with no connection and nothing cached. */
-    private val offlineTopics: suspend () -> List<Pair<String, String>> = { emptyList() },
+    private val offlineTopics: suspend () -> List<LearningTopic> = { emptyList() },
 ) : LearningTopicsRepository, RecommendationRepository {
 
     override suspend fun listTopics(
@@ -64,7 +65,7 @@ internal class FirebaseRecommendationRepository(
     }
 
     override suspend fun localTopics(): List<InterestTopic> {
-        val cached = withContext(Dispatchers.IO) { topicsCache?.read().orEmpty() }.map { it.id to it.title }
+        val cached = withContext(Dispatchers.IO) { topicsCache?.read().orEmpty() }.map { LearningTopic(it.id, it.title) }
         val local = cached.ifEmpty {
             try {
                 offlineTopics()
@@ -74,7 +75,7 @@ internal class FirebaseRecommendationRepository(
                 emptyList()
             }
         }
-        return local.mapIndexed { index, (id, title) -> enrichBackendTopic(id, title, index) }
+        return local.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
     }
 
     override suspend fun fetchSession(

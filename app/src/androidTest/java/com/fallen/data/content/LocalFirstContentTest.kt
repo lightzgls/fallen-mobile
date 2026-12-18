@@ -4,9 +4,6 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
-import com.fallen.data.local.dictionary.AssetDictionaryBundle
-import com.fallen.data.local.dictionary.OfflineKala
-import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.FirebaseRecommendationRepository
@@ -59,7 +56,7 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
 
     @Ignore("Fails until LOCAL-03")
     @Test fun recommendedSessionHasWords() {
-        val repository = FirebaseRecommendationRepository(backend, offlineTopics = { OfflineKala.open(context)?.topics().orEmpty() })
+        val repository = FirebaseRecommendationRepository(backend, offlineTopics = graph.topicContent::topics)
         val session = answers("recommendation") {
             repository.fetchSession(owner, LearnerProfile(listOf("travel"), CefrLevel.A2), AdaptiveFeedbackSnapshot())
         }
@@ -67,24 +64,21 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
         noBackendCalls()
     }
 
-    @Ignore("Fails until LOCAL-02")
     @Test fun misspeltWordSuggestsCorrections() {
-        val found = answers("typo") { lookup().search("recieve", quick = false) }
-        assertTrue(found.items.map { it.spelling }.toString(), found.items.any { it.spelling == "receive" })
+        val found = answers("typo") { lookup().search("recieve") }
+        assertTrue(found.words.map { it.spelling }.toString(), found.words.any { it.spelling == "receive" })
         noBackendCalls()
     }
 
-    @Ignore("Fails until LOCAL-02")
     @Test fun unknownWordIsEmptyNotAnError() {
-        val found = answers("unknown") { lookup().search("zzqxv", quick = false) }
-        assertTrue(found.items.isEmpty())
+        val found = answers("unknown") { lookup().search("zzqxv") }
+        assertTrue(found.words.isEmpty())
         noBackendCalls()
     }
 
-    @Ignore("Fails until LOCAL-02")
     @Test fun vietnameseLookupFindsEnglishWords() {
-        val found = answers("vietnamese") { lookup().search("hạnh phúc", quick = false) }
-        assertTrue(found.items.map { it.spelling }.toString(), found.items.any { it.spelling == "happy" })
+        val found = answers("vietnamese") { lookup().search("hạnh phúc") }
+        assertTrue(found.words.map { it.spelling }.toString(), found.words.any { it.spelling == "happy" })
         noBackendCalls()
     }
 
@@ -98,11 +92,9 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
         noBackendCalls()
     }
 
-    private fun topicStore() = TopicStore(context, backend, owner, local)
+    private fun topicStore() = TopicStore(context, backend, owner, local, graph.topicContent)
 
-    private fun lookup() = DictionaryLookup(
-        FirebaseLearningStore(backend, null), dictionary, local, LearningGraph.get(context).history, owner,
-    )
+    private fun lookup() = DictionaryLookup(graph.dictionary, local, graph.history, owner)
 
     /** Runs [action] as a screen would: anything slower than [PATIENCE_MILLIS] counts as broken. */
     private fun <T : Any> answers(label: String, action: suspend () -> T): T {
@@ -124,10 +116,9 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
 
     companion object {
         private const val PATIENCE_MILLIS = 3_000L
-        private val dictionary by lazy {
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            PublishedDictionaryDatabase(context, includeSample = true, bundle = AssetDictionaryBundle(context)).also {
-                runBlocking { it.hasCompleteRelease() } // Copies the bundle in on a fresh install; not part of any timing.
+        private val graph by lazy {
+            LearningGraph.get(InstrumentationRegistry.getInstrumentation().targetContext).also {
+                runBlocking { it.dictionary.word("happy") } // Copies the content in on a fresh install; not part of any timing.
             }
         }
 

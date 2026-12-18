@@ -46,6 +46,7 @@ import com.fallen.domain.model.isTopic
 import com.fallen.domain.model.reportTarget
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.HistoryStore
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.OfflineSync
@@ -107,6 +108,7 @@ private val survivalRoute = Route.Connected(ConnectedFeature.SURVIVAL_V4)
 @Composable
 internal fun LearningApp(
     store: LearningStore,
+    words: DictionaryReader,
     history: HistoryStore,
     speech: SpeechPlayer,
     owner: String,
@@ -137,14 +139,14 @@ internal fun LearningApp(
     val key = "$owner:$quick"
     val vocabulary: VocabularyViewModel = viewModel(
         key = "vocabulary:$key",
-        factory = remember(store, speech, owner, initialQuery, quick, localLearningStore, offlineSync) {
-            VocabularyViewModelFactory(store, speech, owner, initialQuery, quick, localLearningStore, offlineSync)
+        factory = remember(store, words, speech, owner, initialQuery, quick, localLearningStore, offlineSync) {
+            VocabularyViewModelFactory(store, words, speech, owner, initialQuery, quick, localLearningStore, offlineSync)
         },
     )
     val dictionary: DictionaryViewModel = viewModel(
         key = "dictionary:$key",
-        factory = remember(store, history, speech, owner, initialQuery, quick, vocabulary, offlineSync) {
-            DictionaryViewModelFactory(store, history, speech, owner, initialQuery, quick, vocabulary.savedWords, offlineSync)
+        factory = remember(words, history, speech, owner, initialQuery, quick, vocabulary) {
+            DictionaryViewModelFactory(words, history, speech, owner, initialQuery, quick, vocabulary.savedWords)
         },
     )
     val decks: DecksViewModel = viewModel(key = "decks:$key", factory = remember(store, speech) { DecksViewModelFactory(store, speech) })
@@ -213,22 +215,6 @@ internal fun LearningApp(
                     while (true) {
                         vocabulary.syncVocabulary()
                         delay(30_000)
-                    }
-                }
-                launch {
-                    while (true) {
-                        try {
-                            if (offlineSync.updateDictionary()) {
-                                dictionary.dictionaryUpdated(searchShown = navigator.current == Route.Search)
-                                if (navigator.current == Route.Saved && !vocabulary.state.value.busy) vocabulary.refreshSaved(quiet = true)
-                                vocabulary.syncVocabulary()
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w("fallEN", "Dictionary sync failed; keeping the last complete release", e)
-                        }
-                        delay(60_000)
                     }
                 }
             }
@@ -380,9 +366,8 @@ internal fun LearningApp(
                 Route.Detail -> DetailScreen(
                     dictionaryState, dictionary,
                     onBack = { controller.back() },
-                    onOpenWord = controller::openWord,
-                    onRetryWord = controller::retryWord,
-                    onLookUp = controller::lookUp,
+                    onRetryWord = dictionary::openWord,
+                    onLookUp = controller::openTerm,
                     onReport = { showReport = true }.takeIf { target != null && reports != null },
                 )
                 Route.Saved -> SavedScreen(

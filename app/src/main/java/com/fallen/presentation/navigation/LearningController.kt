@@ -68,24 +68,16 @@ internal class LearningController(
     fun openDue() = open(Route.Due)
     fun openTopic(topic: LearningTopic) = open(Route.Topic(topic.id, topic.title))
 
-    /** Looks [term] up from another screen; the search tab replaces it, as from the dock. */
-    fun lookUp(term: String) {
+    /** Opens the entry for [term] from a word's page; a term without one is searched instead. */
+    fun openTerm(term: String) = dictionary.openTerm(term) {
         openTab(Route.Search)
         dictionary.setQuery(term)
     }
 
     fun openWord(word: Word) {
-        val from = navigator.current
-        if (from == Route.Detail) {
-            dictionary.openWord(word, related = true)
-            return
-        }
         open(Route.Detail)
-        dictionary.openWord(word, useLatest = from == Route.Saved || from == Route.Due)
+        dictionary.openWord(word)
     }
-
-    /** Loads the word on the detail screen again, as it was first opened. */
-    fun retryWord(word: Word) = dictionary.openWord(word, useLatest = navigator.previous == Route.Saved || navigator.previous == Route.Due)
 
     /** Returns to [route] further down the stack, such as a Survival run after a lookup. */
     fun returnTo(route: Route) {

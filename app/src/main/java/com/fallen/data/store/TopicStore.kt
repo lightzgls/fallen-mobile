@@ -6,7 +6,7 @@ import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.port.TopicRepository
 import kotlinx.coroutines.flow.StateFlow
 import android.content.Context
-import com.fallen.data.local.dictionary.OfflineKala
+import com.fallen.data.content.TopicContent
 import com.fallen.core.network.offline
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
@@ -48,6 +48,7 @@ internal class TopicStore(
     private val callable: LearningCallable,
     private val owner: String,
     private val local: SQLiteLocalLearningStore,
+    private val content: TopicContent,
     private val lookupHistory: HistoryStore? = null,
     private val feedback: AdaptiveFeedbackStore? = null,
 ) : TopicRepository {
@@ -87,8 +88,7 @@ internal class TopicStore(
 
     override suspend fun topics(interests: List<String>, signedIn: Boolean): List<LearningTopic> {
         if (app.offline()) {
-            val catalog = withContext(Dispatchers.IO) { OfflineKala.open(app)?.topics() }
-            if (catalog != null) return catalog.map { LearningTopic(it.first, it.second) }
+            content.topics().takeIf { it.isNotEmpty() }?.let { return it }
             cachedTopics()?.let { return it }
         }
         val input = mapOf("interestTopicIds" to interests, "useLearningProgress" to signedIn)
@@ -258,10 +258,8 @@ internal class TopicStore(
     ): TopicLesson {
         val recentQueries = lookupHistory?.recentQueries(owner).orEmpty()
         val learned = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty()
-        val offline = if (app.offline()) OfflineKala.open(app) else null
-        val pack = if (offline != null) {
-            withContext(Dispatchers.IO) { offline.pack(topicId, recentQueries, learned + excluded) }
-        } else loadPack(topicId)
+        val bundled = if (app.offline()) content.pack(topicId, recentQueries, learned + excluded) else null
+        val pack = bundled ?: loadPack(topicId)
         val extra = if (flashcardRanking) lookupCandidates(topicId, pack, recentQueries) else emptyList()
         val otherTopics = interests.filter { it != topicId }
         val recentRank = pack.recentSearchOrder.withIndex().associate { it.value to it.index }
@@ -318,11 +316,11 @@ internal class TopicStore(
         return TopicLesson(pack.releaseId, level.name, selected)
     }
 
-    suspend fun battleWords(kala: OfflineKala, topic: String, level: String?, queries: List<String>): List<Word> {
+    suspend fun battleWords(topic: String, level: String?, queries: List<String>): List<Word> {
         val current = local.offlineTopic(topic)
         val recalls = current?.recalls.orEmpty()
         val difficulty = selectTopicDifficulty(TopicLevel.parse(level) ?: TopicLevel.A1, recalls, topicToday())
-        val pack = kala.pack(topic, queries, emptySet())
+        val pack = content.pack(topic, queries, emptySet()) ?: return emptyList()
         val ranked = selectTopicFlashcards(
             pack.candidates, current?.learned.orEmpty(), queries, difficulty, recalls, topicToday(), 28,
         )

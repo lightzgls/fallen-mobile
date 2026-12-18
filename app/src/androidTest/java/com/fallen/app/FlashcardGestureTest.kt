@@ -73,7 +73,7 @@ class FlashcardGestureTest {
     }
 
     private fun start(fixture: StudyFixture) {
-        compose.setContent { FallenTheme { LearningApp(fixture, history, speech, "flashcard-motion-test") } }
+        compose.setContent { FallenTheme { LearningApp(fixture, testDictionary, history, speech, "flashcard-motion-test") } }
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.onNodeWithText("Bắt đầu ôn", substring = false).performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("review_start").fetchSemanticsNodes().isNotEmpty() }

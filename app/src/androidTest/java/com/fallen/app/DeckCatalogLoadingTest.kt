@@ -38,7 +38,7 @@ class DeckCatalogLoadingTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
-        compose.setContent { FallenTheme { LearningApp(store, history, speech, "guest") } }
+        compose.setContent { FallenTheme { LearningApp(store, testDictionary, history, speech, "guest") } }
         compose.onNodeWithTag("nav_decks").performClick()
         awaitDeck(cached.id)
         compose.onNodeWithTag("deck_${cached.id}").assertIsDisplayed()

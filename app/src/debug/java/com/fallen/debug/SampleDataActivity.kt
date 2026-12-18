@@ -83,10 +83,7 @@ class SampleDataActivity : ComponentActivity() {
                 val marker = PreferencesFile.get(this@SampleDataActivity, "sample_data")
                 if (reset || marker.string(owner) != fixture.getString("asOfDay")) {
                     val local = graph.localLearning(owner)
-                    if (key != "guest") {
-                        graph.offlineSync(owner).updateDictionary()
-                        graph.offlineSync(owner).updateVocabulary()
-                    }
+                    if (key != "guest") graph.offlineSync(owner).updateVocabulary()
                     val words = fixture.getJSONArray("words").objects().map { LearningResponseMapper.word(it.map()) }
                     LocalLearningDatabase(this@SampleDataActivity).removeOwner(owner)
                     val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
@@ -113,9 +110,8 @@ class SampleDataActivity : ComponentActivity() {
                     if (key != "new") words.take(if (key == "stress") 35 else 8).forEach { graph.history.record(owner, it) }
                     // Rich KALA entries from the bundled release stay available offline in history.
                     if (key in setOf("active", "stress", "guest")) {
-                        val published = graph.offlineSync(owner).published
                         for (spelling in listOf("complete", "photosynthesis", "serendipity", "electricity")) {
-                            published.search(spelling).firstOrNull { it.spelling.equals(spelling, ignoreCase = true) }?.let { word ->
+                            graph.dictionary.search(spelling).firstOrNull { it.spelling.equals(spelling, ignoreCase = true) }?.let { word ->
                                 graph.history.record(owner, word)
                                 if (key == "guest") local.save(word, "sample-guest-${word.id}")
                             }

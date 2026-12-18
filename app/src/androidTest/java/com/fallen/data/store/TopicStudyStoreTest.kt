@@ -1,6 +1,7 @@
 package com.fallen.data.store
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.noTopicContent
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.RatingChoice
@@ -27,13 +28,13 @@ class TopicStudyStoreTest {
                         "meaningId" to meaningId, "scores" to mapOf("food" to if (meaningId == "food") 0.9 else 0.8),
                         "meaning" to mapOf("id" to meaningId, "text" to text))
                 })
-        }, owner, local)
+        }, owner, local, noTopicContent(context))
         // A batch shows one card per headword, so the second meaning of "meal" arrives in the next batch.
         val first = store.lesson("food", "A2", listOf("food"), signedIn = true)
         val second = store.lesson("food", "A2", listOf("food"), signedIn = true)
         assertEquals(listOf("food"), first.words.map { it.meanings.single().id })
         assertEquals(listOf("event"), second.words.map { it.meanings.single().id })
-        val offline = TopicStore(context, LearningCallable { _, _ -> error("Unexpected network call") }, owner, local)
+        val offline = TopicStore(context, LearningCallable { _, _ -> error("Unexpected network call") }, owner, local, noTopicContent(context))
         val lesson = checkNotNull(offline.cachedOfflineCollection("food", "A2"))
         assertEquals(first.releaseId, lesson.releaseId)
         assertEquals(first.words + second.words, lesson.words)
@@ -86,7 +87,7 @@ class TopicStudyStoreTest {
                 }
                 else -> error("Unexpected call: " + name)
             }
-        }, owner, reopened)
+        }, owner, reopened, noTopicContent(context))
         // One card per headword in a batch: take two batches to study two meanings of "meal".
         val words = store.lesson("food", "A2", listOf("food"), signedIn = true).words +
             store.lesson("food", "A2", listOf("food"), signedIn = true).words

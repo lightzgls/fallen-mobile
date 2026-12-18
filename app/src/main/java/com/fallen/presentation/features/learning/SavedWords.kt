@@ -1,6 +1,7 @@
 package com.fallen.presentation.features.learning
 
 import com.fallen.domain.model.DEMO_OWNER
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.RemoteMembership
 import com.fallen.domain.port.RemoteReviewPlan
@@ -32,6 +33,7 @@ internal class SavedWords(
     val remote: LearningStore,
     /** The device copy of the learner's vocabulary, when there is one. */
     val local: LocalLearningStore?,
+    private val dictionary: DictionaryReader,
     private val offlineSync: OfflineSync?,
     owner: String,
     /** Where background syncs run; the owning view model's scope. */
@@ -55,9 +57,9 @@ internal class SavedWords(
     /** The demo merges the sample store's words into the device copy instead of syncing. */
     val usesSampleVocabulary = owner == DEMO_OWNER && remote.isDemo && local != null
 
-    /** The newest published version of a saved word, when the device dictionary has one. */
+    /** Saved words with the device dictionary's entry, when it has one at least as new as the saved copy. */
     suspend fun latest(items: List<SavedWord>): List<SavedWord> = items.map { item ->
-        val latest = offlineSync?.published?.word(item.wordId)
+        val latest = dictionary.word(item.wordId)
         if (latest != null && latest.version >= (item.word?.version ?: 0)) item.copy(word = latest, available = true) else item
     }
 
@@ -120,7 +122,7 @@ internal class SavedWords(
     /** Saves an entry of the legacy offline dictionary to the device vocabulary. */
     suspend fun saveLocalEntry(entry: LocalDictionaryEntry): Word {
         val local = checkNotNull(local) { "Local learning unavailable" }
-        val word = offlineSync?.published?.resolveLegacy(entry) ?: local.importEntry(entry)
+        val word = dictionary.resolveLegacy(entry) ?: local.importEntry(entry)
         local.save(word, UUID.randomUUID().toString())
         mutable.update { it.copy(ids = it.ids + word.id, revision = it.revision + 1) }
         refreshMembership()

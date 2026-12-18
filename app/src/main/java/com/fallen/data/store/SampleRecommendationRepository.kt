@@ -1,6 +1,6 @@
 package com.fallen.data.store
 
-import com.fallen.data.local.dictionary.SampleDictionary
+import com.fallen.data.content.SampleDictionary
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel

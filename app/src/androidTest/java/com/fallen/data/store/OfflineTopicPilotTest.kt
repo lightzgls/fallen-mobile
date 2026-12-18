@@ -1,6 +1,7 @@
 package com.fallen.data.store
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.noTopicContent
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.RatingChoice
@@ -48,7 +49,7 @@ class OfflineTopicPilotTest {
                 "items" to items,
             )
         }
-        val store = TopicStore(context, callable, owner, local, lookupHistory = history)
+        val store = TopicStore(context, callable, owner, local, noTopicContent(context), lookupHistory = history)
         val initial = store.lesson("food", "A1", emptyList(), signedIn = false)
         assertEquals(listOf("coffee", "fruit", "meal"), initial.words.map(Word::topicMeaningId))
 
@@ -107,7 +108,7 @@ class OfflineTopicPilotTest {
                 else -> error("Unexpected request: " + name)
             }
         }
-        val online = TopicStore(context, callable, owner, local)
+        val online = TopicStore(context, callable, owner, local, noTopicContent(context))
         val first = online.collection("food", "A1", emptyList(), signedIn = true)
         assertEquals(10, first.words.size)
         assertEquals(1, downloads)
@@ -118,7 +119,7 @@ class OfflineTopicPilotTest {
             local.rate(RatingRequest(study.id, word.id, RatingChoice.REMEMBERED,
                 UUID.randomUUID().toString(), local.ratingContext(study.id, word.id)))
         }
-        val reopened = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner))
+        val reopened = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner), noTopicContent(context))
         val next = reopened.lesson("food", "A1", emptyList(), signedIn = true, first.words.map { it.topicMeaningId }.toSet())
         assertEquals(listOf("food-11", "food-12"), next.words.map { it.topicMeaningId })
         val accumulated = reopened.collection("food", "A1", emptyList(), signedIn = true)
@@ -168,7 +169,7 @@ class OfflineTopicPilotTest {
                     "meaning" to mapOf("id" to mappedId, "text" to mappedId))
             }
             mapOf("releaseId" to "pilot", "items" to cards)
-        }, owner, local)
+        }, owner, local, noTopicContent(context))
         val other = store.collection("food", "A1", emptyList(), signedIn = false)
         val first = store.collection("travel", "A1", emptyList(), signedIn = false)
         assertEquals(10, first.words.size)
@@ -243,7 +244,7 @@ class OfflineTopicPilotTest {
                 else -> error("Unexpected request: $name")
             }
         }
-        val store = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner))
+        val store = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner), noTopicContent(context))
         // Once every word has been handed out, a batch is topped up with cards already collected.
         val expected = buildList {
             repeat(4) {
@@ -255,7 +256,7 @@ class OfflineTopicPilotTest {
         store.offlineSync.syncPendingTopics("food", signedIn = true)
         assertEquals(expected.take(30), remote.toList())
 
-        val reopened = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner))
+        val reopened = TopicStore(context, callable, owner, SQLiteLocalLearningStore(context, owner), noTopicContent(context))
         reopened.offlineSync.syncPendingTopics("food", signedIn = true)
         reopened.offlineSync.syncPendingTopics("food", signedIn = true)
 

@@ -62,6 +62,7 @@ class AdaptiveSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
                     owner = owner,

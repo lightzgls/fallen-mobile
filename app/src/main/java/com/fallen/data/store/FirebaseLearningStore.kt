@@ -11,8 +11,6 @@ import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
-import com.fallen.domain.port.DictionaryChange
-import com.fallen.domain.port.DictionaryChanges
 import com.fallen.domain.port.VocabularyChange
 import com.fallen.domain.port.RemoteMembership
 import com.fallen.domain.port.RemoteReviewPlan
@@ -37,27 +35,6 @@ class FirebaseLearningStore internal constructor(
     private fun Map<String, Any?>.integer(key: String, fallback: Int = 0) = (this[key] as? Number)?.toInt() ?: fallback
     private fun Map<String, Any?>.boolean(key: String, fallback: Boolean = false) = this[key] as? Boolean ?: fallback
     private fun Map<String, Any?>.list(key: String) = this[key] as? List<*> ?: emptyList<Any?>()
-
-    suspend fun dictionaryChanges(base: String?, release: String?, cursor: String?): DictionaryChanges {
-        val result = call("getOfflineDictionary", buildMap {
-            base?.let { put("base", it) }
-            release?.let { put("releaseId", it) }
-            cursor?.let { put("cursor", it) }
-        })
-        val releaseId = result.string("releaseId").ifBlank { throw LearningException("INVALID_RESPONSE") }
-        val changes = result["changes"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")
-        return DictionaryChanges(releaseId, result.string("cursor").ifBlank { null }, changes.map { value ->
-            val row = value.asMap()
-            val id = row.string("wordId").ifBlank { throw LearningException("INVALID_RESPONSE") }
-            if (row.boolean("removed")) DictionaryChange(id, null) else {
-                val raw = row.obj("word")
-                val word = LearningResponseMapper.word(raw)
-                if (word.id != id) throw LearningException("INVALID_RESPONSE")
-                DictionaryChange(id, word, raw.list("otherSpellings").filterIsInstance<String>(),
-                    raw.list("dictionaryRefs").map { it.asMap().string("sourceEntryId") }.filter { it.startsWith("av:") })
-            }
-        })
-    }
 
     private suspend fun hydrate(ref: Map<String, Any?>, releaseId: String?): Word {
         val id = ref.string("wordId", ref.string("id")); val version = ref.integer("wordVersion", ref.integer("version", 0))
@@ -96,20 +73,7 @@ class FirebaseLearningStore internal constructor(
         val wordAsset = word.image?.removePrefix("asset://")?.takeIf { word.image.startsWith("asset://") }
         return word.copy(meanings = meanings, image = if (wordAsset == null) word.image else resolveAsset(wordAsset, context) ?: word.image)
     }
-    override suspend fun quickLookup(query: String): WordPage = search(query)
-
-    override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage {
-        val result = call("findWords", buildMap { put("query", query); put("pageSize", 20); cursor?.let { put("cursor", it) }; releaseId?.let { put("releaseId", it) } })
-        val release = result.string("releaseId").ifEmpty { null }
-        val items = result.list("items").map { row -> resolveWordAssets(LearningResponseMapper.word(row.asMap()).copy(releaseId = release)) }
-        return WordPage(items, result.string("cursor").ifEmpty { null }, release)
-    }
-    override suspend fun word(id: String, releaseId: String?): Word = resolveWordAssets(LearningResponseMapper.word(call("getWord", buildMap { put("wordId", id); releaseId?.let { put("releaseId", it) } })))
-    override suspend fun connections(word: Word, type: ConnectionType): List<Connection> {
-        val release = word.releaseId ?: throw LearningException("VALIDATION_FAILED", "Connections require a pinned dictionary release")
-        val result = call("findConnections", mapOf("wordId" to word.id, "wordVersion" to word.version, "releaseId" to release, "type" to type.name))
-        return result.list("items").map { item -> val row = item.asMap(); Connection(resolveWordAssets(LearningResponseMapper.word(row.obj("targetWord"))), row.string("sourceMeaningId").ifEmpty { null }) }
-    }
+    internal suspend fun word(id: String, releaseId: String? = null): Word = resolveWordAssets(LearningResponseMapper.word(call("getWord", buildMap { put("wordId", id); releaseId?.let { put("releaseId", it) } })))
     override suspend fun decks(): List<Deck> = call("getPublishedDecks").list("items").map { item ->
         val deckData = item.asMap()
         val deckId = deckData.string("id", deckData.string("wordSetId"))

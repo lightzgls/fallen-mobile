@@ -270,39 +270,12 @@ class SQLiteLocalLearningStore(
         changed
     }
 
-    override suspend fun cacheVocabularyWords(words: List<Word>) {
-        database.transaction(owner) { state ->
-            for (word in words) {
-                if (state.memberships[word.id]?.active == true && (state.words[word.id]?.version ?: 0) <= word.version) {
-                    state.words[word.id] = word
-                }
-            }
-        }
-    }
-
     private fun enqueue(state: LocalLearningState, id: String, commandId: String, saved: Boolean) {
         if (!id.startsWith("local:")) state.pendingVocabulary[id] = VocabularyChange(id, commandId, saved)
     }
 
-    override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage = database.transaction(owner, persist = false) { state ->
-        checkRelease(releaseId)
-        val text = query.trim()
-        if (text.isEmpty()) throw LearningException("VALIDATION_FAILED")
-        val matches = state.words.values.filter { word ->
-            word.spelling.contains(text, true) || word.meanings.any { meaning ->
-                meaning.text.contains(text, true)
-            }
-        }
-        val offset = pageOffset(cursor)
-        val nextCursor = if (offset + 20 < matches.size) (offset + 20).toString() else null
-        WordPage(matches.drop(offset).take(20), nextCursor)
-    }
+    override suspend fun word(id: String): Word? = database.transaction(owner, persist = false) { state -> state.words[id] }
 
-    override suspend fun word(id: String, releaseId: String?): Word = database.transaction(owner, persist = false) { state ->
-        state.words[id] ?: throw LearningException("WORD_NOT_FOUND")
-    }
-
-    override suspend fun connections(word: Word, type: ConnectionType): List<Connection> = emptyList()
     override suspend fun decks(): List<Deck> = emptyList()
 
     override suspend fun source(source: StudySource): SourceContent = database.transaction(owner, persist = false) { state ->

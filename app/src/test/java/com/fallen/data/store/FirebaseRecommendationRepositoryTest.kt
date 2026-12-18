@@ -5,6 +5,7 @@ import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.PendingTopicStudyBatch
 import com.fallen.domain.model.TopicStudyAttempt
 import com.fallen.domain.model.TopicStudyOutcome
@@ -110,7 +111,7 @@ class FirebaseRecommendationRepositoryTest {
         val calls = mutableListOf<String>()
         val repo = FirebaseRecommendationRepository(
             callable = LearningCallable { name, _ -> calls += name; throw LearningException("UNAVAILABLE") },
-            offlineTopics = { listOf("food" to "Ăn uống", "travel" to "Đi lại và du lịch") },
+            offlineTopics = { listOf(LearningTopic("food", "Ăn uống"), LearningTopic("travel", "Đi lại và du lịch")) },
         )
 
         assertEquals(listOf("food", "travel"), repo.localTopics().map { it.id })

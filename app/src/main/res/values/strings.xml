@@ -47,7 +47,7 @@
     <string name="hoc_lai">Học lại</string>
     <!-- dictionary -->
     <string name="bao_loi">Báo lỗi</string>
-    <string name="chua_co_tu_lien_quan">Chưa có từ liên quan.</string>
+    <string name="co_phai_ban_muon_tim">Không có từ này. Có phải bạn muốn tìm:</string>
     <string name="nghe_cham">Nghe chậm</string>
     <string name="fallen_tra_nhanh">fallEN · Tra nhanh</string>
     <string name="cuon_de_xem_them">Cuộn để xem thêm</string>

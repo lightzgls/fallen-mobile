@@ -64,12 +64,12 @@ class TopicFlashcardJourneyTest {
                 }
                 else -> error("Unexpected call: " + name)
             }
-        }, owner, local)
+        }, owner, local, noTopicContent(context))
 
         compose.setContent {
             FallenTheme {
                 LearningApp(
-                    DemoLearningStore(), LearningGraph.get(context).history, speech, owner,
+                    DemoLearningStore(), testDictionary, LearningGraph.get(context).history, speech, owner,
                     localLearningStore = local, topics = topics, topicLevel = "A2", topicInterests = listOf("food"),
                 )
             }

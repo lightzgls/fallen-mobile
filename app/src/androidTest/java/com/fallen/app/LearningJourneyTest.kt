@@ -33,7 +33,7 @@ class LearningJourneyTest {
     }
     private fun start(dark: Boolean = false) {
         val store = DemoLearningStore()
-        compose.setContent { FallenTheme(darkTheme = dark) { LearningApp(store, history, speech, "journey-test") } }
+        compose.setContent { FallenTheme(darkTheme = dark) { LearningApp(store, testDictionary, history, speech, "journey-test") } }
     }
     private fun awaitTag(tag: String) {
         compose.waitUntil(15_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }

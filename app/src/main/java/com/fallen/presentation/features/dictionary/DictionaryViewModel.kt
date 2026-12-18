@@ -3,13 +3,11 @@ package com.fallen.presentation.features.dictionary
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.fallen.domain.model.Connection
-import com.fallen.domain.model.ConnectionType
+import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.Word
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.HistoryStore
-import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.OfflineSync
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.learning.ConfirmAction
 import com.fallen.presentation.features.learning.SavedWords
@@ -26,17 +24,14 @@ import kotlinx.coroutines.launch
 data class DictionaryUiState(
     val query: String = "",
     val searchItems: List<Word> = emptyList(),
-    val searchCursor: String? = null,
-    val searchRelease: String? = null,
+    /** [searchItems] are close spellings, because nothing matched the query. */
+    val suggested: Boolean = false,
     val searching: Boolean = false,
     val history: List<Word> = emptyList(),
     val historyLoaded: Boolean = false,
     val word: Word? = null,
     val localEntry: LocalDictionaryEntry? = null,
     val wordUnavailable: Boolean = false,
-    val connections: List<Connection> = emptyList(),
-    val connectionsLoading: Boolean = false,
-    val relation: ConnectionType = ConnectionType.SYNONYM,
     val savedWordIds: Set<String> = emptySet(),
     val busy: Boolean = false,
     val error: String? = null,
@@ -49,24 +44,25 @@ data class DictionaryUiState(
 
 /** Search, word detail and lookup history. */
 class DictionaryViewModel internal constructor(
-    store: LearningStore,
+    dictionary: DictionaryReader,
     private val historyStore: HistoryStore,
     private val speech: SpeechPlayer,
     private val owner: String,
     initialQuery: String?,
     private val quick: Boolean,
     private val savedWords: SavedWords,
-    offlineSync: OfflineSync? = null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(DictionaryUiState(query = initialQuery.orEmpty()))
     val state = mutable.asStateFlow()
-    private val dictionary = DictionaryLookup(store, offlineSync?.published, savedWords.local, historyStore, owner)
+    private val lookup = DictionaryLookup(dictionary, savedWords.local, historyStore, owner)
     private var searchJob: Job? = null
     private var searchGeneration = 0
     private var detailGeneration = 0
-    private var connectionGeneration = 0
     /** Words opened from a detail page, so Back returns to them before leaving the detail screen. */
-    private val detailBackStack = mutableListOf<Word>()
+    private val detailBackStack = mutableListOf<Page>()
+
+    /** What the detail screen shows; [entry] is set for words kept from the old bundled dictionary. */
+    private data class Page(val word: Word?, val entry: LocalDictionaryEntry?)
 
     init {
         viewModelScope.launch { savedWords.state.collect { saved -> mutable.update { it.copy(savedWordIds = saved.ids) } } }
@@ -76,19 +72,13 @@ class DictionaryViewModel internal constructor(
 
     fun setQuery(query: String) = startSearch(query, debounce = true)
 
-    /** The device dictionary has a new release: repeat the search on screen so results use it. */
-    fun dictionaryUpdated(searchShown: Boolean) {
-        val query = state.value.query
-        if (!quick && searchShown && query.isNotBlank()) setQuery(query)
-    }
-
     private fun startSearch(query: String, debounce: Boolean) {
         searchJob?.cancel()
         if (quick) speech.stop()
         val generation = ++searchGeneration
         mutable.update {
             it.copy(
-                query = query, searchItems = emptyList(), searchCursor = null, searchRelease = null,
+                query = query, searchItems = emptyList(), suggested = false,
                 searching = query.isNotBlank(), word = if (quick) null else it.word,
                 localEntry = if (quick) null else it.localEntry, wordUnavailable = false, error = null, audioError = null,
             )
@@ -98,41 +88,20 @@ class DictionaryViewModel internal constructor(
             if (debounce) delay(300)
             val key = query.trim()
             try {
-                val page = dictionary.search(key, quick)
+                val found = lookup.search(key)
                 if (generation != searchGeneration) return@launch
-                val word = if (quick) page.items.firstOrNull() else null
+                val word = found.words.firstOrNull().takeIf { quick && !found.suggested }
                 mutable.update {
                     it.copy(
-                        searchItems = page.items,
-                        searchCursor = page.cursor,
-                        searchRelease = page.releaseId,
+                        searchItems = found.words,
+                        suggested = found.suggested,
                         searching = false,
                         word = word ?: it.word,
                         localEntry = if (word == null) it.localEntry else null,
                     )
                 }
-                dictionary.recordQuery(key)
+                if (!found.suggested) lookup.recordQuery(key)
                 if (generation == searchGeneration) recordLookup(word)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (generation == searchGeneration) fail(e, searching = true)
-            }
-        }
-    }
-
-    fun moreSearch() {
-        val uiState = state.value
-        val cursor = uiState.searchCursor ?: return
-        if (uiState.searching) return
-        val generation = searchGeneration
-        mutable.update { it.copy(searching = true, error = null) }
-        searchJob = viewModelScope.launch {
-            try {
-                val page = dictionary.more(uiState.query.trim(), cursor, uiState.searchRelease)
-                if (generation == searchGeneration) mutable.update {
-                    it.copy(searchItems = it.searchItems + page.items, searchCursor = page.cursor,
-                        searchRelease = page.releaseId ?: it.searchRelease, searching = false)
-                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (generation == searchGeneration) fail(e, searching = true)
@@ -142,99 +111,96 @@ class DictionaryViewModel internal constructor(
 
     private suspend fun recordLookup(word: Word?) {
         if (word == null) return
-        dictionary.record(word)
+        lookup.record(word)
         refreshHistory()
     }
 
-    /**
-     * Shows [word] on the detail screen. [related] keeps the word on screen now so Back returns to
-     * it; [useLatest] asks the device dictionary for a newer version, as saved words may be old.
-     */
-    fun openWord(word: Word, related: Boolean = false, useLatest: Boolean = false) {
-        if (!word.id.startsWith("local:")) {
-            openSnapshot(word, related, useLatest)
-            return
-        }
-        speech.stop()
-        val generation = ++detailGeneration
-        ++connectionGeneration
-        mutable.update { it.copy(word = null, localEntry = null, wordUnavailable = false, connections = emptyList(), error = null, audioError = null) }
+    /** Shows [word] on the detail screen. [related] keeps the page on screen now, so Back returns to it. */
+    fun openWord(word: Word, related: Boolean = false) {
+        if (word.id.startsWith("local:")) openOwnCopy(word, related) else openSnapshot(word, related)
+    }
+
+    /** Opens the entry for a related [term]; [onMissing] runs when the dictionary has none. */
+    fun openTerm(term: String, onMissing: () -> Unit) {
+        val generation = detailGeneration
         viewModelScope.launch {
             try {
-                val original = dictionary.originalEntry(word.id)
+                val word = lookup.entry(term)
                 if (generation != detailGeneration) return@launch
-                if (original != null) openLocalEntry(original) else openSnapshot(word, related, useLatest)
+                if (word == null) onMissing() else openWord(word, related = true)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 fail(e)
             }
         }
     }
 
-    fun openLocalEntry(entry: LocalDictionaryEntry) {
-        speech.stop()
-        val generation = ++detailGeneration
-        ++connectionGeneration
-        detailBackStack.clear()
-        mutable.update {
-            it.copy(word = null, localEntry = entry, connections = emptyList(), connectionsLoading = false,
-                wordUnavailable = false, error = null, audioError = null)
-        }
+    private fun openOwnCopy(word: Word, related: Boolean) {
+        val generation = leavePage(related)
+        mutable.update { it.copy(word = null, localEntry = null, wordUnavailable = false, error = null, audioError = null) }
         viewModelScope.launch {
             try {
-                val opened = dictionary.openEntry(entry)
-                if (generation == detailGeneration && state.value.localEntry?.key == entry.key) {
-                    mutable.update { it.copy(localEntry = opened.entry, word = opened.snapshot) }
-                    recordLookup(opened.snapshot)
-                }
+                val original = lookup.originalEntry(word.id)
+                if (generation != detailGeneration) return@launch
+                if (original != null) showEntry(original, generation) else showWord(word, generation)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                fail(e)
+                if (generation == detailGeneration) fail(e)
             }
         }
     }
 
-    private fun openSnapshot(word: Word, related: Boolean, useLatest: Boolean, resolved: Boolean = false) {
+    private suspend fun showEntry(entry: LocalDictionaryEntry, generation: Int) {
+        mutable.update { it.copy(word = null, localEntry = entry) }
+        val opened = lookup.openEntry(entry)
+        if (generation != detailGeneration) return
+        mutable.update { it.copy(localEntry = opened.entry, word = opened.snapshot) }
+        recordLookup(opened.snapshot)
+    }
+
+    private fun openSnapshot(word: Word, related: Boolean) {
+        val generation = leavePage(related)
+        viewModelScope.launch { showWord(word, generation) }
+    }
+
+    /** Remembers the page on screen when a related word replaces it; returns the new page's generation. */
+    private fun leavePage(related: Boolean): Int {
         speech.stop()
-        val generation = ++detailGeneration
-        if (related) state.value.word?.let { detailBackStack.add(it) } else detailBackStack.clear()
-        mutable.update {
-            it.copy(word = word, localEntry = null, wordUnavailable = false, relation = ConnectionType.SYNONYM,
-                connections = emptyList(), connectionsLoading = true, error = null, audioError = null)
-        }
-        viewModelScope.launch {
-            try {
-                val opened = dictionary.detail(word, useLatest = useLatest, resolved = resolved,
-                    stillSelected = { generation == detailGeneration }) ?: return@launch
-                if (generation != detailGeneration) return@launch
-                mutable.update {
-                    if (it.word?.id != word.id) it
-                    else it.copy(word = opened.word, connectionsLoading = opened.loadConnections)
-                }
-                recordLookup(opened.word)
-                if (opened.loadConnections && generation == detailGeneration) loadConnections(ConnectionType.SYNONYM)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (generation == detailGeneration) {
-                    val unavailable = dictionary.isUnavailable(e)
-                    mutable.update { it.copy(connectionsLoading = false, wordUnavailable = unavailable) }
-                    if (unavailable) mutable.update { it.copy(error = "Mục từ không còn khả dụng. Hãy tra cứu lại.") }
-                    else fail(e)
-                }
+        val shown = state.value
+        if (!related) detailBackStack.clear()
+        else if (shown.word != null || shown.localEntry != null) detailBackStack.add(Page(shown.word, shown.localEntry))
+        return ++detailGeneration
+    }
+
+    private suspend fun showWord(word: Word, generation: Int) {
+        mutable.update { it.copy(word = word, localEntry = null, wordUnavailable = false, error = null, audioError = null) }
+        try {
+            val full = lookup.detail(word)
+            if (generation != detailGeneration) return
+            mutable.update { it.copy(word = full) }
+            recordLookup(full)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (generation != detailGeneration) return
+            if ((e as? LearningException)?.code == "WORD_UNAVAILABLE") {
+                mutable.update { it.copy(wordUnavailable = true, error = "Mục từ không còn khả dụng. Hãy tra cứu lại.") }
+            } else {
+                fail(e)
             }
         }
     }
 
     /** Opens a word known only by id, such as one tapped on the home-screen widget. */
     fun openWordId(id: String) {
-        speech.stop()
-        val generation = ++detailGeneration
-        detailBackStack.clear()
+        val generation = leavePage(related = false)
         mutable.update { it.copy(word = null, localEntry = null, wordUnavailable = false, busy = true, error = null) }
         viewModelScope.launch {
             try {
-                val word = dictionary.word(id)
-                if (generation != detailGeneration) return@launch
-                if (id.startsWith("local:")) openWord(word) else openSnapshot(word, related = false, useLatest = false, resolved = true)
+                val word = lookup.word(id)
+                if (generation == detailGeneration) openWord(word)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -245,40 +211,18 @@ class DictionaryViewModel internal constructor(
         }
     }
 
-    fun loadConnections(type: ConnectionType) {
-        val word = state.value.word ?: return
-        val generation = ++connectionGeneration
-        mutable.update { it.copy(relation = type, connections = emptyList(), connectionsLoading = true) }
-        viewModelScope.launch {
-            try {
-                val result = dictionary.connections(word, type)
-                if (generation == connectionGeneration && state.value.word?.id == word.id) {
-                    mutable.update { it.copy(connections = result, connectionsLoading = false) }
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (generation == connectionGeneration) {
-                    mutable.update { it.copy(connectionsLoading = false) }
-                    fail(e)
-                }
-            }
-        }
-    }
-
     /** Steps back through related words; false when the detail screen itself should close. */
     fun backInDetail(): Boolean {
         val prior = detailBackStack.removeLastOrNull() ?: return false
         speech.stop()
         ++detailGeneration
-        mutable.update { it.copy(word = prior, wordUnavailable = false, relation = ConnectionType.SYNONYM, connections = emptyList(), error = null) }
-        loadConnections(ConnectionType.SYNONYM)
+        mutable.update { it.copy(word = prior.word, localEntry = prior.entry, wordUnavailable = false, error = null) }
         return true
     }
 
     /** The detail screen closed: drop answers still on their way for it. */
     fun leaveDetail() {
         ++detailGeneration
-        ++connectionGeneration
         detailBackStack.clear()
     }
 
@@ -357,16 +301,15 @@ class DictionaryViewModel internal constructor(
 }
 
 internal class DictionaryViewModelFactory(
-    private val store: LearningStore,
+    private val dictionary: DictionaryReader,
     private val history: HistoryStore,
     private val speech: SpeechPlayer,
     private val owner: String,
     private val initialQuery: String?,
     private val quick: Boolean,
     private val savedWords: SavedWords,
-    private val offlineSync: OfflineSync?,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        DictionaryViewModel(store, history, speech, owner, initialQuery, quick, savedWords, offlineSync) as T
+        DictionaryViewModel(dictionary, history, speech, owner, initialQuery, quick, savedWords) as T
 }

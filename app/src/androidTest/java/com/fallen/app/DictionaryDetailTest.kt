@@ -81,7 +81,7 @@ class DictionaryDetailTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
-        compose.setContent { FallenTheme { LearningApp(DemoLearningStore(), history, speech, owner, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(DemoLearningStore(), testDictionary, history, speech, owner, localLearningStore = local) } }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("complete").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("complete").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("[kəmˈpliːt]").fetchSemanticsNodes().isNotEmpty() }

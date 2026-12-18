@@ -6,6 +6,8 @@ import com.fallen.domain.model.SavedWord
 
 /** Persistent vocabulary and learning data for the active owner. */
 interface LocalLearningStore : LearningStore {
+    /** A word kept with the learner's own data, such as one saved from the old bundled dictionary. */
+    suspend fun word(id: String): Word?
     suspend fun savedWordIds(): Set<String>
     /** Remembered-word counts by day key, for the guest Today chart. */
     suspend fun rememberedHistory(): Map<String, String> = emptyMap()
@@ -19,7 +21,6 @@ interface LocalLearningStore : LearningStore {
     suspend fun pendingVocabulary(): List<VocabularyChange> = emptyList()
     suspend fun acknowledge(change: VocabularyChange, remoteVersion: Int?) = Unit
     suspend fun mergeVocabulary(items: List<RemoteMembership>): Boolean = false
-    suspend fun cacheVocabularyWords(words: List<Word>) = Unit
     suspend fun adoptGuestVocabulary() = Unit
 }
 

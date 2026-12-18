@@ -52,7 +52,7 @@ class RollingTopicSessionTest {
             if (!networkUp) throw LearningException("UNAVAILABLE")
             assertEquals("getOfflineTopicPack", name)
             mapOf("releaseId" to "pilot", "items" to items)
-        }, owner, local)
+        }, owner, local, noTopicContent(context))
         val first = store.collection("food", "A1", emptyList(), signedIn = false)
         assertEquals((1..10).map(::id), first.words.map(Word::topicMeaningId))
         networkUp = false

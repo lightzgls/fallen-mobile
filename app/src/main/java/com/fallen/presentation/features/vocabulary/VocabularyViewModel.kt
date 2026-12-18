@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.fallen.domain.model.DuePage
 import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.Word
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.OfflineSync
@@ -41,6 +42,7 @@ data class VocabularyUiState(
 /** The learner's saved words and the reviews due today. Owns the [SavedWords] the other screens share. */
 class VocabularyViewModel internal constructor(
     store: LearningStore,
+    dictionary: DictionaryReader,
     private val speech: SpeechPlayer,
     owner: String,
     initialQuery: String?,
@@ -48,7 +50,7 @@ class VocabularyViewModel internal constructor(
     local: LocalLearningStore? = null,
     offlineSync: OfflineSync? = null,
 ) : ViewModel() {
-    internal val savedWords = SavedWords(store, local, offlineSync, owner, viewModelScope)
+    internal val savedWords = SavedWords(store, local, dictionary, offlineSync, owner, viewModelScope)
     private val mutable = MutableStateFlow(VocabularyUiState())
     val state = mutable.asStateFlow()
     private var savedGeneration = 0
@@ -208,6 +210,7 @@ class VocabularyViewModel internal constructor(
 
 internal class VocabularyViewModelFactory(
     private val store: LearningStore,
+    private val dictionary: DictionaryReader,
     private val speech: SpeechPlayer,
     private val owner: String,
     private val initialQuery: String?,
@@ -217,5 +220,5 @@ internal class VocabularyViewModelFactory(
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        VocabularyViewModel(store, speech, owner, initialQuery, quick, local, offlineSync) as T
+        VocabularyViewModel(store, dictionary, speech, owner, initialQuery, quick, local, offlineSync) as T
 }

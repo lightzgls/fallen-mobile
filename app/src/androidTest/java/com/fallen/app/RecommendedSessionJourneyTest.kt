@@ -74,6 +74,7 @@ class RecommendedSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
                     owner = "guest",
@@ -147,6 +148,7 @@ class RecommendedSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
                     owner = "guest",
@@ -190,6 +192,7 @@ class RecommendedSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
                     owner = "guest",

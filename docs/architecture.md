@@ -58,9 +58,9 @@ them.
 |---|---|---|
 | Records that must not be lost: lookup history, recent queries, the topic study outbox, the Survival write journal | Room, one `AppDatabase` (`fallen-history.db`) through KSP, schemas in `app/schemas` | Migrations and transactions |
 | Settings, drafts, small documents and caches | DataStore Preferences through `PreferencesFile` | Async writes, corruption handling |
-| The published KALA dictionary | Hand-written SQLite, `PublishedDictionaryDatabase` | Same file format the backend's export writes |
+| Words, related words, topics, game synonyms | One read-only SQLite, `ContentDatabase`, shipped with the build | The same for every learner; a new build replaces it |
 | Learning state per owner (saved words, review plans, sessions, receipts) | Hand-written SQLite, `LocalLearningDatabase` | Row-level writes inside one transaction; moving it is its own project |
-| The offline topic pack and Survival rules | Assets from `tools/build-offline.ps1` (debug only) | Built from the backend's data |
+| Survival rules | `endless.js` from `tools/build-offline.ps1` (debug only), like the content | Built from the backend's code |
 
 Older installs kept some of this in SharedPreferences. `LegacyRecordImport` and the DataStore migration copy it
 once and delete the old files. Backups are off: learning data syncs through the account, and the deletion
@@ -70,9 +70,9 @@ receipt is encrypted with a Keystore key a restore would not bring.
 
 Every backend read has a deadline: Firebase callables give up after 20 seconds, and screens
 that chain several calls bound the whole wait. When it passes, the screen shows cached data, the offline pack,
-or a retry. Where the device already holds an answer, the screen shows it first and lets the server replace it:
-dictionary lookups read the on-device dictionary and only ask the backend for words it does not have, and the
-onboarding topics come from the last server list or the offline pack while the server is asked.
+or a retry. Dictionary lookups, spelling suggestions and related words never ask the backend: `LocalDictionary`
+reads the content the build ships. The onboarding topics come from the last server list or that content while
+the server is asked.
 
 ## Tests
 

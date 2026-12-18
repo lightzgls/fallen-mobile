@@ -14,7 +14,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import com.fallen.domain.port.WidgetWordCache
-import com.fallen.domain.port.LearningStore
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
@@ -22,9 +22,9 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.data.game.LocalGameRepository
-import com.fallen.data.local.dictionary.OfflineKala
-import com.fallen.data.local.dictionary.AssetDictionaryBundle
-import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
+import com.fallen.data.content.ContentDatabase
+import com.fallen.data.content.LocalDictionary
+import com.fallen.data.content.TopicContent
 import com.fallen.data.local.room.AppDatabase
 import com.fallen.data.local.room.RoomHistoryStore
 import com.fallen.data.local.room.RoomTopicStudyOutbox
@@ -53,28 +53,36 @@ import com.fallen.domain.port.LearningTopicsRepository
 import com.fallen.domain.port.PlacementRepository
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.TopicStudyOutbox
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
+    private val content = ContentDatabase(context.applicationContext)
+
     init {
         // Read the settings the first screen needs off the main thread; a read before this finishes waits for it.
         listOf(StudyPreferencesStore.FILE, LocalLearnerProfileStore.FILE, OnboardingDraftStore.FILE, KeystoreDeletionReceiptStore.FILE)
             .forEach { PreferencesFile.get(context, it).preload() }
+        // A new build copies its content in once; start before the first screen asks for it.
+        CoroutineScope(Dispatchers.IO).launch { content.prepare() }
     }
 
     internal val database by lazy { AppDatabase.get(context) }
     val history by lazy { RoomHistoryStore(database) }
-    val demoStore: LearningStore by lazy { DemoLearningStore() }
+    val demoStore by lazy { DemoLearningStore() }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
-    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true, bundle = AssetDictionaryBundle(context)) }
+    val dictionary: DictionaryReader by lazy { LocalDictionary(content) }
+    internal val topicContent by lazy { TopicContent(content) }
     internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning(GUEST_OWNER)) }
     internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
     internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning(GUEST_OWNER), ::localLearning, callable()) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
     @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
-        OfflineLearningSync(owner, firebase(), localLearning(owner), publishedDictionary) { auth().currentUser?.uid == owner }
+        OfflineLearningSync(owner, firebase(), localLearning(owner), dictionary) { auth().currentUser?.uid == owner }
     }
     private var firebaseStore: FirebaseLearningStore? = null
     private var firebaseAuth: FirebaseAuth? = null
@@ -170,7 +178,7 @@ class LearningGraph(private val context: Context) {
             callable = callable(),
             topicsCache = learningTopicsCache,
             emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-            offlineTopics = { OfflineKala.open(context)?.topics().orEmpty() },
+            offlineTopics = topicContent::topics,
         )
     }
     internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
@@ -185,7 +193,7 @@ class LearningGraph(private val context: Context) {
                 learnedMeanings = { localLearning(it).learnedTopicMeaningIds() },
                 encounteredMeanings = { adaptiveFeedback.encountered(it) },
                 activeStudyTopic = { localLearning(it).lastStudyTopicId() },
-                offlineTopics = { OfflineKala.open(context)?.topics().orEmpty() },
+                offlineTopics = topicContent::topics,
             )
         }
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(

@@ -1301,7 +1301,7 @@ class SurvivalV4ScreenTest {
         try {
             val dictionary = firebase {
                 words.map { id ->
-                    learning.search(id).items.first { it.id == id }.also { graph.history.record(owner, it) }
+                    learning.word(id).also { graph.history.record(owner, it) }
                 }
             }
             firebase {
@@ -1724,11 +1724,10 @@ class SurvivalV4ScreenTest {
         try {
             val (dictionary, synonym) = firebase {
                 listOf("book", "journey", "reservation", "available", "station", "ticket", "arrival").map { id ->
-                    learning.search(id).items.first { it.id == id }.also { graph.history.record(owner, it) }
+                    learning.word(id).also { graph.history.record(owner, it) }
                 }.let { words ->
                     val journey = words.single { it.id == "journey" }
-                    val trip = learning.connections(journey, ConnectionType.SYNONYM).single().word
-                    assertEquals("trip", trip.id)
+                    val trip = learning.word("trip")
                     (words + trip) to mapOf(journey.spelling to trip.spelling)
                 }
             }

@@ -37,7 +37,7 @@ class KalaRecentSearchSmokeTest {
         }
         val savedWords = withContext(Dispatchers.Main) { testSavedWords(graph.firebase(), owner) }
         val model = withContext(Dispatchers.Main) {
-            DictionaryViewModel(graph.firebase(), history, speech, owner, initialQuery = null, quick = false, savedWords = savedWords)
+            DictionaryViewModel(graph.dictionary, history, speech, owner, initialQuery = null, quick = false, savedWords = savedWords)
         }
         val study = withContext(Dispatchers.Main) {
             StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback = graph.adaptiveFeedback)
@@ -66,7 +66,7 @@ class KalaRecentSearchSmokeTest {
             lookUp("train")
             assertTrue(history.list(owner).isEmpty())
 
-            val topic = TopicStore(context, graph.callable(), owner, local, history, graph.adaptiveFeedback)
+            val topic = TopicStore(context, graph.callable(), owner, local, graph.topicContent, history, graph.adaptiveFeedback)
             val lesson = topic.lesson("travel", "A1", emptyList(), signedIn = false)
             assertTrue(lesson.words.isNotEmpty())
             val pack = requireNotNull(local.offlineTopic("travel")?.pack)

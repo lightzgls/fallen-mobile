@@ -52,7 +52,6 @@ internal fun ColumnScope.SearchScreen(uiState: DictionaryUiState, viewModel: Dic
         onClearHistory = viewModel::askClearHistory,
         onOpenWord = onOpenWord,
         onSpeak = { word, british -> viewModel.speak(word, british) },
-        onMoreSearch = viewModel::moreSearch,
         onRetry = {
             if (uiState.query.isBlank()) viewModel.refreshHistory()
             else viewModel.setQuery(uiState.query)
@@ -67,7 +66,6 @@ internal fun ColumnScope.SearchContent(
     onClearHistory: () -> Unit,
     onOpenWord: (Word) -> Unit,
     onSpeak: (Word, Boolean) -> Unit,
-    onMoreSearch: () -> Unit,
     onRetry: () -> Unit,
 ) {
     Header("Tra cứu")
@@ -135,7 +133,6 @@ internal fun ColumnScope.SearchContent(
                 uiState = uiState,
                 onOpenWord = onOpenWord,
                 onSpeak = { word -> onSpeak(word, uiState.britishAccent) },
-                onMoreSearch = onMoreSearch,
                 onRetry = onRetry,
                 onClearQuery = { onQueryChange("") },
             )
@@ -169,7 +166,6 @@ internal fun ColumnScope.DetailScreen(
     uiState: DictionaryUiState,
     viewModel: DictionaryViewModel,
     onBack: () -> Unit,
-    onOpenWord: (Word) -> Unit,
     onRetryWord: (Word) -> Unit,
     onLookUp: (String) -> Unit,
     onReport: (() -> Unit)? = null,
@@ -201,8 +197,6 @@ internal fun ColumnScope.DetailScreen(
         onReport = onReport,
         onSaveWord = { word -> viewModel.saveWord(word) },
         onSpeak = { word, british, slow -> viewModel.speak(word, british, slow) },
-        onSelectRelation = viewModel::loadConnections,
-        onOpenConnection = onOpenWord,
         onRetryWord = onRetryWord,
         onLookupTerm = onLookUp,
     )
@@ -215,8 +209,6 @@ internal fun ColumnScope.DetailContent(
     onReport: (() -> Unit)? = null,
     onSaveWord: (Word) -> Unit,
     onSpeak: (Word, Boolean, Boolean) -> Unit,
-    onSelectRelation: (ConnectionType) -> Unit,
-    onOpenConnection: (Word) -> Unit,
     onRetryWord: (Word) -> Unit,
     onLookupTerm: (String) -> Unit,
 ) {
@@ -244,7 +236,7 @@ internal fun ColumnScope.DetailContent(
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(key(word.id) { rememberScrollState() }) // A related word opens at its top.
                 .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -284,27 +276,7 @@ internal fun ColumnScope.DetailContent(
                 DictionarySense(partOfSpeechLabel(it.partOfSpeech), it.text, it.examples)
             })
             DictionaryUsageNotes(word.usageNotes, word.references, onLookupTerm = onLookupTerm)
-            if (word.related.isNotEmpty()) {
-                LocalDictionaryRelated(word.related, word.id, onLookupTerm = onLookupTerm)
-            } else {
-                DictionaryRelatedTabs(uiState.relation, onSelect = onSelectRelation)
-                if (uiState.connectionsLoading) {
-                    CenterLoading()
-                } else if (uiState.connections.isNotEmpty()) {
-                    FallenCard {
-                        uiState.connections.forEachIndexed { index, connection ->
-                            WordRow(
-                                word = connection.word,
-                                detail = connection.word.meanings.firstOrNull()?.text.orEmpty(),
-                                onClick = { onOpenConnection(connection.word) },
-                                showDivider = index < uiState.connections.lastIndex,
-                            )
-                        }
-                    }
-                } else if (uiState.error == null) {
-                    Text(stringResource(R.string.chua_co_tu_lien_quan), color = Muted, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            LocalDictionaryRelated(word.related, word.id, onLookupTerm = onLookupTerm)
         }
     }
 }
@@ -325,7 +297,7 @@ internal fun ColumnScope.LocalDetailContent(
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(key(entry.key) { rememberScrollState() })
                 .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -590,13 +562,26 @@ internal fun QuickLearningContent(
                             }
                         }
                         uiState.error != null -> ErrorText(uiState.error) { onQueryChange(uiState.query) }
+                        uiState.suggested && uiState.searchItems.isNotEmpty() -> Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("quick_suggestions"),
+                        ) {
+                            Text(stringResource(R.string.co_phai_ban_muon_tim), color = Muted, style = MaterialTheme.typography.labelLarge)
+                            uiState.searchItems.forEachIndexed { index, close ->
+                                WordRow(
+                                    word = close,
+                                    detail = close.meanings.firstOrNull()?.text.orEmpty(),
+                                    onClick = { onOpenWord(close) },
+                                    showDivider = index < uiState.searchItems.lastIndex,
+                                )
+                            }
+                        }
                         uiState.searching || uiState.searchItems.isNotEmpty() -> CenterLoading()
                         uiState.query.isBlank() -> EmptyState(
                             title = "Tra nhanh",
                             icon = AppIcon.Search,
                         )
                         else -> EmptyState(
-                            title = "Không tìm thấy từ",
+                            title = "Không tìm thấy từ này",
                             subtitle = "Thử nhập cách viết khác.",
                             icon = AppIcon.Search,
                         )

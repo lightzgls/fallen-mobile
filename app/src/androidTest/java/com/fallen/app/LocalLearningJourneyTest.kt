@@ -42,22 +42,8 @@ class LocalLearningJourneyTest {
         override fun close() = Unit
     }
     private val cloudDelegate = DemoLearningStore()
-    private val cloudSearches = AtomicInteger()
     private val cloud = object : LearningStore by cloudDelegate {
         override val isDemo = false
-        override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage {
-            cloudSearches.incrementAndGet()
-            return cloudDelegate.search(query, cursor, releaseId)
-        }
-        override suspend fun quickLookup(query: String): WordPage = search(query)
-        override suspend fun word(id: String, releaseId: String?): Word {
-            rejectLocal(id)
-            return cloudDelegate.word(id, releaseId)
-        }
-        override suspend fun connections(word: Word, type: ConnectionType): List<Connection> {
-            rejectLocal(word.id)
-            return cloudDelegate.connections(word, type)
-        }
         override suspend fun save(word: Word, commandId: String, origin: String, studyId: String?): SavedWord {
             rejectLocal(word.id)
             studyId?.let(::rejectLocal)
@@ -94,7 +80,7 @@ class LocalLearningJourneyTest {
             local.save(word, "seed-$owner")
             history.record(owner, word)
         }
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(cloud, testDictionary, history, speech, owner, localLearningStore = local) } }
 
         compose.waitUntil(15_000) { compose.onAllNodesWithText("sprint").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("sprint").performClick()
@@ -116,7 +102,6 @@ class LocalLearningJourneyTest {
         compose.onNodeWithTag("result_not_remembered").assertTextEquals("0")
         compose.onNodeWithTag("result_unrated").assertTextEquals("0")
         assertTrue(history.words.keys.all { it.startsWith("local:") })
-        assertEquals(0, cloudSearches.get())
     }
 
     @Test fun localDueReviewPersistsRescheduledDate() {
@@ -131,7 +116,7 @@ class LocalLearningJourneyTest {
         day = day.plusDays(1)
         assertTrue(runBlocking { local.due().items.size == 1 })
         assertEquals(1, runBlocking { local.saved().items.single().reviewLevel })
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(cloud, testDictionary, history, speech, owner, localLearningStore = local) } }
 
         compose.onNodeWithTag("nav_vocabulary").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("1 từ").fetchSemanticsNodes().isNotEmpty() }
@@ -174,7 +159,7 @@ class LocalLearningJourneyTest {
                 return device.save(word, commandId, origin, studyId)
             }
         }
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(cloud, testDictionary, history, speech, owner, localLearningStore = local) } }
         compose.onNodeWithTag("nav_vocabulary").performClick()
         awaitEnabled("study_saved")
         compose.onNodeWithTag("study_saved").performClick()
@@ -220,7 +205,7 @@ class LocalLearningJourneyTest {
             local.save(retained, "save-retained")
         }
         day = day.plusDays(1)
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(cloud, testDictionary, history, speech, owner, localLearningStore = local) } }
         startDueReview()
         compose.onNodeWithTag("study_bookmark").assertTextEquals("Đã lưu").performClick()
         awaitTag("confirm_unsave_study_word")
@@ -251,7 +236,7 @@ class LocalLearningJourneyTest {
         val local = SQLiteLocalLearningStore(InstrumentationRegistry.getInstrumentation().targetContext, owner) { day }
         runBlocking { local.save(Word("last-due", 1, "last"), "seed-last") }
         day = day.plusDays(1)
-        compose.setContent { FallenTheme { LearningApp(cloud, history, speech, owner, localLearningStore = local) } }
+        compose.setContent { FallenTheme { LearningApp(cloud, testDictionary, history, speech, owner, localLearningStore = local) } }
         startDueReview()
         compose.onNodeWithTag("study_bookmark").performClick()
         awaitTag("confirm_unsave_study_word")
@@ -274,13 +259,12 @@ class LocalLearningJourneyTest {
         awaitEnabled("study_bookmark")
     }
 
-    @Test fun quickLookupAsksTheBackendWithoutADeviceRelease() {
+    @Test fun quickLookupOpensTheDictionaryEntry() {
         compose.setContent {
-            FallenTheme { LearningApp(cloud, history, speech, "quick-miss", initialQuery = "book", quick = true) }
+            FallenTheme { LearningApp(cloud, testDictionary, history, speech, "quick-miss", initialQuery = "book", quick = true) }
         }
 
         awaitTag("save_word")
         compose.onNodeWithTag("save_word").assertIsDisplayed()
-        assertEquals(1, cloudSearches.get())
     }
 }

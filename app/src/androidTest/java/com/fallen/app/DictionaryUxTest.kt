@@ -73,7 +73,6 @@ class DictionaryUxTest {
                             onClearHistory = {},
                             onOpenWord = { opened += it.spelling },
                             onSpeak = { word, _ -> spoken += word.spelling },
-                            onMoreSearch = {},
                             onRetry = {},
                         )
                     }
@@ -87,7 +86,7 @@ class DictionaryUxTest {
 
         // Empty search results with Clear CTA >= 48dp.
         uiState = DictionaryUiState(query = "zzzz", searching = false)
-        compose.onNodeWithText("Không tìm thấy từ").assertIsDisplayed()
+        compose.onNodeWithText("Không tìm thấy từ này").assertIsDisplayed()
         compose.onNodeWithTag("search_clear").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Xóa từ khóa").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals("", uiState.query)
@@ -157,8 +156,6 @@ class DictionaryUxTest {
                                 onReport = {},
                                 onSaveWord = {},
                                 onSpeak = { _, _, _ -> },
-                                onSelectRelation = {},
-                                onOpenConnection = {},
                                 onRetryWord = {},
                                 onLookupTerm = { lookups += it },
                             )
@@ -196,6 +193,43 @@ class DictionaryUxTest {
         // LocalDetailContent displays Vietnamese-English direction badge.
         showLocal = true
         compose.onNodeWithText("Việt–Anh").assertIsDisplayed()
+    }
+
+    @Test
+    fun relatedWordsShowOnlyTheKindsThatHaveTerms() {
+        val synonyms = ConnectionType.SYNONYM to listOf(RelatedWordGroup("adjective", "content, cheerful"))
+        val plain = Word("happy", 1, "happy", meanings = listOf(Meaning("m1", "adjective", "vui")))
+        var word by mutableStateOf(plain.copy(related = mapOf(
+            synonyms,
+            ConnectionType.ANTONYM to listOf(RelatedWordGroup("", "sad")),
+            ConnectionType.WORD_FAMILY to listOf(RelatedWordGroup("noun", "happiness"), RelatedWordGroup("adverb", "happily")),
+        )))
+        compose.setContent {
+            FallenTheme {
+                Column(Modifier.fillMaxSize()) {
+                    DetailContent(
+                        uiState = DictionaryUiState(word = word), onBack = {}, onReport = {}, onSaveWord = {},
+                        onSpeak = { _, _, _ -> }, onRetryWord = {}, onLookupTerm = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("relation_SYNONYM").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("relation_ANTONYM").assertExists()
+        compose.onNodeWithTag("relation_COLLOCATION").assertDoesNotExist()
+        compose.onNodeWithTag("relation_WORD_FAMILY").performClick()
+        compose.onNodeWithText("Danh từ").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("happiness").assertExists()
+        compose.onNodeWithText("happily").assertExists()
+
+        word = plain.copy(id = "glad", related = mapOf(synonyms))
+        compose.onNodeWithText("cheerful").assertExists()
+        compose.onNodeWithTag("relation_ANTONYM").assertDoesNotExist()
+        compose.onNodeWithTag("relation_WORD_FAMILY").assertDoesNotExist()
+
+        word = plain.copy(id = "plain")
+        compose.onNodeWithTag("relation_SYNONYM").assertDoesNotExist()
+        compose.onNodeWithText("Từ liên quan").assertDoesNotExist()
     }
 
     @Test

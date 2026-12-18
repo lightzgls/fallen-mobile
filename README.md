@@ -57,14 +57,12 @@ không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và see
 
 ## Từ điển KALA trên máy
 
-Bản debug đóng sẵn bản phát hành từ điển KALA (khoảng 112 nghìn từ) do backend
-xuất ra, nên tra cứu dùng được ngay cả khi chưa có mạng. Chạy `.\tools\build-offline.ps1`
-để tạo tệp này cùng gói chủ đề và luật Sinh tồn ngoại tuyến; `tools/setup-local.ps1` tự gọi lệnh đó.
-Chi tiết ở [docs/offline.md](docs/offline.md).
-Lần mở đầu, app chép tệp vào bộ nhớ riêng (khoảng 172 MB) và kiểm tra SHA-256;
-sau đó chỉ đồng bộ phần thay đổi. Tra cứu đọc từ điển trên máy trước và chỉ hỏi
-backend khi không tìm thấy, ví dụ từ tiếng Việt hoặc từ mới. Bản release không
-mang tệp này.
+Bản debug đóng sẵn một kho nội dung: khoảng 112 nghìn từ KALA với đồng nghĩa, trái nghĩa
+và họ từ, cùng 14 chủ đề. Chạy `.\tools\build-offline.ps1` để tạo tệp này và luật Sinh tồn;
+`tools/setup-local.ps1` tự gọi lệnh đó. Chi tiết ở [docs/offline.md](docs/offline.md).
+Lần mở đầu, app chép tệp vào bộ nhớ riêng (khoảng 168 MB) và kiểm tra SHA-256.
+Tra cứu tiếng Anh, tiếng Việt và gợi ý khi gõ sai đều chạy trên máy, không gọi backend.
+Nội dung đi theo bản cài app. Bản release không mang tệp này.
 
 ## Chạy app với Firebase Emulator
 
@@ -195,8 +193,8 @@ plugin và không thêm `org.jetbrains.kotlin.android` lần nữa.
 - Repo `fallEN`: Firebase Functions/Auth/Firestore/Storage/Rules, nghiệp vụ
   phía server, pipeline dữ liệu từ điển và admin web React.
 - Mobile tích hợp qua Firebase SDK/Callable; không import source TypeScript
-  hoặc chép Functions vào Android. Nội dung từ điển được server công bố
-  qua release.
+  hoặc chép Functions vào Android. Nội dung từ điển xuất từ release
+  của server lúc build.
 
 Xem [cấu trúc app](docs/architecture.md) và
 [hợp đồng tích hợp backend](docs/backend-integration.md).
@@ -204,8 +202,7 @@ Xem [cấu trúc app](docs/architecture.md) và
 ## Từ điển mẫu
 
 Android có sẵn 50 mục từ Anh–Việt tự soạn. Chế độ **Dữ liệu mẫu** dùng trực tiếp
-bộ từ này. Khi dùng Firebase, app dùng bản đã tải xuống và có sẵn bộ từ mẫu
-để tra và lưu ngay cả khi chưa kết nối lần đầu.
+bộ từ này. Bản cài không có kho nội dung KALA cũng tra trong bộ từ mẫu.
 
 Nguồn mẫu nằm tại `fallEN/tools/dictionary/sample-dictionary.json`. Firebase
 Emulator nạp cùng nguồn khi chạy seed. Sau khi sửa nguồn mẫu, chạy
@@ -213,5 +210,5 @@ Emulator nạp cùng nguồn khi chạy seed. Sau khi sửa nguồn mẫu, chạ
 tạo lại dữ liệu Android. Thêm `--check` để kiểm tra hai bản khớp nhau.
 
 **Kho từ** mở, lưu, xóa và ôn được khi mất mạng. Khi đăng nhập và có kết nối,
-app gửi thay đổi của kho lên tài khoản và cập nhật phần từ điển đã xuất bản.
+app gửi thay đổi của kho lên tài khoản.
 Tiến độ ôn trong kho được lưu trên máy.

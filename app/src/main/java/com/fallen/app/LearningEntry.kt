@@ -320,7 +320,7 @@ internal fun LearningEntry(
     val reports = remember(uid) { uid?.let { FirebaseReportRepository(graph.callable()) } }
     val topics = remember(owner, mode) {
         if (mode == AppMode.FIREBASE) TopicStore(
-            context.applicationContext, graph.callable(), owner, graph.localLearning(owner),
+            context.applicationContext, graph.callable(), owner, graph.localLearning(owner), graph.topicContent,
             lookupHistory = graph.history,
             feedback = graph.adaptiveFeedback,
         ) else null
@@ -347,7 +347,9 @@ internal fun LearningEntry(
         }
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
-                if (mode == AppMode.FIREBASE && owner == GUEST_OWNER) graph.guestStore else store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
+                if (mode == AppMode.FIREBASE && owner == GUEST_OWNER) graph.guestStore else store,
+                if (mode == AppMode.DEMO) graph.demoStore else graph.dictionary,
+                graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
                 onConnectForFeature = { target ->
                     pendingFeature = target
                     mode = AppMode.FIREBASE
@@ -357,7 +359,7 @@ internal fun LearningEntry(
                 connected = remember(store, owner, topics) {
                     (store as? FirebaseLearningStore)?.takeIf { mode == AppMode.FIREBASE }?.let { learning ->
                         AppConnectedFeatures(
-                            context, learning, owner, graph.learnerProfiles, graph.history, topics,
+                            context, learning, owner, graph.learnerProfiles, graph.dictionary, graph.topicContent, graph.history, topics,
                             guestGames = graph.guestGames.takeIf { owner == GUEST_OWNER },
                         )
                     }

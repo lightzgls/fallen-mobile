@@ -20,12 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
@@ -63,7 +65,6 @@ internal fun ColumnScope.DictionarySearchResultsContent(
     uiState: DictionaryUiState,
     onOpenWord: (Word) -> Unit,
     onSpeak: (Word) -> Unit,
-    onMoreSearch: () -> Unit,
     onRetry: () -> Unit,
     onClearQuery: () -> Unit,
 ) {
@@ -132,7 +133,7 @@ internal fun ColumnScope.DictionarySearchResultsContent(
             } else if (uiState.error == null) {
                 item {
                     EmptyState(
-                        title = "Không tìm thấy từ",
+                        title = "Không tìm thấy từ này",
                         subtitle = "Bạn thử kiểm tra lại cách viết hoặc nhập từ khóa khác.",
                         icon = AppIcon.Search,
                         actionLabel = "Xóa từ khóa",
@@ -150,7 +151,11 @@ internal fun ColumnScope.DictionarySearchResultsContent(
             if (others.isNotEmpty()) {
                 item {
                     SearchResultHeading(
-                        label = if (exact.isEmpty()) "${others.size} mục từ" else "Kết quả khác",
+                        label = when {
+                            uiState.suggested -> stringResource(R.string.co_phai_ban_muon_tim)
+                            exact.isEmpty() -> "${others.size} mục từ"
+                            else -> "Kết quả khác"
+                        },
                         modifier = Modifier.padding(top = if (exact.isEmpty()) 0.dp else 8.dp),
                     )
                 }
@@ -165,17 +170,6 @@ internal fun ColumnScope.DictionarySearchResultsContent(
                         onAudio = result.onAudio,
                         audioTag = "audio_${result.tag}",
                         showDivider = index < others.lastIndex,
-                    )
-                }
-            }
-            if (uiState.searchCursor != null) {
-                item {
-                    OutlineButton(
-                        label = if (uiState.searching) "Đang tải..." else "Xem thêm",
-                        modifier = Modifier.padding(top = 12.dp),
-                        enabled = !uiState.searching,
-                        loading = uiState.searching,
-                        onClick = onMoreSearch,
                     )
                 }
             }

@@ -5,7 +5,6 @@ data class DictionarySection(val title: String, val text: String)
 data class WordForm(val label: String, val spelling: String, val phonetic: String = "")
 data class Meaning(val id: String, val partOfSpeech: String, val text: String, val example: String = "", val translation: String = "", val image: String? = null, val examples: List<MeaningExample> = emptyList(), val englishGlosses: List<String> = emptyList())
 data class Word(val id: String, val version: Int, val spelling: String, val phonetic: String = "", val meanings: List<Meaning> = emptyList(), val releaseId: String? = null, val image: String? = null, val speechText: String = spelling, val related: Map<ConnectionType, List<RelatedWordGroup>> = emptyMap(), val supplements: List<DictionarySection> = emptyList(), val englishMeanings: List<Meaning> = emptyList(), val forms: List<WordForm> = emptyList(), val usageNotes: List<String> = emptyList(), val references: List<String> = emptyList())
-data class WordPage(val items: List<Word>, val cursor: String? = null, val releaseId: String? = null)
 data class Deck(val id: String, val revisionId: String, val name: String, val description: String = "", val topic: String = "", val image: String? = null, val count: Int = 0)
 data class StudySource(val deckId: String? = null, val revisionId: String? = null)
 
@@ -36,4 +35,3 @@ enum class ConnectionType { SYNONYM, ANTONYM, COLLOCATION, WORD_FAMILY }
 
 /** Source-supplied lexical groups can include phrases or words outside the downloaded release. */
 data class RelatedWordGroup(val label: String, val text: String)
-data class Connection(val word: Word, val sourceMeaningId: String? = null)

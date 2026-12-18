@@ -2,12 +2,14 @@ package com.fallen.app.di
 
 import com.fallen.domain.model.GUEST_OWNER
 import android.content.Context
+import com.fallen.data.content.TopicContent
 import com.fallen.data.game.OfflineEndless
 import com.fallen.data.game.SurvivalV4Store
 import com.fallen.data.game.SurvivalWriteJournal
 import com.fallen.data.remote.FirebaseGameRepository
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.TopicStore
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.GameRepository
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LearnerProfileStore
@@ -20,6 +22,8 @@ internal class AppConnectedFeatures(
     private val learning: FirebaseLearningStore,
     private val owner: String,
     override val profiles: LearnerProfileStore,
+    private val dictionary: DictionaryReader,
+    private val topicContent: TopicContent,
     private val history: HistoryStore? = null,
     private val topics: TopicStore? = null,
     guestGames: GameRepository? = null,
@@ -32,6 +36,6 @@ internal class AppConnectedFeatures(
     override fun survival(): SurvivalV4Repository = SurvivalV4Store(
         learning.callable,
         SurvivalWriteJournal(context, "v4:$owner"),
-        OfflineEndless(context, owner, history, topics),
+        OfflineEndless(context, owner, history, topics, dictionary, topicContent),
     )
 }

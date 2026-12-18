@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.fallen.app.di.LearningGraph
 import com.fallen.data.game.OfflineEndless
 import com.fallen.data.game.SurvivalV4Store
 import com.fallen.data.game.SurvivalWriteJournal
@@ -26,7 +27,8 @@ internal fun SurvivalV4ForStore(
 ) {
     val context = LocalContext.current.applicationContext
     val survival = remember(learning, owner) {
-        SurvivalV4Store(learning.callable, SurvivalWriteJournal(context, "v4:$owner"), OfflineEndless(context, owner, history, null))
+        val graph = LearningGraph.get(context)
+        SurvivalV4Store(learning.callable, SurvivalWriteJournal(context, "v4:$owner"), OfflineEndless(context, owner, history, null, graph.dictionary, graph.topicContent))
     }
     DisposableEffect(survival) { onDispose { survival.close() } }
     SurvivalV4Screen(

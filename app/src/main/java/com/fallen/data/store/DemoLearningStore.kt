@@ -3,7 +3,7 @@ package com.fallen.data.store
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.dictionary.SampleDictionary
+import com.fallen.data.content.SampleDictionary
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -13,7 +13,7 @@ class DemoLearningStore(
     previewAliases: Map<String, List<String>> = emptyMap(),
     private val release: String = SampleDictionary.releaseId,
     private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) },
-) : LearningStore {
+) : LearningStore, DictionaryReader {
     override val isDemo: Boolean = true
     private val aliases = SampleDictionary.aliases + previewAliases
     private val replacedSpellings = previewWords.map { it.spelling.lowercase() }.toSet()
@@ -73,21 +73,15 @@ class DemoLearningStore(
     }
     private fun wordOrThrow(id: String) = words[id] ?: throw LearningException("WORD_NOT_FOUND")
     private fun fixtureWord(spelling: String) = words.values.first { it.spelling == spelling }
-    override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage {
-        if (releaseId != null && releaseId != release) throw LearningException("RELEASE_UNAVAILABLE")
-        val queryText = query.trim().lowercase()
-        if (queryText.isEmpty()) throw LearningException("VALIDATION_FAILED")
-        val matches = words.values.filter { word ->
-            word.spelling.contains(queryText) || aliases[word.id].orEmpty().any { it.contains(queryText) } ||
-                word.meanings.any { meaning -> meaning.text.contains(queryText, true) }
-        }
-        val offset = cursor?.toIntOrNull() ?: 0
-        val pageItems = matches.drop(offset).take(20)
-        val nextCursor = if (offset + 20 < matches.size) (offset + 20).toString() else null
-        return WordPage(pageItems, nextCursor, release)
+    override suspend fun search(query: String): List<Word> {
+        val text = query.trim().lowercase()
+        if (text.isEmpty()) return emptyList()
+        return words.values.filter { word ->
+            word.spelling.contains(text) || aliases[word.id].orEmpty().any { it.contains(text) } ||
+                word.meanings.any { meaning -> meaning.text.contains(text, true) }
+        }.take(20)
     }
-    override suspend fun word(id: String, releaseId: String?) = wordOrThrow(id).let { if (releaseId != null && releaseId != release) throw LearningException("RELEASE_UNAVAILABLE") else it }
-    override suspend fun connections(word: Word, type: ConnectionType): List<Connection> = emptyList()
+    override suspend fun word(id: String): Word? = words[id]
     override suspend fun decks() = decksFixture
     override suspend fun deckProgress(deck: Deck): DeckProgress {
         val source = StudySource(deck.id, deck.revisionId)

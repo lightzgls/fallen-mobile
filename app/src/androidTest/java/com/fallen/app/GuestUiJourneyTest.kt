@@ -41,9 +41,9 @@ class GuestUiJourneyTest {
         }
         compose.setContent {
             FallenTheme(darkTheme = false) {
-                LearningApp(store, graph.history, speech, "guest", localLearningStore = local,
+                LearningApp(store, graph.dictionary, graph.history, speech, "guest", localLearningStore = local,
                     connected = AppConnectedFeatures(
-                        context, graph.firebase(), "guest", graph.learnerProfiles,
+                        context, graph.firebase(), "guest", graph.learnerProfiles, graph.dictionary, graph.topicContent,
                         guestGames = LocalGameRepository(context, store, "ui-$owner"),
                     ),
                     onSignIn = { signIns.incrementAndGet() })

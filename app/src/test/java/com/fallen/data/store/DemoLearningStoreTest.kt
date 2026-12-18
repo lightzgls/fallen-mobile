@@ -14,9 +14,9 @@ class DemoLearningStoreTest {
     @Test fun previewReplacesSampleSpellingAndKeepsAliasesDecksAndReviewConsistent() = runBlocking {
         val preview = Word("converted-bank", 1, "bank", meanings = listOf(Meaning("converted-meaning", "noun", "bờ sông")))
         val store = DemoLearningStore(listOf(preview), mapOf(preview.id to listOf("banks")), "preview-release") { today }
-        assertEquals(listOf(preview.id), store.search("bank").items.map { it.id })
-        assertEquals(preview.id, store.search("banks").items.single().id)
-        assertEquals("preview-release", store.word(preview.id).releaseId)
+        assertEquals(listOf(preview.id), store.search("bank").map { it.id })
+        assertEquals(preview.id, store.search("banks").single().id)
+        assertEquals("preview-release", store.word(preview.id)?.releaseId)
         assertTrue(store.source(StudySource("travel", "travel-r4")).words.any { it.id == preview.id })
         assertTrue(store.due().items.any { it.word.id == preview.id })
         assertTrue(store.saved().items.any { it.wordId == preview.id && it.word != null })
@@ -25,7 +25,7 @@ class DemoLearningStoreTest {
     @Test fun fixturesHaveRichDictionaryAndPinnedDecks() = runBlocking {
         val store = DemoLearningStore { today }
         assertTrue(store.isDemo)
-        val bank = store.word("bank")
+        val bank = checkNotNull(store.word("bank"))
         assertEquals(3, bank.meanings.size)
         assertEquals("demo-authored-v2", bank.releaseId)
         val pinned = store.source(StudySource("travel", "travel-r4"))
@@ -40,7 +40,7 @@ class DemoLearningStoreTest {
     @Test fun membershipRemovalAndReadditionStartANewCycle() = runBlocking {
         var now = today
         val store = DemoLearningStore { now }
-        val word = store.word("reservation")
+        val word = checkNotNull(store.word("reservation"))
         val first = store.save(word, "save-first")
         assertEquals(1, first.membershipVersion)
         val replay = store.save(word, "save-first")
@@ -75,9 +75,9 @@ class DemoLearningStoreTest {
 
     @Test fun commandIdCannotBeReusedForDifferentPayload() = runBlocking {
         val store = DemoLearningStore { today }
-        store.save(store.word("reservation"), "shared-command")
+        store.save(checkNotNull(store.word("reservation")), "shared-command")
         try {
-            store.save(store.word("available"), "shared-command")
+            store.save(checkNotNull(store.word("available")), "shared-command")
             fail("Command ID reuse with another payload must fail")
         } catch (e: LearningException) { assertEquals("CONFLICT", e.code) }
     }

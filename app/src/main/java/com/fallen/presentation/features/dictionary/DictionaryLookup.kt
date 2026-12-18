@@ -1,28 +1,16 @@
 package com.fallen.presentation.features.dictionary
 
 import com.fallen.core.errors.LearningException
-import com.fallen.domain.model.Connection
-import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.Word
-import com.fallen.domain.model.WordPage
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.LocalLearningStore
-import com.fallen.domain.port.PublishedDictionary
-import com.fallen.domain.port.LearningStore
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
 
-private const val SEARCH_TIMEOUT_MILLIS = 8_000L
-private val transientErrors = setOf("UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN")
-private val retiredErrors = setOf("WORD_NOT_FOUND", "WORD_UNAVAILABLE")
-private val unavailableErrors = retiredErrors + setOf("RELEASE_UNAVAILABLE", "NOT_FOUND")
-
+/** Finds words for the dictionary screens: in the device dictionary first, then among the learner's own copies. */
 internal class DictionaryLookup(
-    private val remote: LearningStore,
-    private val published: PublishedDictionary?,
+    private val dictionary: DictionaryReader,
     private val local: LocalLearningStore?,
     private val history: HistoryStore,
     private val owner: String,
@@ -30,97 +18,38 @@ internal class DictionaryLookup(
     /** A word saved from the old bundled dictionary, with the local copy made when it was saved. */
     data class OpenedEntry(val entry: LocalDictionaryEntry, val snapshot: Word?)
 
-    data class OpenedWord(val word: Word, val loadConnections: Boolean)
+    /** [suggested] words do not match the query; they are the closest spellings to it. */
+    data class Found(val words: List<Word>, val suggested: Boolean = false)
 
-    suspend fun search(query: String, quick: Boolean): WordPage {
-        // A complete release on the device answers without a network round trip; the server
-        // is asked only for queries it cannot match, such as Vietnamese or newer words.
-        val searchedOnDevice = readLocal { published?.hasCompleteRelease() } == true
-        if (searchedOnDevice) {
-            val onDevice = readLocal { published?.search(query) }.orEmpty()
-            currentCoroutineContext().ensureActive()
-            if (onDevice.isNotEmpty()) return WordPage(onDevice)
-        }
-
-        if (published?.offline == true) {
-            return WordPage(published.search(query))
-        }
-        return try {
-            withSearchTimeout {
-                if (quick) remote.quickLookup(query) else remote.search(query)
-            }
-        } catch (error: LearningException) {
-            if (error.code !in transientErrors || searchedOnDevice) throw error
-            val cached = readLocal { published?.search(query) }.orEmpty()
-            if (cached.isEmpty()) throw error
-            WordPage(cached)
-        }
+    suspend fun search(query: String): Found {
+        val words = dictionary.search(query)
+        return if (words.isNotEmpty()) Found(words) else Found(dictionary.suggest(query), suggested = true)
     }
 
-    suspend fun more(query: String, cursor: String, release: String?): WordPage =
-        withSearchTimeout { remote.search(query, cursor, release) }
+    /** The entry for [term], such as a related word the learner tapped. */
+    suspend fun entry(term: String): Word? = dictionary.entry(term)
 
     suspend fun openEntry(entry: LocalDictionaryEntry): OpenedEntry = OpenedEntry(entry, local?.importEntry(entry))
 
     suspend fun originalEntry(id: String): LocalDictionaryEntry? = local?.originalEntry(id)
 
-    suspend fun word(id: String): Word = cachedWord(id) ?: wordStore(id).word(id)
+    suspend fun word(id: String): Word = find(id) ?: throw LearningException("WORD_UNAVAILABLE")
 
-    suspend fun detail(
-        word: Word,
-        useLatest: Boolean,
-        resolved: Boolean = false,
-        stillSelected: () -> Boolean = { true },
-    ): OpenedWord? {
-        val release = if (useLatest) null else word.releaseId
-        val cached = if (resolved) word else cachedWord(word.id, release, word.version)
-        if (!stillSelected()) return null
-
-        return try {
-            OpenedWord(cached ?: wordStore(word.id).word(word.id, release), loadConnections = true)
-        } catch (error: LearningException) {
-            val canKeepSnapshot = word.meanings.isNotEmpty() &&
-                (error.code in transientErrors || (useLatest && error.code in retiredErrors))
-            if (!canKeepSnapshot) throw error
-            OpenedWord(word, loadConnections = false)
-        }
-    }
-
-    suspend fun connections(word: Word, type: ConnectionType): List<Connection> = try {
-        wordStore(word.id).connections(word, type)
-    } catch (error: LearningException) {
-        if (word.meanings.isEmpty() || error.code !in transientErrors) throw error
-        emptyList()
-    }
+    /** The full entry for [word], which may be a copy with one meaning or from an older dictionary. */
+    suspend fun detail(word: Word): Word =
+        find(word.id) ?: word.takeIf { it.meanings.isNotEmpty() } ?: throw LearningException("WORD_UNAVAILABLE")
 
     suspend fun recordQuery(query: String) {
-        readLocal { history.recordQuery(owner, query) }
+        try {
+            history.recordQuery(owner, query)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Recent queries only improve recommendations.
+        }
     }
 
     suspend fun record(word: Word) = history.record(owner, word)
 
-    fun isUnavailable(error: Exception): Boolean =
-        (error as? LearningException)?.code in unavailableErrors
-
-    private suspend fun cachedWord(id: String, release: String? = null, minimumVersion: Int = 0): Word? {
-        // Bundled demo content can change after a word was saved.
-        if (remote.isDemo && !id.startsWith("local:")) return null
-        fun Word.matches() = version >= minimumVersion && (release == null || releaseId == release)
-        return readLocal { published?.word(id) }?.takeIf { it.matches() }
-            ?: readLocal { local?.word(id) }?.takeIf { it.matches() }
-    }
-
-    private fun wordStore(id: String): LearningStore =
-        if (id.startsWith("local:")) checkNotNull(local) { "Local learning unavailable" } else remote
-
-    private suspend fun withSearchTimeout(search: suspend () -> WordPage): WordPage =
-        withTimeoutOrNull(SEARCH_TIMEOUT_MILLIS) { search() } ?: throw LearningException("DEADLINE_EXCEEDED")
-
-    private suspend fun <T> readLocal(read: suspend () -> T?): T? = try {
-        read()
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        null
-    }
+    private suspend fun find(id: String): Word? = dictionary.word(id) ?: local?.word(id)
 }

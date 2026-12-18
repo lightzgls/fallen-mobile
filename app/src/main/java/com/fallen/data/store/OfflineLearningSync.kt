@@ -2,9 +2,8 @@ package com.fallen.data.store
 
 import com.fallen.domain.port.OfflineSync
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalLearningStore
-import com.fallen.domain.port.PublishedDictionary
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.RemoteMembership
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,24 +12,10 @@ class OfflineLearningSync internal constructor(
     private val owner: String,
     private val remote: FirebaseLearningStore,
     private val local: LocalLearningStore,
-    private val dictionary: PublishedDictionaryDatabase,
+    private val dictionary: DictionaryReader,
     private val signedIn: () -> Boolean,
 ) : OfflineSync {
-    override val published: PublishedDictionary get() = dictionary
     private val vocabularyLock = Mutex()
-
-    override suspend fun updateDictionary(): Boolean {
-        val updated = dictionary.update(remote::dictionaryChanges)
-        if (updated) {
-            var cursor: String? = null
-            do {
-                val page = local.saved(cursor)
-                local.cacheVocabularyWords(page.items.mapNotNull { dictionary.word(it.wordId) })
-                cursor = page.cursor
-            } while (cursor != null)
-        }
-        return updated
-    }
 
     override suspend fun updateVocabulary(): Boolean = vocabularyLock.withLock {
         var migrated = false

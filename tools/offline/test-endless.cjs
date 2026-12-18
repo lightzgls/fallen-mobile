@@ -2,18 +2,15 @@ const fs = require("node:fs")
 const vm = require("node:vm")
 const assert = require("node:assert/strict")
 const { DatabaseSync } = require("node:sqlite")
-const { gunzipSync } = require("node:zlib")
 const assets = ".local/offline/assets"
-const filename = ".local/offline/test.db"
-fs.writeFileSync(filename, gunzipSync(fs.readFileSync(assets + "/kala.pack")))
-const db = new DatabaseSync(filename, { readOnly: true })
+const db = new DatabaseSync(assets + "/content.sqlite", { readOnly: true })
 const context = {}
 vm.runInNewContext(fs.readFileSync(assets + "/endless.js", "utf8"), context)
 const words = []
 function add(id, other) {
-  const word = JSON.parse(db.prepare("SELECT payload FROM word JOIN sense ON word.id=sense.word WHERE sense.id=?").get(id).payload)
+  const word = JSON.parse(db.prepare("SELECT payload FROM word JOIN sense ON word.number=sense.word WHERE sense.id=?").get(id).payload)
   word.meanings = word.meanings.filter(m => m.id === id)
-  const target = other && { wordId: db.prepare("SELECT word FROM sense WHERE id=?").get(other).word, senseId: other }
+  const target = other && { wordId: db.prepare("SELECT word.id FROM word JOIN sense ON word.number=sense.word WHERE sense.id=?").get(other).id, senseId: other }
   words.push({ word, target })
 }
 for (const row of db.prepare("SELECT id FROM sense WHERE example=1 AND level='A1' LIMIT 30").all()) add(row.id)

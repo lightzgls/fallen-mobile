@@ -75,8 +75,6 @@ internal sealed interface SurvivalAnswerReveal {
 internal fun SurvivalQuestionInput(
     question: SurvivalQuestion,
     roundKey: String,
-    feedback: SurvivalFeedback?,
-    selected: Int?,
     enabled: Boolean,
     speech: SpeechPlayer,
     select: (Int) -> Unit,
@@ -142,7 +140,7 @@ internal fun SurvivalQuestionInput(
     }
     if (question.challenge == SurvivalChallenge.SPELLING) {
         val solution = (answerReveal as? SurvivalAnswerReveal.Spelling)?.solution
-        SpellingTiles(question.letters, roundKey, enabled, feedback?.correct, onCastOrigin, spell, compactBattle, denseBattle, solution)
+        SpellingTiles(question.letters, roundKey, enabled, onCastOrigin, spell, compactBattle, denseBattle, solution)
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -150,8 +148,8 @@ internal fun SurvivalQuestionInput(
         val columns = if (compactBattle) 2 else if (compact || question.options.any { it.length > 46 }) 1 else 2
         val spacing = if (compactBattle) 5.dp else 8.dp
         val markedChoices = answerReveal as? SurvivalAnswerReveal.Choices
-        val correctIndex = markedChoices?.correctIndex ?: feedback?.correctIndex
-        val wrongIndex = markedChoices?.wrongIndex ?: feedback?.selected
+        val correctIndex = markedChoices?.correctIndex
+        val wrongIndex = markedChoices?.wrongIndex
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             question.options.chunked(columns).forEachIndexed { row, options ->
                 val rowSize = if (columns == 2) Modifier.heightIn(min = 49.dp).height(IntrinsicSize.Min) else Modifier
@@ -161,7 +159,6 @@ internal fun SurvivalQuestionInput(
                         val state = when (index) {
                             correctIndex -> AnswerCardState.CORRECT
                             wrongIndex -> AnswerCardState.WRONG
-                            selected -> AnswerCardState.SELECTED
                             else -> if (enabled || answerReveal != null) AnswerCardState.READY else AnswerCardState.DISABLED
                         }
                         val commandSize = if (columns == 2) Modifier.weight(1f).fillMaxHeight() else Modifier.fillMaxWidth()
@@ -221,7 +218,7 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
 }
 
 private enum class AnswerCardState(val announcement: String?) {
-    READY(null), SELECTED("Đang chọn"), CORRECT("Đáp án đúng"), WRONG("Đáp án sai"), DISABLED(null),
+    READY(null), CORRECT("Đáp án đúng"), WRONG("Đáp án sai"), DISABLED(null),
 }
 
 @Composable
@@ -264,20 +261,18 @@ private fun AnswerCommandCard(
     val fill = when (state) {
         AnswerCardState.CORRECT -> colors.tertiaryContainer
         AnswerCardState.WRONG -> colors.errorContainer
-        AnswerCardState.SELECTED -> colors.primaryContainer
         AnswerCardState.READY -> colors.surfaceContainerHigh
         AnswerCardState.DISABLED -> colors.surfaceContainerLow
     }
     val ink = when (state) {
         AnswerCardState.CORRECT -> colors.onTertiaryContainer
         AnswerCardState.WRONG -> colors.onErrorContainer
-        AnswerCardState.SELECTED -> colors.onPrimaryContainer
         AnswerCardState.DISABLED -> colors.onSurfaceVariant
         AnswerCardState.READY -> colors.onSurface
     }
     val edge = when {
         state == AnswerCardState.CORRECT || state == AnswerCardState.WRONG -> ink
-        pressed || state == AnswerCardState.SELECTED -> colors.primary
+        pressed -> colors.primary
         else -> colors.outlineVariant
     }
     Surface(
@@ -339,7 +334,6 @@ private fun V4AnswerKey(
     val colors = when (state) {
         AnswerCardState.READY -> AnswerKeyColors
         AnswerCardState.DISABLED -> V4DisabledKeyColors
-        AnswerCardState.SELECTED -> AnswerKeyColors.copy(face = palette.primaryContainer, ink = palette.onPrimaryContainer)
         AnswerCardState.CORRECT -> V4CorrectKeyColors
         AnswerCardState.WRONG -> WrongAnswerKeyColors
     }
@@ -438,7 +432,6 @@ private fun SpellingTiles(
     letters: List<String>,
     roundKey: String,
     enabled: Boolean,
-    correct: Boolean?,
     onCastOrigin: (Offset) -> Unit,
     spell: (String) -> Unit,
     compactBattle: Boolean,
@@ -448,16 +441,11 @@ private fun SpellingTiles(
     var picked by rememberSaveable(roundKey) { mutableStateOf(emptyList<Int>()) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val colors = MaterialTheme.colorScheme
-    val ink = when (correct) {
-        true -> colors.primary
-        false -> colors.error
-        null -> colors.onSurface
-    }
+    val ink = colors.onSurface
     val spelled = Modifier.fillMaxWidth().testTag("survival_spelled")
         .onGloballyPositioned { coordinates = it }.semantics(mergeDescendants = true) {
             stateDescription = when {
-                solution != null || correct == true -> "Đáp án đúng"
-                correct == false -> "Đáp án sai"
+                solution != null -> "Đáp án đúng"
                 else -> "Đã ghép ${picked.size} trên ${letters.size} chữ"
             }
         }

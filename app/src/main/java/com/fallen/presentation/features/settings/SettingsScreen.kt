@@ -152,8 +152,6 @@ internal fun SettingsScreen(
                     }
                 }
             }
-            HorizontalDivider(color = Rule)
-            SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
         SettingsSection("Nhắc học và widget") {
             ReminderSetting(prefs, update, owner, reminders) {

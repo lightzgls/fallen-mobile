@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.games
 
+import android.icu.text.BreakIterator
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -200,4 +202,19 @@ private fun DrawScope.pixel(center: Offset, unit: Float, color: Color) {
     val x = ((center.x - unit / 2f) / unit).roundToInt() * unit
     val y = ((center.y - unit / 2f) / unit).roundToInt() * unit
     drawRect(color, Offset(x, y), Size(unit, unit))
+}
+
+/** Splits [word] into user-perceived characters so accented letters fly as one glyph. */
+private fun survivalGlyphs(word: String): List<String> {
+    val boundary = BreakIterator.getCharacterInstance(Locale.ROOT)
+    boundary.setText(word)
+    return buildList {
+        var start = boundary.first()
+        var end = boundary.next()
+        while (end != BreakIterator.DONE) {
+            add(word.substring(start, end))
+            start = end
+            end = boundary.next()
+        }
+    }
 }

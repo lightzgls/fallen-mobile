@@ -952,8 +952,6 @@ private fun SurvivalV4LockedQuestion(
             SurvivalQuestionInput(
                 question,
                 "${run.id}/${question.id}",
-                feedback = null,
-                selected = null,
                 enabled = enabled,
                 speech = speech,
                 select = { answer(question.id, it, timing.elapsed()) },

@@ -54,7 +54,7 @@ class SurvivalQuestionInputTest {
                 Column {
                     SurvivalQuestionInput(
                         SurvivalQuestion(id, "MEANING", "lá thư", emptyList(), SurvivalChallenge.SPELLING, letters),
-                        id, null, null, true, noSpeech, {}, { answers.add(it) },
+                        id, true, noSpeech, {}, { answers.add(it) },
                     )
                 }
             }
@@ -94,7 +94,7 @@ class SurvivalQuestionInputTest {
                             "listening", "WORD", "Nghe từ", listOf("depart", "arrive", "wait", "visit"),
                             SurvivalChallenge.LISTEN, audioText = "depart", clue = "khởi hành",
                         ),
-                        "listening", null, null, true, noSpeech, {}, {},
+                        "listening", true, noSpeech, {}, {},
                     )
                 }
             }
@@ -119,7 +119,7 @@ class SurvivalQuestionInputTest {
                     Column(Modifier.width(288.dp).height(320.dp).verticalScroll(rememberScrollState())) {
                         SurvivalQuestionInput(
                             SurvivalQuestion("long", "MEANING", "check in", options),
-                            "long", null, null, true, noSpeech, {}, {},
+                            "long", true, noSpeech, {}, {},
                         )
                     }
                 }

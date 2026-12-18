@@ -1,5 +1,6 @@
 package com.fallen.presentation.navigation
 
+import android.util.Log
 import com.fallen.data.store.LearningTopic
 import com.fallen.data.store.TopicStore
 import com.fallen.presentation.features.topics.TopicDetailScreen
@@ -169,7 +170,7 @@ internal fun LearningApp(
                         try {
                             if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
                         } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { /* Keep serving the last complete release. */ }
+                        catch (e: Exception) { Log.w("fallEN", "Dictionary sync failed; keeping the last complete release", e) }
                         delay(60_000)
                     }
                 }

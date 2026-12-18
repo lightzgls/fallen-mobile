@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryChanges
@@ -15,32 +16,87 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 
 internal class PublishedDictionaryDatabase(
     context: Context,
-    name: String = "fallen-published-dictionary.db",
+    private val name: String = "fallen-published-dictionary.db",
     private val includeSample: Boolean = false,
+    /** Copy the release SQLite packaged in assets before first use, so a fresh install needs no full download. */
+    private val bundled: Boolean = false,
 ) : PublishedDictionary, AutoCloseable {
     private val app = context.applicationContext
     val offline get() = includeSample && app.offline()
     private val helper = Helper(context.applicationContext, name)
     private val syncLock = Mutex()
+    private val bundle by lazy { if (bundled) installBundle() }
 
-    private data class Checkpoint(val base: String?, val target: String?, val cursor: String?)
+    /** [fresh] rebuilds slot 1 from an empty table because [base] is no longer served. */
+    private data class Checkpoint(val base: String?, val target: String?, val cursor: String?, val fresh: Boolean = false)
 
     suspend fun update(fetch: suspend (String?, String?, String?) -> DictionaryChanges) = syncLock.withLock {
         var point = read { it.checkpoint() }
         val initialRelease = point.base
-        do {
-            val page = fetch(point.base, point.target, point.cursor)
+        while (true) {
+            val page = try {
+                fetch(if (point.fresh) null else point.base, point.target, point.cursor)
+            } catch (error: LearningException) {
+                if (error.code != "RELEASE_UNAVAILABLE") throw error
+                point = when {
+                    // The release being downloaded was withdrawn: restart towards the active one.
+                    point.target != null -> restart(point.copy(target = null, cursor = null))
+                    // The local release is gone from the server, so no diff can be computed from it.
+                    // Keep serving it while a complete copy of the active release replaces it.
+                    point.base != null && !point.fresh -> restart(point.copy(fresh = true))
+                    else -> throw error
+                }
+                continue
+            }
             check(point.target == null || point.target == page.releaseId)
             check(page.cursor == null || point.cursor == null || page.cursor > point.cursor!!)
-            if (page.releaseId == point.base) break
+            if (page.releaseId == point.base && !point.fresh) break
             point = apply(point, page)
-        } while (point.target != null)
+            if (point.target == null) break
+        }
         point.base != initialRelease
+    }
+
+    private suspend fun restart(point: Checkpoint) = read { db ->
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM lookup WHERE slot = 1")
+            db.execSQL("DELETE FROM word WHERE slot = 1")
+            db.saveCheckpoint(point)
+            db.setTransactionSuccessful()
+            point
+        } finally { db.endTransaction() }
+    }
+
+    private fun installBundle() {
+        val expected = try {
+            app.assets.open(BUNDLE_HASH).bufferedReader().use { it.readText().trim() }
+        } catch (_: IOException) { return }
+        val database = app.getDatabasePath(name)
+        val marker = File(database.parentFile, "$name.bundle")
+        if (database.isFile && marker.isFile && marker.readText() == expected) return
+        database.parentFile?.mkdirs()
+        val temporary = File(database.parentFile, "$name.bundle.tmp")
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(app.assets.open(BUNDLE_DATABASE), digest).use { input ->
+                temporary.outputStream().use { input.copyTo(it, 1 shl 16) }
+            }
+            check(digest.digest().joinToString("") { "%02x".format(it) } == expected) { "Bundled dictionary checksum mismatch" }
+            // The bundle replaces only the shared release cache; personal data lives in other databases.
+            listOf("", "-wal", "-shm", "-journal").forEach { File(database.path + it).delete() }
+            check(temporary.renameTo(database)) { "Could not install the bundled dictionary" }
+            marker.writeText(expected)
+        } finally { temporary.delete() }
     }
 
     override suspend fun hasRelease() = includeSample || read { it.checkpoint().base != null }
@@ -105,8 +161,12 @@ internal class PublishedDictionaryDatabase(
         db.beginTransaction()
         try {
             if (point.target == null) {
-                db.execSQL("INSERT INTO word SELECT 1, id, payload FROM word WHERE slot = 0")
-                db.execSQL("INSERT INTO lookup SELECT 1, kind, lookup, word_id FROM lookup WHERE slot = 0")
+                db.execSQL("DELETE FROM lookup WHERE slot = 1")
+                db.execSQL("DELETE FROM word WHERE slot = 1")
+                if (!point.fresh) {
+                    db.execSQL("INSERT INTO word SELECT 1, id, payload FROM word WHERE slot = 0")
+                    db.execSQL("INSERT INTO lookup SELECT 1, kind, lookup, word_id FROM lookup WHERE slot = 0")
+                }
             }
             page.items.forEach { change ->
                 db.delete("lookup", "slot = 1 AND word_id = ?", arrayOf(change.id))
@@ -137,23 +197,28 @@ internal class PublishedDictionaryDatabase(
                 db.execSQL("UPDATE word SET slot = 0 WHERE slot = 1")
                 db.execSQL("UPDATE lookup SET slot = 0 WHERE slot = 1")
                 Checkpoint(page.releaseId, null, null)
-            } else Checkpoint(point.base, page.releaseId, page.cursor)
-            db.replaceOrThrow("checkpoint", null, ContentValues().apply {
-                put("id", 1)
-                put("base", next.base)
-                put("target", next.target)
-                put("cursor", next.cursor)
-            })
+            } else Checkpoint(point.base, page.releaseId, page.cursor, point.fresh)
+            db.saveCheckpoint(next)
             db.setTransactionSuccessful()
             next
         } finally { db.endTransaction() }
     }
 
-    private fun SQLiteDatabase.checkpoint() = rawQuery("SELECT base, target, cursor FROM checkpoint WHERE id = 1", null).use {
-        if (it.moveToFirst()) Checkpoint(it.getString(0), it.getString(1), it.getString(2)) else Checkpoint(null, null, null)
+    private fun SQLiteDatabase.saveCheckpoint(point: Checkpoint) = replaceOrThrow("checkpoint", null, ContentValues().apply {
+        put("id", 1)
+        put("base", point.base)
+        put("target", point.target)
+        put("cursor", point.cursor)
+        put("fresh", if (point.fresh) 1 else 0)
+    })
+
+    private fun SQLiteDatabase.checkpoint() = rawQuery("SELECT base, target, cursor, fresh FROM checkpoint WHERE id = 1", null).use {
+        if (it.moveToFirst()) Checkpoint(it.getString(0), it.getString(1), it.getString(2), it.getInt(3) != 0)
+        else Checkpoint(null, null, null)
     }
 
     private suspend fun <T> read(block: (SQLiteDatabase) -> T): T = withContext(Dispatchers.IO) {
+        bundle
         // Keep each query and its release pointer on the same SQLite snapshot.
         val db = helper.writableDatabase
         synchronized(helper) { block(db) }
@@ -161,17 +226,24 @@ internal class PublishedDictionaryDatabase(
 
     private fun decode(value: String, release: String) = LocalLearningCodec.readWord(JSONObject(value)).copy(releaseId = release)
 
-    private class Helper(context: Context, name: String) : SQLiteOpenHelper(context, name, null, 1) {
+    /** fallEN's tools/dictionary/export-published-sqlite.ts writes this schema and version. */
+    private class Helper(context: Context, name: String) : SQLiteOpenHelper(context, name, null, SCHEMA_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE word (slot INTEGER, id TEXT, payload TEXT NOT NULL, PRIMARY KEY(slot, id)) WITHOUT ROWID")
             db.execSQL("CREATE TABLE lookup (slot INTEGER, kind INTEGER, lookup TEXT COLLATE NOCASE, word_id TEXT, PRIMARY KEY(slot, kind, lookup, word_id)) WITHOUT ROWID")
             db.execSQL("CREATE INDEX lookup_word ON lookup(slot, word_id)")
-            db.execSQL("CREATE TABLE checkpoint (id INTEGER PRIMARY KEY, base TEXT, target TEXT, cursor TEXT)")
+            db.execSQL("CREATE TABLE checkpoint (id INTEGER PRIMARY KEY, base TEXT, target TEXT, cursor TEXT, fresh INTEGER NOT NULL DEFAULT 0)")
         }
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = error("Unexpected dictionary schema upgrade")
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            check(oldVersion == 1 && newVersion == 2) { "Unexpected dictionary schema upgrade" }
+            db.execSQL("ALTER TABLE checkpoint ADD COLUMN fresh INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private companion object {
+        const val SCHEMA_VERSION = 2
+        const val BUNDLE_DATABASE = "dictionary/published.sqlite"
+        const val BUNDLE_HASH = "dictionary/published.sha256"
         val sampleBases = setOf(null, "demo-authored-v1")
         val whitespace = Regex("\\s+")
         fun normalize(key: String) = Normalizer.normalize(key, Normalizer.Form.NFKC).trim().replace(whitespace, " ").lowercase(Locale.ROOT)

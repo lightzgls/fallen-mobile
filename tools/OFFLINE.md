@@ -6,14 +6,24 @@ Bản debug có thể đóng gói dữ liệu KALA nội bộ và luật Sinh t�
 
 Dùng Python 3.12, Node 24 và bộ công cụ Android của dự án. Cài dependencies của backend, gồm esbuild ở thư mục gốc. Bản đã kiểm tra dùng backend `7d3baae`, thư mục `.local/kala-topics-v3`, tệp `connections.review.json` và bản xuất Storage của Firebase Emulator chứa manifest phát hành.
 
-Cần bản SQLite công khai đã đồng bộ xong với KALA trên máy phát triển. Nếu chưa có, chạy ứng dụng debug với Emulator có đầy đủ từ điển, chờ tải xong và đóng app. Ví dụ PowerShell khi adb kết nối một máy thử:
+### Từ điển KALA đóng sẵn trong APK
+
+Bản debug mang sẵn SQLite từ điển đã xử lý xong. Lần mở đầu tiên, app chép tệp này vào `databases/fallen-published-dictionary.db` và kiểm tra SHA-256, nên tra cứu dùng được ngay mà không phải tải khoảng 112 nghìn từ qua Functions. Sau đó app chỉ tải phần thay đổi khi backend có release mới. Nếu release đóng sẵn không còn trên backend, app vẫn dùng dữ liệu đóng sẵn trong lúc tải bản đầy đủ của release đang hoạt động.
+
+Tạo tệp từ thư mục `fallEN`. Lệnh mở emulator tạm, seed KALA, ghi SQLite theo đúng định dạng của app rồi tắt emulator. Không cần thiết bị Android:
 
 ```powershell
-New-Item -ItemType Directory -Force .local/offline
-adb shell am force-stop vn.fallen.mobile.debug
-adb shell "run-as vn.fallen.mobile.debug cat databases/fallen-published-dictionary.db > /data/local/tmp/kala-export.db"
-adb pull /data/local/tmp/kala-export.db .local/offline/source.db
-adb shell rm /data/local/tmp/kala-export.db
+npm.cmd run kala:sqlite -- ../fallen-mobile/.local/offline/assets/dictionary/published.sqlite
+```
+
+Kết quả là `published.sqlite` và `published.sha256` trong `.local/offline/assets/dictionary`. Bản debug tự đóng gói hai tệp này. Chạy lại lệnh khi bộ KALA thay đổi, vì mã release phụ thuộc vào nội dung bộ dữ liệu. Cài đè APK có tệp mới sẽ thay từ điển trên máy bằng bản mới.
+
+### Gói ngoại tuyến cho chủ đề và Sinh tồn
+
+Gói này dùng `published.sqlite` ở trên làm nguồn, không cần xuất từ thiết bị:
+
+```powershell
+Copy-Item .local/offline/assets/dictionary/published.sqlite .local/offline/source.db
 ```
 
 Công cụ kiểm tra các cặp mã từ và phiên bản với manifest trước khi đóng gói. Nếu dữ liệu đang cập nhật hoặc phiên bản lệch, đồng bộ xong rồi xuất lại. Từ thư mục gốc Android, điều chỉnh đường dẫn backend và Storage theo máy:

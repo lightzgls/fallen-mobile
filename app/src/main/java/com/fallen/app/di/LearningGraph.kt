@@ -69,7 +69,7 @@ class LearningGraph(private val context: Context) {
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
-    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true) }
+    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true, bundled = true) }
     internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning("guest")) }
     internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
     internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning("guest"), ::localLearning, callable()) }

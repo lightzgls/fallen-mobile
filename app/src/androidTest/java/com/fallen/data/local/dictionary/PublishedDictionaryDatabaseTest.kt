@@ -2,6 +2,7 @@ package com.fallen.data.local.dictionary
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryChange
 import com.fallen.domain.port.DictionaryChanges
@@ -68,6 +69,43 @@ class PublishedDictionaryDatabaseTest {
                 assertEquals(listOf(updated), database.search("BOOKS"))
                 assertEquals(updated, database.resolveLegacy(LocalDictionaryEntry(DictionaryDirection.ENGLISH_VIETNAMESE, "books")))
                 assertNull(database.word(obsolete.id))
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
+    @Test fun withdrawnLocalReleaseIsReplacedByACompleteCopy() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "dictionary-withdrawn-${UUID.randomUUID()}.db"
+        val book = Word("book", 1, "book")
+        val stale = Word("stale", 1, "stale")
+        try {
+            PublishedDictionaryDatabase(context, name).use { database ->
+                database.update { _, _, _ -> DictionaryChanges("old", null, listOf(DictionaryChange(book.id, book), DictionaryChange(stale.id, stale))) }
+                val calls = mutableListOf<List<String?>>()
+                try {
+                    database.update { base, target, cursor ->
+                        calls += listOf(base, target, cursor)
+                        when {
+                            base == "old" -> throw LearningException("RELEASE_UNAVAILABLE")
+                            cursor == null -> DictionaryChanges("new", "book", listOf(DictionaryChange(book.id, book.copy(version = 2))))
+                            else -> throw IOException("connection dropped")
+                        }
+                    }
+                    throw AssertionError("Expected the download to stop")
+                } catch (_: IOException) { }
+                assertEquals(listOf(listOf("old", null, null), listOf(null, null, null), listOf(null, "new", "book")), calls)
+                assertEquals("old", database.word(stale.id)?.releaseId)
+            }
+            PublishedDictionaryDatabase(context, name).use { database ->
+                database.update { base, target, cursor ->
+                    assertEquals(listOf(null, "new", "book"), listOf(base, target, cursor))
+                    DictionaryChanges("new", null, emptyList())
+                }
+                assertEquals(book.copy(version = 2, releaseId = "new"), database.word(book.id))
+                assertNull(database.word(stale.id))
             }
         } finally {
             context.deleteDatabase(name)

@@ -1,5 +1,7 @@
 package com.fallen.data.store
 
+import com.fallen.core.errors.LearningException
+import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.domain.model.isAccountOwner
 import com.fallen.data.local.CachedBackendTopic
 import com.fallen.data.local.LocalLearningTopicsCache
@@ -21,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import java.net.URI
 
 internal val CALLABLE_MEANING_ID = Regex("[A-Za-z0-9_-]{1,160}")
+private const val TOPICS_TIMEOUT_MILLIS = 8_000L
 
 internal class FirebaseRecommendationRepository(
     private val callable: LearningCallable,
@@ -31,28 +34,34 @@ internal class FirebaseRecommendationRepository(
     private val learnedMeanings: suspend (String) -> Set<String> = { emptySet() },
     private val encounteredMeanings: (String) -> Set<String> = { emptySet() },
     private val activeStudyTopic: suspend (String) -> String? = { null },
+    /** Topic ids and titles from the offline pack, for a first launch with no connection and nothing cached. */
+    private val offlineTopics: suspend () -> List<Pair<String, String>> = { emptyList() },
 ) : LearningTopicsRepository, RecommendationRepository {
 
     override suspend fun listTopics(
         interestTopicIds: List<String>,
         useLearningProgress: Boolean,
     ): List<InterestTopic> = try {
-        val raw = callable.call(
-            "getLearningTopics",
-            mapOf(
-                "interestTopicIds" to interestTopicIds,
-                "useLearningProgress" to useLearningProgress,
-            ),
-        )
+        // Give up early so the cached or offline topics below still show within the screen's own wait.
+        val raw = withTimeoutOrNull(TOPICS_TIMEOUT_MILLIS) {
+            callable.call(
+                "getLearningTopics",
+                mapOf(
+                    "interestTopicIds" to interestTopicIds,
+                    "useLearningProgress" to useLearningProgress,
+                ),
+            )
+        } ?: throw LearningException("DEADLINE_EXCEEDED")
         val topics = parseTopics(raw)
         topicsCache?.save(topics)
         topics.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        val cached = topicsCache?.read().orEmpty()
-        if (cached.isEmpty()) throw error
-        cached.mapIndexed { index, topic -> enrichBackendTopic(topic.id, topic.title, index) }
+        val cached = topicsCache?.read().orEmpty().map { it.id to it.title }
+        val fallback = cached.ifEmpty { runCatching { offlineTopics() }.getOrDefault(emptyList()) }
+        if (fallback.isEmpty()) throw error
+        fallback.mapIndexed { index, (id, title) -> enrichBackendTopic(id, title, index) }
     }
 
     override suspend fun fetchSession(

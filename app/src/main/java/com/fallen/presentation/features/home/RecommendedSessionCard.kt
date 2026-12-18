@@ -3,6 +3,8 @@ package com.fallen.presentation.features.home
 import androidx.compose.material3.IconButton
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import com.fallen.core.errors.LearningException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -97,6 +99,10 @@ internal class RecommendedSessionController(
 
     val state: StateFlow<RecommendedSessionUiState> = mutable.asStateFlow()
 
+    private companion object {
+        const val REFRESH_TIMEOUT_MILLIS = 15_000L
+    }
+
     private fun available(session: RecommendedSession?): RecommendedSession? {
         if (session == null || !session.releaseId.startsWith("kala-local-")) return session
         val seen = feedbackStore?.encountered(owner).orEmpty()
@@ -111,11 +117,14 @@ internal class RecommendedSessionController(
         try {
             val profile = profileStore.read(owner)
             val feedback = feedbackStore?.snapshot(owner) ?: AdaptiveFeedbackSnapshot()
-            val fresh = if (excluded.isEmpty()) {
-                repository.fetchSession(owner, profile, feedback)
-            } else {
-                repository.fetchAlternative(owner, profile, feedback, excluded)
-            }
+            // A recommendation takes several backend calls; past this, show the cached session or a retry.
+            val fresh = withTimeoutOrNull(REFRESH_TIMEOUT_MILLIS) {
+                if (excluded.isEmpty()) {
+                    repository.fetchSession(owner, profile, feedback)
+                } else {
+                    repository.fetchAlternative(owner, profile, feedback, excluded)
+                }
+            } ?: throw LearningException("DEADLINE_EXCEEDED")
             val ready = available(fresh)?.takeIf { it.items.isNotEmpty() }
             if (manual && current != null && ready?.items.orEmpty().none { it.meaningId !in excluded }) {
                 mutable.update { it.copy(loading = false, offlineFallback = false, unchanged = true) }

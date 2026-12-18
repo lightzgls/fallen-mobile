@@ -21,6 +21,7 @@ import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.data.game.LocalGameRepository
+import com.fallen.data.local.dictionary.OfflineKala
 import com.fallen.data.local.dictionary.AssetDictionaryBundle
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.data.local.room.AppDatabase
@@ -168,6 +169,7 @@ class LearningGraph(private val context: Context) {
             callable = callable(),
             topicsCache = learningTopicsCache,
             emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+            offlineTopics = { OfflineKala.open(context)?.topics().orEmpty() },
         )
     }
     internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
@@ -182,6 +184,7 @@ class LearningGraph(private val context: Context) {
                 learnedMeanings = { localLearning(it).learnedTopicMeaningIds() },
                 encounteredMeanings = { adaptiveFeedback.encountered(it) },
                 activeStudyTopic = { localLearning(it).lastStudyTopicId() },
+                offlineTopics = { OfflineKala.open(context)?.topics().orEmpty() },
             )
         }
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(

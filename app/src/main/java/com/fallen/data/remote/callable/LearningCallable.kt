@@ -3,6 +3,7 @@ package com.fallen.data.remote.callable
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.TimeUnit
 import com.fallen.core.errors.LearningException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -21,7 +22,8 @@ internal class FirebaseLearningCallable(private val functions: FirebaseFunctions
 
     override suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? =
         suspendCancellableCoroutine { continuation ->
-            functions.getHttpsCallable(name).call(payload).addOnCompleteListener { task ->
+            functions.getHttpsCallable(name).apply { setTimeout(timeoutSeconds(name), TimeUnit.SECONDS) }
+                .call(payload).addOnCompleteListener { task ->
                 if (!continuation.isActive) return@addOnCompleteListener
                 if (task.isSuccessful) {
                     val data = task.result.data
@@ -42,6 +44,17 @@ internal class FirebaseLearningCallable(private val functions: FirebaseFunctions
                 }
             }
         }
+
+    /**
+     * Firebase waits 70 seconds by default, long enough that a screen looks frozen. Reads give up sooner and
+     * fail with DEADLINE_EXCEEDED, which callers already treat as an uncertain result; AI chat replies keep the
+     * longer wait.
+     */
+    private fun timeoutSeconds(name: String): Long = if (name in SLOW_CALLABLES) 70 else 20
+
+    private companion object {
+        val SLOW_CALLABLES = setOf("startChat", "sendMessage", "acknowledgeTurn", "endChat", "getChatSummary")
+    }
 
     private fun invalidResponse(name: String) =
         LearningException("INVALID_RESPONSE", "$name callable returned an empty response")

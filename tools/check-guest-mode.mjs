@@ -2,9 +2,9 @@
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const require = createRequire(
-  new URL("../../fallEN/package.json", import.meta.url),
-);
+import { join } from "node:path";
+import { backendRoot } from "./backend-root.mjs";
+const require = createRequire(join(backendRoot(), "package.json"));
 process.env.GCLOUD_PROJECT = "demo-fallen";
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";

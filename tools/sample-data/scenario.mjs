@@ -3,8 +3,9 @@ import { createRequire } from "node:module";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { backendRoot } from "../backend-root.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const require = createRequire(resolve(root, "../fallEN/package.json"));
+const require = createRequire(resolve(backendRoot(), "package.json"));
 assert(
   !process.env.FIRESTORE_EMULATOR_HOST ||
     process.env.FIRESTORE_EMULATOR_HOST === "127.0.0.1:8080",

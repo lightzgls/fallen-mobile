@@ -26,10 +26,10 @@ if (-not (Test-Path -LiteralPath $dictionary)) {
 
 Push-Location -LiteralPath $mobileRoot
 try {
-  Invoke-Step 'Topic and word pack' { & $Python -I tools/pack-offline.py $dictionary $backendRoot }
-  Invoke-Step 'Survival rules' { node tools/build-endless.cjs $backendRoot }
-  Invoke-Step 'Survival rules test' { node tools/test-survival-local.cjs }
-  Invoke-Step 'Endless rules test' { node tools/test-endless.cjs }
+  Invoke-Step 'Topic and word pack' { & $Python -I tools/offline/pack-offline.py $dictionary $backendRoot }
+  Invoke-Step 'Survival rules' { node tools/offline/build-endless.cjs $backendRoot }
+  Invoke-Step 'Survival rules test' { node tools/offline/test-survival-local.cjs }
+  Invoke-Step 'Endless rules test' { node tools/offline/test-endless.cjs }
 }
 finally {
   Pop-Location

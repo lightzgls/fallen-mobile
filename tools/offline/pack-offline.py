@@ -5,7 +5,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-# Usage: python tools/pack-offline.py <published.sqlite> <backend checkout>
+# Usage: python tools/offline/pack-offline.py <published.sqlite> <backend checkout>
 # The SQLite file is the backend's own export of one complete KALA release (npm run kala:sqlite), so its
 # checkpoint already names the release; nothing else needs to vouch for the word versions.
 source, backend = map(Path, sys.argv[1:3])

@@ -5,7 +5,7 @@ const esbuild = require(path.join(backend, "node_modules/esbuild"))
 
 esbuild.build({
   stdin: {
-    contents: fs.readFileSync(path.join(__dirname, "endless.js"), "utf8"),
+    contents: fs.readFileSync(path.join(__dirname, "endless-entry.js"), "utf8"),
     resolveDir: path.join(backend, "functions/src/domain")
   },
   outfile: ".local/offline/assets/endless.js",

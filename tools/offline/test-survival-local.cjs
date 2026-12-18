@@ -1,5 +1,5 @@
 // Plays Survival V4 through the bundled rules without a KALA pack.
-// Build first: node tools/build-endless.cjs <backend>
+// Build first: node tools/offline/build-endless.cjs <backend>
 const fs = require("node:fs")
 const vm = require("node:vm")
 const assert = require("node:assert/strict")

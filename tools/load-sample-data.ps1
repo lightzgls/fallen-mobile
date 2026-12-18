@@ -9,7 +9,8 @@ param(
 )
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
-$taskBackend=Join-Path (Split-Path -Parent $taskRoot) 'fallEN'
+. (Join-Path $PSScriptRoot 'resolve-fallen-backend.ps1')
+$taskBackend=Resolve-FallenBackendRoot -WorkspaceRoot (Split-Path -Parent $taskRoot)
 $taskAdb=Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'
 Push-Location -LiteralPath $taskRoot
 try {

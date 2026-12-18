@@ -5,9 +5,10 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { backendRoot } from "../backend-root.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const backend = resolve(root, "../fallEN");
+const backend = backendRoot();
 const require = createRequire(resolve(backend, "package.json"));
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");

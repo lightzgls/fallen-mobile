@@ -20,6 +20,8 @@ import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LearningTopicsRepository
 import com.fallen.domain.port.RecommendationRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.net.URI
 
 internal val CALLABLE_MEANING_ID = Regex("[A-Za-z0-9_-]{1,160}")
@@ -58,10 +60,21 @@ internal class FirebaseRecommendationRepository(
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        val cached = topicsCache?.read().orEmpty().map { it.id to it.title }
-        val fallback = cached.ifEmpty { runCatching { offlineTopics() }.getOrDefault(emptyList()) }
-        if (fallback.isEmpty()) throw error
-        fallback.mapIndexed { index, (id, title) -> enrichBackendTopic(id, title, index) }
+        localTopics().ifEmpty { throw error }
+    }
+
+    override suspend fun localTopics(): List<InterestTopic> {
+        val cached = withContext(Dispatchers.IO) { topicsCache?.read().orEmpty() }.map { it.id to it.title }
+        val local = cached.ifEmpty {
+            try {
+                offlineTopics()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        return local.mapIndexed { index, (id, title) -> enrichBackendTopic(id, title, index) }
     }
 
     override suspend fun fetchSession(

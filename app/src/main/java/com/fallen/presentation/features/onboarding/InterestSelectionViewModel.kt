@@ -75,6 +75,17 @@ internal class InterestSelectionController(
 
     suspend fun loadTopicsAsync(repository: LearningTopicsRepository) {
         mutable.update { it.copy(loadingTopics = true, topicsError = null) }
+        // Show the topics already on the device at once; the server list replaces them when it answers.
+        if (mutable.value.topics.isEmpty()) {
+            val local = try {
+                repository.localTopics()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (local.isNotEmpty()) replaceTopics(local)
+        }
         try {
             val topics = withTimeoutOrNull(12_000) { repository.listTopics() }
                 ?: error("Topic request timed out")
@@ -83,7 +94,8 @@ internal class InterestSelectionController(
             throw cancelled
         } catch (_: Exception) {
             mutable.update {
-                it.copy(loadingTopics = false, topicsError = "Kiểm tra kết nối rồi thử lại.")
+                if (it.topics.isNotEmpty()) it.copy(loadingTopics = false)
+                else it.copy(loadingTopics = false, topicsError = "Kiểm tra kết nối rồi thử lại.")
             }
         }
     }

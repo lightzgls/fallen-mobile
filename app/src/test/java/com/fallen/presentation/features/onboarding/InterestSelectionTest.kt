@@ -4,8 +4,14 @@ import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.LearningTopicsRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,6 +95,49 @@ class InterestSelectionTest {
         controller.replaceTopics(topics)
 
         assertEquals(setOf("nature", "food"), controller.state.value.selectedTopicIds)
+    }
+
+    private fun repository(server: CompletableDeferred<List<InterestTopic>>, onDevice: List<InterestTopic>) =
+        object : LearningTopicsRepository {
+            override suspend fun listTopics(interestTopicIds: List<String>, useLearningProgress: Boolean) = server.await()
+            override suspend fun localTopics() = onDevice
+        }
+
+    @Test fun showsDeviceTopicsBeforeTheServerAnswersAndKeepsThemWhenItFails() = runBlocking {
+        val controller = InterestSelectionController("guest", FakeDraftStore(), loadingTopics = true)
+        val server = CompletableDeferred<List<InterestTopic>>()
+        val load = launch { controller.loadTopicsAsync(repository(server, topics.take(2))) }
+        yield()
+        assertEquals(listOf("travel", "food"), controller.state.value.topics.map(InterestTopic::id))
+        assertFalse(controller.state.value.loadingTopics)
+
+        server.completeExceptionally(IllegalStateException("backend unreachable"))
+        load.join()
+        assertEquals(listOf("travel", "food"), controller.state.value.topics.map(InterestTopic::id))
+        assertNull(controller.state.value.topicsError)
+    }
+
+    @Test fun serverTopicsReplaceDeviceTopicsAndKeepTheSelection() = runBlocking {
+        val controller = InterestSelectionController("guest", FakeDraftStore(), loadingTopics = true)
+        val server = CompletableDeferred<List<InterestTopic>>()
+        val load = launch { controller.loadTopicsAsync(repository(server, topics.take(2))) }
+        yield()
+        controller.toggleTopic("food")
+
+        server.complete(topics)
+        load.join()
+        assertEquals(topics.map(InterestTopic::id), controller.state.value.topics.map(InterestTopic::id))
+        assertEquals(setOf("food"), controller.state.value.selectedTopicIds)
+    }
+
+    @Test fun reportsTheErrorWhenNeitherTheDeviceNorTheServerHasTopics() = runBlocking {
+        val controller = InterestSelectionController("guest", FakeDraftStore(), loadingTopics = true)
+        val server = CompletableDeferred<List<InterestTopic>>()
+        server.completeExceptionally(IllegalStateException("backend unreachable"))
+        controller.loadTopicsAsync(repository(server, emptyList()))
+        assertTrue(controller.state.value.topics.isEmpty())
+        assertFalse(controller.state.value.loadingTopics)
+        assertEquals("Kiểm tra kết nối rồi thử lại.", controller.state.value.topicsError)
     }
 
     @Test fun skipPersistsSkippedDecisionPerOwner() {

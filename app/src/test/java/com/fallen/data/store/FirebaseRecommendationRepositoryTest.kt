@@ -106,6 +106,19 @@ class FirebaseRecommendationRepositoryTest {
         assertEquals(listOf("w-festival"), session.adaptationSummary!!.challengeWordIds)
     }
 
+    @Test fun deviceTopicsComeFromTheOfflinePackWithoutCallingTheBackend() = runBlocking {
+        val calls = mutableListOf<String>()
+        val repo = FirebaseRecommendationRepository(
+            callable = LearningCallable { name, _ -> calls += name; throw LearningException("UNAVAILABLE") },
+            offlineTopics = { listOf("food" to "Ăn uống", "travel" to "Đi lại và du lịch") },
+        )
+
+        assertEquals(listOf("food", "travel"), repo.localTopics().map { it.id })
+        assertTrue(calls.isEmpty())
+        assertEquals(listOf("food", "travel"), repo.listTopics().map { it.id })
+        assertEquals(listOf("getLearningTopics"), calls)
+    }
+
     @Test fun topicStudySyncFlushesOrderedReusesCommandIdAndDropsPermanentErrors() = runBlocking {
         val outbox = FakeOutbox()
         outbox.enqueue(

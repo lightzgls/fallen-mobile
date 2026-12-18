@@ -1,6 +1,5 @@
 package com.fallen.presentation.navigation
 
-import com.fallen.domain.port.ChatRepository
 import com.fallen.domain.port.GameRepository
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.SurvivalV4Repository
@@ -9,8 +8,6 @@ import com.fallen.domain.port.SurvivalV4Repository
 internal interface ConnectedFeatures {
     /** Match and listen games: on the device for guests, or null when a guest has none. */
     val games: GameRepository?
-    /** Conversation practice; null for guests. */
-    val chat: ChatRepository?
     /** Whether guests can play Survival Endless on the device. */
     val offlineSurvival: Boolean
     val profiles: LearnerProfileStore

@@ -72,7 +72,6 @@ export const profiles = [
     saved: 80,
     learned: 120,
     due: 24,
-    history: 8,
   },
   {
     key: "new",
@@ -82,7 +81,6 @@ export const profiles = [
     saved: 0,
     learned: 0,
     due: 0,
-    history: 0,
   },
   {
     key: "done",
@@ -92,7 +90,6 @@ export const profiles = [
     saved: 24,
     learned: 40,
     due: 0,
-    history: 4,
   },
   {
     key: "returning",
@@ -102,7 +99,6 @@ export const profiles = [
     saved: 50,
     learned: 80,
     due: 40,
-    history: 4,
   },
   {
     key: "stress",
@@ -112,7 +108,6 @@ export const profiles = [
     saved: 200,
     learned: 180,
     due: 80,
-    history: 25,
   },
   {
     key: "disposable",
@@ -122,7 +117,6 @@ export const profiles = [
     saved: 5,
     learned: 5,
     due: 0,
-    history: 1,
   },
 ];
 const selected = process.argv
@@ -173,76 +167,6 @@ for (const c of manifest.connections)
   }
 const versionOf = (id) => words.find((w) => w.wordId === id).version;
 const meaningOf = (id) => words.find((w) => w.wordId === id).meanings[0].id;
-const topics = [
-  [
-    "station",
-    "Ở nhà ga",
-    "Buy a train ticket",
-    "Traveler",
-    "Station staff",
-    "Ask for a ticket and the platform.",
-    "Hello! Where would you like to travel?",
-  ],
-  [
-    "cafe",
-    "Một buổi ở quán cà phê",
-    "Order a drink at a cafe",
-    "Customer",
-    "Barista",
-    "Order a drink and ask about the menu.",
-    "Hi! What would you like to drink?",
-  ],
-  [
-    "work",
-    "Ngày đầu đi làm",
-    "Meet a new colleague",
-    "New employee",
-    "Colleague",
-    "Introduce yourself and discuss a project.",
-    "Welcome to the team! What are you working on?",
-  ],
-  [
-    "weekend",
-    "Kế hoạch cuối tuần",
-    "Plan a weekend with a friend",
-    "Friend",
-    "Friend",
-    "Suggest a plan and agree on a time.",
-    "What would you like to do this weekend?",
-  ],
-  [
-    "library",
-    "Ở thư viện",
-    "Find a book at the library",
-    "Reader",
-    "Librarian",
-    "Ask for a recommendation and borrow a book.",
-    "Hello! Can I help you find a book?",
-  ],
-  [
-    "feelings",
-    "Hôm nay bạn thế nào?",
-    "Talk about your day",
-    "Learner",
-    "Supportive friend",
-    "Describe how you feel and explain why.",
-    "How has your day been so far?",
-  ],
-].map(([id, name, context, learnerRole, aiRole, goal, openingLine], index) => ({
-  id: "sample-" + id,
-  name,
-  context,
-  learnerRole,
-  aiRole,
-  goal,
-  openingLine,
-  imageUrl: `http://127.0.0.1:9199/v0/b/${bucket.name}/o/${encodeURIComponent("sample-data/covers/" + ["sample-travel", "sample-food", "sample-work", "sample-nature", "sample-study", "sample-feelings"][index] + "-photo-cover.jpg")}?alt=media&token=${["sample-travel", "sample-food", "sample-work", "sample-nature", "sample-study", "sample-feelings"][index]}-photo-cover`,
-  guide:
-    "Use clear, friendly English and invite the learner to use the reference words.",
-  active: true,
-  version: 1,
-}));
-
 const queue = [];
 const put = (path, data) => queue.push([path, data]);
 async function flush() {
@@ -433,13 +357,6 @@ async function content() {
       }),
     );
   }
-  for (const topic of topics) put(`aiScenarios/${topic.id}`, topic);
-  if ((await db.doc("aiScenarios/station").get()).exists)
-    put("aiScenarios/station", {
-      ...(await db.doc("aiScenarios/station").get()).data(),
-      active: false,
-    });
-  put("config/ai", { maxSessionsPerDay: 3, version: 1 });
   await flush();
 }
 
@@ -685,51 +602,6 @@ async function user(profile) {
         wordSetId: deck.id,
         lastActivityAt: stamp(key === "returning" ? -30 : -i),
       });
-  }
-  for (let i = 0; i < profile.history; i++) {
-    const id = `sample-chat-${i}`,
-      topic = topics[i % topics.length],
-      endedAt = stamp(-1 - i, 20),
-      feedbackStatus = ["AVAILABLE", "UNAVAILABLE", "NOT_REQUESTED"][i % 3],
-      references = words.slice(0, 5).map((w, wordOrder) => ({
-        wordId: w.wordId,
-        wordVersion: w.version,
-        wordOrder,
-      }));
-    p("aiSessions", id, {
-      id,
-      wordSetId: decks[0].id,
-      wordSetRevisionId: decks[0].id + "-v1",
-      scenarioId: topic.id,
-      scenarioSnapshot: topic,
-      referenceWordIds: references.map((w) => w.wordId),
-      referenceWords: references,
-      status: "ENDED",
-      completedTurns: 3 + (i % 6),
-      version: 2,
-      createdAt: stamp(-1 - i),
-      endedAt,
-    });
-    p("aiSummaries", id, {
-      sessionId: id,
-      wordSetId: decks[0].id,
-      scenarioId: topic.id,
-      completedTurns: 3 + (i % 6),
-      mentionedWordIds: references.slice(0, 2 + (i % 4)).map((w) => w.wordId),
-      strengths:
-        feedbackStatus === "AVAILABLE"
-          ? [
-              "Bạn đã diễn đạt yêu cầu rõ ràng.",
-              "Bạn đã sử dụng từ trong bộ từ đúng ngữ cảnh.",
-            ]
-          : [],
-      tips:
-        feedbackStatus === "AVAILABLE"
-          ? ["Thử thêm một câu hỏi tiếp nối để kéo dài cuộc trò chuyện."]
-          : [],
-      feedbackStatus,
-      endedAt,
-    });
   }
   for (let i = 0; i < (key === "stress" ? 25 : profile.learned ? 5 : 0); i++) {
     const id = `sample-report-${uid}-${i}`,

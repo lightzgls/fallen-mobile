@@ -133,7 +133,7 @@ internal fun DeleteAccountContent(
         } else {
             StatusBanner(
                 title = "Hành động không thể hoàn tác",
-                message = "Hồ sơ, ảnh, kho từ, tiến độ học, kết quả trò chơi, tổng kết AI và báo lỗi sẽ bị xóa.",
+                message = "Hồ sơ, ảnh, kho từ, tiến độ học, kết quả trò chơi và báo lỗi sẽ bị xóa.",
                 tone = StatusTone.ERROR,
             )
             FallenCard(color = White) {

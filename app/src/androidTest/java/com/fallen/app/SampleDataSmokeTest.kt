@@ -40,27 +40,6 @@ class SampleDataSmokeTest {
         assertTrue(graph.history.list("demo-learner").isNotEmpty())
     }
 
-    @Test fun deterministicChatSupportsSeveralAcknowledgedTurns() = runBlocking {
-        val prefs = PreferencesFile.get(context, "sample_scenarios")
-        val previous = prefs.string("mode")
-        try {
-            prefs.edit { put("mode", "ai-demo") }
-            val callable = SampleScenarioCallable(context, LearningCallable { _, _ -> error("AI fixture called network") })
-            val session = callable.call("startChat", mapOf("wordSetId" to "sample-travel", "scenarioId" to "sample-cafe"))
-            var version = 1
-            for (index in 1..3) {
-                val reply = callable.call("sendMessage", mapOf("sessionId" to session["id"], "turnId" to "t$index", "expectedVersion" to version))
-                assertEquals("REPLY_READY", reply["status"])
-                val ack = callable.call("acknowledgeTurn", mapOf("sessionId" to session["id"], "turnId" to "t$index", "expectedVersion" to reply["chatVersion"]))
-                assertEquals(index, ack["completedTurns"])
-                version = (ack["chatVersion"] as Number).toInt()
-            }
-            val summary = callable.call("endChat", mapOf("sessionId" to session["id"]))
-            assertEquals(3, summary["completedTurns"])
-            assertEquals("AVAILABLE", summary["feedbackStatus"])
-        } finally { prefs.edit { put("mode", previous) } }
-    }
-
     @Test fun retryScenarioFailsOnceAndThenDelegates() = runBlocking {
         val prefs = PreferencesFile.get(context, "sample_scenarios")
         val previous = prefs.string("mode")

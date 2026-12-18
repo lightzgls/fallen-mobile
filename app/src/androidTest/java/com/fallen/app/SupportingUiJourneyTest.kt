@@ -15,7 +15,6 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
-import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.domain.model.GameMode
 import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
@@ -24,7 +23,6 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.data.remote.FirebaseChatRepository
 import com.fallen.data.remote.FirebaseGameRepository
 
 class SupportingUiJourneyTest {
@@ -139,57 +137,6 @@ class SupportingUiJourneyTest {
         compose.onNodeWithText("nghĩa 1").performClick()
         compose.onNodeWithText("1 / 5 cặp").assertIsDisplayed()
         screenshot("new-practice-round")
-    }
-
-    @Test fun chatCanStartAndSendAReplyWithTheNewComposer() = sendMessage(false)
-
-    @Test fun retryAcknowledgementDoesNotSendMessageAgain() = sendMessage(true)
-
-    private fun sendMessage(failFirstAck: Boolean) {
-        var sends = 0
-        val acknowledgements = mutableListOf<Map<String, Any?>>()
-
-        val store = FirebaseLearningStore(LearningCallable { name, payload ->
-            when (name) {
-                "getPublishedDecks" -> mapOf("items" to listOf(deck))
-                "getTopics" -> mapOf("items" to listOf(mapOf("id" to "hotel", "name" to "Ở khách sạn", "context" to "Đặt phòng cho chuyến đi.")))
-                "getChatWords" -> mapOf("refs" to listOf(mapOf("wordId" to "reservation", "spelling" to "reservation")), "rememberedCount" to 1, "needsSupplement" to false)
-                "startChat" -> mapOf("id" to "chat-1", "version" to 1,
-                    "scenarioSnapshot" to mapOf("openingLine" to "Hello! Do you have a reservation?"), "referenceWordIds" to listOf("reservation"))
-                "sendMessage" -> {
-                    sends++
-                    mapOf("turnId" to payload["turnId"], "status" to "REPLY_READY", "chatVersion" to 2, "reply" to "Welcome. May I have your name?")
-                }
-                "acknowledgeTurn" -> {
-                    acknowledgements.add(payload)
-                    if (failFirstAck && acknowledgements.size == 1) throw com.fallen.core.errors.LearningException("UNAVAILABLE")
-                    mapOf("turnId" to payload["turnId"], "chatVersion" to 3, "completedTurns" to 1)
-                }
-                else -> error("Unexpected request: $name")
-            }
-        }, null)
-        compose.setContent { FallenTheme(darkTheme = false) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) { ChatScreen(FirebaseChatRepository(store)) {} }
-        } }
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Ở khách sạn").fetchSemanticsNodes().isNotEmpty() }
-        screenshot("new-chat-setup")
-        compose.onNodeWithTag("chat_start").performScrollTo().performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("chat_input").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("chat_input").performTextInput("Yes, I have a reservation.")
-        compose.onNodeWithContentDescription("Gửi").performClick()
-        if (failFirstAck) {
-            compose.waitUntil(15_000) { compose.onAllNodesWithText("Thử lại").fetchSemanticsNodes().isNotEmpty() }
-            screenshot("ack-retry")
-            compose.onNodeWithText("Chưa thể lưu câu trả lời.").assertIsDisplayed()
-            compose.onNodeWithText("Thử lại").performClick()
-        }
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Welcome. May I have your name?").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("1/15").assertIsDisplayed()
-        compose.onNodeWithTag("chat_input").assertIsEnabled()
-        org.junit.Assert.assertEquals(1, sends)
-        org.junit.Assert.assertEquals(if (failFirstAck) 2 else 1, acknowledgements.size)
-        org.junit.Assert.assertEquals(acknowledgements.first(), acknowledgements.last())
-        screenshot("new-chat-conversation")
     }
 
     private fun screenshot(name: String) {

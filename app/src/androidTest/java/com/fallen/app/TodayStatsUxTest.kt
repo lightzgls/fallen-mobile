@@ -320,7 +320,6 @@ class TodayStatsUxTest {
         compose.onNodeWithText("Thực hành nâng cao").assertIsDisplayed()
         compose.onNodeWithTag("home_match").assertIsDisplayed()
         compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
-        compose.onNodeWithText("Luyện hội thoại AI").assertDoesNotExist()
         compose.onNodeWithText("Sinh tồn từ vựng").assertIsDisplayed()
         compose.onNodeWithText("Sinh tồn từ vựng V4").assertDoesNotExist()
         compose.onNodeWithText("Cần đăng nhập").assertDoesNotExist()

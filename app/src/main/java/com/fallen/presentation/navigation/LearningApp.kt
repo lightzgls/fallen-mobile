@@ -57,7 +57,6 @@ import com.fallen.domain.port.TopicStudyUploader
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.DemoBanner
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.decks.DeckScreen
 import com.fallen.presentation.features.decks.DecksScreen
 import com.fallen.presentation.features.decks.DecksViewModel
@@ -257,7 +256,7 @@ internal fun LearningApp(
     val showConnectedFeatures = connected != null || (store.isDemo && onConnectForFeature != null)
     LaunchedEffect(pendingFeature, connected, owner) {
         if (!quick && pendingFeature != null && connected != null && owner != GUEST_OWNER) {
-            controller.openTab(if (pendingFeature == ConnectedFeature.CHAT) Route.Decks else Route.Today)
+            controller.openTab(Route.Today)
             navigator.push(Route.Connected(pendingFeature))
             onFeatureOpened()
         }
@@ -268,7 +267,6 @@ internal fun LearningApp(
             guestEndless && target == ConnectedFeature.SURVIVAL_V4 -> controller.open(Route.Connected(target))
             owner == GUEST_OWNER && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && connected?.games != null ->
                 controller.open(Route.Connected(target))
-            owner == GUEST_OWNER && target == ConnectedFeature.CHAT -> demoFeature = target
             connected == null -> demoFeature = target
             owner != GUEST_OWNER -> controller.open(Route.Connected(target))
             onConnectForFeature != null -> onConnectForFeature(target)
@@ -296,11 +294,9 @@ internal fun LearningApp(
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             val close: () -> Unit = { controller.back() }
             val games = connected?.games
-            val chat = connected?.chat
             when {
                 route.feature == ConnectedFeature.GAMES && games != null -> GameScreen(games, speech, onBack = close)
                 route.feature == ConnectedFeature.LISTEN && games != null -> GameScreen(games, speech, GameMode.LISTEN_AND_TYPE, onBack = close)
-                route.feature == ConnectedFeature.CHAT && chat != null -> ChatScreen(chat, onBack = close)
                 route.feature == ConnectedFeature.SURVIVAL_V4 && connected != null -> screens.SaveableStateProvider("survival-v4:$owner") {
                     val survival = remember(connected, owner) { connected.survival() }
                     DisposableEffect(survival) { onDispose { survival.close() } }
@@ -430,13 +426,9 @@ internal fun LearningApp(
     demoFeature?.let { feature ->
         AlertDialog(
             onDismissRequest = { demoFeature = null },
-            title = { Text(if (owner == GUEST_OWNER) "Luyện hội thoại cùng AI" else "Kết nối để luyện tập", color = Ink) },
+            title = { Text("Kết nối để luyện tập", color = Ink) },
             text = {
-                Text(
-                    if (owner == GUEST_OWNER) "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập."
-                    else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.",
-                    color = Muted,
-                )
+                Text("Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.", color = Muted)
             },
             confirmButton = {
                 TextButton(

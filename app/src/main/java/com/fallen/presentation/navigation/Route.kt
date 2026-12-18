@@ -1,7 +1,7 @@
 package com.fallen.presentation.navigation
 
 /** A feature that needs the backend, opened full screen over the learning app. */
-enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL_V4 }
+enum class ConnectedFeature { GAMES, LISTEN, SURVIVAL_V4 }
 
 /** A screen of the learning app. */
 internal sealed interface Route {

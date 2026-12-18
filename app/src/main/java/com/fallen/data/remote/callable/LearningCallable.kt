@@ -22,7 +22,7 @@ internal class FirebaseLearningCallable(private val functions: FirebaseFunctions
 
     override suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? =
         suspendCancellableCoroutine { continuation ->
-            functions.getHttpsCallable(name).apply { setTimeout(timeoutSeconds(name), TimeUnit.SECONDS) }
+            functions.getHttpsCallable(name).apply { setTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS) }
                 .call(payload).addOnCompleteListener { task ->
                 if (!continuation.isActive) return@addOnCompleteListener
                 if (task.isSuccessful) {
@@ -47,13 +47,10 @@ internal class FirebaseLearningCallable(private val functions: FirebaseFunctions
 
     /**
      * Firebase waits 70 seconds by default, long enough that a screen looks frozen. Reads give up sooner and
-     * fail with DEADLINE_EXCEEDED, which callers already treat as an uncertain result; AI chat replies keep the
-     * longer wait.
+     * fail with DEADLINE_EXCEEDED, which callers already treat as an uncertain result.
      */
-    private fun timeoutSeconds(name: String): Long = if (name in SLOW_CALLABLES) 70 else 20
-
     private companion object {
-        val SLOW_CALLABLES = setOf("startChat", "sendMessage", "acknowledgeTurn", "endChat", "getChatSummary")
+        const val TIMEOUT_SECONDS = 20L
     }
 
     private fun invalidResponse(name: String) =

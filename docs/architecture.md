@@ -46,7 +46,7 @@ them.
 
 ## Naming
 
-- `…Repository`: reads and writes one kind of data from one source, such as `FirebaseChatRepository` or
+- `…Repository`: reads and writes one kind of data from one source, such as `FirebaseGameRepository` or
   `SampleRecommendationRepository`. The prefix names the source.
 - `…Store`: a domain port that combines several sources, such as `LearningStore`, or a local document.
 - `…Dao`: a Room data access object.
@@ -68,7 +68,7 @@ receipt is encrypted with a Keystore key a restore would not bring.
 
 ## Offline behaviour
 
-Every backend read has a deadline: Firebase callables give up after 20 seconds (AI chat after 70), and screens
+Every backend read has a deadline: Firebase callables give up after 20 seconds, and screens
 that chain several calls bound the whole wait. When it passes, the screen shows cached data, the offline pack,
 or a retry. Where the device already holds an answer, the screen shows it first and lets the server replace it:
 dictionary lookups read the on-device dictionary and only ask the backend for words it does not have, and the

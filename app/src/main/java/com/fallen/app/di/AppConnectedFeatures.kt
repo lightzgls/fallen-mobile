@@ -5,11 +5,9 @@ import android.content.Context
 import com.fallen.data.game.OfflineEndless
 import com.fallen.data.game.SurvivalV4Store
 import com.fallen.data.game.SurvivalWriteJournal
-import com.fallen.data.remote.FirebaseChatRepository
 import com.fallen.data.remote.FirebaseGameRepository
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.TopicStore
-import com.fallen.domain.port.ChatRepository
 import com.fallen.domain.port.GameRepository
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LearnerProfileStore
@@ -29,7 +27,6 @@ internal class AppConnectedFeatures(
     private val context = context.applicationContext
     private val guest = owner == GUEST_OWNER
     override val games: GameRepository? = if (guest) guestGames else FirebaseGameRepository(learning)
-    override val chat: ChatRepository? = if (guest) null else FirebaseChatRepository(learning)
     override val offlineSurvival: Boolean by lazy { OfflineEndless.bundled(this.context) }
 
     override fun survival(): SurvivalV4Repository = SurvivalV4Store(

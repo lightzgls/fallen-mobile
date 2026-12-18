@@ -25,7 +25,7 @@ có thể tra từ điển và xem bộ từ công khai; các thao tác tài kho
 đăng nhập. Bản phát hành dùng Firebase resources và App Check của project đã
 đăng ký.
 
-Không đưa Gemini API key, service-account JSON hoặc credential IAM vào app.
+Không đưa service-account JSON hoặc credential IAM vào app.
 Firebase SDK xử lý Auth; Callable nhận UID từ token và backend kiểm tra
 App Check/ACTIVE/ownership. Không tự truyền UID, role hoặc score trong request.
 
@@ -51,7 +51,7 @@ alias và biến thể có thể cùng trỏ về một từ gốc.
 
 ## Đồng bộ request và trạng thái
 
-Mutations dùng commandId (rating dùng eventId, AI dùng turnId) cùng payload
+Mutations dùng commandId (rating dùng eventId) cùng payload
 và expected-version đã chốt. Nếu mất kết nối khi ghi, giữ ID/payload cũ và
 đối chiếu `getCommandStatus` trước khi tạo thao tác mới. Không tự tăng điểm,
 SRS hoặc quota từ phản hồi tạm.

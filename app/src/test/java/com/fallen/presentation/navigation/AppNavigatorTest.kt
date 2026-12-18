@@ -73,6 +73,6 @@ class AppNavigatorTest {
         navigator.push(Route.Topic("food", "Đồ ăn"))
         assertEquals(3, navigator.routes.size)
         assertEquals("topic:food", navigator.current.key)
-        assertEquals("connected:CHAT", Route.Connected(ConnectedFeature.CHAT).key)
+        assertEquals("connected:GAMES", Route.Connected(ConnectedFeature.GAMES).key)
     }
 }

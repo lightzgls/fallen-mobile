@@ -54,7 +54,6 @@ try {
     }),
   );
   denied(await call("getStudySource", { source }));
-  denied(await call("getTopics"));
   denied(
     await call("importGuestProgress", {
       commandId: randomUUID(),
@@ -173,7 +172,7 @@ try {
   );
   assert.equal(chart.items[0].learnedCount, 1);
   console.log(
-    "PASS: public content/photos, private and AI gates, account import, retry safety, forward-only bookmarks, growth chart.",
+    "PASS: public content/photos, private gates, account import, retry safety, forward-only bookmarks, growth chart.",
   );
 } finally {
   await db.recursiveDelete(db.doc(`users/${uid}`));

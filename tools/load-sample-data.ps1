@@ -5,7 +5,7 @@ param(
   [switch]$DeviceOnly,
   [switch]$SkipBuild,
   [string]$Serial='emulator-5554',
-  [ValidateSet('live','ai-demo','offline','slow','retry','image-error','empty-decks','empty-topics','ai-limit','ai-error','pending','conflict')][string]$Scenario='live'
+  [ValidateSet('live','offline','slow','retry','image-error','empty-decks','empty-topics','conflict')][string]$Scenario='live'
 )
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot

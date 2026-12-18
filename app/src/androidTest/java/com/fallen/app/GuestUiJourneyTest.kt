@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class GuestUiJourneyTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun guestCanStudyAndOpenGamesWithoutChatShortcut() {
+    @Test fun guestCanStudyAndOpenGames() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val graph = LearningGraph.get(context)
         graph.auth().signOut()
@@ -70,9 +70,7 @@ class GuestUiJourneyTest {
         compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
-        compose.onNodeWithTag("home_chat").assertDoesNotExist()
         compose.onNodeWithTag("practice_sheet_close").performClick()
-        compose.onNodeWithText("Hội thoại").assertDoesNotExist()
         compose.onNodeWithTag("nav_home").assertIsDisplayed()
         assertEquals(0, signIns.get())
         runBlocking { LocalLearningDatabase(context).removeOwner(owner) }

@@ -39,25 +39,7 @@
     <string name="tiep_tuc_voi_google">Tiếp tục với Google</string>
     <string name="dang_nhap_google_chua_duoc_kich">Đăng nhập Google chưa được kích hoạt trên bản dựng này. Hãy sử dụng email và mật khẩu ở trên.</string>
     <string name="tiep_tuc_hoc_voi_tu_cach">Tiếp tục học với tư cách khách</string>
-    <!-- chat -->
-    <string name="ket_thuc">Kết thúc</string>
-    <string name="ket_thuc_hoi_thoai_question">Kết thúc hội thoại?</string>
-    <string name="ban_co_the_xem_tong_ket">Bạn có thể xem tổng kết trong Lịch sử.</string>
-    <string name="ket_thuc_va_xem_tong_ket">Kết thúc và xem tổng kết</string>
-    <string name="tiep_tuc_luyen">Tiếp tục luyện</string>
-    <string name="bo_sung_tu_de_luyen_question">Bổ sung từ để luyện?</string>
-    <string name="bo_sung_va_bat_dau">Bổ sung và bắt đầu</string>
     <string name="de_sau">Để sau</string>
-    <string name="chon_ngau_nhien">Chọn ngẫu nhiên</string>
-    <string name="chua_co_bo_tu_hoac_tinh">Chưa có bộ từ hoặc tình huống để luyện.</string>
-    <string name="chon_ket_thuc_de_xem_tong">Chọn Kết thúc để xem tổng kết.</string>
-    <string name="viet_cau_tra_loi">Viết câu trả lời</string>
-    <string name="chua_co_hoi_thoai_nao">Chưa có hội thoại nào.</string>
-    <string name="tai_them_tong_ket">Tải thêm tổng kết</string>
-    <string name="diem_tot">Điểm tốt</string>
-    <string name="goi_y_luyen_them">Gợi ý luyện thêm</string>
-    <string name="chua_tai_duoc_goi_y">Chưa tải được gợi ý.</string>
-    <string name="chua_co_tin_nhan_duoc_luu">Chưa có tin nhắn được lưu.</string>
     <!-- decks -->
     <string name="tiep_tuc_hoc">Tiếp tục học</string>
     <string name="hoc_lai_tu_dau_question">Học lại từ đầu?</string>

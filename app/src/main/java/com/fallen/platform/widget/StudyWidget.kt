@@ -14,7 +14,7 @@ import android.widget.RemoteViews
 import com.fallen.R
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.local.Appearance
+import com.fallen.domain.model.Appearance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

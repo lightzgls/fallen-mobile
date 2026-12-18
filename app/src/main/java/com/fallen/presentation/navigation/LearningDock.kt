@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.Primary
 import com.fallen.presentation.components.Rule

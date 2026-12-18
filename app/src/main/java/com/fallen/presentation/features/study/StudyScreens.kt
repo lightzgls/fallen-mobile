@@ -44,7 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*

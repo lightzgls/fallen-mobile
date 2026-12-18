@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer

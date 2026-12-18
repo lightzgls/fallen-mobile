@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText

@@ -46,7 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedSessionSource
 import com.fallen.domain.port.AdaptiveFeedbackStore

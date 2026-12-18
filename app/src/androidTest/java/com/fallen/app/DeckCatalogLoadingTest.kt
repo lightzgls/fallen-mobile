@@ -10,7 +10,7 @@ import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
 import kotlinx.coroutines.CompletableDeferred

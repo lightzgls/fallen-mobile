@@ -67,7 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.DONT_KNOW_OPTION_INDEX
 import com.fallen.domain.model.PlacementQuestion

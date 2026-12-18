@@ -1,7 +1,7 @@
 package com.fallen.presentation.features.games
 
 import com.fallen.R
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.domain.model.SurvivalMotion
 import kotlin.math.roundToInt
 
 internal enum class V4BeatKind {

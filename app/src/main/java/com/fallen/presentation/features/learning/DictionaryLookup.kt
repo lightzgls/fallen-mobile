@@ -9,7 +9,7 @@ import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.PublishedDictionary
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

@@ -1,7 +1,7 @@
 package com.fallen.data.store
 
 import com.fallen.domain.model.*
-import com.fallen.domain.store.*
+import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.dictionary.SampleDictionary
 import java.time.LocalDate

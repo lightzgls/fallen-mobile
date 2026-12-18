@@ -1,4 +1,4 @@
-package com.fallen.domain.store
+package com.fallen.domain.port
 
 import com.fallen.domain.model.*
 

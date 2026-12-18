@@ -7,7 +7,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.model.WordPage
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import com.fallen.presentation.features.learning.LearningViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

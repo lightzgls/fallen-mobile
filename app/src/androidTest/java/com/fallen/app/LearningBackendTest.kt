@@ -9,7 +9,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.fallen.domain.model.*
-import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
 import java.util.UUID

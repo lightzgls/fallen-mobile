@@ -74,9 +74,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.domain.model.SurvivalMotion
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.local.dictionary.offline
 import com.fallen.data.store.TopicStore

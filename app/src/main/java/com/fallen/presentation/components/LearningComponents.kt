@@ -35,7 +35,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,7 +73,6 @@ import java.net.URL
 import java.util.Locale
 import kotlin.math.roundToInt
 import com.fallen.domain.model.*
-import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 
 

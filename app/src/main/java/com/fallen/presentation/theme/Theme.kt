@@ -27,8 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowCompat
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.local.Appearance
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.domain.model.Appearance
 import com.fallen.R
 
 internal val FallenFont = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->

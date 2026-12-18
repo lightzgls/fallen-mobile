@@ -75,8 +75,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import com.fallen.data.local.LocalStudyPreferences
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.domain.model.SurvivalMotion
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 

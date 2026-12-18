@@ -5,7 +5,7 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.domain.model.*
 import com.fallen.domain.port.SpeechConfiguration
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray

@@ -8,7 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.domain.model.*
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme

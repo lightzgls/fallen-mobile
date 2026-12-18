@@ -1,7 +1,7 @@
 package com.fallen.presentation.features.chat
 
 import androidx.compose.ui.draw.clip
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable

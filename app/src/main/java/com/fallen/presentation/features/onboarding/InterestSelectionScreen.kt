@@ -61,7 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.data.local.InterestDraftStore
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.LearningTopicsRepository

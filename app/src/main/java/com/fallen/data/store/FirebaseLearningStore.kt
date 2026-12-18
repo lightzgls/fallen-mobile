@@ -10,7 +10,7 @@ import com.fallen.data.remote.dto.SaveRatingRequestDto
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.*
-import com.fallen.domain.store.*
+import com.fallen.domain.port.*
 import com.fallen.domain.port.DictionaryChange
 import com.fallen.domain.port.DictionaryChanges
 import com.fallen.domain.port.VocabularyChange

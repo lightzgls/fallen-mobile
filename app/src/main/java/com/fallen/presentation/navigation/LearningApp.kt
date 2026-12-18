@@ -44,7 +44,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
-import com.fallen.domain.store.*
 import com.fallen.domain.port.*
 import com.fallen.BuildConfig
 import com.fallen.data.store.OfflineLearningSync
@@ -60,7 +59,7 @@ import com.fallen.presentation.features.games.SurvivalV4Screen
 import com.fallen.presentation.theme.FallenTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.learning.*

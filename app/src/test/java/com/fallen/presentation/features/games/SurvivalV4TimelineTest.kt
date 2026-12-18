@@ -1,7 +1,7 @@
 package com.fallen.presentation.features.games
 
 import com.fallen.R
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.domain.model.SurvivalMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

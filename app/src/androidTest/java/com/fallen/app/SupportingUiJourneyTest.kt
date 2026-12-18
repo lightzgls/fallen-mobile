@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.local.Appearance
-import com.fallen.data.local.StudyPreferences
+import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.StudyPreferences
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Word

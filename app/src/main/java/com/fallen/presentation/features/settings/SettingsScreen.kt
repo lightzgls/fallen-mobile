@@ -53,9 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.fallen.data.local.Appearance
-import com.fallen.data.local.StudyPreferences
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.StudyPreferences
+import com.fallen.domain.model.SurvivalMotion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.platform.reminders.StudyReminders

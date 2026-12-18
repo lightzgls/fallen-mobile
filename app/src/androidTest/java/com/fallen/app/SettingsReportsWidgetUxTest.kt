@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.R
-import com.fallen.data.local.Appearance
-import com.fallen.data.local.StudyPreferences
+import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.MeaningExample
 import com.fallen.domain.model.Word

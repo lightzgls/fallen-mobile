@@ -51,9 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.LocalStudyPreferences
-import com.fallen.data.local.StudyPreferences
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.domain.model.StudyPreferences
+import com.fallen.domain.model.SurvivalMotion
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.BuildConfig

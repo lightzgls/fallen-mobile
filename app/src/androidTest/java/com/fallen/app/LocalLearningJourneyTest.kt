@@ -8,7 +8,7 @@ import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
 import java.util.UUID

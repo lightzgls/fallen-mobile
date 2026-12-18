@@ -16,7 +16,7 @@ import com.fallen.BuildConfig
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
 import com.fallen.data.local.learning.*
-import com.fallen.data.local.Appearance
+import com.fallen.domain.model.Appearance
 import com.fallen.data.mapper.LearningResponseMapper
 import com.fallen.presentation.theme.StudyTheme
 import kotlinx.coroutines.launch

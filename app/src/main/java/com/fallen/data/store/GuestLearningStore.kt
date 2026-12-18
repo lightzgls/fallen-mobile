@@ -2,7 +2,7 @@ package com.fallen.data.store
 
 import android.content.Context
 import com.fallen.domain.model.*
-import com.fallen.domain.store.LearningStore
+import com.fallen.domain.port.LearningStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

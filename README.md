@@ -163,28 +163,18 @@ Bản debug kết nối Firebase Emulator đã có lối vào **Hôm nay → N�
 Để đo FPS của đòn phản công, dùng `npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL` từ cùng checkout backend và chọn máy đã mở khóa.
 Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) bên cạnh bản fallEN đang có.
 
-Để tạo bản staging, cấu hình Firebase và App Check cho project staging,
-đặt `SURVIVAL_V4_ENABLED=true` trong cấu hình Functions của project đó
-và build APK Android cùng project.
+Bản staging cần cấu hình Firebase và App Check cho project staging, và đặt
+`SURVIVAL_V4_ENABLED=true` trong cấu hình Functions của project đó. Cờ
+Functions mở các Callable V4 sau bước xác thực và App Check. Mọi APK đều có
+lối vào V4 và bộ hình chiến đấu.
 
 ```powershell
-.\gradlew.bat :app:assembleRelease -PenableSurvivalV4=true -PfirebaseProjectId=staging-project-id
-```
-
-Cờ Android thêm lối vào V4 và bộ hình chiến đấu vào APK. Cờ Functions mở
-các Callable V4 sau bước xác thực và App Check. Cả hai cờ mặc định tắt
-ngoài Firebase Emulator.
-
-Để kiểm tra nội dung APK release sau khi đóng gói, chạy hai lệnh sau.
-
-```powershell
-.\gradlew.bat :app:verifySurvivalV4ReleaseAssets -PenableSurvivalV4=false
-.\gradlew.bat :app:verifySurvivalV4ReleaseAssets -PenableSurvivalV4=true
+.\gradlew.bat :app:assembleRelease -PfirebaseProjectId=staging-project-id
 ```
 
 Bảng ghi nguồn và giấy phép ảnh của V4 nằm trong
 [CREDITS.txt](app/src/survivalV4/assets/licenses/survival-v4/CREDITS.txt)
-và được đóng gói trong APK có bật V4.
+và được đóng gói trong APK.
 
 ## Nền tảng
 

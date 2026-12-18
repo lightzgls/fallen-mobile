@@ -33,7 +33,7 @@ python tools/pack-offline.py .local/offline/source.db ../beta-backend ../../loca
 node tools/build-endless.cjs ../beta-backend
 node tools/test-endless.cjs
 node tools/test-survival-local.cjs
-.\gradlew.bat -PenableSurvivalV4=true assembleDebug testDebugUnitTest lintDebug
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

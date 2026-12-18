@@ -1,5 +1,6 @@
 package com.fallen.app.di
 
+import com.fallen.debug.DebugHooks
 import com.fallen.BuildConfig
 import android.content.Context
 import com.google.firebase.FirebaseApp
@@ -81,14 +82,8 @@ class LearningGraph(private val context: Context) {
         }
         firebaseAuth = auth
         val transport: LearningCallable = FirebaseLearningCallable(functions)
-        val callable = if (BuildConfig.DEBUG && BuildConfig.USE_FIREBASE_EMULATORS) {
-            // Optional debug-source adapter; release builds never load scenario code or fixtures.
-            runCatching {
-                Class.forName("com.fallen.debug.SampleScenarioCallable")
-                    .getConstructor(Context::class.java, LearningCallable::class.java)
-                    .newInstance(context.applicationContext, transport) as LearningCallable
-            }.getOrDefault(transport)
-        } else transport
+        // Debug builds can replay sample scenarios; the release DebugHooks returns the transport unchanged.
+        val callable = if (BuildConfig.USE_FIREBASE_EMULATORS) DebugHooks.wrapCallable(context.applicationContext, transport) else transport
         firebaseCallable = callable
         val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
         return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }
@@ -170,16 +165,10 @@ class LearningGraph(private val context: Context) {
                 callable = callable(),
                 topicsCache = learningTopicsCache,
                 emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-                lookupHistory = history.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-                learnedMeanings = {
-                    if (BuildConfig.USE_FIREBASE_EMULATORS) localLearning(it).learnedTopicMeaningIds() else emptySet()
-                },
-                encounteredMeanings = {
-                    if (BuildConfig.USE_FIREBASE_EMULATORS) adaptiveFeedback.encountered(it) else emptySet()
-                },
-                activeStudyTopic = {
-                    if (BuildConfig.USE_FIREBASE_EMULATORS) localLearning(it).lastStudyTopicId() else null
-                },
+                lookupHistory = history,
+                learnedMeanings = { localLearning(it).learnedTopicMeaningIds() },
+                encounteredMeanings = { adaptiveFeedback.encountered(it) },
+                activeStudyTopic = { localLearning(it).lastStudyTopicId() },
             )
         }
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(

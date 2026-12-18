@@ -1,8 +1,5 @@
-import com.android.build.api.artifact.SingleArtifact
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.zip.ZipFile
 
-val enableSurvivalV4 = providers.gradleProperty("enableSurvivalV4").orNull == "true"
 val survivalBenchmark = providers.gradleProperty("survivalBenchmark").orNull == "true"
 val survivalAssets = layout.projectDirectory.dir("src/survivalV4/assets").asFile
 
@@ -17,7 +14,6 @@ android {
 
     defaultConfig {
         buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", "false")
-        buildConfigField("boolean", "SURVIVAL_V4_ENABLED", enableSurvivalV4.toString())
         applicationId = "vn.fallen.mobile"
         minSdk = 26
         targetSdk = 37
@@ -40,7 +36,6 @@ android {
             buildConfigField("boolean", "SHOW_ENVIRONMENT_PICKER", (providers.gradleProperty("showEnvironmentPicker").orNull == "true").toString())
             versionNameSuffix = "-dev"
             buildConfigField("boolean", "USE_FIREBASE_EMULATORS", "true")
-            buildConfigField("boolean", "SURVIVAL_V4_ENABLED", "true")
         }
         release {
             isMinifyEnabled = false
@@ -50,9 +45,8 @@ android {
         }
     }
 
-    sourceSets.getByName("debug").assets.directories.add(survivalAssets.path)
+    sourceSets.getByName("main").assets.directories.add(survivalAssets.path)
     sourceSets.getByName("debug").assets.directories.add(rootProject.file(".local/offline/assets").path)
-    if (enableSurvivalV4) sourceSets.getByName("release").assets.directories.add(survivalAssets.path)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -65,42 +59,6 @@ android {
         resValues = true
     }
 
-}
-
-androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
-    val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
-    tasks.register("verifySurvivalV4ReleaseAssets") {
-        group = "verification"
-        description = "Checks that the release APK matches the Survival V4 asset flag."
-        inputs.dir(apkDirectory)
-        inputs.dir(survivalAssets)
-        inputs.property("enableSurvivalV4", enableSurvivalV4)
-        doLast {
-            val sourceFiles = survivalAssets.walkTopDown().filter { it.isFile }.associateBy {
-                "assets/${it.relativeTo(survivalAssets).invariantSeparatorsPath}"
-            }
-            val prefixes = listOf("assets/survival_v4/", "assets/licenses/survival-v4/")
-            check(prefixes.all { prefix -> sourceFiles.keys.any { it.startsWith(prefix) } }) {
-                "Survival V4 artwork or license files are missing from the source tree."
-            }
-            val expected = if (enableSurvivalV4) sourceFiles.keys else emptySet()
-            val apk = apkDirectory.get().asFile.listFiles().orEmpty().single { it.extension == "apk" }
-            ZipFile(apk).use { zip ->
-                val packaged = zip.entries().asSequence().filter { entry ->
-                    !entry.isDirectory && prefixes.any { entry.name.startsWith(it) }
-                }.associateBy { it.name }
-                check(packaged.keys == expected) {
-                    "Missing V4 assets: ${expected - packaged.keys}; unexpected V4 assets: ${packaged.keys - expected}"
-                }
-                for ((path, entry) in packaged) {
-                    check(zip.getInputStream(entry).use { it.readBytes() }.contentEquals(sourceFiles.getValue(path).readBytes())) {
-                        "APK content differs from the V4 source file: $path"
-                    }
-                }
-                logger.lifecycle("Survival V4 release assets verified: ${packaged.size} files (enabled=$enableSurvivalV4)")
-            }
-        }
-    }
 }
 
 // AGP 9.2 supplies built-in Kotlin; do not apply kotlin-android as well.

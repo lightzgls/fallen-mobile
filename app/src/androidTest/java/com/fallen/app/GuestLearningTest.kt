@@ -8,7 +8,6 @@ import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.*
-import com.fallen.presentation.features.games.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

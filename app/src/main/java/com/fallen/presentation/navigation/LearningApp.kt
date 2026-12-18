@@ -46,7 +46,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
-import com.fallen.BuildConfig
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.domain.model.GameMode
@@ -61,7 +60,6 @@ import com.fallen.presentation.features.dictionary.*
 import com.fallen.presentation.features.decks.*
 import com.fallen.presentation.features.vocabulary.*
 import com.fallen.presentation.features.study.*
-import com.fallen.presentation.features.srs.*
 import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.reports.ReportHistory
 import com.fallen.presentation.features.reports.ReportSheet
@@ -243,7 +241,7 @@ internal fun LearningApp(
                 ConnectedFeature.GAMES -> connected.games?.let { GameScreen(it, speech) { feature = null } }
                 ConnectedFeature.CHAT -> connected.chat?.let { ChatScreen(it) { feature = null } }
                 ConnectedFeature.LISTEN -> connected.games?.let { GameScreen(it, speech, GameMode.LISTEN_AND_TYPE) { feature = null } }
-                ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
+                ConnectedFeature.SURVIVAL_V4 -> {
                     entryScreenState.SaveableStateProvider("survival-v4:$owner") {
                         val survival = remember(connected, owner) { connected.survival() }
                         DisposableEffect(survival) { onDispose { survival.close() } }
@@ -288,7 +286,7 @@ internal fun LearningApp(
                         recommended = recommendedContent?.let { content -> { content(viewModel) } },
                         onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
                         onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
-                        onSurvival = if (BuildConfig.SURVIVAL_V4_ENABLED && showConnectedFeatures) {
+                        onSurvival = if (showConnectedFeatures) {
                             { openFeature(ConnectedFeature.SURVIVAL_V4) }
                         } else null,
                         requiresSignInForConnected = owner == "guest" || connected == null,

@@ -314,8 +314,8 @@ internal fun LearningEntry(
     val topics = remember(owner, mode) {
         if (mode == "firebase") TopicStore(
             context.applicationContext, graph.callable(), owner, graph.localLearning(owner),
-            lookupHistory = graph.history.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-            feedback = graph.adaptiveFeedback.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
+            lookupHistory = graph.history,
+            feedback = graph.adaptiveFeedback,
         ) else null
     }
     val explorePage = if (topics == null) LearningPage.DECKS else LearningPage.TOPICS
@@ -332,7 +332,7 @@ internal fun LearningEntry(
                 repository = remember(graph, mode, owner) { graph.recommendationRepository(mode) },
                 cache = graph.recommendedSessionCache,
                 feedbackStore = graph.adaptiveFeedback,
-                refreshKey = learningState.adaptiveFeedbackVersion + if (BuildConfig.USE_FIREBASE_EMULATORS) queryRevision else 0,
+                refreshKey = learningState.adaptiveFeedbackVersion + queryRevision,
                 onStartNow = model::startRecommendedSession,
                 hasDueReviews = hasDueReviews,
                 compactUnavailable = compactUnavailable,

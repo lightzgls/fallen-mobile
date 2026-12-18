@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -497,27 +498,33 @@ private fun SpellingTiles(
             }
         }
     }
-    FlowRow(
-        horizontalArrangement = if (compactBattle) Arrangement.Center else Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compactBattle) 2.dp else 6.dp),
-    ) {
-        letters.forEachIndexed { index, letter ->
-            val available = index !in picked
-            val label = if (available) letter.uppercase() else "·"
-            val pick: () -> Unit = { if (enabled && index !in picked) picked = picked + index }
-            val tile = Modifier.testTag("survival_letter_$index")
-            if (compactBattle) {
-                V4QuestionTextKey(label, tile.sizeIn(minWidth = 48.dp, maxWidth = 48.dp), AnswerKeyColors, enabled && available, pick)
-            } else {
-                Surface(
-                    onClick = pick,
-                    enabled = enabled && available,
-                    modifier = tile.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.titleMedium)
+    // Six keys a row in battle, sized from the pixels actually left so padding rounding cannot push one to a
+    // third row and the Delete and Strike keys below the fold.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val keyWidth = with(LocalDensity.current) { minOf(48.dp, (constraints.maxWidth / 6).toDp()) }
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = if (compactBattle) Arrangement.Center else Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactBattle) 2.dp else 6.dp),
+        ) {
+            letters.forEachIndexed { index, letter ->
+                val available = index !in picked
+                val label = if (available) letter.uppercase() else "·"
+                val pick: () -> Unit = { if (enabled && index !in picked) picked = picked + index }
+                val tile = Modifier.testTag("survival_letter_$index")
+                if (compactBattle) {
+                    V4QuestionTextKey(label, tile.width(keyWidth), AnswerKeyColors, enabled && available, pick)
+                } else {
+                    Surface(
+                        onClick = pick,
+                        enabled = enabled && available,
+                        modifier = tile.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        shape = MaterialTheme.shapes.small,
+                        color = if (available) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                 }
             }

@@ -51,7 +51,8 @@ class SampleFlashcardImageTest {
         compose.onNodeWithText(word.phonetic).assertIsDisplayed()
         compose.onNodeWithTag("flashcard_image").assertIsDisplayed()
         compose.runOnIdle { back.value = true }
-        compose.onNodeWithText(word.phonetic).assertIsDisplayed()
+        // The answer face shows the phonetics and the part of speech on one line.
+        compose.onNodeWithText(word.phonetic, substring = true).assertIsDisplayed()
         compose.onNodeWithTag("flashcard_image").assertIsDisplayed()
     }
 }

@@ -151,7 +151,7 @@ private fun ColumnScope.FlashcardPrompt(
     withContext: Boolean,
     viewportHeight: Dp,
 ) {
-    val image = (word.image ?: word.meanings.firstOrNull()?.image)?.takeIf { withContext && it.isNotBlank() }
+    val image = flashcardImage(word)?.takeIf { withContext }
     val sentence = if (withContext) {
         word.meanings.firstOrNull()?.let { it.examples.firstOrNull()?.text ?: it.example }.orEmpty()
     } else ""
@@ -229,7 +229,7 @@ private fun ColumnScope.FlashcardAnswer(
     if (metadata.isNotBlank()) {
         Text(metadata, Modifier.fillMaxWidth(), color = Muted, textAlign = TextAlign.Center)
     }
-    (main?.image?.takeIf(String::isNotBlank) ?: word.image)?.takeIf(String::isNotBlank)?.let {
+    flashcardImage(word)?.let {
         FlashcardImage(it, (height * 0.38f).coerceIn(96.dp, 210.dp), word.spelling, review, wide = true)
     }
     if (main == null) return
@@ -252,6 +252,10 @@ private fun ColumnScope.FlashcardAnswer(
         }
     }
 }
+
+/** Both faces show the same picture: the word's own image first, then its first meaning's. */
+private fun flashcardImage(word: Word): String? =
+    word.image?.takeIf(String::isNotBlank) ?: word.meanings.firstOrNull()?.image?.takeIf(String::isNotBlank)
 
 @Composable
 private fun ColumnScope.FlashcardImage(image: String, height: Dp, spelling: String, review: Boolean, wide: Boolean = false) {

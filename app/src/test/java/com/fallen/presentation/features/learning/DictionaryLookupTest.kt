@@ -80,15 +80,48 @@ class DictionaryLookupTest {
         assertEquals(listOf(null, "saved-release"), releases)
     }
 
+    @Test fun completeReleaseOnTheDeviceAnswersWithoutTheServer() = runBlocking {
+        val remote = object : LearningStore by DemoLearningStore() {
+            override suspend fun quickLookup(query: String): WordPage = error("A device match must not call the server")
+            override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage =
+                error("A device match must not call the server")
+        }
+        val lookup = lookup(remote, complete = true) { listOf(savedWord) }
+
+        for (quick in listOf(false, true)) {
+            assertEquals(DictionaryLookup.Results.Canonical(WordPage(listOf(savedWord))), lookup.search("cache", quick))
+        }
+    }
+
+    @Test fun deviceMissAsksTheServerOnceAndDoesNotRepeatTheDeviceSearch() = runBlocking {
+        var deviceSearches = 0
+        var failure: String? = null
+        val page = WordPage(listOf(remoteWord), null, "remote-release")
+        val remote = object : LearningStore by DemoLearningStore() {
+            override suspend fun search(query: String, cursor: String?, releaseId: String?): WordPage =
+                failure?.let { throw LearningException(it) } ?: page
+        }
+        val lookup = lookup(remote, complete = true) { deviceSearches++; emptyList() }
+
+        assertEquals(DictionaryLookup.Results.Canonical(page), lookup.search("sách", quick = false))
+        failure = "UNAVAILABLE"
+        assertEquals("UNAVAILABLE", searchFailure(lookup))
+        assertEquals(2, deviceSearches)
+    }
+
     private suspend fun searchFailure(lookup: DictionaryLookup): String? =
         (runCatching { lookup.search("cache", quick = false) }.exceptionOrNull() as? LearningException)?.code
 
-    private fun lookup(remote: LearningStore, publishedSearch: suspend () -> List<Word>): DictionaryLookup {
+    private fun lookup(
+        remote: LearningStore,
+        complete: Boolean = false,
+        publishedSearch: suspend () -> List<Word>,
+    ): DictionaryLookup {
         val published = object : PublishedDictionary {
             override suspend fun search(query: String) = publishedSearch()
             override suspend fun word(id: String): Word? = null
             override suspend fun resolveLegacy(entry: LocalDictionaryEntry): Word? = null
-            override suspend fun hasRelease() = true
+            override suspend fun hasCompleteRelease() = complete
         }
         return DictionaryLookup(remote, bundled = null, published = published, local = null, history = history, owner = "owner")
     }

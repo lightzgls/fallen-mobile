@@ -6,7 +6,8 @@ interface PublishedDictionary {
     suspend fun search(query: String): List<Word>
     suspend fun word(id: String): Word?
     suspend fun resolveLegacy(entry: LocalDictionaryEntry): Word?
-    suspend fun hasRelease(): Boolean
+    /** True once a real published release is stored on the device, not only the bundled sample words. */
+    suspend fun hasCompleteRelease(): Boolean
 }
 
 data class DictionaryChange(

@@ -10,7 +10,9 @@ import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.util.UUID
@@ -25,12 +27,14 @@ class PublishedDictionaryDatabaseTest {
                 assertEquals("run", database.search("running").single().id)
                 val book = database.word("book")!!
                 assertEquals(SampleDictionary.releaseId, book.releaseId)
+                assertFalse(database.hasCompleteRelease())
                 database.update { base, target, cursor ->
                     assertEquals(listOf(null, null, null), listOf(base, target, cursor))
                     DictionaryChanges("next-release", null, listOf(DictionaryChange(book.id, book.copy(version = book.version + 1))))
                 }
                 assertEquals(book.version + 1, database.word("book")?.version)
                 assertNull(database.word("run"))
+                assertTrue(database.hasCompleteRelease())
             }
         } finally {
             context.deleteDatabase(name)

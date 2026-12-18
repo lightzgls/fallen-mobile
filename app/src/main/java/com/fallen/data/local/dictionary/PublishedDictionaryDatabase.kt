@@ -99,7 +99,7 @@ internal class PublishedDictionaryDatabase(
         } finally { temporary.delete() }
     }
 
-    override suspend fun hasRelease() = includeSample || read { it.checkpoint().base != null }
+    override suspend fun hasCompleteRelease() = read { it.checkpoint().base !in sampleBases }
 
     override fun close() = helper.close()
 

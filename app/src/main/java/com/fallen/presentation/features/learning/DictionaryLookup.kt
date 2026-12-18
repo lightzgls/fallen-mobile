@@ -47,6 +47,15 @@ internal class DictionaryLookup(
         currentCoroutineContext().ensureActive()
         if (entries.isNotEmpty()) return Results.Bundled(entries)
 
+        // A complete release on the device answers without a network round trip; the server
+        // is asked only for queries it cannot match, such as Vietnamese or newer words.
+        val searchedOnDevice = readLocal { published?.hasCompleteRelease() } == true
+        if (searchedOnDevice) {
+            val onDevice = readLocal { published?.search(query) }.orEmpty()
+            currentCoroutineContext().ensureActive()
+            if (onDevice.isNotEmpty()) return Results.Canonical(WordPage(onDevice))
+        }
+
         if ((published as? com.fallen.data.local.dictionary.PublishedDictionaryDatabase)?.offline == true) {
             return Results.Canonical(WordPage(published.search(query)))
         }
@@ -55,7 +64,7 @@ internal class DictionaryLookup(
                 if (quick) remote.quickLookup(query) else remote.search(query)
             }
         } catch (error: LearningException) {
-            if (error.code !in transientErrors) throw error
+            if (error.code !in transientErrors || searchedOnDevice) throw error
             val cached = readLocal { published?.search(query) }.orEmpty()
             if (cached.isEmpty()) throw error
             WordPage(cached)

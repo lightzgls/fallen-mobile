@@ -18,14 +18,14 @@ import org.junit.Test
 class FirebaseRecommendationRepositoryTest {
     private class FakeOutbox : TopicStudyOutbox {
         val batches = mutableListOf<PendingTopicStudyBatch>()
-        override fun enqueue(owner: String, batch: PendingTopicStudyBatch) {
+        override suspend fun enqueue(owner: String, batch: PendingTopicStudyBatch) {
             if (batches.none { it.commandId == batch.commandId }) batches += batch
         }
-        override fun pending(owner: String) = batches.sortedBy(PendingTopicStudyBatch::createdAtMillis)
-        override fun remove(owner: String, commandId: String) {
+        override suspend fun pending(owner: String) = batches.sortedBy(PendingTopicStudyBatch::createdAtMillis)
+        override suspend fun remove(owner: String, commandId: String) {
             batches.removeAll { it.commandId == commandId }
         }
-        override fun clear(owner: String) { batches.clear() }
+        override suspend fun clear(owner: String) { batches.clear() }
     }
 
     @Test fun fetchesDynamicTopicsAndAdaptiveRecommendationsFromBackend() = runBlocking {

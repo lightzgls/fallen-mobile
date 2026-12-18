@@ -13,9 +13,10 @@ interface AdaptiveFeedbackStore {
     fun clear(owner: String)
 }
 
+/** Topic answers waiting to reach the backend; they survive restarts until the backend acknowledges them. */
 interface TopicStudyOutbox {
-    fun enqueue(owner: String, batch: PendingTopicStudyBatch)
-    fun pending(owner: String): List<PendingTopicStudyBatch>
-    fun remove(owner: String, commandId: String)
-    fun clear(owner: String)
+    suspend fun enqueue(owner: String, batch: PendingTopicStudyBatch)
+    suspend fun pending(owner: String): List<PendingTopicStudyBatch>
+    suspend fun remove(owner: String, commandId: String)
+    suspend fun clear(owner: String)
 }

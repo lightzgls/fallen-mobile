@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.study
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -629,19 +631,25 @@ class StudySessionViewModel internal constructor(
             }
             topicId to TopicStudyAttempt(meaningId = meaningId, outcome = outcome, occurredAtIso = occurredAtIso)
         }.groupBy({ it.first }, { it.second })
-        attemptsByTopic.forEach { (topicId, attempts) ->
-            outbox.enqueue(
-                owner,
-                PendingTopicStudyBatch(
-                    commandId = UUID.randomUUID().toString(),
-                    releaseId = recommended.releaseId,
-                    topicId = topicId,
-                    attempts = attempts,
-                    createdAtMillis = nowMillis,
-                ),
-            )
+        if (attemptsByTopic.isEmpty()) return
+        viewModelScope.launch {
+            // The answers are the learner's progress: finish writing them even if the screen goes away.
+            withContext(NonCancellable) {
+                attemptsByTopic.forEach { (topicId, attempts) ->
+                    outbox.enqueue(
+                        owner,
+                        PendingTopicStudyBatch(
+                            commandId = UUID.randomUUID().toString(),
+                            releaseId = recommended.releaseId,
+                            topicId = topicId,
+                            attempts = attempts,
+                            createdAtMillis = nowMillis,
+                        ),
+                    )
+                }
+            }
+            flushTopicStudy()
         }
-        if (attemptsByTopic.isNotEmpty()) flushTopicStudy()
     }
 
     override fun onCleared() {

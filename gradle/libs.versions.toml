@@ -6,7 +6,9 @@ composeBom = "2026.09.00"
 firebaseBom = "34.6.0"
 credentials = "1.3.0"
 googleId = "1.1.1"
-room = "2.6.1"
+room = "2.8.5"
+ksp = "2.3.16"
+datastore = "1.1.7"
 lifecycle = "2.9.4"
 androidsvg = "1.4"
 junit = "4.13.2"
@@ -33,6 +35,7 @@ google-identity = { module = "com.google.android.libraries.identity.googleid:goo
 androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
@@ -47,3 +50,4 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

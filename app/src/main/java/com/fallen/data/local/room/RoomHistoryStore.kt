@@ -1,12 +1,10 @@
 package com.fallen.data.local.room
 
 import android.content.Context
-import androidx.room.Room
-import kotlinx.coroutines.Dispatchers
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -14,95 +12,71 @@ import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
 
-class RoomHistoryStore(context: Context) : HistoryStore {
-    private val database = Room.databaseBuilder(
-        context.applicationContext,
-        HistoryDatabase::class.java,
-        "fallen-history.db",
-    ).build()
-    private val dao get() = database.historyDao()
-    private val searches = context.getSharedPreferences("recent_dictionary_queries", Context.MODE_PRIVATE)
-    private val searchLock = Any()
+class RoomHistoryStore internal constructor(private val database: AppDatabase) : HistoryStore {
+    constructor(context: Context) : this(AppDatabase.get(context))
+
+    private val dao get() = database.history()
+    private val queries get() = database.recentQueries()
     private val queryChanges = MutableStateFlow(0)
     val recentQueryRevision = queryChanges.asStateFlow()
 
-    private data class Query(val text: String, val visitedAt: Long)
+    override suspend fun recentQueries(owner: String): List<String> =
+        queries.list(owner, MAX_QUERIES).map(RecentQuery::text)
 
-    private fun queryRows(owner: String): List<Query> {
-        val stored = runCatching { JSONArray(searches.getString(owner, "[]")) }.getOrNull() ?: return emptyList()
-        return (0 until stored.length()).mapNotNull { index ->
-            val row = stored.optJSONObject(index) ?: return@mapNotNull null
-            val visitedAt = row.optLong("visitedAt")
-            val text = row.optString("text")
-            if (visitedAt > 0 && text.length in 2..100) Query(text, visitedAt) else null
-        }
-    }
-
-    override suspend fun recentQueries(owner: String): List<String> = withContext(Dispatchers.IO) {
-        synchronized(searchLock) { queryRows(owner).map(Query::text) }
-    }
-
-    override suspend fun recordQuery(owner: String, query: String): Unit = withContext(Dispatchers.IO) {
+    override suspend fun recordQuery(owner: String, query: String) {
         val text = query.trim().lowercase(Locale.ROOT)
-        if (owner.isBlank() || text.length !in 2..100) return@withContext
-        synchronized(searchLock) {
-            val now = System.currentTimeMillis()
-            val previous = queryRows(owner)
+        if (owner.isBlank() || text.length !in 2..100) return
+        val changed = database.withTransaction {
+            val previous = queries.list(owner, MAX_QUERIES)
             val latest = previous.firstOrNull()
+            val now = maxOf(System.currentTimeMillis(), (latest?.visitedAt ?: 0) + 1)
             // Coalesce results from the typing pause immediately before a longer query.
-            val extended = latest?.takeIf { now - it.visitedAt < 5_000 && text.startsWith(it.text) }
-            val rows = (listOf(Query(text, now)) + previous.filterNot {
-                it == extended
-            }).take(50)
-            val json = JSONArray(rows.map { JSONObject().put("text", it.text).put("visitedAt", it.visitedAt) })
-            searches.edit().putString(owner, json.toString()).apply()
-            if (rows.map(Query::text) != previous.map(Query::text)) queryChanges.update { it + 1 }
+            latest?.takeIf { now - it.visitedAt < 5_000 && text.startsWith(it.text) && it.text != text }
+                ?.let { queries.delete(owner, it.text) }
+            queries.upsert(RecentQuery(owner, text, now))
+            queries.trim(owner, MAX_QUERIES)
+            queries.list(owner, MAX_QUERIES).map(RecentQuery::text) != previous.map(RecentQuery::text)
         }
+        if (changed) queryChanges.update { it + 1 }
     }
 
-    override suspend fun list(owner: String): List<Word> = withContext(Dispatchers.IO) {
+    override suspend fun list(owner: String): List<Word> {
         val normalizedOwner = owner.trim()
-        if (normalizedOwner.isEmpty()) return@withContext emptyList()
-        dao.list(normalizedOwner).mapNotNull { entry -> runCatching { decodeWord(entry.wordJson) }.getOrNull() }
+        if (normalizedOwner.isEmpty()) return emptyList()
+        return dao.list(normalizedOwner).mapNotNull { entry -> runCatching { decodeWord(entry.wordJson) }.getOrNull() }
     }
 
-    override suspend fun vocabularyLookupIds(owner: String): List<String> = withContext(Dispatchers.IO) {
+    override suspend fun vocabularyLookupIds(owner: String): List<String> {
         val normalizedOwner = owner.trim()
-        if (normalizedOwner.isEmpty()) return@withContext emptyList()
-        dao.listVocabularyCandidates(normalizedOwner).use { entries ->
-            buildList {
-                while (entries.moveToNext()) {
-                    val word = runCatching { JSONObject(entries.getString(1)) }.getOrNull() ?: continue
-                    if (word.optInt("version") > 0 && !word.isNull("releaseId") && word.optString("releaseId").isNotBlank()) {
-                        add(entries.getString(0))
-                    }
-                }
+        if (normalizedOwner.isEmpty()) return emptyList()
+        return dao.vocabularyCandidates(normalizedOwner).mapNotNull { entry ->
+            val word = runCatching { JSONObject(entry.wordJson) }.getOrNull() ?: return@mapNotNull null
+            entry.canonicalWordId.takeIf {
+                word.optInt("version") > 0 && !word.isNull("releaseId") && word.optString("releaseId").isNotBlank()
             }
         }
     }
 
-    override suspend fun record(owner: String, word: Word) = withContext(Dispatchers.IO) {
+    override suspend fun record(owner: String, word: Word) {
         val normalizedOwner = owner.trim()
-        if (normalizedOwner.isEmpty()) return@withContext
+        if (normalizedOwner.isEmpty()) return
         val canonicalId = word.id.trim()
-        if (canonicalId.isEmpty()) return@withContext
-        database.runInTransaction {
+        if (canonicalId.isEmpty()) return
+        database.withTransaction {
             val recordedAt = maxOf(System.currentTimeMillis(), dao.latestTimestamp(normalizedOwner) + 1)
             dao.upsert(HistoryEntry(normalizedOwner, canonicalId, encodeWord(word), recordedAt))
         }
     }
 
-    override suspend fun clear(owner: String) = withContext(Dispatchers.IO) {
+    override suspend fun clear(owner: String) {
         val normalizedOwner = owner.trim()
-        if (normalizedOwner.isNotEmpty()) {
-            dao.clear(normalizedOwner)
-            synchronized(searchLock) {
-                if (searches.contains(normalizedOwner)) {
-                    searches.edit().remove(normalizedOwner).apply()
-                    queryChanges.update { it + 1 }
-                }
-            }
-        }
+        if (normalizedOwner.isEmpty()) return
+        dao.clear(normalizedOwner)
+        if (queries.clear(normalizedOwner) > 0) queryChanges.update { it + 1 }
+    }
+
+    private companion object {
+        const val MAX_QUERIES = 50
     }
 
     private fun encodeWord(word: Word): String = JSONObject().apply {

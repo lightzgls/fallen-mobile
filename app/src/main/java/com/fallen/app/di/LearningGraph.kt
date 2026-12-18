@@ -22,7 +22,9 @@ import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.data.game.LocalGameRepository
 import com.fallen.data.local.dictionary.AssetDictionaryBundle
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
+import com.fallen.data.local.room.AppDatabase
 import com.fallen.data.local.room.RoomHistoryStore
+import com.fallen.data.local.room.RoomTopicStudyOutbox
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.FirebaseAccountRepository
@@ -33,7 +35,6 @@ import com.fallen.data.local.LocalAdaptiveFeedbackStore
 import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.LocalLearningTopicsCache
 import com.fallen.data.local.LocalRecommendedSessionCache
-import com.fallen.data.local.LocalTopicStudyOutbox
 import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
@@ -50,7 +51,8 @@ import com.fallen.domain.port.TopicStudyOutbox
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
-    val history by lazy { RoomHistoryStore(context.applicationContext) }
+    internal val database by lazy { AppDatabase.get(context) }
+    val history by lazy { RoomHistoryStore(database) }
     val demoStore: LearningStore by lazy { DemoLearningStore() }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
@@ -150,7 +152,7 @@ class LearningGraph(private val context: Context) {
         }
     internal val recommendedSessionCache by lazy { LocalRecommendedSessionCache(context.applicationContext) }
     internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
-    internal val topicStudyOutbox: TopicStudyOutbox by lazy { LocalTopicStudyOutbox(context.applicationContext) }
+    internal val topicStudyOutbox: TopicStudyOutbox by lazy { RoomTopicStudyOutbox(database.topicStudyOutbox()) }
     internal val sampleRecommendationRepository by lazy { SampleRecommendationRepository() }
     internal val firebaseTopicsRepository: LearningTopicsRepository by lazy {
         FirebaseRecommendationRepository(

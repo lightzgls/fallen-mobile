@@ -6,6 +6,7 @@ val survivalAssets = layout.projectDirectory.dir("src/survivalV4/assets").asFile
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -61,6 +62,11 @@ android {
 
 }
 
+// Room writes each schema version here so migrations can be tested against it.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 // AGP 9.2 supplies built-in Kotlin; do not apply kotlin-android as well.
 kotlin {
     compilerOptions {
@@ -79,7 +85,8 @@ dependencies {
     implementation(libs.google.identity)
     implementation(libs.androidsvg)
     implementation(libs.room.runtime)
-    annotationProcessor(libs.room.compiler)
+    ksp(libs.room.compiler)
+    implementation(libs.datastore.preferences)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.ktx)

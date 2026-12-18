@@ -37,7 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
-import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.core.errors.uncertainCallableWrites
 import com.fallen.presentation.components.CenterLoading
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard

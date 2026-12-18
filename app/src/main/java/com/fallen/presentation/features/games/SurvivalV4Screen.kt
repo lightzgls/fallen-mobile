@@ -78,7 +78,7 @@ import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.domain.model.SurvivalMotion
 import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.local.dictionary.offline
+import com.fallen.core.network.offline
 import com.fallen.data.store.TopicStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.HistoryStore

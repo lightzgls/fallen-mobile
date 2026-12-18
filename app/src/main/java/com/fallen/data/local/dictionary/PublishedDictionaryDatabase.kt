@@ -24,6 +24,7 @@ import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
+import com.fallen.core.network.offline
 
 /** A release SQLite shipped with the app, in this class's schema. */
 internal interface DictionaryBundle {

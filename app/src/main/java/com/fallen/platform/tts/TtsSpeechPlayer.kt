@@ -1,7 +1,7 @@
 package com.fallen.platform.tts
 
 import android.content.Context
-import com.fallen.data.local.dictionary.offline
+import com.fallen.core.network.offline
 import android.content.Intent
 import android.media.AudioAttributes
 import android.os.Handler

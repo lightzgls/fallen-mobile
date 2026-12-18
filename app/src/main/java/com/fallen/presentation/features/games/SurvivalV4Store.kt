@@ -4,7 +4,7 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
-import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.core.errors.uncertainCallableWrites
 import java.util.UUID
 
 internal enum class V4Status { CHECKPOINT, BATTLE, WON, LOST }

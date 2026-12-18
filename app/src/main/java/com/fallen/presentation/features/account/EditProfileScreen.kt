@@ -52,7 +52,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
-import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.core.errors.uncertainCallableWrites
 import com.fallen.data.store.AccountProfile
 import com.fallen.data.store.AccountStore
 import com.fallen.data.store.AvatarDraft

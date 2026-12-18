@@ -36,7 +36,7 @@ import com.fallen.R
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.DeletionReceipt
 import com.fallen.data.local.DeletionReceiptStore
-import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.core.errors.uncertainCallableWrites
 import com.fallen.data.store.AccountDeletionStore
 import com.fallen.data.store.AccountStore
 import com.fallen.presentation.components.AppIcon

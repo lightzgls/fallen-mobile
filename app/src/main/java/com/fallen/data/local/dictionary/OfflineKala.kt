@@ -2,8 +2,6 @@ package com.fallen.data.local.dictionary
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.domain.model.Word
 import com.fallen.data.local.learning.OfflineTopicCandidate
@@ -17,12 +15,6 @@ import java.io.File
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
-
-internal fun Context.offline(): Boolean {
-    val network = getSystemService(ConnectivityManager::class.java) ?: return false
-    return network.getNetworkCapabilities(network.activeNetwork)
-        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
-}
 
 internal class OfflineKala private constructor(private val db: SQLiteDatabase) {
     val release = db.rawQuery("SELECT base FROM checkpoint", null).use {

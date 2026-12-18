@@ -2,7 +2,7 @@ package com.fallen.data.store
 
 import android.content.Context
 import com.fallen.data.local.dictionary.OfflineKala
-import com.fallen.data.local.dictionary.offline
+import com.fallen.core.network.offline
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.data.local.learning.OfflineTopic

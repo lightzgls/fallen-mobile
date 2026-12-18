@@ -6,6 +6,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import com.fallen.core.errors.LearningException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import com.fallen.core.errors.uncertainCallableWrites
 
 /** Transport only. Domain request and receipt mapping belong to the store. */
 internal fun interface LearningCallable {
@@ -81,10 +82,6 @@ internal class CommandReceipts(private val callable: LearningCallable) {
     }
 
 }
-
-internal val uncertainCallableWrites = setOf(
-    "UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN", "INVALID_RESPONSE", "COMMAND_PENDING",
-)
 
 @Suppress("UNCHECKED_CAST")
 internal fun Any?.asMap(): Map<String, Any?> = this as? Map<String, Any?> ?: emptyMap()

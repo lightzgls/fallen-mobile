@@ -11,7 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.fallen.data.local.InterestDraftStore
+import com.fallen.domain.port.InterestDraftStore
 import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic

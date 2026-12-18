@@ -7,6 +7,8 @@ import com.fallen.domain.model.SavedWord
 /** Persistent vocabulary and learning data for the active owner. */
 interface LocalLearningStore : LearningStore {
     suspend fun savedWordIds(): Set<String>
+    /** Remembered-word counts by day key, for the guest Today chart. */
+    suspend fun rememberedHistory(): Map<String, String> = emptyMap()
     suspend fun removeCurrentReviewWord(sessionId: String, saved: SavedWord, commandId: String): StudySession
     suspend fun startTopic(topicId: String, releaseId: String, words: List<Word>): StudySession
     suspend fun appendTopicWords(sessionId: String, words: List<Word>): StudySession

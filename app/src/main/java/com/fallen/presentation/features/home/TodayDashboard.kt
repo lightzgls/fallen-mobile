@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.domain.port.LocalLearningStore
 import com.fallen.presentation.components.*
 import com.fallen.domain.model.ChartDay
 import java.time.LocalDate
@@ -28,7 +28,7 @@ import com.fallen.domain.port.TodayRepository
 
 @Composable
 internal fun GuestTodayDashboard(
-    store: SQLiteLocalLearningStore,
+    store: LocalLearningStore,
     onReview: () -> Unit,
     onExplore: () -> Unit,
     exploreLabel: String = "Chủ đề",

@@ -3,15 +3,9 @@ package com.fallen.data.local
 import android.content.Context
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.InterestDraftStore
 import org.json.JSONArray
 import org.json.JSONObject
-
-internal interface InterestDraftStore {
-    fun read(owner: String): InterestDraft
-    fun hasDraftOrDecision(owner: String): Boolean
-    fun save(owner: String, draft: InterestDraft)
-    fun clear(owner: String)
-}
 
 internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
     private val prefs = context.getSharedPreferences("onboarding_drafts", Context.MODE_PRIVATE)

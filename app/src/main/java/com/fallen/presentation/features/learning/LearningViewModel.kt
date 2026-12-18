@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.learning
 
+import com.fallen.domain.port.TopicStudyUploader
+import com.fallen.domain.port.OfflineSync
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -14,9 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.dictionary.SampleDictionary
-import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.store.TopicStudySync
+import com.fallen.domain.model.SAMPLE_RELEASE_ID
 import com.fallen.presentation.features.games.ReviewPractice
 import java.time.Instant
 import java.util.UUID
@@ -89,10 +89,10 @@ class LearningViewModel(
     initialQuery: String?,
     private val quick: Boolean,
     private val localLearningStore: LocalLearningStore? = null,
-    private val offlineSync: OfflineLearningSync? = null,
+    private val offlineSync: OfflineSync? = null,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
     private val topicStudyOutbox: TopicStudyOutbox? = null,
-    private val topicStudySync: TopicStudySync? = null,
+    private val topicStudySync: TopicStudyUploader? = null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty(), page = if (owner == "guest" && initialQuery.isNullOrBlank() && !quick) LearningPage.TODAY else LearningPage.SEARCH))
     val state = mutable.asStateFlow()
@@ -1036,7 +1036,7 @@ class LearningViewModel(
     ) {
         val outbox = topicStudyOutbox ?: return
         if (recommended == null) return
-        if (recommended.releaseId.isBlank() || recommended.releaseId == SampleDictionary.releaseId) return
+        if (recommended.releaseId.isBlank() || recommended.releaseId == SAMPLE_RELEASE_ID) return
 
         val occurredAtIso = Instant.ofEpochMilli(nowMillis).toString()
         val topicByMeaning = recommended.items.associate { it.meaningId to (it.topicId ?: recommended.topicId) }
@@ -1087,10 +1087,10 @@ class LearningViewModelFactory(
     private val initialQuery: String?,
     private val quick: Boolean,
     private val localLearningStore: LocalLearningStore? = null,
-    private val offlineSync: OfflineLearningSync? = null,
+    private val offlineSync: OfflineSync? = null,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
     private val topicStudyOutbox: TopicStudyOutbox? = null,
-    private val topicStudySync: TopicStudySync? = null,
+    private val topicStudySync: TopicStudyUploader? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningViewModel(

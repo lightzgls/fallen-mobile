@@ -8,6 +8,8 @@ interface PublishedDictionary {
     suspend fun resolveLegacy(entry: LocalDictionaryEntry): Word?
     /** True once a real published release is stored on the device, not only the bundled sample words. */
     suspend fun hasCompleteRelease(): Boolean
+    /** True when the device is offline and only the bundled sample words can answer. */
+    val offline: Boolean get() = false
 }
 
 data class DictionaryChange(

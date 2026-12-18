@@ -50,7 +50,7 @@ internal class PublishedDictionaryDatabase(
     private val bundle: DictionaryBundle? = null,
 ) : PublishedDictionary, AutoCloseable {
     private val app = context.applicationContext
-    val offline get() = includeSample && app.offline()
+    override val offline get() = includeSample && app.offline()
     private val helper = Helper(context.applicationContext, name)
     private val syncLock = Mutex()
     // Runs once per instance: a failed copy is logged and the release is downloaded instead.

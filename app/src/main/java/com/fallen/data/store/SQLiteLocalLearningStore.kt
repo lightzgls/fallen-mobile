@@ -46,7 +46,7 @@ class SQLiteLocalLearningStore(
     }
 
     internal suspend fun learnedCount(): Int = database.read(owner, "rememberedDays") { it.rememberedDays.size }
-    internal suspend fun rememberedHistory(): Map<String, String> = database.read(owner, "rememberedDays") { it.rememberedDays.toMap() }
+    override suspend fun rememberedHistory(): Map<String, String> = database.read(owner, "rememberedDays") { it.rememberedDays.toMap() }
 
     internal suspend fun guestProgress(): JSONObject = database.transaction(owner, persist = false) { state ->
         JSONObject().put("remembered", JSONArray().apply {

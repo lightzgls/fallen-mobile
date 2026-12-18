@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.InterestDraftStore
+import com.fallen.domain.port.InterestDraftStore
 import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.InterestDraft

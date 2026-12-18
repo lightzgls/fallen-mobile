@@ -42,7 +42,7 @@ internal class DictionaryLookup(
             if (onDevice.isNotEmpty()) return WordPage(onDevice)
         }
 
-        if ((published as? com.fallen.data.local.dictionary.PublishedDictionaryDatabase)?.offline == true) {
+        if (published?.offline == true) {
             return WordPage(published.search(query))
         }
         return try {

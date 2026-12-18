@@ -1,6 +1,6 @@
 package com.fallen.presentation.features.onboarding
 
-import com.fallen.data.local.InterestDraftStore
+import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.model.normalizeLegacyTopicIds
 import com.fallen.domain.port.LearningTopicsRepository
 import kotlinx.coroutines.CancellationException

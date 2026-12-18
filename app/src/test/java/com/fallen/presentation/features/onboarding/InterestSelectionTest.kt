@@ -1,6 +1,6 @@
 package com.fallen.presentation.features.onboarding
 
-import com.fallen.data.local.InterestDraftStore
+import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.normalizeLegacyTopicIds

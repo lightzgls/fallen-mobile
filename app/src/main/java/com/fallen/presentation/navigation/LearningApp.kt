@@ -1,5 +1,7 @@
 package com.fallen.presentation.navigation
 
+import com.fallen.domain.port.TopicStudyUploader
+import com.fallen.domain.port.OfflineSync
 import android.util.Log
 import com.fallen.domain.model.LearningTopic
 import com.fallen.presentation.features.topics.TopicDetailScreen
@@ -45,8 +47,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.BuildConfig
-import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.store.TopicStudySync
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.presentation.features.games.GameScreen
 import com.fallen.domain.model.GameMode
@@ -83,7 +83,7 @@ internal fun LearningApp(
     onClose: () -> Unit = {},
     onSignIn: () -> Unit = {},
     localLearningStore: LocalLearningStore? = null,
-    offlineSync: OfflineLearningSync? = null,
+    offlineSync: OfflineSync? = null,
     onConnectForFeature: ((ConnectedFeature) -> Unit)? = null,
     pendingFeature: ConnectedFeature? = null,
     onFeatureOpened: () -> Unit = {},
@@ -100,7 +100,7 @@ internal fun LearningApp(
     recommendedContent: (@Composable (LearningViewModel) -> Unit)? = null,
     adaptiveFeedback: AdaptiveFeedbackStore? = null,
     topicStudyOutbox: TopicStudyOutbox? = null,
-    topicStudySync: TopicStudySync? = null,
+    topicStudySync: TopicStudyUploader? = null,
 ) {
     val viewModel: LearningViewModel = viewModel(
         key = "learning:$owner:$quick",

@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.domain.port.TopicStudyUploader
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.LearningCallable
@@ -12,10 +13,10 @@ class TopicStudySync internal constructor(
     private val outbox: TopicStudyOutbox,
     private val callable: LearningCallable,
     private val isSignedIn: () -> Boolean,
-) {
+) : TopicStudyUploader {
     private val receipts = CommandReceipts(callable)
 
-    suspend fun flush() {
+    override suspend fun flush() {
         if (!isSignedIn()) return
         val batches = outbox.pending(owner).sortedBy(PendingTopicStudyBatch::createdAtMillis)
         for (batch in batches) {

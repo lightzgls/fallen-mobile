@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.domain.port.OfflineSync
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalLearningStore
@@ -14,11 +15,11 @@ class OfflineLearningSync internal constructor(
     private val local: LocalLearningStore,
     private val dictionary: PublishedDictionaryDatabase,
     private val signedIn: () -> Boolean,
-) {
-    val published: PublishedDictionary get() = dictionary
+) : OfflineSync {
+    override val published: PublishedDictionary get() = dictionary
     private val vocabularyLock = Mutex()
 
-    suspend fun updateDictionary(): Boolean {
+    override suspend fun updateDictionary(): Boolean {
         val updated = dictionary.update(remote::dictionaryChanges)
         if (updated) {
             var cursor: String? = null
@@ -31,7 +32,7 @@ class OfflineLearningSync internal constructor(
         return updated
     }
 
-    suspend fun updateVocabulary() = vocabularyLock.withLock {
+    override suspend fun updateVocabulary(): Boolean = vocabularyLock.withLock {
         var migrated = false
         for ((id, entry) in local.legacySavedEntries()) {
             dictionary.resolveLegacy(entry)?.let { word ->

@@ -70,8 +70,7 @@ import com.fallen.presentation.features.srs.*
 import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.reports.ReportHistory
 import com.fallen.presentation.features.reports.ReportSheet
-import com.fallen.presentation.features.reports.ReportStore
-import com.fallen.presentation.features.reports.reportTarget
+import com.fallen.domain.model.reportTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,7 +99,7 @@ internal fun LearningApp(
     onSettings: (() -> Unit)? = null,
     todayContent: (@Composable (LearningViewModel, Int?, @Composable () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningViewModel) -> Unit)? = null,
-    reports: ReportStore? = null,
+    reports: ReportRepository? = null,
     guestGames: GameRepository? = null,
     topics: TopicStore? = null,
     topicInterests: List<String> = emptyList(),

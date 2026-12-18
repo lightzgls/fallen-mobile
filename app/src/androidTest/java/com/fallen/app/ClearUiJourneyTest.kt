@@ -16,7 +16,6 @@ import com.fallen.data.store.DemoLearningStore
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.home.TodayDashboard
-import com.fallen.presentation.features.home.TodayStore
 import com.fallen.presentation.features.stats.StatsScreen
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File
@@ -25,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import com.fallen.data.remote.FirebaseTodayRepository
 
 class ClearUiJourneyTest {
     @get:Rule val compose = createComposeRule()
@@ -56,7 +56,7 @@ class ClearUiJourneyTest {
                 else -> error("Unexpected request: $name")
             }
         }
-        val store = TodayStore(callable)
+        val store = FirebaseTodayRepository(callable)
         var matches = 0
         var listens = 0
         var reviews = 0
@@ -99,7 +99,7 @@ class ClearUiJourneyTest {
 
     @Test fun newLearnerCanExploreAndPracticeWithoutChartRequest() {
         var chartRequests = 0
-        val store = TodayStore(LearningCallable { name, _ ->
+        val store = FirebaseTodayRepository(LearningCallable { name, _ ->
             when (name) {
                 "getDashboard" -> mapOf("asOfDay" to "2026-11-24", "dueCount" to 0, "learnedCount" to 0)
                 "getChart" -> {

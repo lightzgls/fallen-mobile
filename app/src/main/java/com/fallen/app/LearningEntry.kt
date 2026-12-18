@@ -31,7 +31,6 @@ import com.fallen.data.store.TopicStore
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
-import com.fallen.presentation.features.home.TodayStore
 import com.fallen.presentation.features.home.GuestTodayDashboard
 import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.features.stats.StatsScreen
@@ -40,7 +39,6 @@ import com.fallen.presentation.features.learning.LearningPage
 import com.fallen.presentation.features.learning.LearningViewModel
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.features.onboarding.LevelPlacementFlow
-import com.fallen.presentation.features.reports.ReportStore
 import com.fallen.presentation.features.settings.SettingsScreen
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -49,6 +47,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fallen.data.remote.FirebaseTodayRepository
+import com.fallen.data.remote.FirebaseReportRepository
 
 class LearningHostState(context: android.content.Context) : ViewModel() {
     val speech = TtsSpeechPlayer(context.applicationContext)
@@ -307,8 +307,8 @@ internal fun LearningEntry(
             kotlinx.coroutines.delay(30_000)
         }
     }
-    val today = remember(uid) { uid?.let { TodayStore(graph.callable()) } }
-    val reports = remember(uid) { uid?.let { ReportStore(graph.callable()) } }
+    val today = remember(uid) { uid?.let { FirebaseTodayRepository(graph.callable()) } }
+    val reports = remember(uid) { uid?.let { FirebaseReportRepository(graph.callable()) } }
     val topics = remember(owner, mode) {
         if (mode == "firebase") TopicStore(
             context.applicationContext, graph.callable(), owner, graph.localLearning(owner),

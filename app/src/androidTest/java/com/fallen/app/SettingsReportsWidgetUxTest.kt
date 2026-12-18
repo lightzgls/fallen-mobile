@@ -38,8 +38,8 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.platform.widget.toWidgetWord
 import com.fallen.platform.widget.widgetPalette
-import com.fallen.presentation.features.reports.Report
-import com.fallen.presentation.features.reports.ReportCategory
+import com.fallen.domain.model.Report
+import com.fallen.domain.model.ReportCategory
 import com.fallen.presentation.features.reports.ReportHistoryContent
 import com.fallen.presentation.features.reports.ReportSheetContent
 import com.fallen.presentation.features.settings.SettingsScreen

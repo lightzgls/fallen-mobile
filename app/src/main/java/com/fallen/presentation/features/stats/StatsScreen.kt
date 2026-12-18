@@ -62,10 +62,12 @@ import com.fallen.presentation.components.Tint
 import com.fallen.presentation.components.White
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.port.StatsRepository
 
 @Composable
 internal fun StatsScreen(
-    store: StatsStore,
+    store: StatsRepository,
     day: LocalDate,
     showDayFirst: Boolean = false,
     onBack: () -> Unit,

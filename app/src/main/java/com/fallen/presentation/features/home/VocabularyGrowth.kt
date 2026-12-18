@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.stats.ChartDay
+import com.fallen.domain.model.ChartDay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale

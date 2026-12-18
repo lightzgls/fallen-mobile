@@ -17,15 +17,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.core.errors.LearningException
 import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.stats.ChartDay
-import com.fallen.presentation.features.stats.StatsStore
+import com.fallen.domain.model.ChartDay
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import com.fallen.domain.model.Dashboard
+import com.fallen.domain.port.TodayRepository
 
 @Composable
 internal fun GuestTodayDashboard(
@@ -80,30 +79,9 @@ internal fun GuestTodayDashboard(
     )
 }
 
-internal data class Dashboard(val date: LocalDate, val due: Int, val remembered: Int)
-
-internal class TodayStore(private val callable: LearningCallable) {
-    val stats = StatsStore(callable)
-
-    suspend fun load(): Dashboard {
-        val response = callable.call("getDashboard", emptyMap())
-        return Dashboard(
-            date = LocalDate.parse(response["asOfDay"] as? String ?: throw LearningException("INVALID_RESPONSE")),
-            due = response.number("dueCount"),
-            remembered = response.number("learnedCount"),
-        )
-    }
-
-    suspend fun growth(date: LocalDate): List<ChartDay> =
-        stats.chart(date, minOf(date.withDayOfMonth(1), date.minusDays(7)))
-
-    private fun Map<String, Any?>.number(field: String) =
-        (get(field) as? Number)?.toInt() ?: throw LearningException("INVALID_RESPONSE")
-}
-
 @Composable
 internal fun TodayDashboard(
-    store: TodayStore,
+    store: TodayRepository,
     onReview: () -> Unit,
     onExplore: () -> Unit,
     onStatistics: (LocalDate) -> Unit,

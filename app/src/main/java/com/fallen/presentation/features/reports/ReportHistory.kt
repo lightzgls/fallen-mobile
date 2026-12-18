@@ -55,9 +55,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
+import com.fallen.domain.model.Report
+import com.fallen.domain.port.ReportRepository
 
 @Composable
-internal fun ReportHistory(store: ReportStore, onBack: () -> Unit) {
+internal fun ReportHistory(store: ReportRepository, onBack: () -> Unit) {
     var reports by remember { mutableStateOf<List<Report>?>(null) }
     var cursor by remember { mutableStateOf<String?>(null) }
     var loadCursor by remember { mutableStateOf<String?>(null) }

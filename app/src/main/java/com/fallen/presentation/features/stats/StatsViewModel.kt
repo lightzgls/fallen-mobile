@@ -9,6 +9,11 @@ import com.fallen.core.errors.LearningException
 import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.fallen.domain.model.Overview
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.model.HeatmapDay
+import com.fallen.domain.model.DayActivity
+import com.fallen.domain.port.StatsRepository
 
 internal sealed interface StatsLoad<out T> {
     data object Loading : StatsLoad<Nothing>
@@ -16,7 +21,7 @@ internal sealed interface StatsLoad<out T> {
     data class Ready<T>(val value: T) : StatsLoad<T>
 }
 
-internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
+internal class StatsViewModel(private val store: StatsRepository) : ViewModel() {
     var overview by mutableStateOf<StatsLoad<Overview>>(StatsLoad.Loading)
         private set
     private var overviewJob: Job? = null

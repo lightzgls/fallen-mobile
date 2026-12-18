@@ -38,9 +38,8 @@ import com.fallen.presentation.features.home.RecommendedSessionCard
 import com.fallen.presentation.features.home.RecommendedSessionUiState
 import com.fallen.presentation.features.home.TodayPrioritizedActions
 import com.fallen.presentation.features.home.VocabularyGrowth
-import com.fallen.presentation.features.stats.ChartDay
+import com.fallen.domain.model.ChartDay
 import com.fallen.presentation.features.stats.StatsScreen
-import com.fallen.presentation.features.stats.StatsStore
 import com.fallen.presentation.theme.FallenTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -48,6 +47,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import com.fallen.data.remote.FirebaseStatsRepository
 
 class TodayStatsUxTest {
     @get:Rule val compose = createComposeRule()
@@ -227,7 +227,7 @@ class TodayStatsUxTest {
                 else -> error("Unexpected request: $name")
             }
         }
-        val store = StatsStore(callable)
+        val store = FirebaseStatsRepository(callable)
         val densityDp = compose.density.density
 
         compose.setContent {
@@ -267,8 +267,8 @@ class TodayStatsUxTest {
         val active = LocalDate.of(2026, 1, 1)
         val previous = active.minusDays(1)
         val days = listOf(
-            com.fallen.presentation.features.stats.HeatmapDay(previous, 4),
-            com.fallen.presentation.features.stats.HeatmapDay(active, 0),
+            com.fallen.domain.model.HeatmapDay(previous, 4),
+            com.fallen.domain.model.HeatmapDay(active, 0),
         )
         var selected: LocalDate? = null
         compose.setContent {

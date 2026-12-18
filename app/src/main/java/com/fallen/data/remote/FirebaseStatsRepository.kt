@@ -1,29 +1,30 @@
-package com.fallen.presentation.features.stats
+package com.fallen.data.remote
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.asMap
 import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.model.DayActivity
+import com.fallen.domain.model.HeatmapDay
+import com.fallen.domain.model.Overview
+import com.fallen.domain.port.StatsRepository
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-internal data class Overview(val learned: Int, val streak: Int)
-internal data class ChartDay(val date: LocalDate, val learnedCount: Int)
-internal data class HeatmapDay(val date: LocalDate, val totalCount: Int)
-internal data class DayActivity(val total: Int, val flashcards: Int, val reviews: Int, val matches: Int, val listens: Int, val survival: Int)
-
-internal class StatsStore(private val callable: LearningCallable) {
-    suspend fun overview(): Overview {
+/** Learning statistics from the backend callables. */
+internal class FirebaseStatsRepository(private val callable: LearningCallable) : StatsRepository {
+    override suspend fun overview(): Overview {
         val data = callable.call("getStats", emptyMap())
         return Overview(data.number("learnedCount"), data.number("studyStreak"))
     }
 
-    suspend fun chart(to: LocalDate, from: LocalDate = to.minusDays(6)): List<ChartDay> =
+    override suspend fun chart(to: LocalDate, from: LocalDate): List<ChartDay> =
         rows("getChart", from, to).map { ChartDay(it.date("dayKey"), it.number("learnedCount")) }
 
-    suspend fun heatmap(to: LocalDate): List<HeatmapDay> =
+    override suspend fun heatmap(to: LocalDate): List<HeatmapDay> =
         rows("getHeatmap", to.minusDays(364), to).map { HeatmapDay(it.date("dayKey"), it.number("totalCount")) }
 
-    suspend fun day(date: LocalDate): DayActivity? {
+    override suspend fun day(date: LocalDate): DayActivity? {
         val data = callable.callNullable("getDayActivity", mapOf("dayKey" to date.toString())) ?: return null
         return DayActivity(
             data.number("totalCount"),

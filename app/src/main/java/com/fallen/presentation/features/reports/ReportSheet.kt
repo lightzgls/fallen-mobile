@@ -54,10 +54,13 @@ import com.fallen.presentation.features.account.accountFieldColors
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.fallen.domain.model.ReportTarget
+import com.fallen.domain.model.ReportCategory
+import com.fallen.domain.port.ReportRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -> Unit, onHistory: () -> Unit) {
+internal fun ReportSheet(store: ReportRepository, target: ReportTarget, onClose: () -> Unit, onHistory: () -> Unit) {
     val scope = rememberCoroutineScope()
     var title by remember(target) { mutableStateOf<String?>(null) }
     var error by remember(target) { mutableStateOf<String?>(null) }

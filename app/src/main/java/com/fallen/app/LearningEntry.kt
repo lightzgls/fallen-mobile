@@ -39,8 +39,7 @@ import com.fallen.presentation.features.home.GuestTodayDashboard
 import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
-import com.fallen.presentation.features.learning.LearningPage
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.navigation.LearningController
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.features.onboarding.LevelPlacementFlow
 import com.fallen.presentation.features.settings.SettingsScreen
@@ -320,13 +319,12 @@ internal fun LearningEntry(
             feedback = graph.adaptiveFeedback,
         ) else null
     }
-    val explorePage = if (topics == null) LearningPage.DECKS else LearningPage.TOPICS
-    val exploreLabel = if (explorePage == LearningPage.TOPICS) "Chủ đề" else "Bộ từ"
+    val exploreLabel = if (topics == null) "Bộ từ" else "Chủ đề"
     key(mode, owner, guestClaimRevision) {
         var hasRecommendedSession by remember { mutableStateOf(false) }
         val hasTodayDashboard = today != null || (owner == GUEST_OWNER && mode == AppMode.FIREBASE)
-        val recommendedTodaySlot: (@Composable (LearningViewModel, Boolean, Boolean) -> Unit)? = if (quick) null else { model, hasDueReviews, compactUnavailable ->
-            val learningState by model.state.collectAsStateWithLifecycle()
+        val recommendedTodaySlot: (@Composable (LearningController, Boolean, Boolean) -> Unit)? = if (quick) null else { model, hasDueReviews, compactUnavailable ->
+            val studyState by model.study.state.collectAsStateWithLifecycle()
             val queryRevision by graph.history.recentQueryRevision.collectAsStateWithLifecycle()
             RecommendedSessionSection(
                 owner = owner,
@@ -334,8 +332,8 @@ internal fun LearningEntry(
                 repository = remember(graph, mode, owner) { graph.recommendationRepository(mode) },
                 cache = graph.recommendedSessionCache,
                 feedbackStore = graph.adaptiveFeedback,
-                refreshKey = learningState.adaptiveFeedbackVersion + queryRevision,
-                onStartNow = model::startRecommendedSession,
+                refreshKey = studyState.adaptiveFeedbackVersion + queryRevision,
+                onStartNow = model::startRecommended,
                 hasDueReviews = hasDueReviews,
                 compactUnavailable = compactUnavailable,
                 onSessionAvailabilityChanged = { hasRecommendedSession = it },
@@ -383,8 +381,8 @@ internal fun LearningEntry(
                     { model, localDue, practiceSlot ->
                         TodayDashboard(
                             store = dashboard,
-                            onReview = { model.navigate(LearningPage.DUE) },
-                            onExplore = { model.navigate(explorePage) },
+                            onReview = model::openDue,
+                            onExplore = model::openExplore,
                             onStatistics = { statisticsDay = it.toString() },
                             localDue = localDue,
                             exploreLabel = exploreLabel,
@@ -399,8 +397,8 @@ internal fun LearningEntry(
                     { model, _, practiceSlot ->
                         GuestTodayDashboard(
                             store = graph.localLearning(GUEST_OWNER),
-                            onReview = { model.navigate(LearningPage.DUE) },
-                            onExplore = { model.navigate(explorePage) },
+                            onReview = model::openDue,
+                            onExplore = model::openExplore,
                             exploreLabel = exploreLabel,
                             practiceSlot = practiceSlot,
                             recommendedSlot = recommendedTodaySlot?.let { slot ->
@@ -413,9 +411,9 @@ internal fun LearningEntry(
                 onLaunch = launch?.let { target ->
                     { model ->
                         when {
-                            target.review -> model.navigate(LearningPage.DUE)
+                            target.review -> model.openDue()
                             target.wordId != null && target.owner == owner -> model.openWordId(target.wordId)
-                            else -> model.navigate(LearningPage.TODAY)
+                            else -> model.openToday()
                         }
                         onLaunchHandled()
                     }

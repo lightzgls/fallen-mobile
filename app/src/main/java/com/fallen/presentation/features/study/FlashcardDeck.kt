@@ -25,12 +25,10 @@ import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.SurfaceLow
 import com.fallen.presentation.theme.Tint
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
 
 /** Keep upcoming cards keyed as they move from the back of the deck to the front. */
 @Composable
-internal fun FlashcardDeck(state: LearningUiState, model: LearningViewModel, modifier: Modifier = Modifier) {
+internal fun FlashcardDeck(state: StudyUiState, model: StudySessionViewModel, modifier: Modifier = Modifier) {
     val session = state.session ?: return
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val shape = MaterialTheme.shapes.extraLarge

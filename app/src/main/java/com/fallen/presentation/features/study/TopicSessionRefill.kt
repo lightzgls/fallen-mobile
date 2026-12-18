@@ -1,4 +1,4 @@
-package com.fallen.presentation.features.learning
+package com.fallen.presentation.features.study
 
 import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.StudySession

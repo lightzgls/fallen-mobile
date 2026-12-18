@@ -8,7 +8,7 @@ import com.fallen.domain.model.WordPage
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.LearningStore
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.features.dictionary.DictionaryViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -41,7 +41,8 @@ class DictionarySearchLoadingTest {
             override fun close() = Unit
         }
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(store, LearningGraph.get(context).history, speech, "search-test", initialQuery = null, quick = false)
+            DictionaryViewModel(store, LearningGraph.get(context).history, speech, "search-test", initialQuery = null, quick = false,
+                savedWords = testSavedWords(store, "search-test"))
                 .also { it.setQuery("h") }
         }
         withTimeout(5_000) { model.state.first { it.searchCursor != null && !it.searching } }
@@ -89,7 +90,8 @@ class DictionarySearchLoadingTest {
             override fun close() = Unit
         }
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(store, history, speech, "quick-test", initialQuery = "old", quick = true)
+            DictionaryViewModel(store, history, speech, "quick-test", initialQuery = "old", quick = true,
+                savedWords = testSavedWords(store, "quick-test"))
         }
         try {
             withTimeout(5_000) { oldStarted.await() }

@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.practice
 
+import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.presentation.features.study.StudyUiState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,8 +18,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
 import com.fallen.domain.model.GameMode
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -28,12 +28,13 @@ import com.fallen.presentation.theme.Green
 @Composable
 internal fun ColumnScope.ReviewPracticeScreen(
     practice: ReviewPractice,
-    state: LearningUiState,
-    viewModel: LearningViewModel,
+    state: StudyUiState,
+    viewModel: StudySessionViewModel,
+    onBack: () -> Unit,
 ) {
     val isMatch = practice.mode == GameMode.MATCH_MEANINGS
-    Header(practice.mode.title, viewModel::back, trailing = {
-        TextButton(onClick = viewModel::back) { Text("Dừng", color = Primary) }
+    Header(practice.mode.title, onBack, trailing = {
+        TextButton(onClick = onBack) { Text("Dừng", color = Primary) }
     })
     key(practice.roundNumber) {
         val word = if (isMatch) null else practice.words.single()
@@ -104,8 +105,8 @@ private fun ReviewMatches(practice: ReviewPractice) {
 private fun ReviewListening(
     word: Word,
     practice: ReviewPractice,
-    state: LearningUiState,
-    viewModel: LearningViewModel,
+    state: StudyUiState,
+    viewModel: StudySessionViewModel,
     answer: TextFieldValue,
     check: () -> Unit,
     onAnswer: (TextFieldValue) -> Unit,

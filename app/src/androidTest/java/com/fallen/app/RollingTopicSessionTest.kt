@@ -1,7 +1,6 @@
 package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.store.DemoLearningStore
@@ -12,9 +11,9 @@ import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.learning.LearningPage
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.features.study.StudyPhase
+import com.fallen.presentation.features.study.StudyUiState
+import com.fallen.presentation.features.study.StudySessionViewModel
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -59,14 +58,13 @@ class RollingTopicSessionTest {
         networkUp = false
 
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(DemoLearningStore(), LearningGraph.get(context).history, speech, owner,
-                initialQuery = null, quick = false, localLearningStore = local)
+            StudySessionViewModel(testSavedWords(DemoLearningStore(), owner, local), speech, owner)
         }
         val firstRefillStarted = CompletableDeferred<Unit>()
         val letFirstRefillFinish = CompletableDeferred<Unit>()
         val requests = mutableListOf<Int>()
 
-        suspend fun await(predicate: (LearningUiState) -> Boolean) =
+        suspend fun await(predicate: (StudyUiState) -> Boolean) =
             withTimeout(5_000) { model.state.first(predicate) }
 
         suspend fun rate(number: Int) {
@@ -78,7 +76,6 @@ class RollingTopicSessionTest {
         }
 
         withContext(Dispatchers.Main) {
-            model.navigate(LearningPage.TOPIC)
             model.startTopic("food", first.releaseId, first.words) { seen ->
                 requests += seen.size
                 if (seen.size == 10) {
@@ -88,7 +85,7 @@ class RollingTopicSessionTest {
                 store.lesson("food", "A1", emptyList(), signedIn = false, seen).words
             }
         }
-        await { it.page == LearningPage.STUDY && !it.busy }
+        await { it.phase == StudyPhase.STUDYING && !it.busy }
         for (number in 1..6) rate(number)
         assertFalse(firstRefillStarted.isCompleted)
         rate(7)
@@ -122,20 +119,18 @@ class RollingTopicSessionTest {
         }
         var calls = 0
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(DemoLearningStore(), LearningGraph.get(context).history, speech, owner,
-                initialQuery = null, quick = false, localLearningStore = local)
+            StudySessionViewModel(testSavedWords(DemoLearningStore(), owner, local), speech, owner)
         }
         withContext(Dispatchers.Main) {
-            model.navigate(LearningPage.TOPIC)
             model.startTopic("camping", "pilot", words(1..4)) { seen ->
                 assertEquals((1..4).map { "meaning-$it" }.toSet(), seen)
                 calls++
                 if (calls == 1) emptyList() else words(5..14)
             }
         }
-        suspend fun await(predicate: (LearningUiState) -> Boolean) =
+        suspend fun await(predicate: (StudyUiState) -> Boolean) =
             withTimeout(5_000) { model.state.first(predicate) }
-        await { it.page == LearningPage.STUDY && !it.busy }
+        await { it.phase == StudyPhase.STUDYING && !it.busy }
         for (number in 1..4) {
             withContext(Dispatchers.Main) {
                 model.flip()
@@ -161,11 +156,9 @@ class RollingTopicSessionTest {
         val release = CompletableDeferred<Unit>()
         val returned = CompletableDeferred<Unit>()
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(DemoLearningStore(), LearningGraph.get(context).history, speech, owner,
-                initialQuery = null, quick = false, localLearningStore = local)
+            StudySessionViewModel(testSavedWords(DemoLearningStore(), owner, local), speech, owner)
         }
         withContext(Dispatchers.Main) {
-            model.navigate(LearningPage.TOPIC)
             model.startTopic("camping", "pilot", words.take(4)) { _ ->
                 withContext(NonCancellable) {
                     started.complete(Unit)
@@ -176,7 +169,7 @@ class RollingTopicSessionTest {
             }
         }
         try {
-            withTimeout(5_000) { model.state.first { it.page == LearningPage.STUDY && !it.busy } }
+            withTimeout(5_000) { model.state.first { it.phase == StudyPhase.STUDYING && !it.busy } }
             withContext(Dispatchers.Main) {
                 model.flip()
                 model.rate(RatingChoice.REMEMBERED)
@@ -186,13 +179,13 @@ class RollingTopicSessionTest {
                 model.state.first { !it.busy && it.loadingTopicWords }
             }
             withContext(Dispatchers.Main) { model.endSession() }
-            withTimeout(5_000) { model.state.first { it.page == LearningPage.RESULT && !it.busy } }
+            withTimeout(5_000) { model.state.first { it.phase == StudyPhase.RESULT && !it.busy } }
 
             release.complete(Unit)
             withTimeout(5_000) { returned.await() }
             withContext(Dispatchers.Main) {
                 val state = model.state.value
-                assertEquals(LearningPage.RESULT, state.page)
+                assertEquals(StudyPhase.RESULT, state.phase)
                 assertEquals(words.take(4).map(Word::id), state.session?.words?.map(Word::id))
                 assertEquals(null, state.topicWordsError)
                 assertFalse(state.loadingTopicWords)

@@ -67,7 +67,7 @@ class AdaptiveSessionJourneyTest {
                     owner = owner,
                     adaptiveFeedback = feedbackStore,
                     recommendedContent = { model ->
-                        val learningState by model.state.collectAsStateWithLifecycle()
+                        val learningState by model.study.state.collectAsStateWithLifecycle()
                         RecommendedSessionSection(
                             owner = owner,
                             profileStore = profileStore,
@@ -75,7 +75,7 @@ class AdaptiveSessionJourneyTest {
                             cache = cache,
                             feedbackStore = feedbackStore,
                             refreshKey = learningState.adaptiveFeedbackVersion,
-                            onStartNow = model::startRecommendedSession,
+                            onStartNow = model::startRecommended,
                         )
                     },
                 )

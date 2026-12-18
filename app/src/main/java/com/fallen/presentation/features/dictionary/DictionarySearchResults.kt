@@ -30,7 +30,6 @@ import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.LearningUiState
 import java.text.Normalizer
 import java.util.Locale
 import com.fallen.domain.model.partOfSpeechLabel
@@ -61,7 +60,7 @@ internal fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
 
 @Composable
 internal fun ColumnScope.DictionarySearchResultsContent(
-    uiState: LearningUiState,
+    uiState: DictionaryUiState,
     onOpenWord: (Word) -> Unit,
     onSpeak: (Word) -> Unit,
     onMoreSearch: () -> Unit,

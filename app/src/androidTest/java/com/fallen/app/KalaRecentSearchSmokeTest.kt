@@ -10,7 +10,8 @@ import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.features.dictionary.DictionaryViewModel
+import com.fallen.presentation.features.study.StudySessionViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -34,11 +35,12 @@ class KalaRecentSearchSmokeTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
+        val savedWords = withContext(Dispatchers.Main) { testSavedWords(graph.firebase(), owner) }
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(
-                graph.firebase(), history, speech, owner, initialQuery = null, quick = false,
-                adaptiveFeedback = graph.adaptiveFeedback,
-            )
+            DictionaryViewModel(graph.firebase(), history, speech, owner, initialQuery = null, quick = false, savedWords = savedWords)
+        }
+        val study = withContext(Dispatchers.Main) {
+            StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback = graph.adaptiveFeedback)
         }
         val historyOwner = owner
         val guestHistory = object : HistoryStore by history {
@@ -82,8 +84,8 @@ class KalaRecentSearchSmokeTest {
             assertTrue(first.items.none { it.spelling.lowercase() in lookups })
 
             val seen = first.items.first().meaningId
-            withTimeout(15_000) { model.state.first { !it.busy } }
-            withContext(Dispatchers.Main) { model.startRecommendedSession(first) }
+            withTimeout(15_000) { study.state.first { !it.busy } }
+            withContext(Dispatchers.Main) { study.startRecommendedSession(first) }
             assertTrue(seen in graph.adaptiveFeedback.encountered(owner))
             val next = repo.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
             assertTrue(next.items.isNotEmpty() && next.items.none { it.meaningId == seen })

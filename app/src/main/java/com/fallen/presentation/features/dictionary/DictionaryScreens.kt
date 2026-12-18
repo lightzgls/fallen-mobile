@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -44,12 +43,12 @@ import com.fallen.presentation.theme.White
 import com.fallen.presentation.theme.Radius
 
 @Composable
-internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.SearchScreen(uiState: DictionaryUiState, viewModel: DictionaryViewModel, onOpenWord: (Word) -> Unit) {
     SearchContent(
         uiState = uiState,
         onQueryChange = viewModel::setQuery,
         onClearHistory = viewModel::askClearHistory,
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.SEARCH) },
+        onOpenWord = onOpenWord,
         onSpeak = { word, british -> viewModel.speak(word, british) },
         onMoreSearch = viewModel::moreSearch,
         onRetry = {
@@ -61,7 +60,7 @@ internal fun ColumnScope.SearchScreen(uiState: LearningUiState, viewModel: Learn
 
 @Composable
 internal fun ColumnScope.SearchContent(
-    uiState: LearningUiState,
+    uiState: DictionaryUiState,
     onQueryChange: (String) -> Unit,
     onClearHistory: () -> Unit,
     onOpenWord: (Word) -> Unit,
@@ -165,41 +164,51 @@ private fun SearchWordRow(
 
 @Composable
 internal fun ColumnScope.DetailScreen(
-    uiState: LearningUiState,
-    viewModel: LearningViewModel,
+    uiState: DictionaryUiState,
+    viewModel: DictionaryViewModel,
+    onBack: () -> Unit,
+    onOpenWord: (Word) -> Unit,
+    onRetryWord: (Word) -> Unit,
+    onLookUp: (String) -> Unit,
     onReport: (() -> Unit)? = null,
 ) {
-    val lookupTerm: (String) -> Unit = { term ->
-        viewModel.navigate(LearningPage.SEARCH)
-        viewModel.setQuery(term)
-    }
     uiState.localEntry?.let { entry ->
         LocalDetailContent(
             entry = entry,
             uiState = uiState,
-            onBack = viewModel::back,
+            onBack = onBack,
             onSaveLocal = viewModel::saveLocalEntry,
             onSpeak = { word, british, slow -> viewModel.speak(word, british, slow) },
-            onLookupTerm = lookupTerm,
+            onLookupTerm = onLookUp,
         )
+        return
+    }
+    if (uiState.word == null) {
+        // The word is still loading, for example one opened from the home-screen widget.
+        Header(title = "Từ điển", back = onBack)
+        Column(Modifier.weight(1f).padding(24.dp)) {
+            val error = uiState.error
+            if (error != null) EmptyState(title = "Chưa mở được mục từ", subtitle = error)
+            else LearningListLoading("Đang mở mục từ")
+        }
         return
     }
     DetailContent(
         uiState = uiState,
-        onBack = viewModel::back,
+        onBack = onBack,
         onReport = onReport,
         onSaveWord = { word -> viewModel.saveWord(word) },
         onSpeak = { word, british, slow -> viewModel.speak(word, british, slow) },
         onSelectRelation = viewModel::loadConnections,
-        onOpenConnection = { word -> viewModel.openWord(word, LearningPage.DETAIL) },
-        onRetryWord = { word -> viewModel.openWord(word, uiState.previousPage) },
-        onLookupTerm = lookupTerm,
+        onOpenConnection = onOpenWord,
+        onRetryWord = onRetryWord,
+        onLookupTerm = onLookUp,
     )
 }
 
 @Composable
 internal fun ColumnScope.DetailContent(
-    uiState: LearningUiState,
+    uiState: DictionaryUiState,
     onBack: () -> Unit,
     onReport: (() -> Unit)? = null,
     onSaveWord: (Word) -> Unit,
@@ -301,7 +310,7 @@ internal fun ColumnScope.DetailContent(
 @Composable
 internal fun ColumnScope.LocalDetailContent(
     entry: LocalDictionaryEntry,
-    uiState: LearningUiState,
+    uiState: DictionaryUiState,
     onBack: () -> Unit,
     onSaveLocal: (LocalDictionaryEntry) -> Unit,
     onSpeak: (Word, Boolean, Boolean) -> Unit,
@@ -406,8 +415,8 @@ internal fun Pronunciation(
 
 @Composable
 internal fun QuickLearningPopup(
-    uiState: LearningUiState,
-    viewModel: LearningViewModel,
+    uiState: DictionaryUiState,
+    viewModel: DictionaryViewModel,
     onClose: () -> Unit,
 ) {
     QuickLearningContent(
@@ -423,7 +432,7 @@ internal fun QuickLearningPopup(
 
 @Composable
 internal fun QuickLearningContent(
-    uiState: LearningUiState,
+    uiState: DictionaryUiState,
     onClose: () -> Unit,
     onQueryChange: (String) -> Unit,
     onSaveLocal: (LocalDictionaryEntry) -> Unit,

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
 import kotlinx.coroutines.launch
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -57,7 +56,7 @@ import com.fallen.presentation.theme.White
 import com.fallen.presentation.theme.SurfaceLow
 
 @Composable
-internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.StudyScreen(uiState: StudyUiState, viewModel: StudySessionViewModel, onBack: () -> Unit) {
     val session = uiState.session ?: return
     val motion = remember(session.id, session.words.getOrNull(uiState.studyIndex)?.id, uiState.studyIndex) {
         FlashcardMotionController()
@@ -66,7 +65,7 @@ internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: Learni
         StudyContent(
             uiState = uiState,
             motion = motion,
-            onBack = viewModel::back,
+            onBack = onBack,
             onAskEnd = viewModel::askEnd,
             onToggleAutoRead = viewModel::setAutoRead,
             onFlip = viewModel::flip,
@@ -83,7 +82,7 @@ internal fun ColumnScope.StudyScreen(uiState: LearningUiState, viewModel: Learni
 
 @Composable
 internal fun ColumnScope.StudyContent(
-    uiState: LearningUiState,
+    uiState: StudyUiState,
     motion: FlashcardMotionController,
     onBack: () -> Unit,
     onAskEnd: () -> Unit,
@@ -340,8 +339,8 @@ internal val LocalFlashcardMotionController = compositionLocalOf<FlashcardMotion
 @Composable
 internal fun Flashcard(
     word: Word,
-    uiState: LearningUiState,
-    viewModel: LearningViewModel,
+    uiState: StudyUiState,
+    viewModel: StudySessionViewModel,
     frontColor: Color,
     modifier: Modifier = Modifier,
 ) {

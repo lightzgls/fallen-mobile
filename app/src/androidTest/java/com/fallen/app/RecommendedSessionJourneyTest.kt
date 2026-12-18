@@ -83,7 +83,7 @@ class RecommendedSessionJourneyTest {
                             profileStore = MemoryProfileStore(profile),
                             repository = repo,
                             cache = cache,
-                            onStartNow = model::startRecommendedSession,
+                            onStartNow = model::startRecommended,
                         )
                     },
                 )
@@ -156,7 +156,7 @@ class RecommendedSessionJourneyTest {
                             profileStore = MemoryProfileStore(profile),
                             repository = slowRepo,
                             cache = MemorySessionCache(),
-                            onStartNow = model::startRecommendedSession,
+                            onStartNow = model::startRecommended,
                         )
                     },
                 )
@@ -199,7 +199,7 @@ class RecommendedSessionJourneyTest {
                             profileStore = MemoryProfileStore(profile),
                             repository = failingRepo,
                             cache = cache,
-                            onStartNow = model::startRecommendedSession,
+                            onStartNow = model::startRecommended,
                         )
                     },
                 )

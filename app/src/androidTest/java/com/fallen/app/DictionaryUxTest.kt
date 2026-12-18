@@ -31,7 +31,7 @@ import com.fallen.presentation.features.dictionary.DetailContent
 import com.fallen.presentation.features.dictionary.LocalDetailContent
 import com.fallen.presentation.features.dictionary.QuickLearningContent
 import com.fallen.presentation.features.dictionary.SearchContent
-import com.fallen.presentation.features.learning.LearningUiState
+import com.fallen.presentation.features.dictionary.DictionaryUiState
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +56,7 @@ class DictionaryUxTest {
     fun searchScreenShowsExactMatchWithInlineAudioAndAllStates() {
         val exact = Word("sprint", 1, "sprint", "/sprɪnt/", listOf(Meaning("sprint-1", "verb", "chạy nước rút")))
         val other = Word("sprinter", 1, "sprinter", "/ˈsprɪntər/", listOf(Meaning("sprinter-1", "noun", "vận động viên chạy nước rút")))
-        var uiState by mutableStateOf(LearningUiState(query = "", historyLoaded = true))
+        var uiState by mutableStateOf(DictionaryUiState(query = "", historyLoaded = true))
         val spoken = mutableListOf<String>()
         val opened = mutableListOf<String>()
 
@@ -86,14 +86,14 @@ class DictionaryUxTest {
         compose.onNodeWithText("Chưa có từ đã tra").assertIsDisplayed()
 
         // Empty search results with Clear CTA >= 48dp.
-        uiState = LearningUiState(query = "zzzz", searching = false)
+        uiState = DictionaryUiState(query = "zzzz", searching = false)
         compose.onNodeWithText("Không tìm thấy từ").assertIsDisplayed()
         compose.onNodeWithTag("search_clear").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Xóa từ khóa").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals("", uiState.query)
 
         // Exact match card with sibling inline audio button (zero nested clickables) + top audio error.
-        uiState = LearningUiState(
+        uiState = DictionaryUiState(
             query = "sprint",
             searchItems = listOf(other, exact),
             audioError = "Chưa phát được âm thanh.",
@@ -148,7 +148,7 @@ class DictionaryUxTest {
                     Column(Modifier.fillMaxSize()) {
                         if (!showLocal) {
                             DetailContent(
-                                uiState = LearningUiState(
+                                uiState = DictionaryUiState(
                                     word = word,
                                     notice = "Đã lưu sprint",
                                     audioError = "Lỗi âm thanh.",
@@ -165,7 +165,7 @@ class DictionaryUxTest {
                         } else {
                             LocalDetailContent(
                                 entry = viEntry,
-                                uiState = LearningUiState(localEntry = viEntry),
+                                uiState = DictionaryUiState(localEntry = viEntry),
                                 onBack = {},
                                 onSaveLocal = {},
                                 onSpeak = { _, _, _ -> },
@@ -215,7 +215,7 @@ class DictionaryUxTest {
                     LocalDensity provides Density(baseDensity.density, fontScale = 1.3f),
                 ) {
                     QuickLearningContent(
-                        uiState = LearningUiState(
+                        uiState = DictionaryUiState(
                             query = "sprints",
                             localEntry = entry,
                             audioError = "Chưa tải được giọng đọc.",

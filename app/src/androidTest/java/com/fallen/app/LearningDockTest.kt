@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.navigation.Route
 import com.fallen.presentation.navigation.LearningDock
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
@@ -16,11 +16,11 @@ class LearningDockTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun changingTabsKeepsTapTargetsFixed() {
-        var page by mutableStateOf(LearningPage.TODAY)
+        var page by mutableStateOf<Route>(Route.Today)
         val tabs = listOf("nav_home", "nav_decks", "nav_dictionary", "nav_vocabulary")
         compose.setContent {
             FallenTheme {
-                LearningDock(page, LearningPage.DECKS) { page = it }
+                LearningDock(page, Route.Decks) { page = it }
             }
         }
         fun bounds() = tabs.map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }

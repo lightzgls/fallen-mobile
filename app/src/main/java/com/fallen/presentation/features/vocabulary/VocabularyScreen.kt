@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
 import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -31,15 +30,22 @@ import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.Radius
 
 @Composable
-internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.SavedScreen(
+    uiState: VocabularyUiState,
+    viewModel: VocabularyViewModel,
+    onGoToSearch: () -> Unit,
+    onOpenDue: () -> Unit,
+    onStudySaved: () -> Unit,
+    onOpenWord: (Word) -> Unit,
+) {
     SavedContent(
         uiState = uiState,
-        onGoToSearch = { viewModel.navigate(LearningPage.SEARCH) },
-        onOpenDue = { viewModel.navigate(LearningPage.DUE) },
-        onStudySaved = { viewModel.startSaved("CONTINUE") },
+        onGoToSearch = onGoToSearch,
+        onOpenDue = onOpenDue,
+        onStudySaved = onStudySaved,
         onMoreSaved = viewModel::moreSaved,
         onRefreshSaved = { viewModel.refreshSaved() },
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.SAVED) },
+        onOpenWord = onOpenWord,
         onSpeak = { word, british -> viewModel.speak(word, british) },
         onAskRemove = viewModel::askRemove,
     )
@@ -47,7 +53,7 @@ internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: Learni
 
 @Composable
 internal fun ColumnScope.SavedContent(
-    uiState: LearningUiState,
+    uiState: VocabularyUiState,
     onGoToSearch: () -> Unit,
     onOpenDue: () -> Unit,
     onStudySaved: () -> Unit,

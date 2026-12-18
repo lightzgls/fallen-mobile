@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.study
 
+import com.fallen.presentation.features.vocabulary.VocabularyUiState
+import com.fallen.presentation.features.vocabulary.VocabularyViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,28 +16,31 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.LearningPage
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.White
 
 @Composable
-internal fun ColumnScope.DueScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.DueScreen(
+    uiState: VocabularyUiState,
+    viewModel: VocabularyViewModel,
+    onBack: () -> Unit,
+    onOpenWord: (Word) -> Unit,
+    onStartReview: () -> Unit,
+) {
     DueContent(
         uiState = uiState,
-        onBack = viewModel::back,
-        onRetry = viewModel::loadDue,
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.DUE) },
-        onStartReview = viewModel::startReview,
+        onBack = onBack,
+        onRetry = { viewModel.loadDue() },
+        onOpenWord = onOpenWord,
+        onStartReview = onStartReview,
     )
 }
 
 @Composable
 internal fun ColumnScope.DueContent(
-    uiState: LearningUiState,
+    uiState: VocabularyUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onOpenWord: (Word) -> Unit,

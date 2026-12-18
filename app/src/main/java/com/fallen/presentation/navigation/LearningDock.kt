@@ -44,29 +44,28 @@ import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White
-import com.fallen.presentation.features.learning.LearningPage
 
 private const val traceDuration = 536
 private val traceEase = CubicBezierEasing(.22f, .65f, .28f, 1f)
 
 private enum class DockIcon { HOME, TOPICS, SEARCH, SAVED }
-private data class DockTab(val page: LearningPage, val label: String, val testTag: String, val icon: DockIcon)
+private data class DockTab(val page: Route, val label: String, val testTag: String, val icon: DockIcon)
 
 @Composable
-internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelect: (LearningPage) -> Unit) {
+internal fun LearningDock(page: Route, explorePage: Route, onSelect: (Route) -> Unit) {
     val active = when (page) {
-        LearningPage.DECKS, LearningPage.DECK -> explorePage
-        LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH
-        LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED
-        else -> if (page == explorePage) explorePage else LearningPage.TODAY
+        Route.Decks, Route.Deck -> explorePage
+        Route.Detail, Route.Search -> Route.Search
+        Route.Saved, Route.Due -> Route.Saved
+        else -> if (page == explorePage) explorePage else Route.Today
     }
     val tabs = remember(explorePage) {
-        val topics = explorePage != LearningPage.DECKS
+        val topics = explorePage != Route.Decks
         listOf(
-            DockTab(LearningPage.TODAY, "Hôm nay", "nav_home", DockIcon.HOME),
+            DockTab(Route.Today, "Hôm nay", "nav_home", DockIcon.HOME),
             DockTab(explorePage, if (topics) "Chủ đề" else "Bộ từ", if (topics) "nav_topics" else "nav_decks", DockIcon.TOPICS),
-            DockTab(LearningPage.SEARCH, "Tra cứu", "nav_dictionary", DockIcon.SEARCH),
-            DockTab(LearningPage.SAVED, "Đã lưu", "nav_vocabulary", DockIcon.SAVED),
+            DockTab(Route.Search, "Tra cứu", "nav_dictionary", DockIcon.SEARCH),
+            DockTab(Route.Saved, "Đã lưu", "nav_vocabulary", DockIcon.SAVED),
         )
     }
     val reduceMotion = LocalStudyPreferences.current.reduceMotion

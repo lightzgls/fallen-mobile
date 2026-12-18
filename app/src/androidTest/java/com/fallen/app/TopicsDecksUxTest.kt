@@ -39,7 +39,7 @@ import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.presentation.features.decks.DeckContent
 import com.fallen.presentation.features.decks.DecksContent
-import com.fallen.presentation.features.learning.LearningUiState
+import com.fallen.presentation.features.decks.DecksUiState
 import com.fallen.presentation.features.topics.TopicDetailContent
 import com.fallen.presentation.features.topics.TopicsContent
 import com.fallen.presentation.theme.FallenTheme
@@ -77,7 +77,7 @@ class TopicsDecksUxTest {
     fun featuredDeckHasSingleClickTargetAndAllFiveStatesWork() {
         val travel = Deck("travel", "r1", "Đi đây, đi đó", "Từ vựng cho các chuyến đi.", "Du lịch", count = 4)
         val work = Deck("work", "r1", "Ở nơi làm việc", "Từ vựng họp và lịch trình.", "Công việc", count = 3)
-        var uiState by mutableStateOf(LearningUiState(decksLoading = true))
+        var uiState by mutableStateOf(DecksUiState(decksLoading = true))
         var retryCalls by mutableIntStateOf(0)
         val opened = mutableListOf<String>()
 
@@ -103,19 +103,19 @@ class TopicsDecksUxTest {
         compose.onNodeWithText("0 bộ từ").assertDoesNotExist()
 
         // Empty state with CTA >= 48dp.
-        uiState = LearningUiState(decksLoaded = true, decksLoading = false, decks = emptyList())
+        uiState = DecksUiState(decksLoaded = true, decksLoading = false, decks = emptyList())
         compose.onNodeWithText("Chưa có bộ từ").assertIsDisplayed()
         compose.onNodeWithText("Tải lại").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, retryCalls)
 
         // Error state when catalog is empty.
-        uiState = LearningUiState(decksLoading = false, decksError = "Chưa kết nối được.")
+        uiState = DecksUiState(decksLoading = false, decksError = "Chưa kết nối được.")
         compose.onNodeWithText("Chưa kết nối được.").assertIsDisplayed()
         compose.onNodeWithText("Thử lại").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(2, retryCalls)
 
         // Offline/Stale state: warning banner sits above the deck cards.
-        uiState = LearningUiState(
+        uiState = DecksUiState(
             decks = listOf(travel, work),
             decksLoaded = true,
             decksError = "Mất mạng.",
@@ -142,7 +142,7 @@ class TopicsDecksUxTest {
     fun deckScreenShowsTopErrorsEmptyStateAndAccessibleControls() {
         val deck = Deck("travel", "r1", "Đi đây, đi đó", "Mô tả ngắn.", "Du lịch", count = 4)
         var uiState by mutableStateOf(
-            LearningUiState(
+            DecksUiState(
                 deck = deck,
                 source = null,
                 busy = false,
@@ -180,7 +180,7 @@ class TopicsDecksUxTest {
         assertEquals(1, retries)
 
         // Empty deck state.
-        uiState = LearningUiState(
+        uiState = DecksUiState(
             deck = deck.copy(count = 0),
             source = SourceContent(StudySource("travel", "r1"), emptyList()),
         )
@@ -190,7 +190,7 @@ class TopicsDecksUxTest {
 
         // Loaded deck with action error + audio error visible above word rows.
         val words = sampleWords(4)
-        uiState = LearningUiState(
+        uiState = DecksUiState(
             deck = deck,
             source = SourceContent(StudySource("travel", "r1"), words, nextWordId = "w2"),
             error = "Lỗi bắt đầu học.",

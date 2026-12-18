@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
 import com.fallen.presentation.theme.LocalFallenBrandColors
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -49,19 +48,20 @@ import com.fallen.presentation.theme.SurfaceLow
 
 @Composable
 internal fun ColumnScope.DecksScreen(
-    uiState: LearningUiState,
-    viewModel: LearningViewModel,
+    uiState: DecksUiState,
+    viewModel: DecksViewModel,
+    onOpenDeck: (Deck) -> Unit,
 ) {
     DecksContent(
         uiState = uiState,
         onRetryDecks = viewModel::loadDecks,
-        onOpenDeck = viewModel::openDeck,
+        onOpenDeck = onOpenDeck,
     )
 }
 
 @Composable
 internal fun ColumnScope.DecksContent(
-    uiState: LearningUiState,
+    uiState: DecksUiState,
     onRetryDecks: () -> Unit,
     onOpenDeck: (Deck) -> Unit,
 ) {
@@ -308,13 +308,19 @@ private fun DeckProgressBar(progress: DeckProgress?, fallbackTotal: Int, started
 }
 
 @Composable
-internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.DeckScreen(
+    uiState: DecksUiState,
+    viewModel: DecksViewModel,
+    onBack: () -> Unit,
+    onStartDeck: (String, String?) -> Unit,
+    onOpenWord: (Word) -> Unit,
+) {
     DeckContent(
         uiState = uiState,
-        onBack = viewModel::back,
+        onBack = onBack,
         onRetryDeck = viewModel::openDeck,
-        onStartDeck = viewModel::startDeck,
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.DECK) },
+        onStartDeck = onStartDeck,
+        onOpenWord = onOpenWord,
         onPlayWord = { word -> viewModel.speak(word, uiState.britishAccent) },
         onDismissError = viewModel::clearError,
     )
@@ -322,7 +328,7 @@ internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: Learnin
 
 @Composable
 internal fun ColumnScope.DeckContent(
-    uiState: LearningUiState,
+    uiState: DecksUiState,
     onBack: () -> Unit,
     onRetryDeck: (Deck) -> Unit,
     onStartDeck: (String, String?) -> Unit,

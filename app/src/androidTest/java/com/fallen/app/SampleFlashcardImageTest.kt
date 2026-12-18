@@ -13,8 +13,8 @@ import com.fallen.app.di.LearningGraph
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.features.study.StudyUiState
+import com.fallen.presentation.features.study.StudySessionViewModel
 import com.fallen.presentation.features.study.FlashcardFace
 import com.fallen.presentation.theme.StudyTheme
 import org.json.JSONObject
@@ -43,9 +43,11 @@ class SampleFlashcardImageTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
-        lateinit var model: LearningViewModel
-        compose.runOnUiThread { model = LearningViewModel(graph.firebase(), graph.history, speech, "demo-learner", null, false, localLearningStore = graph.localLearning("demo-learner")) }
-        compose.setContent { StudyTheme { FlashcardFace(word, LearningUiState(), model, back.value, Modifier.fillMaxSize()) } }
+        lateinit var model: StudySessionViewModel
+        compose.runOnUiThread {
+            model = StudySessionViewModel(testSavedWords(graph.firebase(), "demo-learner", graph.localLearning("demo-learner")), speech, "demo-learner")
+        }
+        compose.setContent { StudyTheme { FlashcardFace(word, StudyUiState(), model, back.value, Modifier.fillMaxSize()) } }
         compose.onNodeWithText(word.phonetic).assertIsDisplayed()
         compose.onNodeWithTag("flashcard_image").assertIsDisplayed()
         compose.runOnIdle { back.value = true }

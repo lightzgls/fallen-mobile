@@ -45,7 +45,8 @@ import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.RatingButton
-import com.fallen.presentation.features.learning.LearningUiState
+import com.fallen.presentation.features.study.StudyUiState
+import com.fallen.presentation.features.vocabulary.VocabularyUiState
 import com.fallen.presentation.features.study.DueContent
 import com.fallen.presentation.features.study.FlashcardMotionController
 import com.fallen.presentation.features.study.ResultContent
@@ -77,7 +78,7 @@ class VocabularyStudyUxTest {
         val words = sampleWords(3)
         val session = StudySession("s1", false, StudySource("travel", "r1"), words)
         var uiState by mutableStateOf(
-            LearningUiState(
+            StudyUiState(
                 session = session,
                 studyIndex = 0,
                 flipped = false,
@@ -168,7 +169,7 @@ class VocabularyStudyUxTest {
                 ) {
                     Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
                         ResultContent(
-                            uiState = LearningUiState(session = session, result = result),
+                            uiState = StudyUiState(session = session, result = result),
                             topicStudy = true,
                             recommended = false,
                             practiceResult = null,
@@ -196,7 +197,7 @@ class VocabularyStudyUxTest {
     fun dueScreenUsesLazyListAndEmptyCta() {
         val words = sampleWords(2)
         var uiState by mutableStateOf(
-            LearningUiState(
+            VocabularyUiState(
                 due = DuePage(emptyList(), "2026-12-08"),
                 busy = false,
             ),
@@ -227,7 +228,7 @@ class VocabularyStudyUxTest {
         compose.onNodeWithText("Về kho từ").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, backCalls)
 
-        uiState = LearningUiState(
+        uiState = VocabularyUiState(
             due = DuePage(
                 items = words.map { DueWord(it, "2026-12-08", 1, 1, "c1", 1) },
                 asOfDay = "2026-12-08",
@@ -245,7 +246,7 @@ class VocabularyStudyUxTest {
         val words = sampleWords(2)
         val savedItems = words.mapIndexed { i, w -> SavedWord(w.id, i + 1, w) }
         var uiState by mutableStateOf(
-            LearningUiState(
+            VocabularyUiState(
                 saved = savedItems,
                 savedCount = 2,
                 savedLoaded = true,

@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
 import com.fallen.core.errors.LearningException
 import com.fallen.data.local.learning.LocalLearningCodec
 import com.fallen.domain.model.Word
@@ -18,23 +19,48 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 
+/** A release SQLite shipped with the app, in this class's schema. */
+internal interface DictionaryBundle {
+    /** SHA-256 of [open]'s bytes in lowercase hex, or null when this build ships no bundle. */
+    fun hash(): String?
+    fun open(): InputStream
+}
+
+/** The bundle debug builds package from `.local/offline/assets/dictionary` (see tools/OFFLINE.md). */
+internal class AssetDictionaryBundle(context: Context) : DictionaryBundle {
+    private val assets = context.applicationContext.assets
+    override fun hash(): String? = try {
+        assets.open("dictionary/published.sha256").bufferedReader().use { it.readText().trim() }
+    } catch (_: IOException) { null }
+    override fun open(): InputStream = assets.open("dictionary/published.sqlite")
+}
+
 internal class PublishedDictionaryDatabase(
     context: Context,
     private val name: String = "fallen-published-dictionary.db",
     private val includeSample: Boolean = false,
-    /** Copy the release SQLite packaged in assets before first use, so a fresh install needs no full download. */
-    private val bundled: Boolean = false,
+    /** Copied in before first use, so a fresh install needs no full download. */
+    private val bundle: DictionaryBundle? = null,
 ) : PublishedDictionary, AutoCloseable {
     private val app = context.applicationContext
     val offline get() = includeSample && app.offline()
     private val helper = Helper(context.applicationContext, name)
     private val syncLock = Mutex()
-    private val bundle by lazy { if (bundled) installBundle() }
+    // Runs once per instance: a failed copy is logged and the release is downloaded instead.
+    private val bundleChecked by lazy {
+        val source = bundle ?: return@lazy
+        try {
+            installBundle(source)
+        } catch (error: Exception) {
+            Log.w(TAG, "Bundled dictionary not installed; the release will be downloaded", error)
+        }
+    }
 
     /** [fresh] rebuilds slot 1 from an empty table because [base] is no longer served. */
     private data class Checkpoint(val base: String?, val target: String?, val cursor: String?, val fresh: Boolean = false)
@@ -77,10 +103,8 @@ internal class PublishedDictionaryDatabase(
         } finally { db.endTransaction() }
     }
 
-    private fun installBundle() {
-        val expected = try {
-            app.assets.open(BUNDLE_HASH).bufferedReader().use { it.readText().trim() }
-        } catch (_: IOException) { return }
+    private fun installBundle(source: DictionaryBundle) {
+        val expected = source.hash() ?: return
         val database = app.getDatabasePath(name)
         val marker = File(database.parentFile, "$name.bundle")
         if (database.isFile && marker.isFile && marker.readText() == expected) return
@@ -88,7 +112,7 @@ internal class PublishedDictionaryDatabase(
         val temporary = File(database.parentFile, "$name.bundle.tmp")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
-            DigestInputStream(app.assets.open(BUNDLE_DATABASE), digest).use { input ->
+            DigestInputStream(source.open(), digest).use { input ->
                 temporary.outputStream().use { input.copyTo(it, 1 shl 16) }
             }
             check(digest.digest().joinToString("") { "%02x".format(it) } == expected) { "Bundled dictionary checksum mismatch" }
@@ -218,7 +242,7 @@ internal class PublishedDictionaryDatabase(
     }
 
     private suspend fun <T> read(block: (SQLiteDatabase) -> T): T = withContext(Dispatchers.IO) {
-        bundle
+        bundleChecked
         // Keep each query and its release pointer on the same SQLite snapshot.
         val db = helper.writableDatabase
         synchronized(helper) { block(db) }
@@ -242,8 +266,7 @@ internal class PublishedDictionaryDatabase(
 
     private companion object {
         const val SCHEMA_VERSION = 2
-        const val BUNDLE_DATABASE = "dictionary/published.sqlite"
-        const val BUNDLE_HASH = "dictionary/published.sha256"
+        const val TAG = "fallEN"
         val sampleBases = setOf(null, "demo-authored-v1")
         val whitespace = Regex("\\s+")
         fun normalize(key: String) = Normalizer.normalize(key, Normalizer.Form.NFKC).trim().replace(whitespace, " ").lowercase(Locale.ROOT)

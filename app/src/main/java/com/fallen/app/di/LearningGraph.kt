@@ -20,6 +20,7 @@ import com.fallen.presentation.features.games.LocalGameRepository
 import com.fallen.data.local.dictionary.KalaDictionary
 import com.fallen.data.local.dictionary.DictionaryPreview
 import com.fallen.data.local.dictionary.FormattedKalaDictionary
+import com.fallen.data.local.dictionary.AssetDictionaryBundle
 import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
 import com.fallen.domain.port.LocalDictionaryReader
 import com.fallen.data.local.room.RoomHistoryStore
@@ -69,7 +70,7 @@ class LearningGraph(private val context: Context) {
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
-    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true, bundled = true) }
+    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true, bundle = AssetDictionaryBundle(context)) }
     internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning("guest")) }
     internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
     internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning("guest"), ::localLearning, callable()) }

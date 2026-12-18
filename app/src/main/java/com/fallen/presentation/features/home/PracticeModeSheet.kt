@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -43,7 +45,7 @@ internal fun PracticeModeSection(
                 .clickable(role = Role.Button) { showSheet = true },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Luyện tập", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Ink)
+            Text(stringResource(R.string.luyen_tap), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Ink)
             FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -120,7 +122,7 @@ internal fun PracticeModeSheet(
                 verticalAlignment = Alignment.Top,
             ) {
                 Text(
-                    "Chọn cách luyện tập",
+                    stringResource(R.string.chon_cach_luyen_tap),
                     modifier = Modifier.weight(1f).align(Alignment.CenterVertically).semantics { heading() },
                     color = Ink,
                     style = MaterialTheme.typography.titleLarge,

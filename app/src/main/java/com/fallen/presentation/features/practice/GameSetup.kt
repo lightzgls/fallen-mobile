@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.practice
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -50,7 +52,7 @@ internal fun GameHelp(mode: GameMode) {
                         "Nghe và gõ từ tiếng Anh. Bạn có thể nghe chậm hoặc dùng gợi ý. Từ bỏ qua không tính vào tỷ lệ đúng."
                 )
             },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Đóng") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.dong)) } },
         )
     }
 }
@@ -230,7 +232,7 @@ private fun VoicePicker(british: Boolean, accents: List<Boolean>, enabled: Boole
         ) {
             FallenIcon(AppIcon.Audio, Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Nghe thử")
+            Text(stringResource(R.string.nghe_thu))
         }
     }
 }
@@ -239,7 +241,7 @@ private fun VoicePicker(british: Boolean, accents: List<Boolean>, enabled: Boole
 internal fun GameSourceDialog(decks: List<Deck>, selected: Deck?, onDismiss: () -> Unit, onSelect: (Deck?) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chọn nguồn từ") },
+        title = { Text(stringResource(R.string.chon_nguon_tu)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 320.dp).selectableGroup()) {
                 item { GameSourceOption(null, selected == null, onSelect) }
@@ -251,7 +253,7 @@ internal fun GameSourceDialog(decks: List<Deck>, selected: Deck?, onDismiss: () 
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Đóng") } },
+        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dong)) } },
     )
 }
 

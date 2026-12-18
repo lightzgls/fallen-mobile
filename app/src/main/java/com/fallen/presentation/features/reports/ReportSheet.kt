@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.reports
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -147,7 +149,7 @@ internal fun ReportSheetContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            "Báo lỗi học liệu",
+            stringResource(R.string.bao_loi_hoc_lieu),
             Modifier.semantics { heading() },
             color = Ink,
             style = MaterialTheme.typography.titleLarge,
@@ -208,8 +210,8 @@ internal fun ReportSheetContent(
                     onValueChange = { onDescriptionChange(it.take(1000)) },
                     modifier = Modifier.fillMaxWidth().testTag("report_description_input"),
                     enabled = editable,
-                    label = { Text("Mô tả vấn đề") },
-                    placeholder = { Text("Mô tả ngắn nội dung cần chỉnh sửa…", color = Muted) },
+                    label = { Text(stringResource(R.string.mo_ta_van_de)) },
+                    placeholder = { Text(stringResource(R.string.mo_ta_ngan_noi_dung_can), color = Muted) },
                     supportingText = {
                         Text(
                             "${description.length} / 1000 ký tự",

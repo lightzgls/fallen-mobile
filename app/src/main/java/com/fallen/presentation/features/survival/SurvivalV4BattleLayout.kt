@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.ui.unit.IntOffset
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateDpAsState
@@ -421,7 +423,7 @@ internal fun V4EnergyTrack(energy: Int, capacity: Int, modifier: Modifier) {
         }
         if (full) {
             Text(
-                "Bão Từ sẵn sàng",
+                stringResource(R.string.bao_tu_san_sang),
                 Modifier.weight(1.7f, fill = false).semantics { stateDescription = "Năng lượng $energy/$capacity" },
                 color = fill, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
             )

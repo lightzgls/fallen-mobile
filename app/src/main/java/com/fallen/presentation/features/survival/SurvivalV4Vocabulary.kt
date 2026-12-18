@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import com.fallen.domain.port.SurvivalV4Repository
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -89,18 +91,18 @@ internal fun SurvivalV4VocabularySheet(
                 .verticalScroll(rememberScrollState()).testTag("v4_vocabulary_sheet")) {
                 SurvivalV4CommandBoard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Từ vừa gặp", Modifier.weight(1f), color = V4BattleColors.Ink,
+                        Text(stringResource(R.string.tu_vua_gap), Modifier.weight(1f), color = V4BattleColors.Ink,
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                         VocabularyKey("Đóng", Modifier.size(48.dp).semantics { contentDescription = "Đóng" }, saving == null,
                             V4PixelIcon.Cross, iconOnly = true, click = dismiss)
                     }
                     when {
-                        words == null && error == null -> Text("Đang tải từ…", Modifier.padding(vertical = 20.dp))
+                        words == null && error == null -> Text(stringResource(R.string.dang_tai_tu), Modifier.padding(vertical = 20.dp))
                         words == null -> {
                             Text(error.orEmpty(), color = V4BattleColors.Ink)
                             VocabularyKey("Thử lại", Modifier.fillMaxWidth(), true) { retry++ }
                         }
-                        words!!.isEmpty() -> Text("Trả lời một câu để xem từ vừa gặp.", Modifier.padding(vertical = 20.dp))
+                        words!!.isEmpty() -> Text(stringResource(R.string.tra_loi_mot_cau_de_xem), Modifier.padding(vertical = 20.dp))
                         else -> {
                             val answer = words!!.lastOrNull { it.primary } ?: words!!.first()
                             if (others) {
@@ -157,7 +159,7 @@ internal fun SurvivalV4VocabularySheet(
                                     finally { saving = null }
                                 }
                             }
-                            if (saved) Text("Đã có trong bộ từ của bạn", color = V4BattleColors.Rune, style = MaterialTheme.typography.bodySmall)
+                            if (saved) Text(stringResource(R.string.da_co_trong_bo_tu_cua), color = V4BattleColors.Rune, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

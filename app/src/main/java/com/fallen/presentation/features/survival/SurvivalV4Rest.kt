@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +48,7 @@ internal fun SurvivalV4Rest(run: V4Run, enabled: Boolean, pick: (V4RestChoice) -
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "Điểm nghỉ", Modifier.semantics { heading() },
+            stringResource(R.string.diem_nghi), Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineSmall, color = V4BattleColors.Gold,
             fontWeight = FontWeight.ExtraBold,
         )
@@ -65,7 +67,7 @@ internal fun SurvivalV4Rest(run: V4Run, enabled: Boolean, pick: (V4RestChoice) -
                 shape = CutCornerShape(9.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = V4BattleColors.Gold),
             ) {
-                Text("Tiếp tục")
+                Text(stringResource(R.string.tiep_tuc))
             }
         }
     }

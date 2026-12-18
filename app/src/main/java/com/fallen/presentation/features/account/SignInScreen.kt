@@ -312,7 +312,7 @@ internal fun SignInContent(
                         onClick = onSkipVerify,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Xác nhận sau") }
+                    ) { Text(stringResource(R.string.xac_nhan_sau)) }
                 }
             }
             initializing -> {
@@ -358,7 +358,7 @@ internal fun SignInContent(
                         FallenIcon(AppIcon.Bookmark, Modifier.size(24.dp), tint = Primary)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(guestProgress, color = Ink, style = MaterialTheme.typography.titleMedium)
-                            Text("Đồng bộ tiến độ này với tài khoản của bạn.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.dong_bo_tien_do_nay_voi), color = Muted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 } else {
@@ -425,7 +425,7 @@ internal fun SignInContent(
                                     onClick = { onNavigate(AuthPage.RESET) },
                                     enabled = !busy,
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("auth_forgot_password"),
-                                ) { Text("Quên mật khẩu?") }
+                                ) { Text(stringResource(R.string.quen_mat_khau_question)) }
                             }
                         }
                     }
@@ -514,7 +514,7 @@ internal fun SignInContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         HorizontalDivider(Modifier.weight(1f), color = Rule)
-                        Text("hoặc", color = Muted, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.hoac), color = Muted, style = MaterialTheme.typography.labelMedium)
                         HorizontalDivider(Modifier.weight(1f), color = Rule)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -538,7 +538,7 @@ internal fun SignInContent(
                                 CircularProgressIndicator(Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    "Đang kết nối Google…",
+                                    stringResource(R.string.dang_ket_noi_google),
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             } else {
@@ -549,14 +549,14 @@ internal fun SignInContent(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    "Tiếp tục với Google",
+                                    stringResource(R.string.tiep_tuc_voi_google),
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
                         }
                         if (!googleAvailable) {
                             Text(
-                                "Đăng nhập Google chưa được kích hoạt trên bản dựng này. Hãy sử dụng email và mật khẩu ở trên.",
+                                stringResource(R.string.dang_nhap_google_chua_duoc_kich),
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -567,7 +567,7 @@ internal fun SignInContent(
                             onClick = onClose,
                             enabled = !busy,
                             modifier = Modifier.heightIn(min = 48.dp).testTag("auth_continue_guest"),
-                        ) { Text("Tiếp tục học với tư cách khách") }
+                        ) { Text(stringResource(R.string.tiep_tuc_hoc_voi_tu_cach)) }
                     }
                 }
             }

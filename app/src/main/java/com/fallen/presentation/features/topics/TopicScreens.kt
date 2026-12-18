@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.topics
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -153,7 +155,7 @@ internal fun ColumnScope.TopicsContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "Đang dùng bản đã lưu",
+                                stringResource(R.string.dang_dung_ban_da_luu),
                                 Modifier.weight(1f),
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall,
@@ -161,7 +163,7 @@ internal fun ColumnScope.TopicsContent(
                             androidx.compose.material3.TextButton(
                                 onClick = onRetry,
                                 modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Thử lại") }
+                            ) { Text(stringResource(R.string.thu_lai)) }
                         }
                     }
                 }

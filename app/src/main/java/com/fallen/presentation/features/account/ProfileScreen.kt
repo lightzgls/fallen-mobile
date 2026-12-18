@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.account
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import com.fallen.platform.auth.GoogleCredentials
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -157,13 +159,13 @@ internal fun ProfileScreen(
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Đăng xuất?") },
-            text = { Text("Bạn muốn đăng xuất khỏi fallEN trên thiết bị này?") },
+            title = { Text(stringResource(R.string.dang_xuat_question)) },
+            text = { Text(stringResource(R.string.ban_muon_dang_xuat_khoi_fallen_question)) },
             dismissButton = {
                 TextButton(
                     onClick = { confirmSignOut = false },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Hủy") }
+                ) { Text(stringResource(R.string.huy)) }
             },
             confirmButton = {
                 TextButton(
@@ -175,7 +177,7 @@ internal fun ProfileScreen(
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Đăng xuất", color = Danger) }
+                ) { Text(stringResource(R.string.dang_xuat), color = Danger) }
             },
         )
     }
@@ -207,7 +209,7 @@ internal fun ProfileContent(
             ) {
                 ProfileAvatar(email.substringBefore('@'), null, Modifier.size(56.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Đã đăng nhập", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.da_dang_nhap), color = Muted, style = MaterialTheme.typography.labelMedium)
                     Text(email, color = Ink, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -270,7 +272,7 @@ internal fun ProfileContent(
                 ) {
                     FallenIcon(AppIcon.Edit, Modifier.size(16.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Sửa hồ sơ")
+                    Text(stringResource(R.string.sua_ho_so))
                 }
             }
         }
@@ -322,7 +324,7 @@ internal fun ProfileContent(
                     val color = if (editing) Ink.copy(alpha = 0.38f) else Danger
                     FallenIcon(AppIcon.Trash, Modifier.size(18.dp), tint = color)
                     Spacer(Modifier.size(8.dp))
-                    Text("Xóa tài khoản", color = color)
+                    Text(stringResource(R.string.xoa_tai_khoan), color = color)
                 }
             }
         }
@@ -438,7 +440,7 @@ internal fun ChangePasswordContent(
 
     AccountPage("Đổi mật khẩu", onBack) {
         Text(
-            "Nhập mật khẩu hiện tại để xác thực tài khoản.",
+            stringResource(R.string.nhap_mat_khau_hien_tai_de),
             color = Muted,
             style = MaterialTheme.typography.bodyLarge,
         )

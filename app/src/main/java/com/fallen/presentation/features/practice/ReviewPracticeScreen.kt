@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.practice
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import com.fallen.presentation.features.study.StudySessionViewModel
 import com.fallen.presentation.features.study.StudyUiState
 import androidx.compose.foundation.layout.*
@@ -34,7 +36,7 @@ internal fun ColumnScope.ReviewPracticeScreen(
 ) {
     val isMatch = practice.mode == GameMode.MATCH_MEANINGS
     Header(practice.mode.title, onBack, trailing = {
-        TextButton(onClick = onBack) { Text("Dừng", color = Primary) }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.dung), color = Primary) }
     })
     key(practice.roundNumber) {
         val word = if (isMatch) null else practice.words.single()
@@ -51,7 +53,7 @@ internal fun ColumnScope.ReviewPracticeScreen(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Bước 2/2 · Luyện từ vừa ôn", color = Muted)
+                Text(stringResource(R.string.buoc_2_2_luyen_tu_vua), color = Muted)
                 Text(
                     if (isMatch) "Lượt ${practice.roundNumber}/${practice.roundCount} · ${practice.matched.size}/${practice.words.size} cặp"
                     else "Từ ${practice.roundNumber}/${practice.count}",
@@ -75,7 +77,7 @@ internal fun ColumnScope.ReviewPracticeScreen(
                     TextButton(
                         onClick = { focus.clearFocus(); viewModel.stopSpeech(); practice.skipListening() },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Bỏ qua") }
+                    ) { Text(stringResource(R.string.bo_qua)) }
                 }
             }
         }
@@ -84,7 +86,7 @@ internal fun ColumnScope.ReviewPracticeScreen(
 
 @Composable
 private fun ReviewMatches(practice: ReviewPractice) {
-    Text("Chọn từ, rồi chọn nghĩa.", color = Ink)
+    Text(stringResource(R.string.chon_tu_roi_chon_nghia), color = Ink)
     practice.words.zip(practice.meanings).forEach { (word, meaning) ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val selected = practice.selectedId == word.id
@@ -97,7 +99,7 @@ private fun ReviewMatches(practice: ReviewPractice) {
         }
     }
     if (practice.wrongMeaningId != null) {
-        Text("Ghép chưa đúng. Hãy thử lại.", color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.ghep_chua_dung_hay_thu_lai), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -111,12 +113,12 @@ private fun ReviewListening(
     check: () -> Unit,
     onAnswer: (TextFieldValue) -> Unit,
 ) {
-    Text("Viết lại từ bạn nghe.", color = Ink)
+    Text(stringResource(R.string.viet_lai_tu_ban_nghe), color = Ink)
     val meaning = ReviewPractice.meaning(word)
     if (meaning.isNotBlank()) FallenCard(color = Tint) { Text(meaning, color = Ink) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = { viewModel.speak(word, state.britishAccent) }) { Text("Nghe 1×") }
-        TextButton(onClick = { viewModel.speak(word, state.britishAccent, slow = true) }) { Text("Nghe 0,75×") }
+        TextButton(onClick = { viewModel.speak(word, state.britishAccent) }) { Text(stringResource(R.string.nghe_1)) }
+        TextButton(onClick = { viewModel.speak(word, state.britishAccent, slow = true) }) { Text(stringResource(R.string.nghe_0_75)) }
     }
     state.audioError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     ListenAnswer(answer, word.spelling.length, !practice.roundComplete, practice.listeningAnswer == false,

@@ -1,5 +1,6 @@
 package com.fallen.presentation.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.createBitmap
 import com.fallen.presentation.features.learning.*
 import android.graphics.BitmapFactory
@@ -676,7 +677,7 @@ internal fun SettingsNavRow(
         Text(message, color = colors.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
         if (retry != null) {
             TextButton(onClick = retry, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Thử lại", color = colors.onErrorContainer, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.thu_lai), color = colors.onErrorContainer, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

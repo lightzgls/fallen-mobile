@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import com.fallen.presentation.features.vocabulary.VocabularyUiState
 import com.fallen.presentation.features.vocabulary.VocabularyViewModel
 import androidx.compose.foundation.background
@@ -76,7 +78,7 @@ internal fun ColumnScope.DueContent(
                             FallenIcon(AppIcon.Flip, tint = Primary)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Cần ôn hôm nay", color = Primary, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.can_on_hom_nay), color = Primary, style = MaterialTheme.typography.labelLarge)
                             Text(
                                 "${dueWords.size} từ đến hạn",
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,

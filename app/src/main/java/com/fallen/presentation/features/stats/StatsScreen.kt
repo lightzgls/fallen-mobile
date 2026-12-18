@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.stats
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -91,7 +93,7 @@ internal fun StatsScreen(
                     FallenCard {
                         SectionHeading("Từ đã học · 7 ngày")
                         StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
-                            if (chart.isEmpty()) Text("Chưa có dữ liệu") else LearnedChart(chart, model.selectedDay, model::selectDay)
+                            if (chart.isEmpty()) Text(stringResource(R.string.chua_co_du_lieu)) else LearnedChart(chart, model.selectedDay, model::selectDay)
                         }
                     }
                 }
@@ -107,12 +109,12 @@ private fun StatsOverview(model: StatsViewModel, today: LocalDate) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 ReviewCards()
                 Text(data.learned.toString(), color = Ink, style = MaterialTheme.typography.headlineLarge)
-                Text("Từ đã học", color = Muted)
+                Text(stringResource(R.string.tu_da_hoc), color = Muted)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 StreakIcon()
                 Text("${data.streak} ngày", color = Ink, style = MaterialTheme.typography.headlineLarge)
-                Text("Chuỗi học", color = Muted)
+                Text(stringResource(R.string.chuoi_hoc), color = Muted)
             }
         }
     }
@@ -220,7 +222,7 @@ private fun DayDetails(day: LocalDate, model: StatsViewModel) {
         Text(day.format(fullDay), color = Ink, style = MaterialTheme.typography.titleLarge)
         StatsSection(model.dayActivity, "chi tiết ngày", { model.selectDay(day) }) { activity ->
             if (activity == null || activity.total == 0) {
-                Text("Không có hoạt động trong ngày này.", color = Muted)
+                Text(stringResource(R.string.khong_co_hoat_dong_trong_ngay), color = Muted)
             } else {
                 val games = activity.matches + activity.listens + activity.survival
                 val max = maxOf(activity.flashcards, activity.reviews, games, 1)

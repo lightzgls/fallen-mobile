@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -95,12 +97,12 @@ internal fun SurvivalV4VictoryBanner(
         }
         Column {
             Text(
-                "Chiến thắng", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                stringResource(R.string.chien_thang), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                 color = gold, fontWeight = FontWeight.ExtraBold,
                 style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             )
             if (!compact) {
-                Text("Đã hạ Fire Worm", color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.da_ha_fire_worm), color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

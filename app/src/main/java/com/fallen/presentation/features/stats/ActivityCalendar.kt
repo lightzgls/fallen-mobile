@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.stats
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,7 +102,7 @@ internal fun ActivityCalendar(
             ) {
                 Text("Ít", color = Muted)
                 repeat(5) { Spacer(Modifier.size(18.dp).background(heatmapColor(it), MaterialTheme.shapes.extraSmall)) }
-                Text("Nhiều", color = Muted)
+                Text(stringResource(R.string.nhieu), color = Muted)
             }
         }
     }

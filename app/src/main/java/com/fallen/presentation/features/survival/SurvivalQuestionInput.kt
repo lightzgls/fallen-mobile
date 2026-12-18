@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -114,14 +116,14 @@ internal fun SurvivalQuestionInput(
             onClick = { showingExample = true },
             enabled = enabled || answerReveal == null,
             contentPadding = PaddingValues(horizontal = 8.dp),
-        ) { Text("Ví dụ", style = MaterialTheme.typography.labelSmall) }
+        ) { Text(stringResource(R.string.vi_du), style = MaterialTheme.typography.labelSmall) }
     }
     if (example != null && showingExample) {
         AlertDialog(
             onDismissRequest = { showingExample = false },
-            title = { Text("Câu ví dụ") },
+            title = { Text(stringResource(R.string.cau_vi_du)) },
             text = { Text(example, Modifier.testTag("survival_clue")) },
-            confirmButton = { TextButton(onClick = { showingExample = false }) { Text("Đóng") } },
+            confirmButton = { TextButton(onClick = { showingExample = false }) { Text(stringResource(R.string.dong)) } },
         )
     }
     if (question.challenge == SurvivalChallenge.LISTEN) {
@@ -217,7 +219,7 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
             )
         }
     }
-    if (unavailable) Text("Không phát được giọng đọc tiếng Anh.", style = MaterialTheme.typography.bodySmall)
+    if (unavailable) Text(stringResource(R.string.khong_phat_duoc_giong_doc_tieng), style = MaterialTheme.typography.bodySmall)
 }
 
 private enum class AnswerCardState(val announcement: String?) {
@@ -396,7 +398,7 @@ private fun ListeningPrompt(
         OutlineButton("Nghe từ", enabled = enabled, onClick = play)
     }
     if (unavailable) {
-        Text("Không phát được âm thanh. Bạn có thể thử nghe lại.")
+        Text(stringResource(R.string.khong_phat_duoc_am_thanh_ban))
         question.clue?.let { Text(it, Modifier.testTag("survival_clue")) }
         onListeningUnavailable?.let { retry ->
             if (battleStyle) V4ListeningFallback(enabled, retry)
@@ -547,7 +549,7 @@ private fun SpellingTiles(
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton({ picked = picked.dropLast(1) }, enabled = picked.isNotEmpty()) { Text("Xóa chữ") }
+                TextButton({ picked = picked.dropLast(1) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.xoa_chu)) }
             }
             ActionButton("Ra đòn", enabled = complete, onClick = submit)
         }

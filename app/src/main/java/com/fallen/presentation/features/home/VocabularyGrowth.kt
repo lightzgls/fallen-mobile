@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -91,7 +93,7 @@ internal fun VocabularyGrowth(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Vốn từ tích lũy",
+                        stringResource(R.string.von_tu_tich_luy),
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -105,7 +107,7 @@ internal fun VocabularyGrowth(
                             ),
                         )
                         Text(
-                            "từ đã học",
+                            stringResource(R.string.tu_da_hoc_unit),
                             Modifier.padding(bottom = 6.dp),
                             color = Ink,
                             style = MaterialTheme.typography.bodyMedium,
@@ -156,13 +158,13 @@ internal fun VocabularyGrowth(
                     )
                     if (failed && !expanded) {
                         TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Tải lại biểu đồ", color = Primary, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.tai_lai_bieu_do), color = Primary, style = MaterialTheme.typography.labelLarge)
                         }
                     } else if (onStatistics != null) {
                         TextButton(onClick = onStatistics, modifier = Modifier.heightIn(min = 48.dp)) {
                             FallenIcon(AppIcon.Stats, Modifier.size(16.dp), tint = Primary)
                             Spacer(Modifier.width(6.dp))
-                            Text("Thống kê", color = Primary, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.thong_ke), color = Primary, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }

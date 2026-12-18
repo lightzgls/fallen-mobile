@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.practice
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,9 +98,9 @@ internal fun GameScreen(games: GameRepository, speech: SpeechPlayer, initialMode
                 })
             },
             confirmButton = {
-                TextButton({ confirmEnd = false; speech.stop(); model.end() }) { Text("Thoát và xem tổng kết") }
+                TextButton({ confirmEnd = false; speech.stop(); model.end() }) { Text(stringResource(R.string.thoat_va_xem_tong_ket)) }
             },
-            dismissButton = { TextButton({ confirmEnd = false }) { Text("Tiếp tục chơi") } },
+            dismissButton = { TextButton({ confirmEnd = false }) { Text(stringResource(R.string.tiep_tuc_choi)) } },
         )
     }
 }
@@ -119,7 +121,7 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (noScore) {
             FallenIcon(if (listen) AppIcon.Listen else AppIcon.Match, Modifier.size(64.dp), tint = color)
-            Text("Chưa có câu trả lời", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.chua_co_cau_tra_loi), style = MaterialTheme.typography.titleLarge)
         } else {
             Box(Modifier.size(188.dp), contentAlignment = Alignment.Center) {
                 val track = Tint
@@ -133,7 +135,7 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     FallenIcon(if (listen) AppIcon.Listen else AppIcon.Match, tint = color)
                     Text("${score.value.toInt()}%", style = MaterialTheme.typography.displaySmall, color = color)
-                    Text("Tỷ lệ đúng", color = Muted)
+                    Text(stringResource(R.string.ty_le_dung), color = Muted)
                 }
             }
             Text("${result.correct}/$answered từ đúng", style = MaterialTheme.typography.titleLarge)
@@ -146,7 +148,7 @@ private fun GameSummary(result: GameResult, mode: GameMode, playAgain: () -> Uni
             }
         }
         ActionButton("Chơi lại", onClick = playAgain)
-        TextButton(onClick = onBack) { Text("Về Hôm nay") }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.ve_hom_nay)) }
     }
 }
 

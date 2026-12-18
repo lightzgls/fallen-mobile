@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.chat
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.ui.draw.clip
 import com.fallen.presentation.theme.LocalStudyPreferences
 import androidx.compose.animation.core.LinearEasing
@@ -95,7 +97,7 @@ internal fun ChatScreen(chat: ChatRepository, onBack: () -> Unit) {
             }
             Header(title, back, trailing = {
                 if (session != null) {
-                    TextButton({ confirmEnd = true }, enabled = canLeave) { Text("Kết thúc") }
+                    TextButton({ confirmEnd = true }, enabled = canLeave) { Text(stringResource(R.string.ket_thuc)) }
                 } else if (summary == null && !model.showHistory) {
                     IconButton(onClick = model::openHistory, enabled = !model.busy && !model.waitingForWrite, modifier = Modifier.testTag("chat_history")) {
                         FallenIcon(AppIcon.History, description = "Lịch sử hội thoại", tint = Primary)
@@ -109,7 +111,7 @@ internal fun ChatScreen(chat: ChatRepository, onBack: () -> Unit) {
                 }
                 model.retry?.let { retry ->
                     TextButton(retry, Modifier.heightIn(min = 48.dp)) {
-                        Text("Thử lại")
+                        Text(stringResource(R.string.thu_lai))
                     }
                 }
                 when {
@@ -124,25 +126,25 @@ internal fun ChatScreen(chat: ChatRepository, onBack: () -> Unit) {
     if (confirmEnd) {
         AlertDialog(
             onDismissRequest = { confirmEnd = false },
-            title = { Text("Kết thúc hội thoại?") },
-            text = { Text("Bạn có thể xem tổng kết trong Lịch sử.") },
+            title = { Text(stringResource(R.string.ket_thuc_hoi_thoai_question)) },
+            text = { Text(stringResource(R.string.ban_co_the_xem_tong_ket)) },
             confirmButton = {
                 TextButton({
                     confirmEnd = false
                     model.end()
-                }, enabled = canLeave) { Text("Kết thúc và xem tổng kết") }
+                }, enabled = canLeave) { Text(stringResource(R.string.ket_thuc_va_xem_tong_ket)) }
             },
-            dismissButton = { TextButton({ confirmEnd = false }) { Text("Tiếp tục luyện") } },
+            dismissButton = { TextButton({ confirmEnd = false }) { Text(stringResource(R.string.tiep_tuc_luyen)) } },
         )
     }
     model.supplement?.let { words ->
         val extra = (minOf(5, words.spellings.size) - words.rememberedCount).coerceAtLeast(0)
         AlertDialog(
             onDismissRequest = model::dismissSupplement,
-            title = { Text("Bổ sung từ để luyện?") },
+            title = { Text(stringResource(R.string.bo_sung_tu_de_luyen_question)) },
             text = { Text("Bạn đã ghi nhớ ${words.rememberedCount} từ trong bộ này. Bổ sung $extra từ để bắt đầu.") },
-            confirmButton = { TextButton(model::confirmSupplement) { Text("Bổ sung và bắt đầu") } },
-            dismissButton = { TextButton(model::dismissSupplement) { Text("Để sau") } },
+            confirmButton = { TextButton(model::confirmSupplement) { Text(stringResource(R.string.bo_sung_va_bat_dau)) } },
+            dismissButton = { TextButton(model::dismissSupplement) { Text(stringResource(R.string.de_sau)) } },
         )
     }
 }
@@ -200,11 +202,11 @@ private fun ChooseConversation(model: ChatViewModel) {
             }, enabled = canChoose, modifier = Modifier.testTag("chat_random_topic")) {
                 FallenIcon(AppIcon.Shuffle, Modifier.size(18.dp), tint = Primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Chọn ngẫu nhiên", color = Primary)
+                Text(stringResource(R.string.chon_ngau_nhien), color = Primary)
             }
             if (randomSelection) Text("Đã chọn: ${model.topic?.name.orEmpty()}", color = Primary, fontSize = 12.sp)
         }
-        if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) Text("Chưa có bộ từ hoặc tình huống để luyện.", color = Muted)
+        if (!model.busy && model.error == null && (model.decks.isEmpty() || model.topics.isEmpty())) Text(stringResource(R.string.chua_co_bo_tu_hoac_tinh), color = Muted)
         ActionButton("Bắt đầu hội thoại", Modifier.testTag("chat_start").padding(top = 8.dp),
             enabled = canChoose && !model.limitReached && model.deck != null && model.topic != null, onClick = model::prepare)
     }
@@ -255,7 +257,7 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
         SendingDots()
     }
     if (model.pairs.size >= 15) {
-        Text("Chọn Kết thúc để xem tổng kết.", Modifier.padding(vertical = 12.dp))
+        Text(stringResource(R.string.chon_ket_thuc_de_xem_tong), Modifier.padding(vertical = 12.dp))
     } else if (!model.interrupted) {
         val canSend = !model.busy && model.retry == null
         Row(
@@ -267,7 +269,7 @@ private fun ColumnScope.Conversation(model: ChatViewModel, session: ChatSession)
                 model.draft,
                 model::type,
                 Modifier.weight(1f).testTag("chat_input"),
-                label = { Text("Viết câu trả lời") },
+                label = { Text(stringResource(R.string.viet_cau_tra_loi)) },
                 shape = RoundedCornerShape(20.dp),
                 maxLines = 3,
                 enabled = canSend,
@@ -300,7 +302,7 @@ private fun ColumnScope.ChatHistoryContent(model: ChatViewModel) {
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (history != null && history.items.isEmpty()) item { Text("Chưa có hội thoại nào.") }
+        if (history != null && history.items.isEmpty()) item { Text(stringResource(R.string.chua_co_hoi_thoai_nao)) }
         items(history?.items.orEmpty(), key = { it.id }) { summary ->
             Surface(
                 onClick = { model.openSummary(summary.id) },
@@ -321,7 +323,7 @@ private fun ColumnScope.ChatHistoryContent(model: ChatViewModel) {
             }
         }
         if (history?.cursor != null) item {
-            OutlinedButton(model::loadMore, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("Tải thêm tổng kết") }
+            OutlinedButton(model::loadMore, Modifier.fillMaxWidth(), enabled = !model.busy) { Text(stringResource(R.string.tai_them_tong_ket)) }
         }
     }
 }
@@ -336,16 +338,16 @@ private fun SummaryContent(summary: ChatSummary, model: ChatViewModel) {
         Text("${summary.turns}/15 lượt · ${summary.mentionedWords} từ đã dùng", color = Muted, style = MaterialTheme.typography.bodyMedium)
         Text(dayLabel(summary.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (summary.strengths.isNotEmpty()) {
-            Text("Điểm tốt", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.diem_tot), style = MaterialTheme.typography.titleMedium)
             summary.strengths.forEach { Text(it) }
         }
         if (summary.tips.isNotEmpty()) {
-            Text("Gợi ý luyện thêm", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.goi_y_luyen_them), style = MaterialTheme.typography.titleMedium)
             summary.tips.forEach { Text(it) }
         } else if (summary.feedbackStatus == "UNAVAILABLE") {
-            Text("Chưa tải được gợi ý.")
+            Text(stringResource(R.string.chua_tai_duoc_goi_y))
         } else if (summary.turns == 0) {
-            Text("Chưa có tin nhắn được lưu.")
+            Text(stringResource(R.string.chua_co_tin_nhan_duoc_luu))
         }
         ActionButton("Xem lịch sử tổng kết", onClick = model::openHistory)
     }

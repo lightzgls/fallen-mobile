@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.practice
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -132,12 +134,12 @@ internal fun ListenGameRound(
                 Box(Modifier.width(if (keyboard) 84.dp else 208.dp)) {
                     PracticeIllustration(true, emptyList(), "", speaking, voice != null && canAct, { play(false) }, false)
                 }
-                if (keyboard) TextButton({ play(true) }, enabled = voice != null && canAct) { Text("Nghe chậm") }
+                if (keyboard) TextButton({ play(true) }, enabled = voice != null && canAct) { Text(stringResource(R.string.nghe_cham)) }
             }
             if (!keyboard) TextButton({ play(true) }, enabled = voice != null && canAct) {
                 FallenIcon(AppIcon.Audio, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Nghe chậm")
+                Text(stringResource(R.string.nghe_cham))
             }
             Text(question.meaning, color = Ink, style = typography.headlineSmall, textAlign = TextAlign.Center)
             if (question.partOfSpeech.isNotBlank() && !keyboard) {
@@ -217,14 +219,14 @@ internal fun ListenGameRound(
                             modifier = Modifier.align(Alignment.End),
                             enabled = canAct && model.canHint,
                         ) {
-                            Text("Gợi ý")
+                            Text(stringResource(R.string.goi_y))
                         }
                     }
                 }
             }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = colors.error, style = typography.bodyMedium) }
-            model.retry?.let { retry -> TextButton(retry) { Text("Thử lại") } }
+            model.retry?.let { retry -> TextButton(retry) { Text(stringResource(R.string.thu_lai)) } }
         }
         Surface(
             Modifier.fillMaxWidth(), color = White, shadowElevation = 2.dp,
@@ -233,7 +235,7 @@ internal fun ListenGameRound(
             Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                 if (missingAnswer && !saved) {
                     Text(
-                        "Hãy nhập đáp án",
+                        stringResource(R.string.hay_nhap_dap_an),
                         modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         color = colors.error,
                         style = typography.bodyMedium,

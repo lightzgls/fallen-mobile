@@ -1,5 +1,7 @@
 package com.fallen.app
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.fallen.domain.model.DEMO_OWNER
@@ -109,15 +111,15 @@ internal fun LearningEntry(
         Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("fallEN", color = Ink, style = MaterialTheme.typography.headlineLarge)
-                    Text("Từ vựng, từng ngày", color = Muted, style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.brand_name), color = Ink, style = MaterialTheme.typography.headlineLarge)
+                    Text(stringResource(R.string.tu_vung_tung_ngay), color = Muted, style = MaterialTheme.typography.titleLarge)
                 }
                 FallenCard {
-                    Text("Chọn môi trường để kiểm tra tra cứu và học từ.", color = Ink, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.chon_moi_truong), color = Ink, style = MaterialTheme.typography.bodyLarge)
                     ActionButton("Dùng dữ liệu mẫu") { mode = AppMode.DEMO }
                     OutlineButton("Kết nối Firebase Emulator") { mode = AppMode.FIREBASE }
                 }
-                Text("Dữ liệu mẫu chỉ phục vụ xem thử, không đồng bộ tài khoản.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.du_lieu_mau_chi_phuc_vu), color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         return
@@ -127,14 +129,14 @@ internal fun LearningEntry(
     if (store == null) {
         Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Chưa thể kết nối", color = Ink, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.chua_the_ket_noi), color = Ink, style = MaterialTheme.typography.titleLarge)
                 StatusBanner(
                     message = storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.",
                     tone = StatusTone.ERROR,
                 )
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) ActionButton("Chọn môi trường") { mode = AppMode.CHOOSE }
                 if (quick) {
-                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đóng") }
+                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dong)) }
                 }
             }
         }

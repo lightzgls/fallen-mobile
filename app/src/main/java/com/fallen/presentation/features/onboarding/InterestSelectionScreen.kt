@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.onboarding
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -180,7 +182,7 @@ private fun ColumnScope.InterestSelectionScreen(
                         .heightIn(min = 48.dp)
                         .testTag("onboarding_skip"),
                 ) {
-                    Text("Bỏ qua", color = Primary)
+                    Text(stringResource(R.string.bo_qua), color = Primary)
                 }
             }
         },

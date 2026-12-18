@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.port.VocabularyStore
 import com.fallen.domain.port.SurvivalV4Repository
@@ -356,8 +358,8 @@ internal fun SurvivalV4Screen(
     }
     val showFailure: @Composable () -> Unit = {
         if (code == "EMPTY_SOURCE" && onLookup != null) {
-            Text("Hành trình đã lưu", style = MaterialTheme.typography.titleMedium)
-            Text("Chưa đủ từ để tạo câu hỏi. Tra thêm từ rồi quay lại lượt này.")
+            Text(stringResource(R.string.hanh_trinh_da_luu), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.chua_du_tu_de_tao_cau))
             ActionButton("Tra cứu thêm từ", Modifier.testTag("v4_lookup"), enabled = !busy, onClick = onLookup)
         } else if (code != null) {
             val message = when (code) {
@@ -650,7 +652,7 @@ private fun SurvivalV4Result(
                     V4PixelMark(V4PixelIcon.Heart, accent, Modifier.size(24.dp))
                 }
                 Text(
-                    "Thất bại", Modifier.weight(1f).semantics { heading() },
+                    stringResource(R.string.that_bai), Modifier.weight(1f).semantics { heading() },
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -668,7 +670,7 @@ private fun SurvivalV4Result(
                 V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(28.dp))
                 Column {
                     if (result.newRecord) {
-                        Text("Kỷ lục mới", color = V4BattleColors.Gold, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ky_luc_moi), color = V4BattleColors.Gold, fontWeight = FontWeight.Bold)
                     }
                     Text("Kỷ lục cá nhân · ${result.record} trận")
                 }
@@ -676,7 +678,7 @@ private fun SurvivalV4Result(
         }
         if (victoryAward != null) {
             if (victoryAward.rewards?.firstBossDefeated == true) {
-                Text("Thành tích · Lần đầu hạ Fire Worm", color = accent, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.thanh_tich_lan_dau_ha_fire), color = accent, style = MaterialTheme.typography.labelLarge)
             }
             when {
                 victoryAward.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -690,7 +692,7 @@ private fun SurvivalV4Result(
         Modifier.testTag("v4_result_restart"), keyColors, enabled, 56.dp,
         PaddingValues(horizontal = 14.dp, vertical = 10.dp), Arrangement.Center, restart,
     ) {
-        Text("Chơi mới", color = keyColors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.choi_moi), color = keyColors.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
 
     if (run.mode == V4Mode.JOURNEY && run.upgrades.isNotEmpty()) {
@@ -862,8 +864,8 @@ private fun SurvivalV4Battlefield(
                     .survivalV4RewardFrame(V4BattleColors.Heart).padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Trùm cuối", color = V4BattleColors.Gold, style = MaterialTheme.typography.labelMedium)
-                Text("Fire Worm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.trum_cuoi), color = V4BattleColors.Gold, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.fire_worm), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             }
         }
         if (intent != null) {
@@ -890,7 +892,7 @@ private fun SurvivalV4Battlefield(
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 shape = MaterialTheme.shapes.small, color = V4BattleColors.Gold, contentColor = V4BattleColors.Ink,
             ) {
-                Text("Tích lực", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.tich_luc), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -942,10 +944,10 @@ private fun SurvivalV4LockedQuestion(
     key(run.id, question.id, question.challenge) {
         if (answerReveal == null && listening && (initializing || !hasListeningVoice)) {
             if (initializing) {
-                Text("Đang chuẩn bị giọng đọc tiếng Anh.")
+                Text(stringResource(R.string.dang_chuan_bi_giong_doc_tieng))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
-                Text("Thiết bị chưa có giọng đọc tiếng Anh phù hợp.")
+                Text(stringResource(R.string.thiet_bi_chua_co_giong_doc))
             }
             V4ListeningFallback(enabled) { fallbackListening(question.id) }
         } else {

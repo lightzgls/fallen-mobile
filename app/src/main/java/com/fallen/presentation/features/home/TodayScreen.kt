@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +61,7 @@ internal fun ColumnScope.TodayScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             onSignIn?.let {
                 TextButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Đăng nhập", color = Primary, style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.dang_nhap), color = Primary, style = MaterialTheme.typography.labelLarge)
                 }
             }
             onProfile?.let {
@@ -82,8 +84,8 @@ internal fun ColumnScope.TodayScreen(
                         FallenIcon(AppIcon.More, description = "Tùy chọn", tint = Primary)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        onSettings?.let { DropdownMenuItem(text = { Text("Cài đặt học tập") }, onClick = { menu = false; it() }) }
-                        onReports?.let { DropdownMenuItem(text = { Text("Báo lỗi của tôi") }, onClick = { menu = false; it() }) }
+                        onSettings?.let { DropdownMenuItem(text = { Text(stringResource(R.string.cai_dat_hoc_tap)) }, onClick = { menu = false; it() }) }
+                        onReports?.let { DropdownMenuItem(text = { Text(stringResource(R.string.bao_loi_cua_toi)) }, onClick = { menu = false; it() }) }
                     }
                 }
             }
@@ -118,8 +120,8 @@ internal fun ColumnScope.TodayScreen(
                         ) {
                             FallenIcon(AppIcon.Decks, Modifier.size(24.dp), tint = Primary)
                         }
-                        Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                        Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.hom_nay_hoc_mot_it_tu), color = Ink, style = MaterialTheme.typography.headlineMedium)
+                        Text(stringResource(R.string.chon_mot_bo_tu_de_bat), color = Muted, style = MaterialTheme.typography.bodyLarge)
                         ActionButton(
                             if (exploreTopics) "Khám phá chủ đề" else "Khám phá bộ từ",
                             onClick = onExplore,
@@ -144,10 +146,10 @@ internal fun ColumnScope.TodayScreen(
                         Box(Modifier.size(36.dp).background(Tint, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
                             FallenIcon(AppIcon.User, Modifier.size(18.dp), tint = Primary)
                         }
-                        Text("Giữ lại những gì bạn đã học", color = Ink, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.giu_lai_nhung_gi_ban_da), color = Ink, style = MaterialTheme.typography.titleMedium)
                     }
                     Text(
-                        "Từ đã lưu và tiến độ đang được giữ trên thiết bị này. Đăng nhập để gắn dữ liệu đã học với tài khoản của bạn.",
+                        stringResource(R.string.tu_da_luu_va_tien_do),
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )

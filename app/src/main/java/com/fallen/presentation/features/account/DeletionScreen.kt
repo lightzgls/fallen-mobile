@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.account
 
+import androidx.compose.ui.res.stringResource
 import com.fallen.platform.auth.GoogleCredentials
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -170,7 +171,7 @@ internal fun DeleteAccountContent(
                         enabled = !busy,
                     )
                     Text(
-                        "Tôi xác nhận muốn xóa tài khoản.",
+                        stringResource(R.string.toi_xac_nhan_muon_xoa_tai),
                         color = Ink,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),

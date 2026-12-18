@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.account
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import com.fallen.platform.media.readAvatar
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -267,19 +269,19 @@ internal fun EditProfileCard(
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
-            title = { Text("Bỏ thay đổi?") },
-            text = { Text("Các thay đổi hồ sơ chưa được lưu.") },
+            title = { Text(stringResource(R.string.bo_thay_doi_question)) },
+            text = { Text(stringResource(R.string.cac_thay_doi_ho_so_chua)) },
             confirmButton = {
                 TextButton(
                     onClick = onCancel,
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Bỏ thay đổi") }
+                ) { Text(stringResource(R.string.bo_thay_doi)) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { discard = false },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Tiếp tục chỉnh sửa") }
+                ) { Text(stringResource(R.string.tiep_tuc_chinh_sua)) }
             },
         )
     }
@@ -331,14 +333,14 @@ internal fun EditProfileCardContent(
                 ) {
                     FallenIcon(AppIcon.Camera, Modifier.size(16.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Chọn ảnh")
+                    Text(stringResource(R.string.chon_anh))
                 }
                 if (canResetAvatar) {
                     TextButton(
                         onClick = onUseDefaultAvatar,
                         enabled = canEdit,
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("Dùng ảnh mặc định") }
+                    ) { Text(stringResource(R.string.dung_anh_mac_dinh)) }
                 }
             }
         }

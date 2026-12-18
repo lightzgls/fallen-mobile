@@ -1,5 +1,7 @@
 package com.fallen.presentation.navigation
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -443,10 +445,10 @@ internal fun LearningApp(
                         if (onConnectForFeature != null) onConnectForFeature.invoke(feature) else onSignIn()
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Đăng nhập") }
+                ) { Text(stringResource(R.string.dang_nhap)) }
             },
             dismissButton = {
-                TextButton(onClick = { demoFeature = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Để sau", color = Ink) }
+                TextButton(onClick = { demoFeature = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.de_sau), color = Ink) }
             },
         )
     }
@@ -468,13 +470,13 @@ internal fun LearningApp(
         }
         AlertDialog(
             onDismissRequest = dismissAuth,
-            title = { Text("Cần đăng nhập", color = Ink) },
-            text = { Text("Đăng nhập để tiếp tục.", color = Muted) },
+            title = { Text(stringResource(R.string.can_dang_nhap), color = Ink) },
+            text = { Text(stringResource(R.string.dang_nhap_de_tiep_tuc), color = Muted) },
             confirmButton = {
-                TextButton(onClick = { dismissAuth(); onSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đăng nhập") }
+                TextButton(onClick = { dismissAuth(); onSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dang_nhap)) }
             },
             dismissButton = {
-                TextButton(onClick = dismissAuth, modifier = Modifier.heightIn(min = 48.dp)) { Text("Để sau", color = Ink) }
+                TextButton(onClick = dismissAuth, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.de_sau), color = Ink) }
             },
         )
     }

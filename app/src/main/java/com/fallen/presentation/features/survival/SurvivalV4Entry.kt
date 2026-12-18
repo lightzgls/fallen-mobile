@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -262,7 +263,7 @@ private fun SurvivalV4ModeDialog(
                 }
             }
             TextButton(onClick = dismiss, modifier = Modifier.testTag("v4_close_mode")) {
-                Text("Đóng", fontFamily = EntryPixelFont, fontSize = 24.sp)
+                Text(stringResource(R.string.dong), fontFamily = EntryPixelFont, fontSize = 24.sp)
             }
         }
     }
@@ -279,7 +280,7 @@ private fun SurvivalV4RecordCard(wins: Int) {
     ) {
         V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
-            Text("Kỷ lục cao nhất", color = V4BattleColors.Quiet, fontFamily = EntryPixelFont, fontSize = 24.sp, lineHeight = 28.sp)
+            Text(stringResource(R.string.ky_luc_cao_nhat), color = V4BattleColors.Quiet, fontFamily = EntryPixelFont, fontSize = 24.sp, lineHeight = 28.sp)
             Text(
                 if (wins > 0) "$wins trận đã vượt" else "Chưa có kỷ lục",
                 color = V4BattleColors.Gold, fontFamily = EntryPixelFont, fontSize = 28.sp, lineHeight = 32.sp,
@@ -317,7 +318,7 @@ private fun SurvivalV4RestartDialog(title: String, enabled: Boolean, cancel: () 
                 )
             }
             Text(
-                "Ván mới sẽ thay thế tiến độ của ván đang chơi.", color = V4BattleColors.Quiet,
+                stringResource(R.string.van_moi_se_thay_the_tien), color = V4BattleColors.Quiet,
                 style = MaterialTheme.typography.bodyMedium,
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -326,13 +327,13 @@ private fun SurvivalV4RestartDialog(title: String, enabled: Boolean, cancel: () 
                         modifier.testTag("v4_cancel_restart"), holdColors, true,
                         48.dp, PaddingValues(8.dp), Arrangement.Center, cancel,
                     ) {
-                        Text("Hủy", color = holdColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.huy), color = holdColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
                     SurvivalV4PixelKey(
                         modifier.testTag("v4_confirm_restart"), newColors, enabled,
                         48.dp, PaddingValues(8.dp), Arrangement.Center, confirm,
                     ) {
-                        Text("Chơi mới", color = newColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.choi_moi), color = newColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
                 }
                 if (maxWidth < 240.dp || LocalDensity.current.fontScale >= 1.45f) {
@@ -403,19 +404,19 @@ private fun SurvivalV4Guide(close: () -> Unit) {
         shape = CutCornerShape(14.dp),
         containerColor = V4BattleColors.Night,
         icon = { FallenIcon(AppIcon.Library, tint = V4BattleColors.Gold) },
-        title = { Text("Cách chơi", Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.cach_choi), Modifier.semantics { heading() }) },
         text = {
             Column(
                 Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 GuideSection("Hai chế độ") {
-                    Text("Hành trình · Vượt qua 12 trận và hạ Fire Worm.")
-                    Text("Vô tận · Hạ Fire Worm rồi đi tiếp. Kỷ lục được ghi khi hết HP.")
+                    Text(stringResource(R.string.hanh_trinh_vuot_qua_12_tran))
+                    Text(stringResource(R.string.vo_tan_ha_fire_worm_roi))
                 }
                 GuideSection("Chọn đòn cho mỗi lượt") {
-                    Text("Chọn Tấn Công để gây sát thương hoặc Đỡ Đòn để giảm sát thương từ đòn đánh của quái.")
-                    Text("Trả lời đúng để thi triển đòn đã chọn. Nếu trả lời sai, đòn của bạn thất bại và quái vẫn thực hiện ý định của nó.")
+                    Text(stringResource(R.string.chon_tan_cong_de_gay_sat))
+                    Text(stringResource(R.string.tra_loi_dung_de_thi_trien))
                 }
                 GuideSection("Nhìn biểu tượng trên đầu quái") {
                     GuideIntent(V4EnemyIntent.ATTACK, "Quái sẽ đánh trong lượt này. Chọn Đỡ Đòn và trả lời đúng để giảm sát thương.")
@@ -425,20 +426,20 @@ private fun SurvivalV4Guide(close: () -> Unit) {
                     GuideIntent(V4EnemyIntent.REST, "Quái nghỉ một lượt để hồi một phần HP.")
                 }
                 GuideSection("Trả lời câu hỏi từ vựng") {
-                    Text("Có câu chọn nghĩa, chọn từ tiếng Anh, điền vào câu, nghe và chọn từ, xếp chữ hoặc chọn từ đồng nghĩa.")
-                    Text("Ở câu nghe, bấm loa để phát từ. Nếu máy chưa có giọng đọc tiếng Anh, chọn Đổi sang chọn từ.")
+                    Text(stringResource(R.string.co_cau_chon_nghia_chon_tu))
+                    Text(stringResource(R.string.o_cau_nghe_bam_loa_de))
                 }
                 GuideSection("Năng lượng và Bão Từ") {
-                    Text("Mỗi lần Tấn Công hoặc Đỡ Đòn thành công cộng 1 năng lượng. Theo dõi thanh có hình tia sét bên dưới HP của pháp sư.")
-                    Text("Đầy 5 năng lượng, pháp sư tự tung Bão Từ và dùng hết thanh. Nếu quái đã bị hạ, năng lượng đầy được giữ để tung Bão Từ khi mở trận kế tiếp.")
+                    Text(stringResource(R.string.moi_lan_tan_cong_hoac_do))
+                    Text(stringResource(R.string.day_5_nang_luong_phap_su))
                 }
                 GuideSection("Nâng cấp và điểm nghỉ") {
-                    Text("Vuốt ngang để xem các thẻ rồi chọn một nâng cấp. Nếu có Vé Đổi, bạn có thể dùng vé để đổi bảng nâng cấp.")
-                    Text("Ở điểm nghỉ, chọn hồi HP hoặc nhận Vé Đổi. Sau khi chọn, nhân vật sẽ tiếp tục hành trình.")
+                    Text(stringResource(R.string.vuot_ngang_de_xem_cac_the))
+                    Text(stringResource(R.string.o_diem_nghi_chon_hoi_hp))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = close) { Text("Đóng") } },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.dong)) } },
     )
 }
 

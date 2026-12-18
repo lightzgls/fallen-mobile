@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.onboarding
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -587,8 +589,8 @@ private fun PlacementTestScreen(
     if (uiState.confirmExitTest) {
         AlertDialog(
             onDismissRequest = onDismissExit,
-            title = { Text("Thoát bài xếp lớp?", color = Ink) },
-            text = { Text("Kết quả bài làm hiện tại sẽ không được lưu.", color = Muted) },
+            title = { Text(stringResource(R.string.thoat_bai_xep_lop_question), color = Ink) },
+            text = { Text(stringResource(R.string.ket_qua_bai_lam_hien_tai), color = Muted) },
             confirmButton = {
                 TextButton(
                     onClick = onConfirmExit,
@@ -596,7 +598,7 @@ private fun PlacementTestScreen(
                         .heightIn(min = 48.dp)
                         .testTag("placement_confirm_exit"),
                 ) {
-                    Text("Thoát", color = Danger)
+                    Text(stringResource(R.string.thoat), color = Danger)
                 }
             },
             dismissButton = {
@@ -604,7 +606,7 @@ private fun PlacementTestScreen(
                     onClick = onDismissExit,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Tiếp tục", color = Ink)
+                    Text(stringResource(R.string.tiep_tuc), color = Ink)
                 }
             },
         )

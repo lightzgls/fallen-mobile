@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.dictionary
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -225,7 +227,7 @@ internal fun ColumnScope.DetailContent(
             title = "Từ điển",
             back = onBack,
             trailing = onReport?.let { open ->
-                { TextButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp)) { Text("Báo lỗi") } }
+                { TextButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.bao_loi)) } }
             },
         )
         if (uiState.wordUnavailable) {
@@ -300,7 +302,7 @@ internal fun ColumnScope.DetailContent(
                         }
                     }
                 } else if (uiState.error == null) {
-                    Text("Chưa có từ liên quan.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.chua_co_tu_lien_quan), color = Muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -405,7 +407,7 @@ internal fun Pronunciation(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Nghe chậm",
+                stringResource(R.string.nghe_cham),
                 color = if (slow) OnPrimary else Muted,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -468,7 +470,7 @@ internal fun QuickLearningContent(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "fallEN · Tra nhanh",
+                            stringResource(R.string.fallen_tra_nhanh),
                             Modifier.weight(1f),
                             color = Ink,
                             style = MaterialTheme.typography.titleSmall,
@@ -583,7 +585,7 @@ internal fun QuickLearningContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     FallenIcon(AppIcon.Down, Modifier.size(14.dp), tint = Muted)
-                                    Text("Cuộn để xem thêm", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                    Text(stringResource(R.string.cuon_de_xem_them), color = Muted, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -652,7 +654,7 @@ private fun QuickPronunciation(word: Word, onSpeak: (Word, Boolean, Boolean) -> 
                 if (slow) "Tắt nghe chậm" else "Bật nghe chậm",
                 tint = if (slow) OnPrimary else Muted,
             )
-            Text("0.75×", color = if (slow) OnPrimary else Muted, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.speed_0_75), color = if (slow) OnPrimary else Muted, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.decks
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -217,7 +219,7 @@ private fun DeckShelfCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Tiếp tục học",
+                        stringResource(R.string.tiep_tuc_hoc),
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         textAlign = TextAlign.Center,
                     )
@@ -442,10 +444,10 @@ internal fun ColumnScope.DeckContent(
     if (confirmRestart) {
         AlertDialog(
             onDismissRequest = { confirmRestart = false },
-            title = { Text("Học lại từ đầu?", color = Ink) },
+            title = { Text(stringResource(R.string.hoc_lai_tu_dau_question), color = Ink) },
             text = {
                 Text(
-                    "Bạn sẽ mất vị trí đang học trong bộ từ này.",
+                    stringResource(R.string.ban_se_mat_vi_tri_dang),
                     color = Muted,
                 )
             },
@@ -456,13 +458,13 @@ internal fun ColumnScope.DeckContent(
                         onStartDeck("START_OVER", null)
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Học lại", color = Primary) }
+                ) { Text(stringResource(R.string.hoc_lai), color = Primary) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { confirmRestart = false },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Để sau", color = Ink) }
+                ) { Text(stringResource(R.string.de_sau), color = Ink) }
             },
         )
     }

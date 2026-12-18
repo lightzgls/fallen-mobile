@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -119,13 +121,13 @@ internal fun SurvivalV4Draft(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "Chọn nâng cấp",
+            stringResource(R.string.chon_nang_cap),
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { heading() },
             color = V4BattleColors.Light, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
         )
         if (draft.options.isEmpty()) {
-            Text("Chưa có nâng cấp để chọn.", color = V4BattleColors.Quiet)
+            Text(stringResource(R.string.chua_co_nang_cap_de_chon), color = V4BattleColors.Quiet)
         } else {
             key(draft.options.map { it.id }) {
                 val pager = rememberPagerState { draft.options.size }
@@ -184,7 +186,7 @@ internal fun SurvivalV4Draft(
                 colors = ButtonDefaults.outlinedButtonColors(containerColor = V4BattleColors.Night, contentColor = V4BattleColors.Light),
             ) { Text("Đổi bảng · $tokens vé") }
             if (!draft.canReroll) {
-                Text("Đã xem hết nâng cấp cùng độ hiếm.", color = V4BattleColors.Quiet,
+                Text(stringResource(R.string.da_xem_het_nang_cap_cung), color = V4BattleColors.Quiet,
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             }
         }
@@ -252,7 +254,7 @@ private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled:
                 .semantics { contentDescription = "Chọn ${option.title}" },
             colors, enabled, minHeight = 48.dp, padding = PaddingValues(8.dp),
             arrangement = Arrangement.Center, onClick = choose,
-        ) { Text("Chọn", color = colors.ink, fontWeight = FontWeight.Bold) }
+        ) { Text(stringResource(R.string.chon), color = colors.ink, fontWeight = FontWeight.Bold) }
     }
 }
 

@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.reports
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -230,7 +232,7 @@ internal fun ReportHistoryContent(
                             report.category?.let { ReportMetaRow("Loại vấn đề", it.title) }
                             HorizontalDivider(color = Rule)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Mô tả", color = Muted, style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.mo_ta), color = Muted, style = MaterialTheme.typography.labelLarge)
                                 Text(report.description, color = Ink, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
@@ -247,7 +249,7 @@ internal fun ReportHistoryContent(
                                         Modifier.size(18.dp),
                                         tint = textColor,
                                     )
-                                    Text("Kết luận", color = textColor, style = MaterialTheme.typography.titleSmall)
+                                    Text(stringResource(R.string.ket_luan), color = textColor, style = MaterialTheme.typography.titleSmall)
                                 }
                                 Text(resolution, color = textColor, style = MaterialTheme.typography.bodyMedium)
                             }

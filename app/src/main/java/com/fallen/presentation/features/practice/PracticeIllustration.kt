@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.practice
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -102,7 +104,7 @@ internal fun PracticeIllustration(
         }
         if (listen) {
             if (showLetters) PreviewLetters(sample, speaking, motion)
-        } else Text("5 cặp mỗi lượt", color = Ink, style = MaterialTheme.typography.titleMedium)
+        } else Text(stringResource(R.string.n_5_cap_moi_luot), color = Ink, style = MaterialTheme.typography.titleMedium)
     }
 }
 

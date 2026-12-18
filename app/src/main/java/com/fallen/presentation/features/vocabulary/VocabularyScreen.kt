@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.vocabulary
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.contentDescription
@@ -122,8 +124,8 @@ internal fun ColumnScope.SavedContent(
         } else if (empty) {
             item {
                 FallenCard(color = Tint) {
-                    Text("Bắt đầu kho từ của bạn", color = Ink, style = MaterialTheme.typography.titleLarge)
-                    Text("Lưu từ khi tra cứu để học lại tại đây.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.bat_dau_kho_tu_cua_ban), color = Ink, style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.luu_tu_khi_tra_cuu_de), color = Muted, style = MaterialTheme.typography.bodyMedium)
                     ActionButton("Tra cứu từ", onClick = onGoToSearch)
                 }
             }
@@ -190,7 +192,7 @@ internal fun ColumnScope.SavedContent(
                         onClick = onStudySaved,
                         modifier = Modifier.testTag("study_saved"),
                         enabled = canStudy,
-                    ) { Text("Học tất cả") }
+                    ) { Text(stringResource(R.string.hoc_tat_ca)) }
                 }
                 HorizontalDivider(color = Rule)
             }

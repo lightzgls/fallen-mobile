@@ -1,5 +1,7 @@
 package com.fallen.presentation.components
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,6 @@ internal fun DemoBanner() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FallenIcon(AppIcon.Info, Modifier.size(16.dp), tint = Primary)
-        Text("Đang xem dữ liệu mẫu", color = Ink, style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.dang_xem_du_lieu_mau), color = Ink, style = MaterialTheme.typography.labelMedium)
     }
 }

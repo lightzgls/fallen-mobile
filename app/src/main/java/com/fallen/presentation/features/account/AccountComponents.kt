@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.account
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -280,7 +282,7 @@ internal fun PasswordStrengthMeter(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Độ mạnh mật khẩu", color = Ink, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.do_manh_mat_khau), color = Ink, style = MaterialTheme.typography.labelLarge)
                 if (strength.level != PasswordStrengthLevel.EMPTY) {
                     Text(
                         strength.level.label,

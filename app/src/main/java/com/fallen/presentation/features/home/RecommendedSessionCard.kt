@@ -1,5 +1,9 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.material3.IconButton
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import kotlinx.coroutines.CancellationException
@@ -235,7 +239,7 @@ internal fun RecommendedSessionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Gợi ý hôm nay",
+                stringResource(R.string.goi_y_hom_nay),
                 modifier = Modifier.weight(1f),
                 color = Ink,
                 style = MaterialTheme.typography.titleLarge,
@@ -254,7 +258,11 @@ internal fun RecommendedSessionCard(
                 modifier = Modifier.size(48.dp).testTag("recommended_refresh"),
             ) {
                 if (uiState.loading) {
-                    CircularProgressIndicator(Modifier.size(20.dp), color = Primary, strokeWidth = 2.dp)
+                    val refreshing = stringResource(R.string.dang_lam_moi)
+                    CircularProgressIndicator(
+                        Modifier.size(20.dp).semantics { contentDescription = refreshing },
+                        color = Primary, strokeWidth = 2.dp,
+                    )
                 } else {
                     FallenIcon(AppIcon.Refresh, Modifier.size(22.dp), "Làm mới", tint = Primary)
                 }
@@ -280,7 +288,7 @@ internal fun RecommendedSessionCard(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (uiState.unchanged) {
-                            Text("Chưa có gợi ý khác", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.chua_co_goi_y_khac), color = Muted, style = MaterialTheme.typography.bodySmall)
                         } else if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
                             Text(
                                 if (uiState.offlineFallback) "Không thể làm mới. Đang dùng bản đã lưu." else "Có thể học ngoại tuyến",

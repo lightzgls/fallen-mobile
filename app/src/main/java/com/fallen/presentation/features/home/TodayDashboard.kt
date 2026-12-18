@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.home
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -138,14 +140,14 @@ internal fun TodayDashboard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     FallenIcon(AppIcon.Stats, Modifier.size(22.dp), tint = Primary)
-                    Text("Thống kê", Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.thong_ke), Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.titleMedium)
                     FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
                 }
             }
             error -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chưa thể cập nhật tiến độ", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { retry++ }) { Text("Thử lại") }
+                    Text(stringResource(R.string.chua_the_cap_nhat_tien_do), Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { retry++ }) { Text(stringResource(R.string.thu_lai)) }
                 }
                 if (localDue != null && localDue > 0) {
                     TodayPrioritizedActions(
@@ -175,7 +177,7 @@ internal fun TodayDashboard(
 @Composable
 private fun DashboardLoadingPlaceholder() {
     FallenCard(color = SurfaceLow) {
-        Text("Đang tải tiến độ hôm nay...", color = Ink, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.dang_tai_tien_do_hom_nay), color = Ink, style = MaterialTheme.typography.titleMedium)
         Box(
             Modifier
                 .fillMaxWidth(0.55f)

@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.ui.res.stringResource
+import com.fallen.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -110,7 +112,7 @@ internal fun ColumnScope.StudyContent(
                     onClick = onAskEnd,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("stop_study"),
                 ) {
-                    Text("Dừng", color = Primary, style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.dung), color = Primary, style = MaterialTheme.typography.labelLarge)
                 }
                 if (!session.srs) {
                     Box {
@@ -122,7 +124,7 @@ internal fun ColumnScope.StudyContent(
                         }
                         DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
                             DropdownMenuItem(
-                                text = { Text("Tự đọc từ mới") },
+                                text = { Text(stringResource(R.string.tu_doc_tu_moi)) },
                                 onClick = { onToggleAutoRead(!uiState.autoRead) },
                                 trailingIcon = {
                                     Switch(

@@ -145,7 +145,6 @@ class LearningGraph(private val context: Context) {
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
     internal val learningTopicsCache by lazy { LocalLearningTopicsCache(context.applicationContext) }
     internal val samplePlacementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
-    internal val placementRepository: PlacementRepository get() = samplePlacementRepository
     internal fun placementRepository(mode: String): PlacementRepository =
         if (mode == "demo") {
             samplePlacementRepository
@@ -156,7 +155,6 @@ class LearningGraph(private val context: Context) {
     internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
     internal val topicStudyOutbox: TopicStudyOutbox by lazy { LocalTopicStudyOutbox(context.applicationContext) }
     internal val sampleRecommendationRepository by lazy { SampleRecommendationRepository() }
-    internal val recommendationRepository: RecommendationRepository get() = sampleRecommendationRepository
     internal val firebaseTopicsRepository: LearningTopicsRepository by lazy {
         FirebaseRecommendationRepository(
             callable = callable(),

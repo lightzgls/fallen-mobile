@@ -95,8 +95,8 @@ class SQLiteLocalLearningStore(
     }
 
     override suspend fun adoptGuestVocabulary() {
-        if (owner == "guest" || owner == "demo") return
-        adoptGuestVocabularyFrom("guest")
+        if (!isAccountOwner(owner)) return
+        adoptGuestVocabularyFrom(GUEST_OWNER)
     }
 
     internal suspend fun adoptGuestVocabularyFrom(guestOwner: String) {
@@ -642,7 +642,7 @@ class SQLiteLocalLearningStore(
                 state.offlineTopics[topicId] = offline.copy(learned = offline.learned + meaningId, recalls = recalls)
             }
         }
-        if (owner != "guest") {
+        if (owner != GUEST_OWNER) {
             state.pendingTopicStudy[request.eventId] = TopicStudyEvent(
                 request.eventId, memory.topicId, memory.releaseId, meaningId, now.toString(), outcome,
             )

@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.domain.model.isAccountOwner
 import com.fallen.data.local.CachedBackendTopic
 import com.fallen.data.local.LocalLearningTopicsCache
 import com.fallen.data.remote.callable.LearningCallable
@@ -66,7 +67,7 @@ internal class FirebaseRecommendationRepository(
         feedback: AdaptiveFeedbackSnapshot,
         excluded: Set<String>,
     ): RecommendedSession {
-        val isSignedIn = owner != "guest" && owner != "demo"
+        val isSignedIn = isAccountOwner(owner)
         val catalogResponse = callable.call(
             "getLearningTopics",
             mapOf(

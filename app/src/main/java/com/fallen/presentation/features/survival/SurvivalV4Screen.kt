@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.survival
 
+import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.port.VocabularyStore
 import com.fallen.domain.port.SurvivalV4Repository
 import com.fallen.domain.port.LearnerProfileStore
@@ -123,7 +124,7 @@ internal fun SurvivalV4Screen(
 ) {
     val context = LocalContext.current.applicationContext
     val artwork = remember(context) { SurvivalV4Art(context.assets) }
-    var localMode by rememberSaveable(owner) { mutableStateOf((owner == "guest" || context.offline()) && survival.offlineAvailable) }
+    var localMode by rememberSaveable(owner) { mutableStateOf((owner == GUEST_OWNER || context.offline()) && survival.offlineAvailable) }
     val store = survival
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -236,8 +237,8 @@ internal fun SurvivalV4Screen(
     }
 
     // Guests run both modes on the device; signed-in learners keep Journey on their account.
-    fun runsLocally(mode: V4Mode) = localMode && (mode == V4Mode.ENDLESS || owner == "guest")
-    fun journeyUnavailable() = mode == V4Mode.JOURNEY && !runsLocally(mode) && (owner == "guest" || context.offline())
+    fun runsLocally(mode: V4Mode) = localMode && (mode == V4Mode.ENDLESS || owner == GUEST_OWNER)
+    fun journeyUnavailable() = mode == V4Mode.JOURNEY && !runsLocally(mode) && (owner == GUEST_OWNER || context.offline())
 
     suspend fun refresh(recover: Boolean = true): V4Run? {
         store.localMode = runsLocally(mode)
@@ -382,8 +383,8 @@ internal fun SurvivalV4Screen(
             mode = mode,
             endlessRecord = endlessRecord,
             localMode = runsLocally(mode),
-            journeyAvailable = owner != "guest" || survival.offlineAvailable,
-            switchStorage = if (owner != "guest" && survival.offlineAvailable) ({
+            journeyAvailable = owner != GUEST_OWNER || survival.offlineAvailable,
+            switchStorage = if (owner != GUEST_OWNER && survival.offlineAvailable) ({
                 localMode = !localMode
                 selectMode(V4Mode.ENDLESS)
             }) else null,

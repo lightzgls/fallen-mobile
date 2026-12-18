@@ -1,5 +1,6 @@
 package com.fallen.app.di
 
+import com.fallen.domain.model.GUEST_OWNER
 import android.content.Context
 import com.fallen.data.game.OfflineEndless
 import com.fallen.data.game.SurvivalV4Store
@@ -15,7 +16,7 @@ import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.SurvivalV4Repository
 import com.fallen.presentation.navigation.ConnectedFeatures
 
-/** Builds the backend-backed feature repositories for one learner ([owner] is "guest" when signed out). */
+/** Builds the backend-backed feature repositories for one learner ([owner] is GUEST_OWNER when signed out). */
 internal class AppConnectedFeatures(
     context: Context,
     private val learning: FirebaseLearningStore,
@@ -26,7 +27,7 @@ internal class AppConnectedFeatures(
     guestGames: GameRepository? = null,
 ) : ConnectedFeatures {
     private val context = context.applicationContext
-    private val guest = owner == "guest"
+    private val guest = owner == GUEST_OWNER
     override val games: GameRepository? = if (guest) guestGames else FirebaseGameRepository(learning)
     override val chat: ChatRepository? = if (guest) null else FirebaseChatRepository(learning)
     override val offlineSurvival: Boolean by lazy { OfflineEndless.bundled(this.context) }

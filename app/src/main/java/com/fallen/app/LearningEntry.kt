@@ -1,5 +1,7 @@
 package com.fallen.app
 
+import com.fallen.domain.model.DEMO_OWNER
+import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.app.di.AppConnectedFeatures
 import com.fallen.BuildConfig
@@ -79,8 +81,8 @@ internal fun LearningEntry(
     val context = LocalContext.current
     val graph = remember { LearningGraph.get(context) }
     var mode by rememberSaveable { mutableStateOf(when {
-        BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick -> "choose"
-        else -> "firebase"
+        BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick -> AppMode.CHOOSE
+        else -> AppMode.FIREBASE
     }) }
     var pendingFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     var showAuth by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +104,7 @@ internal fun LearningEntry(
         speech.prepare()
     }
 
-    if (mode == "choose") {
+    if (mode == AppMode.CHOOSE) {
         Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -111,15 +113,15 @@ internal fun LearningEntry(
                 }
                 FallenCard {
                     Text("Chọn môi trường để kiểm tra tra cứu và học từ.", color = Ink, style = MaterialTheme.typography.bodyLarge)
-                    ActionButton("Dùng dữ liệu mẫu") { mode = "demo" }
-                    OutlineButton("Kết nối Firebase Emulator") { mode = "firebase" }
+                    ActionButton("Dùng dữ liệu mẫu") { mode = AppMode.DEMO }
+                    OutlineButton("Kết nối Firebase Emulator") { mode = AppMode.FIREBASE }
                 }
                 Text("Dữ liệu mẫu chỉ phục vụ xem thử, không đồng bộ tài khoản.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         return
     }
-    val storeResult = remember(mode) { runCatching { if (mode == "demo") graph.demoStore else graph.firebase() } }
+    val storeResult = remember(mode) { runCatching { if (mode == AppMode.DEMO) graph.demoStore else graph.firebase() } }
     val store = storeResult.getOrNull()
     if (store == null) {
         Surface(Modifier.fillMaxSize(), color = Paper) {
@@ -129,7 +131,7 @@ internal fun LearningEntry(
                     message = storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.",
                     tone = StatusTone.ERROR,
                 )
-                if (BuildConfig.SHOW_ENVIRONMENT_PICKER) ActionButton("Chọn môi trường") { mode = "choose" }
+                if (BuildConfig.SHOW_ENVIRONMENT_PICKER) ActionButton("Chọn môi trường") { mode = AppMode.CHOOSE }
                 if (quick) {
                     TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đóng") }
                 }
@@ -137,14 +139,14 @@ internal fun LearningEntry(
         }
         return
     }
-    val auth = remember(mode) { if (mode == "firebase") graph.auth() else null }
+    val auth = remember(mode) { if (mode == AppMode.FIREBASE) graph.auth() else null }
     DisposableEffect(auth) {
         val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { authRevision++ }
         auth?.addAuthStateListener(listener)
         onDispose { auth?.removeAuthStateListener(listener) }
     }
-    val owner = if (mode == "demo") "demo" else remember(authRevision) { auth?.currentUser?.uid ?: "guest" }
-    val uid = owner.takeIf { auth != null && it != "guest" }
+    val owner = if (mode == AppMode.DEMO) DEMO_OWNER else remember(authRevision) { auth?.currentUser?.uid ?: GUEST_OWNER }
+    val uid = owner.takeIf { auth != null && it != GUEST_OWNER }
     var headerProfile by remember(uid) { mutableStateOf<AccountProfile?>(null) }
     LaunchedEffect(uid, quick, showAuth, showProfile) {
         if (uid == null || quick || showAuth || showProfile) return@LaunchedEffect
@@ -162,11 +164,11 @@ internal fun LearningEntry(
     var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
     var showLevelSettings by rememberSaveable(mode, owner) { mutableStateOf(false) }
     LaunchedEffect(pendingFeature, owner) {
-        if (pendingFeature != null && owner == "guest") showAuth = true
+        if (pendingFeature != null && owner == GUEST_OWNER) showAuth = true
     }
     val preferences = LocalStudyPreferences.current
     LaunchedEffect(uid, preferences.appearance, preferences.widgetMinutes) {
-        StudyReminders(context).update(if (mode == "firebase") owner else uid)
+        StudyReminders(context).update(if (mode == AppMode.FIREBASE) owner else uid)
         StudyWidget.refresh(context)
     }
     LaunchedEffect(launch, uid) {
@@ -199,13 +201,13 @@ internal fun LearningEntry(
     }
     if (auth != null && showAuth) {
         val guestProgress by produceState<String?>(null) {
-            val local = graph.localLearning("guest")
+            val local = graph.localLearning(GUEST_OWNER)
             val saved = local.savedCount()
             val learned = local.learnedCount()
             if (saved > 0 || learned > 0) value = "$saved từ đã lưu · $learned từ đã học"
         }
-        SignInScreen(graph.account, initializing = owner != "guest", guestProgress = guestProgress, complete = { uid ->
-            graph.offlineSync("guest").updateVocabulary()
+        SignInScreen(graph.account, initializing = owner != GUEST_OWNER, guestProgress = guestProgress, complete = { uid ->
+            graph.offlineSync(GUEST_OWNER).updateVocabulary()
             graph.guestTransfer.adopt(uid)
             guestClaimRevision++
             showAuth = false
@@ -217,10 +219,10 @@ internal fun LearningEntry(
         return
     }
     LaunchedEffect(owner) {
-        if (owner == "guest") showProfile = false
+        if (owner == GUEST_OWNER) showProfile = false
     }
     LaunchedEffect(mode, owner) {
-        if (mode == "firebase" && owner != "guest") {
+        if (mode == AppMode.FIREBASE && owner != GUEST_OWNER) {
             val currentProfile = graph.learnerProfiles.read(owner)
             if (currentProfile.level == null) {
                 try {
@@ -248,7 +250,7 @@ internal fun LearningEntry(
             prefs = preferences,
             speech = speech,
             update = graph.preferences::update,
-            owner = if (mode == "firebase") owner else uid,
+            owner = if (mode == AppMode.FIREBASE) owner else uid,
             onEditInterests = {
                 showSettings = false
                 editingInterests = true
@@ -261,7 +263,7 @@ internal fun LearningEntry(
         ) { showSettings = false }
         return
     }
-    if (auth != null && owner != "guest" && showProfile) {
+    if (auth != null && owner != GUEST_OWNER && showProfile) {
         key(owner) {
             ProfileScreen(graph.account, graph.avatars, graph.deletion, graph.deletionReceipts, trackDeletion) {
                 showProfile = false
@@ -277,7 +279,7 @@ internal fun LearningEntry(
             profileStore = graph.learnerProfiles,
             placementRepository = graph.placementRepository(mode),
             editingExisting = editingInterests,
-            topicsRepository = graph.firebaseTopicsRepository.takeIf { mode == "firebase" },
+            topicsRepository = graph.firebaseTopicsRepository.takeIf { mode == AppMode.FIREBASE },
         ) {
             showOnboarding = false
             editingInterests = false
@@ -312,7 +314,7 @@ internal fun LearningEntry(
     val today = remember(uid) { uid?.let { FirebaseTodayRepository(graph.callable()) } }
     val reports = remember(uid) { uid?.let { FirebaseReportRepository(graph.callable()) } }
     val topics = remember(owner, mode) {
-        if (mode == "firebase") TopicStore(
+        if (mode == AppMode.FIREBASE) TopicStore(
             context.applicationContext, graph.callable(), owner, graph.localLearning(owner),
             lookupHistory = graph.history,
             feedback = graph.adaptiveFeedback,
@@ -322,7 +324,7 @@ internal fun LearningEntry(
     val exploreLabel = if (explorePage == LearningPage.TOPICS) "Chủ đề" else "Bộ từ"
     key(mode, owner, guestClaimRevision) {
         var hasRecommendedSession by remember { mutableStateOf(false) }
-        val hasTodayDashboard = today != null || (owner == "guest" && mode == "firebase")
+        val hasTodayDashboard = today != null || (owner == GUEST_OWNER && mode == AppMode.FIREBASE)
         val recommendedTodaySlot: (@Composable (LearningViewModel, Boolean, Boolean) -> Unit)? = if (quick) null else { model, hasDueReviews, compactUnavailable ->
             val learningState by model.state.collectAsStateWithLifecycle()
             val queryRevision by graph.history.recentQueryRevision.collectAsStateWithLifecycle()
@@ -341,24 +343,24 @@ internal fun LearningEntry(
         }
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
-                if (mode == "firebase" && owner == "guest") graph.guestStore else store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
+                if (mode == AppMode.FIREBASE && owner == GUEST_OWNER) graph.guestStore else store, graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
                 onConnectForFeature = { target ->
                     pendingFeature = target
-                    mode = "firebase"
+                    mode = AppMode.FIREBASE
                 },
                 pendingFeature = pendingFeature.takeUnless { showAuth },
                 onFeatureOpened = { pendingFeature = null },
                 connected = remember(store, owner, topics) {
-                    (store as? FirebaseLearningStore)?.takeIf { mode == "firebase" }?.let { learning ->
+                    (store as? FirebaseLearningStore)?.takeIf { mode == AppMode.FIREBASE }?.let { learning ->
                         AppConnectedFeatures(
                             context, learning, owner, graph.learnerProfiles, graph.history, topics,
-                            guestGames = graph.guestGames.takeIf { owner == "guest" },
+                            guestGames = graph.guestGames.takeIf { owner == GUEST_OWNER },
                         )
                     }
                 },
                 localLearningStore = graph.localLearning(owner),
-                offlineSync = if (mode == "firebase") graph.offlineSync(owner) else null,
-                onProfile = { showProfile = true }.takeIf { auth != null && owner != "guest" },
+                offlineSync = if (mode == AppMode.FIREBASE) graph.offlineSync(owner) else null,
+                onProfile = { showProfile = true }.takeIf { auth != null && owner != GUEST_OWNER },
                 profileAvatar = if (uid != null) {
                     {
                         val name = headerProfile?.displayName ?: auth?.currentUser?.displayName
@@ -372,8 +374,8 @@ internal fun LearningEntry(
                 topicInterests = graph.learnerProfiles.read(owner).selectedTopicIds.ifEmpty { headerProfile?.interestTopicIds.orEmpty() },
                 topicLevel = graph.learnerProfiles.read(owner).level?.code ?: headerProfile?.englishLevel,
                 adaptiveFeedback = graph.adaptiveFeedback,
-                topicStudyOutbox = graph.topicStudyOutbox.takeIf { mode == "firebase" && owner != "guest" },
-                topicStudySync = graph.topicStudySync(owner).takeIf { mode == "firebase" && owner != "guest" },
+                topicStudyOutbox = graph.topicStudyOutbox.takeIf { mode == AppMode.FIREBASE && owner != GUEST_OWNER },
+                topicStudySync = graph.topicStudySync(owner).takeIf { mode == AppMode.FIREBASE && owner != GUEST_OWNER },
                 recommendedContent = if (hasTodayDashboard || recommendedTodaySlot == null) null else { model ->
                     recommendedTodaySlot(model, false, false)
                 },
@@ -393,10 +395,10 @@ internal fun LearningEntry(
                             hasRecommendedSession = hasRecommendedSession,
                         )
                     }
-                } ?: if (owner == "guest" && mode == "firebase") {
+                } ?: if (owner == GUEST_OWNER && mode == AppMode.FIREBASE) {
                     { model, _, practiceSlot ->
                         GuestTodayDashboard(
-                            store = graph.localLearning("guest"),
+                            store = graph.localLearning(GUEST_OWNER),
                             onReview = { model.navigate(LearningPage.DUE) },
                             onExplore = { model.navigate(explorePage) },
                             exploreLabel = exploreLabel,

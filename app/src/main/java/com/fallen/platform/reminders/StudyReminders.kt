@@ -1,5 +1,6 @@
 package com.fallen.platform.reminders
 
+import com.fallen.domain.model.GUEST_OWNER
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -72,7 +73,7 @@ internal class StudyReminders(private val context: Context) {
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val graph = LearningGraph.get(context)
-        val owner = runCatching { graph.auth().currentUser?.uid ?: "guest" }.getOrNull()
+        val owner = runCatching { graph.auth().currentUser?.uid ?: GUEST_OWNER }.getOrNull()
         val reminders = StudyReminders(context)
         if (intent.action == StudyReminders.fire) reminders.deliver(owner)
         reminders.update(owner)

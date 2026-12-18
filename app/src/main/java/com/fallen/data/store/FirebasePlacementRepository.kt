@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.domain.model.isAccountOwner
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.LearningCallable
@@ -111,7 +112,7 @@ internal class FirebasePlacementRepository(
     }
 
     override suspend fun saveSelfSelectedLevel(owner: String, level: CefrLevel) {
-        if (owner == "guest" || owner == "demo") return
+        if (!isAccountOwner(owner)) return
         submitWithConflictRetry { expectedVersion ->
             mapOf(
                 "expectedProfileVersion" to expectedVersion,
@@ -126,7 +127,7 @@ internal class FirebasePlacementRepository(
         pack: PlacementTestPack,
         answers: Map<String, Int>,
     ) {
-        if (owner == "guest" || owner == "demo" || !pack.isRemoteGraded) return
+        if (!isAccountOwner(owner) || !pack.isRemoteGraded) return
         val answerPayload = buildAnswersPayload(pack, answers)
         submitWithConflictRetry { expectedVersion ->
             mapOf(
@@ -139,7 +140,7 @@ internal class FirebasePlacementRepository(
     }
 
     override suspend fun fetchSavedLevel(owner: String): Pair<CefrLevel, LevelSource>? {
-        if (owner == "guest" || owner == "demo") return null
+        if (!isAccountOwner(owner)) return null
         val profile = callable.call("getProfile", emptyMap())
         val user = profile["user"].asMap()
         val englishLevel = user["englishLevel"].asMap()

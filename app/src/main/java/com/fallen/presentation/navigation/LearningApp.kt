@@ -135,7 +135,7 @@ internal fun LearningApp(
     }
     LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
     LaunchedEffect(topics, uiState.page, owner) {
-        if (topics != null && owner != "guest" && uiState.page == LearningPage.RESULT &&
+        if (topics != null && owner != GUEST_OWNER && uiState.page == LearningPage.RESULT &&
             uiState.session?.source?.isTopic == true
         ) {
             topics.syncPendingTopics(topicId, signedIn = true)
@@ -147,7 +147,7 @@ internal fun LearningApp(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(30_000)
-                topics.syncPendingTopics(topicId, signedIn = owner != "guest")
+                topics.syncPendingTopics(topicId, signedIn = owner != GUEST_OWNER)
             }
         }
     }
@@ -192,20 +192,20 @@ internal fun LearningApp(
     var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     val showConnectedFeatures = connected != null || (store.isDemo && onConnectForFeature != null)
     LaunchedEffect(pendingFeature, connected, owner) {
-        if (!quick && pendingFeature != null && connected != null && owner != "guest") {
+        if (!quick && pendingFeature != null && connected != null && owner != GUEST_OWNER) {
             viewModel.navigate(if (pendingFeature == ConnectedFeature.CHAT) LearningPage.DECKS else LearningPage.TODAY)
             feature = pendingFeature
             onFeatureOpened()
         }
     }
-    val guestEndless = owner == "guest" && connected?.offlineSurvival == true
+    val guestEndless = owner == GUEST_OWNER && connected?.offlineSurvival == true
     fun openFeature(target: ConnectedFeature) {
         when {
             guestEndless && target == ConnectedFeature.SURVIVAL_V4 -> feature = target
-            owner == "guest" && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && connected?.games != null -> feature = target
-            owner == "guest" && target == ConnectedFeature.CHAT -> demoFeature = target
+            owner == GUEST_OWNER && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && connected?.games != null -> feature = target
+            owner == GUEST_OWNER && target == ConnectedFeature.CHAT -> demoFeature = target
             connected == null -> demoFeature = target
-            owner != "guest" -> feature = target
+            owner != GUEST_OWNER -> feature = target
             onConnectForFeature != null -> onConnectForFeature(target)
             else -> onSignIn()
         }
@@ -234,7 +234,7 @@ internal fun LearningApp(
 
     if (quick) {
         QuickLearningPopup(uiState, viewModel, onClose)
-    } else if (feature != null && connected != null && (owner != "guest" || (guestEndless && feature == ConnectedFeature.SURVIVAL_V4) || (connected.games != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
+    } else if (feature != null && connected != null && (owner != GUEST_OWNER || (guestEndless && feature == ConnectedFeature.SURVIVAL_V4) || (connected.games != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
         val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             when (feature) {
@@ -276,7 +276,7 @@ internal fun LearningApp(
                     TodayScreen(
                         viewModel, uiState.due?.items?.size.takeIf { localLearningStore != null },
                         recentDeck = uiState.deck?.takeIf { it.id == uiState.session?.source?.deckId },
-                        onSignIn = onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                        onSignIn = onSignIn.takeIf { owner == GUEST_OWNER && offlineSync != null },
                         onProfile = onProfile,
                         profileAvatar = profileAvatar,
                         explorePage = explorePage,
@@ -289,7 +289,7 @@ internal fun LearningApp(
                         onSurvival = if (showConnectedFeatures) {
                             { openFeature(ConnectedFeature.SURVIVAL_V4) }
                         } else null,
-                        requiresSignInForConnected = owner == "guest" || connected == null,
+                        requiresSignInForConnected = owner == GUEST_OWNER || connected == null,
                     )
                 }
                 LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
@@ -297,7 +297,7 @@ internal fun LearningApp(
                 }
                 LearningPage.DECK -> DeckScreen(uiState, viewModel)
                 LearningPage.TOPICS -> if (topics != null) TopicsScreen(
-                    topics, topicInterests, owner != "guest", { viewModel.navigate(LearningPage.DECKS) },
+                    topics, topicInterests, owner != GUEST_OWNER, { viewModel.navigate(LearningPage.DECKS) },
                 ) { topic ->
                     topicId = topic.id
                     topicTitle = topic.title
@@ -307,7 +307,7 @@ internal fun LearningApp(
                     val id = topicId
                     val title = topicTitle
                     if (id != null && title != null) {
-                        TopicDetailScreen(topics, LearningTopic(id, title), topicLevel, topicInterests, owner != "guest",
+                        TopicDetailScreen(topics, LearningTopic(id, title), topicLevel, topicInterests, owner != GUEST_OWNER,
                             uiState.busy, uiState.error, uiState.audioError,
                             onBack = viewModel::back,
                             onWord = { viewModel.openWord(it, LearningPage.TOPIC) },
@@ -315,7 +315,7 @@ internal fun LearningApp(
                         ) { lesson, index ->
                             viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index), reviewOnly = lesson.reviewOnly) { seen ->
                                 topics.lesson(
-                                    id, topicLevel, topicInterests, owner != "guest", seen, refreshPackIfEmpty = true,
+                                    id, topicLevel, topicInterests, owner != GUEST_OWNER, seen, refreshPackIfEmpty = true,
                                 ).words
                             }
                         }
@@ -346,8 +346,8 @@ internal fun LearningApp(
     demoFeature?.let { target ->
         AlertDialog(
             onDismissRequest = { demoFeature = null },
-            title = { Text(if (owner == "guest") "Luyện hội thoại cùng AI" else "Kết nối để luyện tập", color = Ink) },
-            text = { Text(if (owner == "guest") "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập." else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.", color = Muted) },
+            title = { Text(if (owner == GUEST_OWNER) "Luyện hội thoại cùng AI" else "Kết nối để luyện tập", color = Ink) },
+            text = { Text(if (owner == GUEST_OWNER) "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập." else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.", color = Muted) },
             confirmButton = {
                 TextButton(
                     onClick = {

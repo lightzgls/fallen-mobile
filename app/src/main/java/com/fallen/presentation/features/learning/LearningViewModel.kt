@@ -95,7 +95,7 @@ class LearningViewModel(
     private val topicStudyOutbox: TopicStudyOutbox? = null,
     private val topicStudySync: TopicStudyUploader? = null,
 ) : ViewModel() {
-    private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty(), page = if (owner == "guest" && initialQuery.isNullOrBlank() && !quick) LearningPage.TODAY else LearningPage.SEARCH))
+    private val mutable = MutableStateFlow(LearningUiState(query = initialQuery.orEmpty(), page = if (owner == GUEST_OWNER && initialQuery.isNullOrBlank() && !quick) LearningPage.TODAY else LearningPage.SEARCH))
     val state = mutable.asStateFlow()
     private val dictionary = DictionaryLookup(store, offlineSync?.published, localLearningStore, historyStore, owner)
     private var searchJob: Job? = null
@@ -122,7 +122,7 @@ class LearningViewModel(
     private fun activeStore(): LearningStore = localLearningStore ?: store
     private fun sessionStore(id: String): LearningStore = if (id.startsWith("local-session:")) localLearningStore ?: error("Local learning unavailable") else store
     internal fun isRecommendedSession(id: String) = id.startsWith(RECOMMENDED_SESSION_PREFIX)
-    private val usesSampleVocabulary get() = owner == "demo" && store.isDemo && localLearningStore != null
+    private val usesSampleVocabulary get() = owner == DEMO_OWNER && store.isDemo && localLearningStore != null
 
     fun syncVocabulary() {
         if ((offlineSync == null && !usesSampleVocabulary) || vocabularyJob?.isActive == true) return

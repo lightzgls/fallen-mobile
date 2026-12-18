@@ -1,5 +1,6 @@
 package com.fallen.platform.widget
 
+import com.fallen.domain.model.GUEST_OWNER
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -72,7 +73,7 @@ class StudyWidget : AppWidgetProvider() {
     private suspend fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val graph = LearningGraph.get(context)
         val prefs = graph.preferences.state.value
-        val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull() ?: "guest"
+        val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull() ?: GUEST_OWNER
         val cache = context.getSharedPreferences("study_widget", Context.MODE_PRIVATE)
         val dark = when (prefs.appearance) {
             Appearance.DARK -> true
@@ -87,7 +88,7 @@ class StudyWidget : AppWidgetProvider() {
         } catch (_: Exception) {
             null
         }
-        if ((graph.auth().currentUser?.uid ?: "guest") != owner) return
+        if ((graph.auth().currentUser?.uid ?: GUEST_OWNER) != owner) return
         val cached = cache.getString("word", null)?.let { decode(it, owner) }
         if (cached == null) updateWidgets(context, manager, ids, dark, owner, dueCount, "Đang tải từ…")
         else updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", cached)
@@ -97,7 +98,7 @@ class StudyWidget : AppWidgetProvider() {
                 val local = graph.localLearning(owner).widgetWord(slot)
                 if (local != null) {
                     listOf(local)
-                } else if (owner != "guest") {
+                } else if (owner != GUEST_OWNER) {
                     graph.firebase().saved().items.mapNotNull { it.word }
                 } else emptyList()
             }
@@ -106,7 +107,7 @@ class StudyWidget : AppWidgetProvider() {
         } catch (_: Exception) {
             null
         }
-        if ((graph.auth().currentUser?.uid ?: "guest") != owner) return
+        if ((graph.auth().currentUser?.uid ?: GUEST_OWNER) != owner) return
         val next = result?.takeIf { it.isNotEmpty() }?.let { words -> words[(slot % words.size).toInt()] }
         val word = next?.toWidgetWord()
         when {

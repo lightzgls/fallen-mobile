@@ -1,5 +1,7 @@
 package com.fallen.app.di
 
+import com.fallen.domain.model.GUEST_OWNER
+import com.fallen.app.AppMode
 import com.fallen.debug.DebugHooks
 import com.fallen.BuildConfig
 import android.content.Context
@@ -54,9 +56,9 @@ class LearningGraph(private val context: Context) {
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
     private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true, bundle = AssetDictionaryBundle(context)) }
-    internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning("guest")) }
+    internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning(GUEST_OWNER)) }
     internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
-    internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning("guest"), ::localLearning, callable()) }
+    internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning(GUEST_OWNER), ::localLearning, callable()) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
     @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
         OfflineLearningSync(owner, firebase(), localLearning(owner), publishedDictionary) { auth().currentUser?.uid == owner }
@@ -140,8 +142,8 @@ class LearningGraph(private val context: Context) {
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
     internal val learningTopicsCache by lazy { LocalLearningTopicsCache(context.applicationContext) }
     internal val samplePlacementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
-    internal fun placementRepository(mode: String): PlacementRepository =
-        if (mode == "demo") {
+    internal fun placementRepository(mode: AppMode): PlacementRepository =
+        if (mode == AppMode.DEMO) {
             samplePlacementRepository
         } else {
             FirebasePlacementRepository(callable(), fallback = samplePlacementRepository)
@@ -157,8 +159,8 @@ class LearningGraph(private val context: Context) {
             emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
         )
     }
-    internal fun recommendationRepository(mode: String): RecommendationRepository =
-        if (mode == "demo") {
+    internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
+        if (mode == AppMode.DEMO) {
             sampleRecommendationRepository
         } else {
             FirebaseRecommendationRepository(

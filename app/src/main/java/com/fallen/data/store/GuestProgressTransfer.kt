@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.domain.model.GUEST_OWNER
 import android.content.Context
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.LearningCallable
@@ -15,7 +16,7 @@ internal class GuestProgressTransfer(
     private val guest: SQLiteLocalLearningStore,
     private val account: (String) -> SQLiteLocalLearningStore,
     callable: LearningCallable,
-    private val guestOwner: String = "guest",
+    private val guestOwner: String = GUEST_OWNER,
     preferenceName: String = "guest_transfers",
 ) {
     private val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)

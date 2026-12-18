@@ -11,7 +11,7 @@ Emulator. Firebase Emulator dùng một Firebase app có tên riêng. Không c�
 
 Người chưa đăng nhập dùng được tra cứu, lưu từ, bộ từ, flashcard, SRS, nối nghĩa
 và nghe điền từ. Bản debug có gói ngoại tuyến cho khách chơi cả Hành trình lẫn Vô tận
-của Sinh tồn từ vựng trên máy ([tools/OFFLINE.md](tools/OFFLINE.md)). Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
+của Sinh tồn từ vựng trên máy ([docs/offline.md](docs/offline.md)). Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
 đăng nhập, còn hội thoại AI yêu cầu tài khoản. Khi đăng nhập, app chuyển kho từ,
 lịch ôn và vị trí học local sang tài khoản. Từ thuộc từ điển đã xuất bản và vị trí
 bộ từ được đưa vào hàng đợi đồng bộ; mất mạng sẽ thử lại với cùng mã lệnh.
@@ -58,8 +58,9 @@ không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và see
 ## Từ điển KALA trên máy
 
 Bản debug đóng sẵn bản phát hành từ điển KALA (khoảng 112 nghìn từ) do backend
-xuất ra, nên tra cứu dùng được ngay cả khi chưa có mạng. Tạo tệp bằng
-`npm.cmd run kala:sqlite` trong repo backend theo [tools/OFFLINE.md](tools/OFFLINE.md).
+xuất ra, nên tra cứu dùng được ngay cả khi chưa có mạng. Chạy `.\tools\build-offline.ps1`
+để tạo tệp này cùng gói chủ đề và luật Sinh tồn ngoại tuyến; `tools/setup-local.ps1` tự gọi lệnh đó.
+Chi tiết ở [docs/offline.md](docs/offline.md).
 Lần mở đầu, app chép tệp vào bộ nhớ riêng (khoảng 172 MB) và kiểm tra SHA-256;
 sau đó chỉ đồng bộ phần thay đổi. Tra cứu đọc từ điển trên máy trước và chỉ hỏi
 backend khi không tìm thấy, ví dụ từ tiếng Việt hoặc từ mới. Bản release không

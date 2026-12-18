@@ -8,9 +8,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.fallen.BuildConfig
 import com.fallen.presentation.theme.StudyTheme
 
@@ -30,6 +35,8 @@ class MainActivity : ComponentActivity() {
         readLaunch(intent)
         if (BuildConfig.USE_FIREBASE_EMULATORS && Build.VERSION.SDK_INT >= 37 &&
             checkSelfPermission(LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+            // Paint the app's background behind the dialog; the app itself waits so its first calls can reach the emulator.
+            setContent { StudyTheme(window) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) } }
             localNetworkPermission.launch(LOCAL_NETWORK)
         } else showApp()
     }

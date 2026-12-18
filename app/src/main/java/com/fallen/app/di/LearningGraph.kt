@@ -1,5 +1,6 @@
 package com.fallen.app.di
 
+import com.fallen.app.FallenApplication
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.app.AppMode
 import com.fallen.debug.DebugHooks
@@ -215,9 +216,6 @@ class LearningGraph(private val context: Context) {
 
     companion object {
         private const val DEBUG_APP_NAME = "fallen_emulator"
-        @Volatile private var instance: LearningGraph? = null
-        fun get(context: Context): LearningGraph = instance ?: synchronized(this) {
-            instance ?: LearningGraph(context.applicationContext).also { instance = it }
-        }
+        fun get(context: Context): LearningGraph = (context.applicationContext as FallenApplication).graph
     }
 }

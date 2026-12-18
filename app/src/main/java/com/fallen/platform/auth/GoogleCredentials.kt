@@ -6,6 +6,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.ClearCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.fallen.core.errors.LearningException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -15,7 +16,11 @@ internal object GoogleCredentials {
     suspend fun idToken(context: Context, clientId: String): String {
         val option = GetSignInWithGoogleOption.Builder(clientId).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-        val credential = CredentialManager.create(context).getCredential(context, request).credential
+        val credential = try {
+            CredentialManager.create(context).getCredential(context, request).credential
+        } catch (_: NoCredentialException) {
+            throw LearningException("NO_GOOGLE_ACCOUNT")
+        }
         if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             throw LearningException("INVALID_CREDENTIAL")
         }

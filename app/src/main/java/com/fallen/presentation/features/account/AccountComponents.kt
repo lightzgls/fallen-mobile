@@ -351,6 +351,7 @@ internal fun accountError(error: Exception, fallback: String = "Chưa hoàn tấ
         "ERROR_INVALID_EMAIL" -> "Hãy kiểm tra lại địa chỉ email."
         "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "INVALID_CREDENTIAL" ->
             "Thông tin đăng nhập chưa đúng. Hãy thử lại."
+        "NO_GOOGLE_ACCOUNT" -> "Máy chưa có tài khoản Google. Hãy thêm tài khoản trong Cài đặt hoặc đăng nhập bằng email."
         "ERROR_TOO_MANY_REQUESTS", "RATE_LIMITED" -> "Bạn đã thử nhiều lần. Hãy thử lại sau."
         "ACCOUNT_DELETING" -> "Tài khoản đang được xóa."
         "PROFILE_PENDING" -> "Hồ sơ chưa sẵn sàng. Hãy thử lại."

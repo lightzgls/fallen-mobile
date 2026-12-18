@@ -46,7 +46,7 @@ import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.RatingButton
 import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.srs.DueContent
+import com.fallen.presentation.features.study.DueContent
 import com.fallen.presentation.features.study.FlashcardMotionController
 import com.fallen.presentation.features.study.ResultContent
 import com.fallen.presentation.features.study.StudyContent

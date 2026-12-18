@@ -17,7 +17,7 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.presentation.features.chat.ChatScreen
 import com.fallen.domain.model.GameMode
-import com.fallen.presentation.features.games.GameScreen
+import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
 import com.fallen.presentation.theme.FallenTheme
 import java.io.File

@@ -16,8 +16,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.games.V4PixelIcon
-import com.fallen.presentation.features.games.V4PixelMark
+import com.fallen.presentation.features.survival.V4PixelIcon
+import com.fallen.presentation.features.survival.V4PixelMark
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted

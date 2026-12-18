@@ -48,10 +48,10 @@ import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.BuildConfig
 import com.fallen.presentation.features.chat.ChatScreen
-import com.fallen.presentation.features.games.GameScreen
+import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.domain.model.GameMode
-import com.fallen.presentation.features.games.ReviewPracticeScreen
-import com.fallen.presentation.features.games.SurvivalV4Screen
+import com.fallen.presentation.features.practice.ReviewPracticeScreen
+import com.fallen.presentation.features.survival.SurvivalV4Screen
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.fallen.presentation.theme.LocalStudyPreferences

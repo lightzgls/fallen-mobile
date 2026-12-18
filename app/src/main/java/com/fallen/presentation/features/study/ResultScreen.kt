@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.isTopic
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.games.ReviewPracticeResult
+import com.fallen.presentation.features.practice.ReviewPracticeResult
 import com.fallen.presentation.features.learning.LearningPage
 import com.fallen.presentation.features.learning.LearningUiState
 import com.fallen.presentation.features.learning.LearningViewModel

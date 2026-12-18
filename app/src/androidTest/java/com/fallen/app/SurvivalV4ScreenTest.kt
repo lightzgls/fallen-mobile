@@ -70,9 +70,9 @@ import com.fallen.data.game.SurvivalWrite
 import com.fallen.data.game.SurvivalWriteJournal
 import com.fallen.domain.model.V4Run
 import com.fallen.domain.model.V4Status
-import com.fallen.presentation.features.games.V4UltimateAnimation
-import com.fallen.presentation.features.games.survivalV4BattleDuration
-import com.fallen.presentation.features.games.survivalV4Points
+import com.fallen.presentation.features.survival.V4UltimateAnimation
+import com.fallen.presentation.features.survival.survivalV4BattleDuration
+import com.fallen.presentation.features.survival.survivalV4Points
 import com.fallen.presentation.theme.FallenTheme
 import com.fallen.platform.tts.TtsSpeechPlayer
 import java.io.File

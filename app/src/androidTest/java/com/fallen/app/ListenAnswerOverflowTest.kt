@@ -27,8 +27,8 @@ import com.fallen.domain.port.GameRepository
 import com.fallen.domain.model.GameResult
 import com.fallen.domain.model.GameRound
 import com.fallen.domain.model.GameSession
-import com.fallen.presentation.features.games.GameViewModel
-import com.fallen.presentation.features.games.ListenGameRound
+import com.fallen.presentation.features.practice.GameViewModel
+import com.fallen.presentation.features.practice.ListenGameRound
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

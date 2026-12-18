@@ -11,7 +11,7 @@ import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.games.SurvivalV4Screen
+import com.fallen.presentation.features.survival.SurvivalV4Screen
 
 /** Opens the Survival screen the way the app does, from a Firebase store and an owner. */
 @Composable

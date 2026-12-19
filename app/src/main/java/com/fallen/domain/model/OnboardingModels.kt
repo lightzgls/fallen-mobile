@@ -15,7 +15,6 @@ data class InterestDraft(
     val completed: Boolean = false,
 ) {
     val totalSelectedCount: Int get() = selectedTopicIds.size
-    val hasSelection: Boolean get() = totalSelectedCount > 0
 
     fun allTopicLabels(titlesById: Map<String, String>): List<String> =
         normalizeLegacyTopicIds(selectedTopicIds, titlesById.keys).mapNotNull(titlesById::get)

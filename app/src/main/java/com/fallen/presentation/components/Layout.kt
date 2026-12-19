@@ -97,15 +97,6 @@ import com.fallen.presentation.theme.Radius
     }
 }
 
-@Composable internal fun FeatureTile(title: String, icon: AppIcon, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FallenCard(modifier, onClick = onClick) {
-        Box(Modifier.size(44.dp).background(Tint, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-            FallenIcon(icon, Modifier.size(24.dp), tint = Primary)
-        }
-        Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
 @Composable
 internal fun FallenSearchField(
     value: String,

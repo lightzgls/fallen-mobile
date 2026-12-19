@@ -20,8 +20,6 @@ data class SessionOutcomeRecord(
     val completedAtMillis: Long,
 ) {
     val totalRated: Int get() = rememberedWordIds.size + forgottenWordIds.size
-    val accuracyPercent: Int?
-        get() = if (totalRated == 0) null else (rememberedWordIds.size * 100) / totalRated
 }
 
 data class AdaptiveFeedbackSnapshot(

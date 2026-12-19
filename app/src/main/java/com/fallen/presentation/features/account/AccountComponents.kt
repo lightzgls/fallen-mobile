@@ -335,11 +335,6 @@ private fun StrengthCriterionRow(label: String, satisfied: Boolean) {
     }
 }
 
-@Composable
-internal fun AccountError(message: String?, retry: (() -> Unit)? = null) {
-    message?.let { ErrorText(it, retry) }
-}
-
 internal fun accountError(error: Exception, fallback: String = "Chưa hoàn tất thao tác. Hãy thử lại."): String {
     if (error is FirebaseNetworkException) return "Chưa thể kết nối. Hãy thử lại."
     val code = when (error) {

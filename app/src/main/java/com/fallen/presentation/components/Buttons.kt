@@ -42,25 +42,6 @@ import com.fallen.presentation.theme.OnDanger
 import com.fallen.presentation.theme.DangerSurface
 import com.fallen.presentation.theme.OnDangerSurface
 import com.fallen.presentation.theme.Radius
-
-@Composable
-internal fun PronounceButton(
-    label: String,
-    tag: String,
-    icon: AppIcon? = null,
-    containerColor: Color = White,
-    onClick: () -> Unit,
-) {
-    Surface(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(tag),
-        shape = Radius, color = containerColor, contentColor = Primary) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            if (icon != null) FallenIcon(icon, Modifier.size(18.dp), tint = Primary)
-            Text(label, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
 @Composable
 private fun RowScope.ButtonLabelContent(
     label: String,

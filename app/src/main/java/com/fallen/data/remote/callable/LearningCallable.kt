@@ -59,9 +59,6 @@ internal class CommandReceipts(private val callable: LearningCallable) {
         return reconcile(name, id, request)
     }
 
-    suspend fun recover(name: String, id: String, payload: Map<String, Any?>, idField: String): Map<String, Any?> =
-        reconcile(name, id, payload + (idField to id))
-
     private suspend fun reconcile(name: String, id: String, request: Map<String, Any?>): Map<String, Any?> {
         val status = try {
             callable.call("getCommandStatus", mapOf("commandId" to id))

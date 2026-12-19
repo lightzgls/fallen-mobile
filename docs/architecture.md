@@ -78,7 +78,7 @@ them.
 | Settings, drafts, small documents and caches | DataStore Preferences through `PreferencesFile` | Async writes, corruption handling |
 | Words, related words, topics, game synonyms | One read-only SQLite, `ContentDatabase`, shipped with the build | The same for every learner; a new build replaces it |
 | Learning state per owner (saved words, review plans, sessions, receipts) | Hand-written SQLite, `LocalLearningDatabase` | Row-level writes inside one transaction; moving it is its own project |
-| Survival rules | `endless.js` from `tools/build-offline.ps1` (debug only), like the content | Built from the backend's code |
+| Survival rules | `endless.js` from `tools/build-offline.mjs` (debug only), like the content | Built from the backend's code |
 
 Older installs kept some of this in SharedPreferences. `LegacyRecordImport` and the DataStore migration copy it
 once and delete the old files. Backups are off: learning data syncs through the account, and the deletion

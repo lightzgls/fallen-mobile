@@ -4,22 +4,24 @@ Bản debug có thể đóng gói dữ liệu KALA nội bộ và luật Sinh t�
 
 ## Chuẩn bị
 
-Dùng Python 3.12 có `numpy`, Node 24 và bộ công cụ Android của dự án. Cài dependencies của backend, gồm esbuild ở thư mục gốc. Công cụ đọc thư mục `.local/kala-topics-v3` và các tệp `connections.review.json`, `related.review.json` của backend.
+`npm run setup:all -- -Mobile` (Ubuntu: `--mobile`) của backend làm hết phần này trước khi cài app; xem [Máy mới](../README.md#máy-mới). Phần dưới dành cho lúc cần tạo lại kho.
+
+Cần Node 22 và một backend đã chạy xong `setup:all`: lệnh đó cài esbuild, tải gói KALA và tạo môi trường Python 3.12 có `numpy`. Công cụ tự tìm môi trường này; dùng `--python <đường-dẫn>` nếu nó ở nơi khác. Công cụ đọc thư mục `.local/kala-topics-v3` và các tệp `connections.review.json`, `related.review.json` của backend.
 
 Một lệnh tạo đủ mọi thứ bản debug cần để chạy ngoại tuyến:
 
-1. `.local/offline/published.sqlite`: bản xuất từ điển KALA của backend (`npm run kala:sqlite`). Chỉ tạo khi chưa có, mất vài phút. Muốn tạo lại khi bộ KALA thay đổi thì xoá tệp này trước.
+1. `.local/offline/published.sqlite`: bản xuất từ điển KALA của backend (`npm run kala:sqlite`). Chỉ tạo khi chưa có, mất vài phút. Bước này tự mở Firebase Emulator trên các cổng mặc định, nên hãy dừng backend trước. Khi `setup:all` đang chạy, thêm `--running` để xuất từ chính phiên đó. Muốn tạo lại khi bộ KALA thay đổi thì xoá tệp này trước.
 2. `.local/offline/assets/content.sqlite` và `content.sha256`: kho nội dung của app, do `tools/offline/pack-content.py` tạo từ tệp trên. Tệp có 111.878 từ, từ liên quan (đồng nghĩa, trái nghĩa, họ từ), chỉ mục tiếng Anh và tiếng Việt, 14 chủ đề, 254.019 nghĩa theo chủ đề và trình độ, và các cặp đồng nghĩa cho Sinh tồn.
    Sau đó `tools/offline/rank-topics.py` xếp lại từ của từng chủ đề: mở đầu bằng bộ từ chọn tay trong `tools/offline/topic-core.txt`, tiếp theo là các từ gần bộ đó nhất theo vector E5 trong chỉ mục FAISS `meanings.faiss`; nhãn tự động không khớp thì không dùng để dạy. Bước này cũng tính sẵn bảng từ gần nghĩa mà widget dùng để gợi ý khi không có mạng. Sửa `topic-core.txt` rồi chạy riêng bước này là đủ, không cần tạo lại kho.
 3. `.local/offline/assets/endless.js`: luật Sinh tồn của backend, kèm bước chạy thử Hành trình và Vô tận bằng Node.
 
 ```powershell
-.\tools\build-offline.ps1
+node tools/build-offline.mjs
 .\gradlew.bat assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`tools/setup-local.ps1` gọi lệnh này sau khi dựng backend; thêm `-SkipOffline` nếu không cần. Chạy lại khi bộ KALA hoặc luật Sinh tồn thay đổi. Lần mở đầu tiên, app chép kho nội dung vào vùng dữ liệu riêng và kiểm tra SHA-256, không cần mạng. Cài đè APK có nội dung mới sẽ thay bản cũ và dọn các tệp từ điển của phiên bản trước; nếu chép lỗi thì app giữ bản cũ. Bản cài không có kho nội dung chỉ có vài từ mẫu. App không tải từ điển từ backend.
+Trên Ubuntu dùng `./gradlew`. Chạy lại khi bộ KALA hoặc luật Sinh tồn thay đổi. Lần mở đầu tiên, app chép kho nội dung vào vùng dữ liệu riêng và kiểm tra SHA-256, không cần mạng. Cài đè APK có nội dung mới sẽ thay bản cũ và dọn các tệp từ điển của phiên bản trước; nếu chép lỗi thì app giữ bản cũ. Bản cài không có kho nội dung chỉ có vài từ mẫu. App không tải từ điển từ backend.
 
 ## Kiểm tra
 

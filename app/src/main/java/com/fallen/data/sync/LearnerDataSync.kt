@@ -1,9 +1,9 @@
 package com.fallen.data.sync
 
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.room.SyncCursor
-import com.fallen.data.local.room.SyncDao
-import com.fallen.data.local.room.SyncedRow
+import com.fallen.data.database.SyncCursor
+import com.fallen.data.database.SyncDao
+import com.fallen.data.database.SyncedRow
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
 import kotlinx.coroutines.flow.MutableStateFlow

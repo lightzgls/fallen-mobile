@@ -2,8 +2,8 @@ package com.fallen.data.learner
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
-import com.fallen.data.local.learning.OfflineTopicCandidate
-import com.fallen.data.local.learning.OfflineTopicPack
+import com.fallen.data.database.OfflineTopicCandidate
+import com.fallen.data.database.OfflineTopicPack
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile

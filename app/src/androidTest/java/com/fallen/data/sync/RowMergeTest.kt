@@ -1,6 +1,6 @@
 package com.fallen.data.sync
 
-import com.fallen.data.local.room.SyncedRow
+import com.fallen.data.database.SyncedRow
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

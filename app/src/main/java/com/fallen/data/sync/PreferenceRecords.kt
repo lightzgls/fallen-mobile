@@ -2,10 +2,10 @@ package com.fallen.data.sync
 
 import android.content.Context
 import com.fallen.data.game.SurvivalSaves
-import com.fallen.data.local.LocalAdaptiveFeedbackStore
-import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.OnboardingDraftStore
-import com.fallen.data.local.PreferencesFile
+import com.fallen.data.preferences.LocalAdaptiveFeedbackStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.OnboardingDraftStore
+import com.fallen.data.preferences.PreferencesFile
 
 /** Interests, level, finished sessions, words seen in suggestions, and Survival runs. */
 internal class PreferenceRecords(context: Context) : SyncedRecords {

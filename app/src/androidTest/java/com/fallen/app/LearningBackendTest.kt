@@ -2,7 +2,7 @@ package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word

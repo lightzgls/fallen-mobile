@@ -11,8 +11,8 @@ import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.learning.isAuthRequired
-import com.fallen.presentation.features.learning.userMessage
+import com.fallen.presentation.isAuthRequired
+import com.fallen.presentation.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

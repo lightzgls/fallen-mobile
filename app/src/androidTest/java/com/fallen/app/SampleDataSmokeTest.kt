@@ -1,6 +1,6 @@
 package com.fallen.app
 
-import com.fallen.data.local.PreferencesFile
+import com.fallen.data.preferences.PreferencesFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph

@@ -3,7 +3,7 @@ package com.fallen.data.sync
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import com.fallen.data.local.LearnerDataChanges
+import com.fallen.data.database.LearnerDataChanges
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException

@@ -2,7 +2,6 @@ package com.fallen.presentation.components
 
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.createBitmap
-import com.fallen.presentation.features.learning.*
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.foundation.BorderStroke

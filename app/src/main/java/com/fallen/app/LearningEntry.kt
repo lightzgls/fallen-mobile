@@ -43,7 +43,7 @@ import com.fallen.presentation.features.account.DeletionStatusScreen
 import com.fallen.domain.model.DeletionReceipt
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.AccountProfile
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard

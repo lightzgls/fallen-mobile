@@ -6,6 +6,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LocalDictionaryEntry
+import com.fallen.data.sample.SampleDictionary
 
 /** Looks words up in the bundled content, or in the sample words when the build ships none. */
 internal class LocalDictionary(private val content: ContentDatabase) : DictionaryReader {

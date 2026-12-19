@@ -5,10 +5,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
-import com.fallen.data.local.PreferencesFile
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.TopicStore
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.V4Action
 import com.fallen.domain.model.V4Mode
 import com.fallen.domain.model.V4RestChoice

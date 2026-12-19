@@ -1,6 +1,6 @@
 package com.fallen.presentation.features.home
 
-import com.fallen.data.store.SampleRecommendationRepository
+import com.fallen.data.sample.SampleRecommendationRepository
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile

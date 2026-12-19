@@ -1,19 +1,16 @@
 package com.fallen.data.learner
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.app.TestTopicSenses
+import com.fallen.testing.TestTopicSenses
 import com.fallen.data.game.SurvivalSaves
-import com.fallen.data.local.LocalAdaptiveFeedbackStore
-import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.LocalRecommendedSessionCache
-import com.fallen.data.local.OnboardingDraftStore
-import com.fallen.data.local.PreferencesFile
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.local.room.AppDatabase
-import com.fallen.data.local.room.RoomHistoryStore
+import com.fallen.data.preferences.LocalAdaptiveFeedbackStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.LocalRecommendedSessionCache
+import com.fallen.data.preferences.OnboardingDraftStore
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.database.AppDatabase
 import com.fallen.data.stats.LocalStatsRepository
-import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.CefrLevel

@@ -1,12 +1,10 @@
 package com.fallen.data.learner
 
 import com.fallen.data.game.SurvivalSaves
-import com.fallen.data.local.LocalAdaptiveFeedbackStore
-import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.LocalRecommendedSessionCache
-import com.fallen.data.local.OnboardingDraftStore
-import com.fallen.data.local.room.RoomHistoryStore
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.preferences.LocalAdaptiveFeedbackStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.LocalRecommendedSessionCache
+import com.fallen.data.preferences.OnboardingDraftStore
 import com.fallen.domain.model.GUEST_OWNER
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

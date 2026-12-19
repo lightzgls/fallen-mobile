@@ -69,13 +69,13 @@ node tools/sample-data/scenario.mjs unavailable-on
 
 Khôi phục bằng `boundaries-off`, `unavailable-off`. Nguồn 0/1/4 từ kiểm tra bộ rỗng và ngưỡng nối nghĩa. Các chế độ thay đổi dữ liệu nền phải tắt trước khi chạy kiểm tra số lượng chuẩn.
 
-Kiểm tra thủ công trên thiết bị: Light/Dark/System, cỡ chữ lớn, giảm chuyển động, thiếu giọng UK/US, từ chối thông báo, widget từ 1×1 đến lớn, quyền mạng nội bộ Android 17. Dùng tài khoản disposable để thử đổi mật khẩu và xóa tài khoản; reset profile để tạo lại sau đó. Thao tác ghi có kết quả chưa xác định và thử lại bằng cùng command ID được kiểm tra trong FirebaseLearningStoreTest.
+Kiểm tra thủ công trên thiết bị: Light/Dark/System, cỡ chữ lớn, giảm chuyển động, thiếu giọng UK/US, từ chối thông báo, widget từ 1×1 đến lớn, quyền mạng nội bộ Android 17. Dùng tài khoản disposable để thử đổi mật khẩu và xóa tài khoản; reset profile để tạo lại sau đó. Thao tác ghi có kết quả chưa xác định và thử lại bằng cùng command ID được kiểm tra trong CommandReceiptsTest.
 
 ## Kiểm tra
 
 ```powershell
 node tools/sample-data/verify.mjs
-.\gradlew.bat :app:testDebugUnitTest --tests com.fallen.data.store.FirebaseLearningStoreTest
+.\gradlew.bat :app:testDebugUnitTest --tests com.fallen.data.remote.callable.CommandReceiptsTest
 & "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" shell am instrument -w -r -e class com.fallen.app.SampleDataSmokeTest vn.fallen.mobile.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

@@ -3,8 +3,6 @@ package com.fallen.data.learner
 import com.fallen.domain.model.studyDay
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
-import com.fallen.data.store.lookupKey
-import com.fallen.data.store.selectTopicFlashcards
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel

@@ -4,7 +4,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
-import com.fallen.data.local.learning.LocalLearningCodec
+import com.fallen.data.database.LocalLearningCodec
 import com.fallen.domain.model.Word
 import java.io.File
 import java.io.IOException

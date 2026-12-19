@@ -1,15 +1,15 @@
 package com.fallen.data.sync
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.app.TestTopicSenses
-import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.OnboardingDraftStore
-import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.testing.TestTopicSenses
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.OnboardingDraftStore
+import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.stats.LocalStatsRepository
 import com.fallen.data.remote.PublicImages
-import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.AccountProfile
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.CefrLevel

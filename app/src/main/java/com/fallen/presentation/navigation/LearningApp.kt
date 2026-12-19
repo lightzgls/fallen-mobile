@@ -65,7 +65,7 @@ import com.fallen.presentation.features.dictionary.DictionaryViewModelFactory
 import com.fallen.presentation.features.dictionary.QuickLearningPopup
 import com.fallen.presentation.features.dictionary.SearchScreen
 import com.fallen.presentation.features.home.TodayScreen
-import com.fallen.presentation.features.learning.ConfirmDialog
+import com.fallen.presentation.components.ConfirmDialog
 import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.presentation.features.practice.ReviewPracticeScreen
 import com.fallen.presentation.features.reports.ReportHistory

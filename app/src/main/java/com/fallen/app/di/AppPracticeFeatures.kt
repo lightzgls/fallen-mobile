@@ -6,7 +6,7 @@ import com.fallen.data.game.LocalGameRepository
 import com.fallen.data.game.LocalSurvivalRepository
 import com.fallen.data.game.ScriptSurvivalEngine
 import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.port.ActivityLog
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearnerProfileStore

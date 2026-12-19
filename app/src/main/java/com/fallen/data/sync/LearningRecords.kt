@@ -1,12 +1,12 @@
 package com.fallen.data.sync
 
 import com.fallen.data.content.TopicSenses
-import com.fallen.data.local.learning.LocalLearningCodec
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.local.learning.LocalLearningState
-import com.fallen.data.local.learning.Membership
-import com.fallen.data.local.learning.OfflineTopic
-import com.fallen.data.local.learning.ReviewPlan
+import com.fallen.data.database.LocalLearningCodec
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.database.LocalLearningState
+import com.fallen.data.database.Membership
+import com.fallen.data.database.OfflineTopic
+import com.fallen.data.database.ReviewPlan
 import com.fallen.domain.model.LocalReviewSchedule
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.TopicRecall

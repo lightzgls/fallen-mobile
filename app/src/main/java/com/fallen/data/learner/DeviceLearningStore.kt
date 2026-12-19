@@ -1,8 +1,7 @@
 package com.fallen.data.learner
 
 import android.content.Context
-import com.fallen.data.local.PreferencesFile
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.preferences.PreferencesFile
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.DeckProgress
 import com.fallen.domain.model.SourceContent

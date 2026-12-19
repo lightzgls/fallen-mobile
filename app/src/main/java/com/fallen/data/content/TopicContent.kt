@@ -1,8 +1,8 @@
 package com.fallen.data.content
 
-import com.fallen.data.local.learning.LocalLearningCodec
-import com.fallen.data.local.learning.OfflineTopicCandidate
-import com.fallen.data.local.learning.OfflineTopicPack
+import com.fallen.data.database.LocalLearningCodec
+import com.fallen.data.database.OfflineTopicCandidate
+import com.fallen.data.database.OfflineTopicPack
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.Word

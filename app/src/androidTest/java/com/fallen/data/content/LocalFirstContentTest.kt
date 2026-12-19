@@ -5,11 +5,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
 import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.remote.FirebaseDeckDownloads
 import com.fallen.data.remote.PublicImages
-import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile

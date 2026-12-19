@@ -2,7 +2,7 @@ package com.fallen.data.content
 
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.local.learning.LocalLearningCodec
+import com.fallen.data.database.LocalLearningCodec
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
 import java.io.File

@@ -1,8 +1,8 @@
 package com.fallen.data.sync
 
-import com.fallen.data.local.room.HistoryEntry
-import com.fallen.data.local.room.RecentQuery
-import com.fallen.data.local.room.RoomHistoryStore
+import com.fallen.data.database.HistoryEntry
+import com.fallen.data.database.RecentQuery
+import com.fallen.data.learner.RoomHistoryStore
 import org.json.JSONObject
 
 /** Words opened and searches typed. */

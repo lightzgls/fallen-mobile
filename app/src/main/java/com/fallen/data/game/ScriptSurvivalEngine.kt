@@ -1,16 +1,16 @@
 package com.fallen.data.game
 
-import com.fallen.data.local.PreferencesFile
+import com.fallen.data.preferences.PreferencesFile
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import android.webkit.WebView
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.LocalLearnerProfileStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
 import com.fallen.data.content.TopicContent
 import com.fallen.domain.port.DictionaryReader
-import com.fallen.data.local.learning.LocalLearningCodec
-import com.fallen.data.store.TopicStore
+import com.fallen.data.database.LocalLearningCodec
+import com.fallen.data.learner.TopicStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine

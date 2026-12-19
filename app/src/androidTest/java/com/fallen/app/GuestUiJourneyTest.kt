@@ -2,17 +2,17 @@ package com.fallen.app
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onAllNodesWithText
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.app.di.AppPracticeFeatures
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.learner.DeckDownloads
 import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.store.DemoLearningStore
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.sample.DemoLearningStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer

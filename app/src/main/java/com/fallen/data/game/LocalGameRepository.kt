@@ -2,8 +2,8 @@ package com.fallen.data.game
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.store.TopicStore
-import com.fallen.data.store.lookupKey
+import com.fallen.data.learner.TopicStore
+import com.fallen.data.learner.lookupKey
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.GameAnswer
 import com.fallen.domain.model.GameMode

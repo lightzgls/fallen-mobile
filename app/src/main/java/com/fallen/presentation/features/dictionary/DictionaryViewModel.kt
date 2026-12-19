@@ -9,10 +9,10 @@ import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.learning.ConfirmAction
-import com.fallen.presentation.features.learning.SavedWords
-import com.fallen.presentation.features.learning.isAuthRequired
-import com.fallen.presentation.features.learning.userMessage
+import com.fallen.presentation.components.ConfirmAction
+import com.fallen.presentation.features.vocabulary.SavedWords
+import com.fallen.presentation.isAuthRequired
+import com.fallen.presentation.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

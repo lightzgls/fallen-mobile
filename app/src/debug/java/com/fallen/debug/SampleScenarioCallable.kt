@@ -2,7 +2,7 @@ package com.fallen.debug
 
 import android.content.Context
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.PreferencesFile
+import com.fallen.data.preferences.PreferencesFile
 import com.fallen.data.remote.callable.LearningCallable
 import kotlinx.coroutines.delay
 

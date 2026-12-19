@@ -2,7 +2,7 @@ package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
@@ -20,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
+import com.fallen.testing.testSavedWords
 
 class KalaRecentSearchSmokeTest {
     @Test fun recommendationsUseLookupHistoryStudyTopicAndSeenMeanings() = runBlocking {

@@ -1,8 +1,8 @@
 package com.fallen.data.stats
 
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.local.learning.LocalLearningState
-import com.fallen.data.local.learning.activityKey
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.database.LocalLearningState
+import com.fallen.data.database.activityKey
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.ChartDay
 import com.fallen.domain.model.DayActivity

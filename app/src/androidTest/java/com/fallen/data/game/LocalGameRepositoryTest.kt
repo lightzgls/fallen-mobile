@@ -5,12 +5,12 @@ import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
 import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.remote.FirebaseDeckDownloads
 import com.fallen.data.remote.PublicImages
-import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.GameAnswer
 import com.fallen.domain.model.GameMode

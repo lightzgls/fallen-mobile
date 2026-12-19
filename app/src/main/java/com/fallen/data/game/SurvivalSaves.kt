@@ -1,7 +1,7 @@
 package com.fallen.data.game
 
 import android.content.Context
-import com.fallen.data.local.PreferencesFile
+import com.fallen.data.preferences.PreferencesFile
 
 /** Where each learner's Survival runs and best result are kept. The names predate Journey running on the device. */
 internal class SurvivalSaves(context: Context) {

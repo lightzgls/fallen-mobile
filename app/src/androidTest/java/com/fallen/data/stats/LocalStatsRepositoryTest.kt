@@ -1,8 +1,8 @@
 package com.fallen.data.stats
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.ChartDay

@@ -3,13 +3,11 @@ package com.fallen.data.learner
 import android.content.Context
 import android.text.Html
 import com.fallen.core.errors.LearningException
-import com.fallen.data.sync.AccountRecords
 import com.fallen.domain.model.*
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.RemoteMembership
 import java.security.MessageDigest
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.Locale
@@ -23,7 +21,6 @@ import com.fallen.data.database.Membership
 import com.fallen.data.database.OfflineTopic
 import com.fallen.data.database.ReviewPlan
 import com.fallen.data.database.SessionItem
-import com.fallen.data.database.TopicMemory
 import com.fallen.data.database.activityKey
 
 /** Persistent, offline learning for bundled dictionary entries. */
@@ -93,41 +90,7 @@ class SQLiteLocalLearningStore(
     internal suspend fun adoptGuestVocabularyFrom(guestOwner: String) {
         require(guestOwner != owner)
         if (database.isEmpty(guestOwner, "memberships", "deckSources", "rememberedDays", "activityDays", "offlineTopics", "topicMemories")) return
-        database.transfer(guestOwner, owner) { guest, account ->
-            guest.words.forEach { (id, word) ->
-                if ((account.words[id]?.version ?: 0) <= word.version) account.words[id] = word
-            }
-            guest.deckSources.forEach { (key, content) ->
-                if (key !in account.places) {
-                    account.deckSources[key] = content
-                    if (key in guest.places) account.places[key] = guest.places[key]
-                    account.placeVersions[key] = (account.placeVersions[key] ?: 0) + 1
-                }
-            }
-            guest.rememberedDays.forEach { (id, day) -> account.rememberedDays.merge(id, day, ::minOf) }
-            guest.activityDays.forEach { (day, count) -> account.activityDays.merge(day, count, Int::plus) }
-            guest.activityKinds.forEach { (key, count) -> account.activityKinds.merge(key, count, Int::plus) }
-            guest.memories.forEach { (id, version) -> account.memories.merge(id, version, ::maxOf) }
-            guest.topicMemories.forEach { (id, memory) -> account.topicMemories.merge(id, memory, TopicMemory::mergedWith) }
-            guest.offlineTopics.forEach { (id, topic) -> account.offlineTopics.merge(id, topic, OfflineTopic::mergedWith) }
-            guest.lastStudyTopicId?.let { account.lastStudyTopicId = it }
-            for ((id, membership) in guest.memberships) {
-                val word = guest.words[id] ?: continue
-                if (!membership.active) continue
-                val existing = account.memberships[id]
-                if (existing?.active != true) {
-                    account.memberships[id] = Membership(true, (existing?.version ?: 0) + 1, membership.origin, membership.savedAt)
-                }
-                if (word.version >= (account.words[id]?.version ?: 0)) account.words[id] = word
-                guest.originals[id]?.let { account.originals.putIfAbsent(id, it) }
-                mergeProgress(guest, id, account, id)
-            }
-            listOf(
-                guest.memberships, guest.plans, guest.deckSources, guest.rememberedDays, guest.activityDays, guest.activityKinds,
-                guest.memories, guest.topicMemories, guest.offlineTopics, guest.places, guest.placeVersions,
-            ).forEach { it.clear() }
-            guest.lastStudyTopicId = null
-        }
+        database.transfer(guestOwner, owner, ::moveLearning)
     }
 
     override suspend fun legacySavedEntries() = database.transaction(owner, persist = false) { state ->
@@ -152,21 +115,6 @@ class SQLiteLocalLearningStore(
         }
     }
 
-    private fun mergeProgress(from: LocalLearningState, oldId: String, to: LocalLearningState, newId: String) {
-        from.plans[oldId]?.let { plan ->
-            val current = to.plans[newId]
-            if (current == null || plan.level > current.level || (plan.level == current.level && plan.version > current.version)) {
-                to.plans[newId] = plan.copy(cycle = to.nextId("local-cycle"))
-            }
-        }
-        from.memories[oldId]?.let { memory -> to.memories[newId] = maxOf(memory, to.memories[newId] ?: 0) }
-        from.rememberedDays[oldId]?.let { day -> to.rememberedDays.putIfAbsent(newId, day) }
-        if (from.places[placeKey] == oldId && (from === to || to.places[placeKey] == null)) {
-            to.places[placeKey] = newId
-            to.placeVersions[placeKey] = (to.placeVersions[placeKey] ?: 0) + 1
-        }
-    }
-
     internal suspend fun lastStudyTopicId(): String? =
         database.read(owner, "meta") { it.lastStudyTopicId }
             ?: database.read(owner, "sessions", "sessionItems") { state ->
@@ -187,59 +135,15 @@ class SQLiteLocalLearningStore(
         }
 
     /** Adds saved words this device has never had; one it removed stays removed. */
-    override suspend fun addSaved(items: List<RemoteMembership>): Boolean = database.transaction(owner) { state -> addSaved(state, items) }
-
-    private fun addSaved(state: LocalLearningState, items: List<RemoteMembership>): Boolean {
-        var changed = false
-        for (item in items.filter { it.active }) {
-            val current = state.memberships[item.id]
-            if (current?.active == false) continue
-            item.word?.let { word ->
-                val cached = state.words[item.id]
-                if (word != cached && (cached?.version ?: 0) <= word.version) {
-                    state.words[item.id] = word
-                    changed = true
-                }
-            }
-            val plan = item.plan?.let { ReviewPlan(it.level, it.due, it.version, it.cycle) }
-            if (current == null) {
-                state.memberships[item.id] = Membership(true, 1, "DICTIONARY")
-                state.plans[item.id] = plan ?: newPlan(state)
-                changed = true
-            } else if (plan != null && plan.version > 1 && state.plans[item.id]?.version == 1) {
-                state.plans[item.id] = plan
-                changed = true
-            }
-        }
-        return changed
+    override suspend fun addSaved(items: List<RemoteMembership>): Boolean = database.transaction(owner) { state ->
+        addSaved(state, items, ::newPlan)
     }
 
     internal suspend fun hasAccountRecords(): Boolean = database.read(owner, "meta") { it.accountImported }
 
     /** Adds what the backend knew before this device kept the account's records. */
     internal suspend fun addAccountRecords(records: AccountRecords) = database.transaction(owner) { state ->
-        addSaved(state, records.saved)
-        for ((topicId, topic) in records.topics.filterValues { it.words.isNotEmpty() }) {
-            val releases = topic.words.associate { it.topicMeaningId to it.releaseId.orEmpty() }
-            topic.studied.forEach { (meaning, studied) ->
-                val release = releases[meaning] ?: return@forEach
-                state.topicMemories.merge(meaning, TopicMemory(topicId, release, studied.first, studied.second), TopicMemory::mergedWith)
-            }
-            state.offlineTopics.merge(
-                topicId, OfflineTopic(words = topic.words, learned = topic.learned, recalls = topic.recalls), OfflineTopic::mergedWith,
-            )
-        }
-        // The backend also counted most answers given on this device; only the rest is new.
-        for (day in records.days) {
-            val rest = day.total - (state.activityDays[day.day] ?: 0)
-            if (rest <= 0) continue
-            state.otherActivityDays["$ACCOUNT_DEVICE|${day.day}"] = rest
-            for ((kind, count) in day.kinds) {
-                val key = activityKey(day.day, kind)
-                (count - (state.activityKinds[key] ?: 0)).takeIf { it > 0 }?.let { state.otherActivityKinds["$ACCOUNT_DEVICE|$key"] = it }
-            }
-        }
-        state.accountImported = true
+        addAccountRecords(state, records, ::newPlan)
     }
 
     override suspend fun word(id: String): Word? = database.transaction(owner, persist = false) { state -> state.words[id] }
@@ -542,7 +446,7 @@ class SQLiteLocalLearningStore(
                 val key = activityKey(day, ActivityKind.REVIEW)
                 state.activityKinds[key] = (state.activityKinds[key] ?: 0) + 1
             }
-            if (session.source.hasNoPlace || session.srs) recordTopicRating(state, session, item, request, day)
+            if (session.source.hasNoPlace || session.srs) recordTopicRating(state, session, item, request, day, clock())
             if (request.choice == RatingChoice.REMEMBERED) {
                 state.rememberedDays.putIfAbsent(request.wordId, day)
                 session.remembered++
@@ -556,47 +460,6 @@ class SQLiteLocalLearningStore(
                 session.items.getOrNull(session.index)?.word?.id
             }
             RatingReceipt(session.items.all { it.rated }, next)
-        }
-    }
-
-    private fun recordTopicRating(
-        state: LocalLearningState,
-        session: LocalSession,
-        item: SessionItem,
-        request: RatingRequest,
-        day: String,
-    ) {
-        val word = item.word
-        val meaningId = word.meanings.singleOrNull()?.id ?: return
-        val now = clock()
-        val remembered = request.choice == RatingChoice.REMEMBERED
-        val previous = state.topicMemories[meaningId]
-        val memory: TopicMemory
-        if (previous == null) {
-            if (!remembered) return
-            val (source, studied) = if (session.source.hasNoPlace) session.source to item else {
-                state.sessions.values.reversed().filter { it.source.hasNoPlace }.firstNotNullOfOrNull { past ->
-                    past.items.firstOrNull { it.rated && it.word.meanings.singleOrNull()?.id == meaningId }?.let { past.source to it }
-                } ?: return
-            }
-            val topicId = studied.topicId ?: source.deckId.orEmpty().removePrefix("topic:")
-            val releaseId = word.releaseId ?: source.revisionId ?: return
-            memory = TopicMemory(topicId, releaseId, now.toString())
-        } else {
-            if (previous.lastReviewDay?.let { it >= day } == true ||
-                now < Instant.parse(previous.learnedAt).plus(Duration.ofDays(1))
-            ) return
-            memory = previous.copy(lastReviewDay = day)
-        }
-        state.topicMemories[meaningId] = memory
-        state.offlineTopics.toMap().forEach { (topicId, offline) ->
-            val level = offline.levels[meaningId]
-            if (level != null || offline.words.any { it.meanings.singleOrNull()?.id == meaningId }) {
-                val recalls = if (previous != null && level != null) {
-                    mergeTopicRecalls(offline.recalls, listOf(TopicRecall(meaningId, level, LocalDate.parse(day), remembered)))
-                } else offline.recalls
-                state.offlineTopics[topicId] = offline.copy(learned = offline.learned + meaningId, recalls = recalls)
-            }
         }
     }
 
@@ -684,9 +547,6 @@ class SQLiteLocalLearningStore(
         return result
     }
 
-    private fun checkRelease(releaseId: String?) {
-        if (releaseId != null) throw LearningException("RELEASE_UNAVAILABLE")
-    }
     private fun pageOffset(cursor: String?): Int = if (cursor == null) {
         0
     } else {
@@ -699,14 +559,8 @@ class SQLiteLocalLearningStore(
         return "local:" + bytes.joinToString("") { "%02x".format(it) }.take(32)
     }
 
-    private companion object {
-        const val placeKey = "vocabulary"
-        /** Stands for everything an older account studied before its devices counted for themselves. */
-        const val ACCOUNT_DEVICE = "account"
-    }
-
     private fun positionKey(source: StudySource) = if (source.deckId == null) placeKey else "deck:${source.deckId}:${source.revisionId}"
 }
 
 /** Lessons and suggested sessions are made for the moment: there is no place in them to come back to. */
-private val StudySource.hasNoPlace get() = isTopic || isRecommended
+internal val StudySource.hasNoPlace get() = isTopic || isRecommended

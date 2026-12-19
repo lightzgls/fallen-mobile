@@ -196,7 +196,3 @@ Nguồn mẫu nằm tại `fallEN/tools/dictionary/sample-dictionary.json`. Fire
 Emulator nạp cùng nguồn khi chạy seed. Sau khi sửa nguồn mẫu, chạy
 `node tools/dictionary/generate-android-sample.mjs` từ thư mục `fallEN` để
 tạo lại dữ liệu Android. Thêm `--check` để kiểm tra hai bản khớp nhau.
-
-**Kho từ** mở, lưu, xóa và ôn được khi mất mạng. Khi đăng nhập và có kết nối,
-app gửi thay đổi của kho lên tài khoản.
-Tiến độ ôn trong kho được lưu trên máy.

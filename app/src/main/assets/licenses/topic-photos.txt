@@ -1,0 +1,22 @@
+Topic covers use photos from Unsplash (https://unsplash.com/license) and CC0 photos from Wikimedia Commons.
+
+Unsplash
+topic-food.jpg — Martin Baron · https://unsplash.com/photos/iFR8hUWJYYs
+topic-travel.jpg — al fakhry · https://unsplash.com/photos/KwBYKzvPPTA
+topic-nature.jpg — Antje Winkler · https://unsplash.com/photos/8cH5aFnggnk
+topic-work.jpg — Campaign Creators · https://unsplash.com/photos/GmSnXqILGT4
+
+Wikimedia Commons, CC0 1.0
+topic-home.jpg — Jarosław Ceborski · https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg
+topic-people.jpg — Phil Coffman · https://commons.wikimedia.org/wiki/File:Happy_young_people_near_fire_(Unsplash).jpg
+topic-money.jpg — kschneider2991 · https://commons.wikimedia.org/wiki/File:Money-2180330_1920.jpg
+topic-health.jpg — Darko Stojanovic · https://commons.wikimedia.org/wiki/File:Medical_Care.jpg
+topic-leisure.jpg — Gabriel Gurrola · https://commons.wikimedia.org/wiki/File:Acoustic_guitar_player_in_pale_light_(Unsplash).jpg
+topic-numbers.jpg — Ales Krivec · https://commons.wikimedia.org/wiki/File:Roman_numerals_on_alarm_clock_(Unsplash).jpg
+topic-colors.jpg — Joe Shillington · https://commons.wikimedia.org/wiki/File:Colored_Pencils_(Unsplash).jpg
+topic-technology.jpg — Norbert Levajsics · https://commons.wikimedia.org/wiki/File:Laptop_on_a_neat_desk_(Unsplash).jpg
+topic-science.jpg — M Joko Apriyo Putro · https://commons.wikimedia.org/wiki/File:Observing_Bacteria_with_a_Microscope.jpg
+topic-culture.jpg — Christian Joudrey · https://commons.wikimedia.org/wiki/File:Red_Japanese_temple_(Unsplash).jpg
+topic-military.jpg — Mariusz Prusaczyk · https://commons.wikimedia.org/wiki/File:Military_helicopter_at_Air_Show._(Unsplash).jpg
+topic-daily.jpg — THE 5TH · https://commons.wikimedia.org/wiki/File:Relaxing_Breakfast_(Unsplash).jpg
+topic-camping.jpg — frigid · https://commons.wikimedia.org/wiki/File:A_tent_in_the_snow_at_Stevens_Pass_(Unsplash).jpg

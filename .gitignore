@@ -1,6 +1,7 @@
 .gradle/
 .kotlin/
 .local/
+__pycache__/
 .idea/
 *.iml
 local.properties

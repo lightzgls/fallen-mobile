@@ -1,0 +1,158 @@
+package com.fallen.presentation.features.vocabulary
+
+import com.fallen.domain.model.DEMO_OWNER
+import com.fallen.domain.model.SavedWord
+import com.fallen.domain.model.StudySession
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.DictionaryReader
+import com.fallen.domain.port.LearningStore
+import com.fallen.domain.port.LocalDictionaryEntry
+import com.fallen.domain.port.LocalLearningStore
+import com.fallen.domain.port.RemoteMembership
+import com.fallen.domain.port.RemoteReviewPlan
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * The learner's saved words as the dictionary, vocabulary and study screens see them.
+ *
+ * One instance per learner, created by the vocabulary view model and handed to the others, so a
+ * word saved from a flashcard shows as saved in the dictionary straight away. Call it from the
+ * main thread only.
+ */
+internal class SavedWords(
+    /** Decks and, for the sample data, vocabulary; everything else goes to [local] when there is one. */
+    val store: LearningStore,
+    /** The device copy of the learner's vocabulary, when there is one. */
+    val local: LocalLearningStore?,
+    private val dictionary: DictionaryReader,
+    /** Emits after a sync wrote words from another device. */
+    synced: Flow<*>?,
+    owner: String,
+    /** The owning view model's scope. */
+    scope: CoroutineScope,
+) {
+    /** [revision] goes up whenever what is saved may have changed, so open lists know to reload. */
+    data class State(val ids: Set<String> = emptySet(), val count: Int? = null, val revision: Int = 0)
+
+    private data class SaveCommand(val word: Word, val origin: String, val studyId: String?, val id: String)
+
+    private val mutable = MutableStateFlow(State())
+    val state: StateFlow<State> = mutable.asStateFlow()
+    private val saveCommands = mutableMapOf<String, SaveCommand>()
+    private val removeCommands = mutableMapOf<String, String>()
+    private var membershipGeneration = 0
+
+    init {
+        if (synced != null) scope.launch { synced.collect { changedElsewhere() } }
+    }
+
+    /** Where saved words are read and written: the device copy when there is one. */
+    val active: LearningStore get() = local ?: store
+
+    /** The demo merges the sample store's words into the device copy instead. */
+    val usesSampleVocabulary = owner == DEMO_OWNER && store.isDemo && local != null
+
+    /** Saved words with the device dictionary's entry, when it has one at least as new as the saved copy. */
+    suspend fun latest(items: List<SavedWord>): List<SavedWord> = items.map { item ->
+        val latest = dictionary.word(item.wordId)
+        if (latest != null && latest.version >= (item.word?.version ?: 0)) item.copy(word = latest, available = true) else item
+    }
+
+    suspend fun refreshMembership() {
+        val local = local ?: return
+        val generation = ++membershipGeneration
+        val ids = try {
+            local.savedWordIds()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        if (generation == membershipGeneration) mutable.update { it.copy(ids = ids, count = ids.size) }
+    }
+
+    /** Adds the sample store's saved words to the device copy. */
+    suspend fun addSampleVocabulary() {
+        val local = local?.takeIf { usesSampleVocabulary } ?: return
+        val plans = store.due().items.associateBy { it.word.id }
+        val added = local.addSaved(store.saved().items.map { saved ->
+            val plan = plans[saved.wordId]?.let { RemoteReviewPlan(it.level, it.dueDate, it.planVersion, it.cycleId) }
+            RemoteMembership(saved.wordId, saved.membershipVersion, true, saved.word, plan)
+        })
+        if (added) changedElsewhere()
+    }
+
+    private suspend fun changedElsewhere() {
+        refreshMembership()
+        mutable.update { it.copy(revision = it.revision + 1) }
+    }
+
+    /** Saves [word]; a retried save reuses its command id so the store applies it once. */
+    suspend fun save(word: Word, origin: String = "DICTIONARY", studyId: String? = null) {
+        val key = "save:${word.id}:$origin:${studyId.orEmpty()}"
+        val command = saveCommands.getOrPut(key) { SaveCommand(word, origin, studyId, UUID.randomUUID().toString()) }
+        active.save(command.word, command.id, command.origin, command.studyId)
+        saveCommands.remove(key)
+        markSaved(word.id)
+        refreshMembership()
+    }
+
+    /** Saves an entry of the legacy offline dictionary to the device vocabulary. */
+    suspend fun saveLocalEntry(entry: LocalDictionaryEntry): Word {
+        val local = checkNotNull(local) { "Local learning unavailable" }
+        val word = dictionary.resolveLegacy(entry) ?: local.importEntry(entry)
+        local.save(word, UUID.randomUUID().toString())
+        mutable.update { it.copy(ids = it.ids + word.id, revision = it.revision + 1) }
+        refreshMembership()
+        return word
+    }
+
+    /**
+     * Removes [target]. In a device review session, also drops it from [review] and returns the
+     * updated session.
+     */
+    suspend fun remove(target: SavedWord, review: StudySession? = null): StudySession? {
+        val key = "remove:${target.wordId}:${target.membershipVersion}:${review?.id.orEmpty()}"
+        val command = removeCommands.getOrPut(key) { UUID.randomUUID().toString() }
+        val updated = if (review != null) {
+            checkNotNull(local) { "Local learning unavailable" }.removeCurrentReviewWord(review.id, target, command)
+        } else {
+            active.remove(target, command)
+            null
+        }
+        removeCommands.remove(key)
+        mutable.update {
+            it.copy(
+                ids = it.ids - target.wordId,
+                count = it.count?.minus(if (target.wordId in it.ids) 1 else 0),
+                revision = it.revision + 1,
+            )
+        }
+        refreshMembership()
+        return updated
+    }
+
+    suspend fun savedWord(wordId: String): SavedWord? = active.savedWord(wordId)
+
+    /** Records a word the store saved on its own, such as one rated "not remembered". */
+    fun markSaved(wordId: String) = mutable.update {
+        it.copy(
+            ids = it.ids + wordId,
+            count = if (wordId in it.ids) it.count else it.count?.plus(1),
+            revision = it.revision + 1,
+        )
+    }
+
+    /** Adds ids seen in a loaded page of saved words; this is not a change, so [State.revision] stays. */
+    fun addKnown(ids: Collection<String>, count: Int? = null) = mutable.update {
+        it.copy(ids = it.ids + ids, count = count ?: it.count)
+    }
+}

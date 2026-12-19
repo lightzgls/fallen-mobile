@@ -1,5 +1,12 @@
 <resources>
     <style name="Theme.Fallen" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@drawable/fallen_launch</item>
+        <item name="android:colorAccent">@color/fallen_accent_light</item>
+    </style>
+    <style name="Theme.Fallen.QuickDictionary" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowMinWidthMajor">94%</item>
+        <item name="android:windowMinWidthMinor">94%</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
     </style>
 </resources>

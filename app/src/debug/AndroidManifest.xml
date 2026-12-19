@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <application android:usesCleartextTraffic="true">
+        <activity android:name="com.fallen.debug.SampleDataActivity" android:exported="true" android:label="fallEN · Dữ liệu mẫu" />
+    </application>
+</manifest>

@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "69f396a0fc783f0637ac34053647632b",
+    "entities": [
+      {
+        "tableName": "history_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ownerId` TEXT NOT NULL, `canonicalWordId` TEXT NOT NULL, `wordJson` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`ownerId`, `canonicalWordId`))",
+        "fields": [
+          {
+            "fieldPath": "ownerId",
+            "columnName": "ownerId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "canonicalWordId",
+            "columnName": "canonicalWordId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordJson",
+            "columnName": "wordJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recordedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "ownerId",
+            "canonicalWordId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_history_entries_ownerId_recordedAt",
+            "unique": false,
+            "columnNames": [
+              "ownerId",
+              "recordedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_history_entries_ownerId_recordedAt` ON `${TABLE_NAME}` (`ownerId`, `recordedAt`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '69f396a0fc783f0637ac34053647632b')"
+    ]
+  }
+}

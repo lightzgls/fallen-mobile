@@ -1,0 +1,80 @@
+package com.fallen.data.remote.callable
+
+import com.fallen.core.asMap
+import com.fallen.core.errors.LearningException
+import com.fallen.core.errors.uncertainCallableWrites
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+/** Transport only. Domain request and receipt mapping belong to the store. */
+internal fun interface LearningCallable {
+    suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?>
+}
+
+internal class FirebaseLearningCallable(private val functions: FirebaseFunctions) : LearningCallable {
+    override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> =
+        suspendCancellableCoroutine { continuation ->
+            functions.getHttpsCallable(name).apply { setTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+                .call(payload).addOnCompleteListener { task ->
+                if (!continuation.isActive) return@addOnCompleteListener
+                if (task.isSuccessful) {
+                    val result = task.result.data.asMap()
+                    if (result.isNotEmpty()) continuation.resume(result)
+                    else continuation.resumeWithException(LearningException("INVALID_RESPONSE", "$name callable returned an empty response"))
+                } else {
+                    val cause = task.exception ?: IllegalStateException("Firebase callable failed without an exception")
+                    val error = cause as? FirebaseFunctionsException
+                    val businessCode = error?.details.asMap()["code"] as? String
+                    val code = businessCode ?: error?.code?.name ?: "UNAVAILABLE"
+                    val failure = LearningException(code, "$name callable failed ($code)")
+                    failure.initCause(cause)
+                    continuation.resumeWithException(failure)
+                }
+            }
+        }
+
+    private companion object {
+        /**
+         * Firebase waits 70 seconds by default, long enough that a screen looks frozen. Giving up sooner fails
+         * with DEADLINE_EXCEEDED, which callers already treat as an uncertain result.
+         */
+        const val TIMEOUT_SECONDS = 20L
+    }
+}
+
+/** Server stores receipts by command ID. Reconcile before replaying an uncertain write. */
+internal class CommandReceipts(private val callable: LearningCallable) {
+    suspend fun submit(name: String, id: String, payload: Map<String, Any?>, idField: String): Map<String, Any?> {
+        val request = payload + (idField to id)
+        try {
+            val response = callable.call(name, request)
+            if (response["status"] != "IN_PROGRESS") return response
+        } catch (error: LearningException) {
+            if (error.code !in uncertainCallableWrites) throw error
+        }
+        return reconcile(name, id, request)
+    }
+
+    private suspend fun reconcile(name: String, id: String, request: Map<String, Any?>): Map<String, Any?> {
+        val status = try {
+            callable.call("getCommandStatus", mapOf("commandId" to id))
+        } catch (error: LearningException) {
+            if (error.code in uncertainCallableWrites) throw error
+            throw LearningException("COMMAND_PENDING").apply { initCause(error) }
+        }
+        return when (status["status"]) {
+            "SUCCEEDED" -> status["receipt"].asMap().takeIf { it.isNotEmpty() }
+                ?: throw LearningException("INVALID_RESPONSE")
+            "ABSENT" -> callable.call(name, request).also {
+                if (it["status"] == "IN_PROGRESS") throw LearningException("COMMAND_PENDING")
+            }
+            "FAILED" -> throw LearningException(status["error"].asMap()["code"] as? String ?: "COMMAND_FAILED")
+            else -> throw LearningException("COMMAND_PENDING")
+        }
+    }
+
+}

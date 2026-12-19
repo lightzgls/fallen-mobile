@@ -1,0 +1,52 @@
+package com.fallen.app
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.LearningGraph
+import com.fallen.core.errors.LearningException
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.debug.SampleScenarioCallable
+import com.fallen.domain.model.StudySource
+import java.net.URL
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Run after load-sample-data.ps1 -Profile active. Does not mutate the learning fixture. */
+@RunWith(AndroidJUnit4::class)
+class SampleDataSmokeTest {
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun activeProfileMatchesBackendAndLocalVocabulary() = runBlocking {
+        val graph = LearningGraph.get(context)
+        assertEquals("demo-learner", graph.auth().currentUser?.uid)
+        val local = graph.localLearning("demo-learner")
+        assertEquals(80, local.savedCount())
+        val due = local.due().items
+        assertEquals(24, due.size)
+        assertEquals(setOf(1, 2, 3, 4, 5), due.map { it.level }.toSet())
+        assertTrue(graph.account.profile().displayName.isNotBlank())
+        val words = local.source(StudySource()).words
+        assertEquals(80, words.size)
+        assertTrue(words.all { it.meanings.first().image?.startsWith("http://") == true })
+        val connection = URL(words.first().meanings.first().image).openConnection()
+        connection.connectTimeout = 5000
+        connection.readTimeout = 5000
+        connection.getInputStream().use { assertTrue(it.read() >= 0) }
+        assertTrue(graph.history.list("demo-learner").isNotEmpty())
+    }
+
+    @Test fun retryScenarioFailsOnceAndThenDelegates() = runBlocking {
+        val prefs = PreferencesFile.get(context, "sample_scenarios")
+        val previous = prefs.string("mode")
+        try {
+            prefs.edit { put("mode", "retry") }
+            val callable = SampleScenarioCallable(context, LearningCallable { _, _ -> mapOf("ok" to true) })
+            try { callable.call("getProfile", emptyMap()); fail("Expected first attempt failure") }
+            catch (failure: LearningException) { assertEquals("UNAVAILABLE", failure.code) }
+            assertEquals(true, callable.call("getProfile", emptyMap())["ok"])
+        } finally { prefs.edit { put("mode", previous) } }
+    }
+}

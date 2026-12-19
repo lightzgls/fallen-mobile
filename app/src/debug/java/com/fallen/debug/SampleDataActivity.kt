@@ -1,0 +1,163 @@
+package com.fallen.debug
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import com.fallen.BuildConfig
+import com.fallen.app.MainActivity
+import com.fallen.app.di.LearningGraph
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.database.Membership
+import com.fallen.data.database.ReviewPlan
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.data.remote.LearningResponseMapper
+import com.fallen.domain.model.Appearance
+import com.fallen.presentation.theme.StudyTheme
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Emulator-only fixture loader. This activity and its assets do not exist in release builds. */
+class SampleDataActivity : ComponentActivity() {
+    private var status by mutableStateOf("Chọn dữ liệu mẫu")
+    private var busy by mutableStateOf(false)
+    private val graph get() = LearningGraph.get(this)
+    private val fixture by lazy { JSONObject(assets.open("sample-data/device.json").bufferedReader().use { it.readText() }) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        check(BuildConfig.USE_FIREBASE_EMULATORS && BuildConfig.FIREBASE_PROJECT_ID == "demo-fallen")
+        setContent { StudyTheme {
+            Surface { Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Dữ liệu mẫu · local", style = MaterialTheme.typography.headlineSmall)
+                Text(status)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                fixture.getJSONArray("profiles").objects().forEach { profile ->
+                    Button(onClick = { load(profile.getString("key"), false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(profile.getString("email"))
+                    }
+                }
+                OutlinedButton(onClick = { load("guest", false) }, enabled = !busy) { Text("Khách · từ trên thiết bị") }
+                Text("Kịch bản kiểm tra", style = MaterialTheme.typography.titleMedium)
+                SampleScenarioCallable.scenarios.forEach { (key, label) ->
+                    OutlinedButton(onClick = {
+                        PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", key) }
+                        openApp()
+                    }, enabled = !busy) { Text(label) }
+                }
+                OutlinedButton(onClick = { openApp() }, enabled = !busy) { Text("Mở ứng dụng") }
+            } }
+        } }
+        intent.getStringExtra("profile")?.let { load(it, intent.getBooleanExtra("reset", false)) }
+        intent.getStringExtra("scenario")?.let {
+            require(it in SampleScenarioCallable.scenarios)
+            PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", it) }
+            openApp()
+        }
+    }
+
+    private fun load(key: String, reset: Boolean) {
+        if (busy) return
+        busy = true
+        PreferencesFile.get(this@SampleDataActivity, "sample_data").edit { put("last_result", "LOADING:$key") }
+        lifecycleScope.launch {
+            try {
+                status = "Đang nạp tài khoản và từ điển…"
+                PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", "live") }
+                val profile = fixture.getJSONArray("profiles").objects().firstOrNull { it.optString("key") == key }
+                require(key == "guest" || profile != null)
+                val owner = profile?.getString("uid") ?: "guest"
+                if (key == "guest") graph.auth().signOut() else {
+                    graph.account.signIn(profile!!.getString("email"), "Local-demo-2026!")
+                }
+                val marker = PreferencesFile.get(this@SampleDataActivity, "sample_data")
+                if (reset || marker.string(owner) != fixture.getString("asOfDay")) {
+                    val local = graph.localLearning(owner)
+                    val words = fixture.getJSONArray("words").objects().map { LearningResponseMapper.word(it.map()) }
+                    LocalLearningDatabase(this@SampleDataActivity).removeOwner(owner)
+                    val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
+                    val saved = profile?.getInt("saved") ?: 0
+                    val due = profile?.getInt("due") ?: 0
+                    LocalLearningDatabase(this@SampleDataActivity).transaction(owner) { state ->
+                        state.serial = 100_000
+                        // These records replace what the account had on the backend.
+                        state.accountImported = true
+                        words.forEach { state.words[it.id] = it }
+                        words.take(saved).forEachIndexed { index, word ->
+                            state.memberships[word.id] = Membership(true, 1, "DICTIONARY")
+                            val offset = if (index < due) {
+                                if (key == "returning") -1-index%21 else if (index < 6) -1-index%7 else 0
+                            } else 1+index%30
+                            state.plans[word.id] = ReviewPlan(1+index%5, today.plusDays(offset.toLong()).toString(), 2, "sample-cycle-$owner-$index")
+                        }
+                        words.take(profile?.getInt("learned") ?: 0).forEach { state.memories[it.id] = 2 }
+                        if (saved > 3) {
+                            state.places["vocabulary"] = words[3].id
+                            state.placeVersions["vocabulary"] = 1
+                        }
+                    }
+                    graph.history.clear(owner)
+                    if (key != "new") words.take(if (key == "stress") 35 else 8).forEach { graph.history.record(owner, it) }
+                    // Rich KALA entries from the bundled release stay available offline in history.
+                    if (key in setOf("active", "stress", "guest")) {
+                        for (spelling in listOf("complete", "photosynthesis", "serendipity", "electricity")) {
+                            graph.dictionary.search(spelling).firstOrNull { it.spelling.equals(spelling, ignoreCase = true) }?.let { word ->
+                                graph.history.record(owner, word)
+                                if (key == "guest") local.save(word, "sample-guest-${word.id}")
+                            }
+                        }
+                    }
+                    graph.preferences.update { it.copy(appearance = Appearance.SYSTEM, autoRead = false, reduceMotion = false) }
+                    if (profile != null) {
+                        check(local.savedCount() == saved) { "Saved-word fixture count differs for $key" }
+                        check(local.due().items.size == due) { "Due-word fixture count differs for $key" }
+                    }
+                    check(graph.history.list(owner).size <= 30)
+                    marker.edit { put(owner, fixture.getString("asOfDay")) }
+                }
+                PreferencesFile.get(this@SampleDataActivity, "sample_data").edit { put("last_result", "OK:$key") }
+                status = "Đã nạp $key"
+                intent.getStringExtra("after_scenario")?.let { scenario ->
+                    require(scenario in SampleScenarioCallable.scenarios)
+                    PreferencesFile.get(this@SampleDataActivity, "sample_scenarios").edit { put("mode", scenario) }
+                }
+                openApp()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                status = "Nạp dữ liệu thất bại: ${error.message}"
+                PreferencesFile.get(this@SampleDataActivity, "sample_data").edit { put("last_result", "FAILED:${error.message}") }
+            } finally { busy = false }
+        }
+    }
+
+    private fun openApp() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        finish()
+    }
+}
+
+internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+private fun JSONObject.map(): Map<String, Any?> = keys().asSequence().associateWith { key ->
+    when (val value = get(key)) {
+        JSONObject.NULL -> null
+        is JSONObject -> value.map()
+        is JSONArray -> (0 until value.length()).map { index ->
+            val item = value.get(index)
+            if (item is JSONObject) item.map() else item
+        }
+        else -> value
+    }
+}

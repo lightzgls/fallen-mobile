@@ -1,3 +1,171 @@
 <resources>
     <string name="app_name">fallEN</string>
+    <string name="widget_label">Ôn từ nhanh</string>
+    <!-- The brand is written the same everywhere, unlike app_name, which debug builds may rename. -->
+    <string name="brand_name" translatable="false">fallEN</string>
+    <string name="widget_saved_words">TỪ ĐÃ LƯU</string>
+    <!-- LearningEntry -->
+    <string name="tu_vung_tung_ngay">Từ vựng, từng ngày</string>
+    <string name="chon_moi_truong">Chọn môi trường để thử tra cứu và học từ.</string>
+    <string name="du_lieu_mau_chi_phuc_vu">Dữ liệu mẫu chỉ phục vụ xem thử, không đồng bộ tài khoản.</string>
+    <string name="chua_the_ket_noi">Chưa thể kết nối</string>
+    <string name="dong">Đóng</string>
+    <!-- DemoBanner -->
+    <string name="dang_xem_du_lieu_mau">Đang xem dữ liệu mẫu</string>
+    <!-- LearningComponents -->
+    <string name="thu_lai">Thử lại</string>
+    <!-- account -->
+    <string name="do_manh_mat_khau">Độ mạnh mật khẩu</string>
+    <string name="toi_xac_nhan_muon_xoa_tai">Tôi xác nhận muốn xóa tài khoản.</string>
+    <string name="bo_thay_doi_question">Bỏ thay đổi?</string>
+    <string name="cac_thay_doi_ho_so_chua">Các thay đổi hồ sơ chưa được lưu.</string>
+    <string name="bo_thay_doi">Bỏ thay đổi</string>
+    <string name="tiep_tuc_chinh_sua">Tiếp tục chỉnh sửa</string>
+    <string name="chon_anh">Chọn ảnh</string>
+    <string name="dung_anh_mac_dinh">Dùng ảnh mặc định</string>
+    <string name="dang_xuat_question">Đăng xuất?</string>
+    <string name="ban_muon_dang_xuat_khoi_fallen_question">Bạn muốn đăng xuất khỏi fallEN trên thiết bị này?</string>
+    <string name="huy">Hủy</string>
+    <string name="dang_xuat">Đăng xuất</string>
+    <string name="da_dang_nhap">Đã đăng nhập</string>
+    <string name="sua_ho_so">Sửa hồ sơ</string>
+    <string name="xoa_tai_khoan">Xóa tài khoản</string>
+    <string name="nhap_mat_khau_hien_tai_de">Nhập mật khẩu hiện tại để xác thực tài khoản.</string>
+    <string name="xac_nhan_sau">Xác nhận sau</string>
+    <string name="dong_bo_tien_do_nay_voi">Đồng bộ tiến độ này với tài khoản của bạn.</string>
+    <string name="quen_mat_khau_question">Quên mật khẩu?</string>
+    <string name="hoac">hoặc</string>
+    <string name="dang_ket_noi_google">Đang kết nối Google…</string>
+    <string name="tiep_tuc_voi_google">Tiếp tục với Google</string>
+    <string name="dang_nhap_google_chua_duoc_kich">Đăng nhập Google chưa được kích hoạt trên bản dựng này. Hãy sử dụng email và mật khẩu ở trên.</string>
+    <string name="tiep_tuc_hoc_voi_tu_cach">Tiếp tục học với tư cách khách</string>
+    <string name="de_sau">Để sau</string>
+    <!-- decks -->
+    <string name="tiep_tuc_hoc">Tiếp tục học</string>
+    <string name="hoc_lai_tu_dau_question">Học lại từ đầu?</string>
+    <string name="ban_se_mat_vi_tri_dang">Bạn sẽ mất vị trí đang học trong bộ từ này.</string>
+    <string name="hoc_lai">Học lại</string>
+    <!-- dictionary -->
+    <string name="bao_loi">Báo lỗi</string>
+    <string name="co_phai_ban_muon_tim">Không có từ này. Có phải bạn muốn tìm:</string>
+    <string name="nghe_cham">Nghe chậm</string>
+    <string name="fallen_tra_nhanh">fallEN · Tra nhanh</string>
+    <string name="cuon_de_xem_them">Cuộn để xem thêm</string>
+    <string name="speed_0_75">0.75×</string>
+    <!-- home -->
+    <string name="dang_lam_moi">Đang làm mới</string>
+    <string name="luyen_tap">Luyện tập</string>
+    <string name="chon_cach_luyen_tap">Chọn cách luyện tập</string>
+    <string name="goi_y_hom_nay">Gợi ý hôm nay</string>
+    <string name="chua_co_goi_y_khac">Chưa có gợi ý khác</string>
+    <string name="thong_ke">Thống kê</string>
+    <string name="chua_the_cap_nhat_tien_do">Chưa thể cập nhật tiến độ</string>
+    <string name="dang_nhap">Đăng nhập</string>
+    <string name="cai_dat_hoc_tap">Cài đặt học tập</string>
+    <string name="bao_loi_cua_toi">Báo lỗi của tôi</string>
+    <string name="hom_nay_hoc_mot_it_tu">Hôm nay, học một ít từ mới</string>
+    <string name="chon_mot_bo_tu_de_bat">Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.</string>
+    <string name="giu_lai_nhung_gi_ban_da">Giữ lại những gì bạn đã học</string>
+    <string name="tu_da_luu_va_tien_do">Từ đã lưu và tiến độ đang được giữ trên thiết bị này. Đăng nhập để gắn dữ liệu đã học với tài khoản của bạn.</string>
+    <string name="von_tu_tich_luy">Vốn từ tích lũy</string>
+    <string name="tu_da_hoc_unit">từ đã học</string>
+    <string name="tai_lai_bieu_do">Tải lại biểu đồ</string>
+    <!-- onboarding -->
+    <string name="bo_qua">Bỏ qua</string>
+    <string name="thoat_bai_xep_lop_question">Thoát bài xếp lớp?</string>
+    <string name="ket_qua_bai_lam_hien_tai">Kết quả bài làm hiện tại sẽ không được lưu.</string>
+    <string name="thoat">Thoát</string>
+    <string name="tiep_tuc">Tiếp tục</string>
+    <!-- practice -->
+    <string name="thoat_va_xem_tong_ket">Thoát và xem tổng kết</string>
+    <string name="tiep_tuc_choi">Tiếp tục chơi</string>
+    <string name="chua_co_cau_tra_loi">Chưa có câu trả lời</string>
+    <string name="ty_le_dung">Tỷ lệ đúng</string>
+    <string name="ve_hom_nay">Về Hôm nay</string>
+    <string name="nghe_thu">Nghe thử</string>
+    <string name="chon_nguon_tu">Chọn nguồn từ</string>
+    <string name="goi_y">Gợi ý</string>
+    <string name="hay_nhap_dap_an">Hãy nhập đáp án</string>
+    <string name="n_5_cap_moi_luot">5 cặp mỗi lượt</string>
+    <string name="dung">Dừng</string>
+    <string name="buoc_2_2_luyen_tu_vua">Bước 2/2 · Luyện từ vừa ôn</string>
+    <string name="chon_tu_roi_chon_nghia">Chọn từ, rồi chọn nghĩa.</string>
+    <string name="ghep_chua_dung_hay_thu_lai">Ghép chưa đúng. Hãy thử lại.</string>
+    <string name="viet_lai_tu_ban_nghe">Viết lại từ bạn nghe.</string>
+    <string name="nghe_1">Nghe 1×</string>
+    <string name="nghe_0_75">Nghe 0,75×</string>
+    <!-- reports -->
+    <string name="mo_ta">Mô tả</string>
+    <string name="ket_luan">Kết luận</string>
+    <string name="bao_loi_hoc_lieu">Báo lỗi học liệu</string>
+    <string name="mo_ta_van_de">Mô tả vấn đề</string>
+    <string name="mo_ta_ngan_noi_dung_can">Mô tả ngắn nội dung cần chỉnh sửa…</string>
+    <!-- settings -->
+    <string name="che_do_mau">Chế độ màu</string>
+    <string name="giong_doc_mac_dinh">Giọng đọc mặc định</string>
+    <string name="anh_anh">Anh–Anh</string>
+    <string name="anh_my">Anh–Mỹ</string>
+    <string name="dang_nhap_de_bat_nhac_hoc">Đăng nhập để bật nhắc học.</string>
+    <string name="gio_nhac">Giờ nhắc</string>
+    <string name="chon_gio_nhac">Chọn giờ nhắc</string>
+    <string name="dat_gio">Đặt giờ</string>
+    <!-- stats -->
+    <string name="nhieu">Nhiều</string>
+    <string name="chua_co_du_lieu">Chưa có dữ liệu</string>
+    <string name="tu_da_hoc">Từ đã học</string>
+    <string name="chuoi_hoc">Chuỗi học</string>
+    <string name="khong_co_hoat_dong_trong_ngay">Không có hoạt động trong ngày này.</string>
+    <!-- study -->
+    <string name="can_on_hom_nay">Cần ôn hôm nay</string>
+    <string name="tu_doc_tu_moi">Tự đọc từ mới</string>
+    <!-- survival -->
+    <string name="vi_du">Ví dụ</string>
+    <string name="cau_vi_du">Câu ví dụ</string>
+    <string name="khong_phat_duoc_giong_doc_tieng">Không phát được giọng đọc tiếng Anh.</string>
+    <string name="khong_phat_duoc_am_thanh_ban">Không phát được âm thanh. Bạn có thể thử nghe lại.</string>
+    <string name="xoa_chu">Xóa chữ</string>
+    <string name="bao_tu_san_sang">Bão Từ sẵn sàng</string>
+    <string name="chon_nang_cap">Chọn nâng cấp</string>
+    <string name="chua_co_nang_cap_de_chon">Chưa có nâng cấp để chọn.</string>
+    <string name="da_xem_het_nang_cap_cung">Đã xem hết nâng cấp cùng độ hiếm.</string>
+    <string name="chon">Chọn</string>
+    <string name="ky_luc_cao_nhat">Kỷ lục cao nhất</string>
+    <string name="van_moi_se_thay_the_tien">Ván mới sẽ thay thế tiến độ của ván đang chơi.</string>
+    <string name="choi_moi">Chơi mới</string>
+    <string name="cach_choi">Cách chơi</string>
+    <string name="hanh_trinh_vuot_qua_12_tran">Hành trình · Vượt qua 12 trận và hạ Fire Worm.</string>
+    <string name="vo_tan_ha_fire_worm_roi">Vô tận · Hạ Fire Worm rồi đi tiếp. Kỷ lục được ghi khi hết HP.</string>
+    <string name="chon_tan_cong_de_gay_sat">Chọn Tấn Công để gây sát thương hoặc Đỡ Đòn để giảm sát thương từ đòn đánh của quái.</string>
+    <string name="tra_loi_dung_de_thi_trien">Trả lời đúng để thi triển đòn đã chọn. Nếu trả lời sai, đòn của bạn thất bại và quái vẫn thực hiện ý định của nó.</string>
+    <string name="co_cau_chon_nghia_chon_tu">Có câu chọn nghĩa, chọn từ tiếng Anh, điền vào câu, nghe và chọn từ, xếp chữ hoặc chọn từ đồng nghĩa.</string>
+    <string name="o_cau_nghe_bam_loa_de">Ở câu nghe, bấm loa để phát từ. Nếu máy chưa có giọng đọc tiếng Anh, chọn Đổi sang chọn từ.</string>
+    <string name="moi_lan_tan_cong_hoac_do">Mỗi lần Tấn Công hoặc Đỡ Đòn thành công cộng 1 năng lượng. Theo dõi thanh có hình tia sét bên dưới HP của pháp sư.</string>
+    <string name="day_5_nang_luong_phap_su">Đầy 5 năng lượng, pháp sư tự tung Bão Từ và dùng hết thanh. Nếu quái đã bị hạ, năng lượng đầy được giữ để tung Bão Từ khi mở trận kế tiếp.</string>
+    <string name="vuot_ngang_de_xem_cac_the">Vuốt ngang để xem các thẻ rồi chọn một nâng cấp. Nếu có Vé Đổi, bạn có thể dùng vé để đổi bảng nâng cấp.</string>
+    <string name="o_diem_nghi_chon_hoi_hp">Ở điểm nghỉ, chọn hồi HP hoặc nhận Vé Đổi. Sau khi chọn, nhân vật sẽ tiếp tục hành trình.</string>
+    <string name="diem_nghi">Điểm nghỉ</string>
+    <string name="hanh_trinh_da_luu">Hành trình đã lưu</string>
+    <string name="chua_du_tu_de_tao_cau">Chưa đủ từ để tạo câu hỏi. Tra thêm từ rồi quay lại lượt này.</string>
+    <string name="that_bai">Thất bại</string>
+    <string name="ky_luc_moi">Kỷ lục mới</string>
+    <string name="thanh_tich_lan_dau_ha_fire">Thành tích · Lần đầu hạ Fire Worm</string>
+    <string name="trum_cuoi">Trùm cuối</string>
+    <string name="fire_worm">Fire Worm</string>
+    <string name="tich_luc">Tích lực</string>
+    <string name="dang_chuan_bi_giong_doc_tieng">Đang chuẩn bị giọng đọc tiếng Anh.</string>
+    <string name="thiet_bi_chua_co_giong_doc">Thiết bị chưa có giọng đọc tiếng Anh phù hợp.</string>
+    <string name="chien_thang">Chiến thắng</string>
+    <string name="da_ha_fire_worm">Đã hạ Fire Worm</string>
+    <string name="tu_vua_gap">Từ vừa gặp</string>
+    <string name="dang_tai_tu">Đang tải từ…</string>
+    <string name="tra_loi_mot_cau_de_xem">Trả lời một câu để xem từ vừa gặp.</string>
+    <string name="da_co_trong_bo_tu_cua">Đã có trong bộ từ của bạn</string>
+    <!-- topics -->
+    <!-- vocabulary -->
+    <string name="bat_dau_kho_tu_cua_ban">Bắt đầu kho từ của bạn</string>
+    <string name="luu_tu_khi_tra_cuu_de">Lưu từ khi tra cứu để học lại tại đây.</string>
+    <string name="hoc_tat_ca">Học tất cả</string>
+    <!-- LearningApp -->
+    <string name="can_dang_nhap">Cần đăng nhập</string>
+    <string name="dang_nhap_de_tiep_tuc">Đăng nhập để tiếp tục.</string>
 </resources>

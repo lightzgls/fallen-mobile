@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical"
+    android:gravity="center_vertical" android:background="@drawable/widget_light" android:padding="10dp">
+    <TextView android:id="@+id/widget_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/brand_name" android:textStyle="bold" android:textSize="12sp" />
+    <TextView android:id="@+id/widget_word" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="serif" android:textSize="18sp"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMaxTextSize="18sp"
+        android:autoSizeStepGranularity="1sp"
+        android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/widget_meaning" android:layout_width="0dp" android:layout_height="0dp" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/widget_label" android:layout_width="0dp" android:layout_height="0dp" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/widget_status" android:layout_width="0dp" android:layout_height="0dp" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/widget_rule" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+</LinearLayout>

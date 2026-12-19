@@ -1,0 +1,136 @@
+package com.fallen.presentation.navigation
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameQuestion
+import com.fallen.domain.model.GameSource
+import com.fallen.domain.model.GameSourceKind
+import com.fallen.domain.model.StudyPreferences
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechConfiguration
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.presentation.features.practice.GameScreen
+import com.fallen.presentation.features.settings.SettingsScreen
+import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.TestGames
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class SupportingUiJourneyTest {
+    @get:Rule val compose = createComposeRule()
+    private val speech = object : SpeechPlayer {
+        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {}
+        override fun stop() {}
+        override fun close() {}
+    }
+    private val deck = mapOf("id" to "travel", "publishedRevisionId" to "travel-r1",
+        "name" to "Du lịch", "topic" to "Du lịch", "wordCount" to 8)
+
+    @Test fun settingsRemainUsableAfterChangingAppearanceAndWidgetFrequency() {
+        var prefs by mutableStateOf(StudyPreferences())
+        var closed = false
+        val heard = mutableListOf<Boolean>()
+        val settingsSpeech = object : SpeechPlayer by speech {
+            override fun configuration(british: Boolean, slow: Boolean) =
+                SpeechConfiguration(if (british) "en-GB" else "en-US", "test-engine", "test-voice", 1f)
+
+            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+                heard += british
+            }
+        }
+        compose.setContent {
+            FallenTheme(darkTheme = prefs.appearance == Appearance.DARK) {
+                SettingsScreen(prefs, { prefs = it(prefs) }, null, settingsSpeech) { closed = true }
+            }
+        }
+        screenshot("new-settings")
+        compose.onNodeWithText("Nghe thử").performClick()
+        compose.onNodeWithText("Anh–Mỹ").performClick().assertIsSelected()
+        compose.onNodeWithText("Nghe thử").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(true, false), heard)
+            assertEquals(false, prefs.britishAccent)
+        }
+        compose.onNodeWithText("Tự đọc từ mới").performClick().assertIsOn()
+        compose.onNodeWithText("Tắt").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nhắc học").performClick()
+        compose.onNodeWithText("Nhắc mỗi ngày").assertIsNotEnabled()
+        compose.onNodeWithText("Nhắc học").performClick()
+        compose.onNodeWithText("Giảm chuyển động").assertDoesNotExist()
+        compose.onNodeWithText("Tối").performScrollTo().performClick()
+        screenshot("new-settings-dark")
+        compose.onNodeWithText("Tần suất đổi từ widget").performScrollTo().performClick()
+        compose.onNodeWithText("3 giờ", substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("3 giờ", substring = false).performScrollTo().assertIsDisplayed()
+        assertEquals(180, prefs.widgetMinutes)
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        assertEquals(true, closed)
+    }
+
+    @Test fun listeningSetupSwitchesSourceAndPreviewsSelectedAccent() {
+        val heard = mutableListOf<Boolean>()
+        val player = object : SpeechPlayer by speech {
+            override fun configuration(british: Boolean, slow: Boolean) =
+                SpeechConfiguration(if (british) "en-GB" else "en-US", "test", "voice", 1f)
+            override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) {
+                heard += british
+            }
+        }
+        val games = TestGames(listOf(
+            GameSource(GameSourceKind.SAVED, "saved", "Đã lưu", words = 0),
+            GameSource(GameSourceKind.TOPIC, "travel", "Du lịch", level = "A2"),
+            GameSource(GameSourceKind.DECK, "trip", "Đi đây, đi đó", words = 8),
+        ))
+        compose.setContent {
+            FallenTheme(darkTheme = true) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    GameScreen(games, player, GameMode.LISTEN_AND_TYPE) {}
+                }
+            }
+        }
+        compose.onNodeWithText("Nối nghĩa").assertDoesNotExist()
+        // With nothing saved yet, the first topic is ready to play.
+        compose.onNodeWithText("Từ trình độ A2").assertExists()
+        compose.onNodeWithText("Du lịch").performClick()
+        compose.onNodeWithText("Chưa có từ đơn nào để nghe.", substring = true).assertExists()
+        compose.onNodeWithText("Đi đây, đi đó").performClick()
+        compose.onNodeWithText("8 từ").assertExists()
+        compose.onNodeWithText("Anh–Mỹ").performScrollTo().performClick()
+        compose.onNodeWithText("Nghe thử").performScrollTo().performClick()
+        assertEquals(listOf(false), heard)
+        compose.onNodeWithText("Bắt đầu").assertIsEnabled()
+    }
+
+    @Test fun practiceSetupCanStartMatchingFromPersonalWords() {
+        val games = TestGames(rounds = arrayOf((1..5).map { GameQuestion("word-$it", "word $it", "meaning-$it", "nghĩa $it", "noun") }))
+        compose.setContent { FallenTheme(darkTheme = false) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(games, speech) {} }
+        } }
+        compose.onNodeWithText("Đã lưu").assertExists()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("new-practice-setup")
+        compose.onNodeWithText("Bắt đầu").assertIsDisplayed().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("word 1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("word 1").performClick()
+        compose.onNodeWithText("nghĩa 1").performClick()
+        compose.onNodeWithText("1 / 5 cặp").assertIsDisplayed()
+        screenshot("new-practice-round")
+    }
+
+    private fun screenshot(name: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}

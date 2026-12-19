@@ -1,7 +1,7 @@
 package com.fallen.data.sync
 
+import com.fallen.data.preferences.mergeOutcomes
 import com.fallen.data.database.SyncedRow
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** A row as the backend keeps it. */
@@ -43,13 +43,4 @@ internal fun mergeRows(mine: SyncedRow, theirs: RemoteRow): String? {
         }
         else -> latest
     }
-}
-
-/** Finished sessions of both devices, oldest first, as many as a device keeps. */
-internal fun mergeOutcomes(first: String, second: String, limit: Int = 20): String {
-    val all = listOf(first, second).map(::JSONArray)
-        .flatMap { rows -> (0 until rows.length()).map(rows::getJSONObject) }
-        .distinctBy { it.getString("sessionId") }
-        .sortedBy { it.optLong("completedAtMillis") }
-    return JSONArray(all.takeLast(limit)).toString()
 }

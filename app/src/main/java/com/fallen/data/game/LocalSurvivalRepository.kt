@@ -3,7 +3,7 @@ package com.fallen.data.game
 import com.fallen.core.errors.LearningException
 import com.fallen.domain.port.ActivityLog
 import com.fallen.domain.port.SurvivalRepository
-import com.fallen.data.remote.callable.asMap
+import com.fallen.core.asMap
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.SurvivalStatus
 import com.fallen.domain.model.SurvivalMode

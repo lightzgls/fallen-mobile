@@ -5,7 +5,7 @@ import com.fallen.data.content.TopicSenses
 import com.fallen.data.remote.LearningResponseMapper
 import com.fallen.data.remote.PublicImages
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.remote.callable.asMap
+import com.fallen.core.asMap
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.domain.model.AccountProfile
 import com.fallen.domain.model.ActivityKind

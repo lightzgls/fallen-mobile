@@ -73,7 +73,7 @@ class StudySessionViewModel internal constructor(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(StudyUiState())
     val state = mutable.asStateFlow()
-    private val store: LearningStore get() = savedWords.remote
+    private val store: LearningStore get() = savedWords.store
     private val local get() = savedWords.local
     private var removalTarget: SavedWord? = null
     private var ratingCommand: RatingRequest? = null

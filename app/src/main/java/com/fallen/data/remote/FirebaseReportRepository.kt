@@ -3,7 +3,7 @@ package com.fallen.data.remote
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.remote.callable.asMap
+import com.fallen.core.asMap
 import com.fallen.domain.model.Report
 import com.fallen.domain.model.ReportCategory
 import com.fallen.domain.model.ReportPage

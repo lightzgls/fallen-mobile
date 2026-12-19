@@ -29,7 +29,7 @@ import java.util.UUID
  */
 internal class SavedWords(
     /** Decks and, for the sample data, vocabulary; everything else goes to [local] when there is one. */
-    val remote: LearningStore,
+    val store: LearningStore,
     /** The device copy of the learner's vocabulary, when there is one. */
     val local: LocalLearningStore?,
     private val dictionary: DictionaryReader,
@@ -55,10 +55,10 @@ internal class SavedWords(
     }
 
     /** Where saved words are read and written: the device copy when there is one. */
-    val active: LearningStore get() = local ?: remote
+    val active: LearningStore get() = local ?: store
 
     /** The demo merges the sample store's words into the device copy instead. */
-    val usesSampleVocabulary = owner == DEMO_OWNER && remote.isDemo && local != null
+    val usesSampleVocabulary = owner == DEMO_OWNER && store.isDemo && local != null
 
     /** Saved words with the device dictionary's entry, when it has one at least as new as the saved copy. */
     suspend fun latest(items: List<SavedWord>): List<SavedWord> = items.map { item ->
@@ -82,8 +82,8 @@ internal class SavedWords(
     /** Adds the sample store's saved words to the device copy. */
     suspend fun addSampleVocabulary() {
         val local = local?.takeIf { usesSampleVocabulary } ?: return
-        val plans = remote.due().items.associateBy { it.word.id }
-        val added = local.addSaved(remote.saved().items.map { saved ->
+        val plans = store.due().items.associateBy { it.word.id }
+        val added = local.addSaved(store.saved().items.map { saved ->
             val plan = plans[saved.wordId]?.let { RemoteReviewPlan(it.level, it.dueDate, it.planVersion, it.cycleId) }
             RemoteMembership(saved.wordId, saved.membershipVersion, true, saved.word, plan)
         })
@@ -95,7 +95,7 @@ internal class SavedWords(
         mutable.update { it.copy(revision = it.revision + 1) }
     }
 
-    /** Saves [word]; a retried save reuses its command id so the backend applies it once. */
+    /** Saves [word]; a retried save reuses its command id so the store applies it once. */
     suspend fun save(word: Word, origin: String = "DICTIONARY", studyId: String? = null) {
         val key = "save:${word.id}:$origin:${studyId.orEmpty()}"
         val command = saveCommands.getOrPut(key) { SaveCommand(word, origin, studyId, UUID.randomUUID().toString()) }

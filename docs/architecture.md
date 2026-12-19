@@ -20,12 +20,29 @@ presentation |  platform
 | `presentation` | Compose screens, ViewModels, navigation, theme | `domain`, `core`, `platform` ports |
 | `platform` | Device services: speech, Google credentials, reminders, widget, media | `domain`, `core` |
 | `app` | `FallenApplication`, activities, `LearningEntry`, `AppMode`, `di/LearningGraph` | everything |
-| `core` | Errors and network helpers shared by all layers | nothing in the app |
+| `core` | Errors and small helpers shared by all layers | nothing in the app |
 
 `LayerBoundaryTest` fails the unit tests when `presentation` or `platform` imports `com.fallen.data`, when
 `platform` imports `presentation`, when `data` imports `presentation`, or when `domain` imports Android,
-Google or `data`. A screen that needs something new from the backend gets a port in `domain/port` and an
-implementation in `data`; `LearningGraph` connects the two.
+Google or `data`. It also fails when anything in `data` besides `remote` and `sync` calls the backend, and when
+a test is not in the package of the code it tests. A screen that needs new data gets a port in `domain/port`
+and an implementation in `data`; `LearningGraph` connects the two.
+
+Inside `data`, a package is named after what it keeps:
+
+| Package | Holds |
+|---|---|
+| `content` | The read-only words, related words and topics the build ships |
+| `database` | The two databases that hold a learner's records, and their rows |
+| `learner` | Saved words, reviews, study sessions, history, suggestions, and the hand-over from guest to account |
+| `preferences` | Settings, drafts and small caches |
+| `game`, `stats` | Games and their saved runs; Today, streak and charts |
+| `remote` | Account, avatar, reports, account deletion and deck downloads |
+| `sync` | The background copy of a learner's records |
+| `sample` | The small fixtures of the demo mode |
+
+In `presentation`, each feature folder holds its screens and ViewModels, `components` what several features
+draw, and `navigation` the back stack and the dock.
 
 ## Wiring
 
@@ -106,5 +123,5 @@ Sessions, receipts and version numbers guard writes on one device and are not sy
 
 - Unit tests (`app/src/test`): rules, ranking, navigation, the layer boundary.
 - Instrumentation tests (`app/src/androidTest`): storage against real SQLite and DataStore, and Compose
-  screens. A few journeys (`LearningBackendTest`, `SampleDataSmokeTest`, `GuestUiJourneyTest`,
+  screens. Shared helpers are in `com.fallen.testing`. A few journeys (`LearningBackendTest`, `SampleDataSmokeTest`, `GuestUiJourneyTest`,
   `KalaRecentSearchSmokeTest`) need the Firebase Emulator from `tools/setup-local.ps1` running.

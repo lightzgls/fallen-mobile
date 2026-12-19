@@ -1,6 +1,6 @@
 package com.fallen.data.remote
 
-import com.fallen.data.remote.callable.asMap
+import com.fallen.core.asMap
 import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.MeaningExample

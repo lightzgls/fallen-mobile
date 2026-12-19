@@ -12,7 +12,7 @@ import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.database.AppDatabase
 import com.fallen.data.learner.RoomHistoryStore
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.remote.callable.asMap
+import com.fallen.core.asMap
 import com.fallen.data.stats.LocalStatsRepository
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore

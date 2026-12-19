@@ -1,5 +1,6 @@
 package com.fallen.data.sync
 
+import com.fallen.data.preferences.mergeOutcomes
 import com.fallen.data.database.SyncedRow
 import org.json.JSONArray
 import org.json.JSONObject

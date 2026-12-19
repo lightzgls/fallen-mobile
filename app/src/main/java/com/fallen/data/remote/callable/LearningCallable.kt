@@ -1,5 +1,6 @@
 package com.fallen.data.remote.callable
 
+import com.fallen.core.asMap
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -80,6 +81,3 @@ internal class CommandReceipts(private val callable: LearningCallable) {
     }
 
 }
-
-@Suppress("UNCHECKED_CAST")
-internal fun Any?.asMap(): Map<String, Any?> = this as? Map<String, Any?> ?: emptyMap()

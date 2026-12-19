@@ -6,7 +6,7 @@ import androidx.compose.runtime.remember
 import com.fallen.core.errors.LearningException
 import com.fallen.data.game.LocalSurvivalRepository
 import com.fallen.data.game.SurvivalEngine
-import com.fallen.data.remote.callable.asMap
+import com.fallen.core.asMap
 import com.fallen.domain.model.SurvivalMode
 import com.fallen.domain.model.SurvivalRewards
 import com.fallen.domain.model.SurvivalRun

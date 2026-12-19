@@ -1,7 +1,6 @@
 package com.fallen.data.preferences
 
 import android.content.Context
-import com.fallen.data.sync.mergeOutcomes
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.CefrLevel
@@ -162,4 +161,13 @@ internal fun buildAdaptiveFeedbackSnapshot(
         recentAccuracyPercent = recentAccuracy,
         completedSessionCount = ordered.size,
     )
+}
+
+/** Finished sessions of both devices, oldest first, as many as a device keeps. */
+internal fun mergeOutcomes(first: String, second: String, limit: Int = 20): String {
+    val all = listOf(first, second).map(::JSONArray)
+        .flatMap { rows -> (0 until rows.length()).map(rows::getJSONObject) }
+        .distinctBy { it.getString("sessionId") }
+        .sortedBy { it.optLong("completedAtMillis") }
+    return JSONArray(all.takeLast(limit)).toString()
 }

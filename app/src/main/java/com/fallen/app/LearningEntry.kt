@@ -375,6 +375,7 @@ internal fun LearningEntry(
                 topicInterests = graph.learnerProfiles.read(owner).selectedTopicIds,
                 topicLevel = graph.learnerProfiles.read(owner).level?.code,
                 adaptiveFeedback = graph.adaptiveFeedback,
+                wordLevels = graph.topicContent,
                 recommendedContent = if (today != null || recommendedTodaySlot == null) null else { model ->
                     recommendedTodaySlot(model, false, false)
                 },

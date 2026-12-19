@@ -6,6 +6,8 @@ import com.fallen.data.database.OfflineTopicPack
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.WordLevel
+import com.fallen.domain.port.WordLevelSource
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -45,7 +47,7 @@ internal interface TopicSenses {
  * The topics of the bundled content and the word senses filed under them. tools/offline/rank-topics.py stores the
  * senses that fit a topic best first with review 0; the automatic labels it could not confirm have review 1.
  */
-internal class TopicContent(private val content: ContentDatabase) : TopicSenses {
+internal class TopicContent(private val content: ContentDatabase) : TopicSenses, WordLevelSource {
     /** The catalog never changes while the app runs. */
     @Volatile
     private var catalog = emptyList<LearningTopic>()
@@ -68,7 +70,7 @@ internal class TopicContent(private val content: ContentDatabase) : TopicSenses 
                 val level = TopicLevel.parse(row.getString(1))
                 if (id !in excluded && id !in candidates && level != null) {
                     sense(row.getLong(2), id)?.let { word ->
-                        candidates[id] = OfflineTopicCandidate(word, level)
+                        candidates[id] = OfflineTopicCandidate(word.copy(level = WordLevel.parse(level.name)), level)
                     }
                 }
                 candidates.size < target
@@ -81,6 +83,15 @@ internal class TopicContent(private val content: ContentDatabase) : TopicSenses 
         TopicLevel.entries.forEach { collect("level = ?", listOf(it.name), 40) }
         OfflineTopicPack(releaseId, candidates.values.toList())
     }
+
+    override suspend fun levels(meaningIds: Set<String>): Map<String, WordLevel> =
+        if (meaningIds.isEmpty()) emptyMap() else content.read {
+            buildMap {
+                meaningIds.forEach { id ->
+                    first("SELECT level FROM sense WHERE id = ? LIMIT 1", id) { WordLevel.parse(it.getString(0)) }?.let { put(id, it) }
+                }
+            }
+        }.orEmpty()
 
     override suspend fun topicsOf(queries: List<String>): List<String> = content.read {
         val keys = queries.take(MAX_QUERIES).map(ContentDatabase::normalize).distinct()

@@ -10,6 +10,7 @@ import com.fallen.domain.model.RelatedWordGroup
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.WordForm
+import com.fallen.domain.model.WordLevel
 
 /** Pure callable DTO mapping. No Firebase types or side effects are allowed here. */
 internal object LearningResponseMapper {
@@ -55,6 +56,7 @@ internal object LearningResponseMapper {
                 val form = value.asMap()
                 WordForm(form.string("label"), form.string("spelling"), form.string("phonetic"))
             },
+            level = WordLevel.parse(raw["cefr"] as? String),
             usageNotes = (raw["usageNotes"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
             references = (raw["references"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
             supplements = (raw["supplements"] as? List<*>).orEmpty().map { item ->

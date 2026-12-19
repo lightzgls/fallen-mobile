@@ -51,6 +51,7 @@ import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.ReportRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.TopicRepository
+import com.fallen.domain.port.WordLevelSource
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.ConfirmDialog
 import com.fallen.presentation.components.DemoBanner
@@ -125,6 +126,7 @@ internal fun LearningApp(
     topicLevel: String? = null,
     recommendedContent: (@Composable (LearningController) -> Unit)? = null,
     adaptiveFeedback: AdaptiveFeedbackStore? = null,
+    wordLevels: WordLevelSource? = null,
 ) {
     val key = "$owner:$quick"
     val vocabulary: VocabularyViewModel = viewModel(
@@ -142,8 +144,8 @@ internal fun LearningApp(
     val decks: DecksViewModel = viewModel(key = "decks:$key", factory = remember(store, speech) { DecksViewModelFactory(store, speech) })
     val study: StudySessionViewModel = viewModel(
         key = "study:$key",
-        factory = remember(vocabulary, speech, owner, adaptiveFeedback) {
-            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback)
+        factory = remember(vocabulary, speech, owner, adaptiveFeedback, wordLevels) {
+            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback, wordLevels)
         },
     )
     val start = if (initialQuery.isNullOrBlank() && !quick) Route.Today else Route.Search

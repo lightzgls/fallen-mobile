@@ -172,6 +172,7 @@ internal object LocalLearningCodec {
         put("releaseId", value.releaseId ?: JSONObject.NULL)
         put("image", value.image ?: JSONObject.NULL)
         put("speechText", value.speechText)
+        value.level?.let { put("level", it.name) }
         put("englishMeanings", wordMeanings(value.englishMeanings))
         put("forms", JSONArray().apply { value.forms.forEach { put(JSONObject().put("label", it.label).put("spelling", it.spelling).put("phonetic", it.phonetic)) } })
         put("usageNotes", JSONArray(value.usageNotes))
@@ -241,6 +242,7 @@ internal object LocalLearningCodec {
             releaseId = nullableString(obj, "releaseId"),
             image = nullableString(obj, "image"),
             speechText = obj.optString("speechText", obj.getString("spelling")),
+            level = WordLevel.parse(nullableString(obj, "level")),
             supplements = buildList {
                 array(obj.optJSONArray("supplements")) { add(DictionarySection(it.optString("title"), it.optString("text"))) }
             },

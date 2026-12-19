@@ -86,7 +86,7 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
         noBackendCalls()
     }
 
-    private fun topicStore() = TopicStore(backend, owner, local, graph.topicContent)
+    private fun topicStore() = TopicStore(owner, local, graph.topicContent)
 
     private fun lookup() = DictionaryLookup(graph.dictionary, local, graph.history, owner)
 

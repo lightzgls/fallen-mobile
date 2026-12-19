@@ -43,6 +43,7 @@ class LocalRecommendationRepositoryTest {
                 }
             },
         )
+        override suspend fun senses(ids: Collection<String>) = emptyMap<String, Word>()
     }
     private val history = object : HistoryStore {
         override suspend fun list(owner: String) = emptyList<Word>()

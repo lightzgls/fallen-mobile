@@ -9,13 +9,13 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalLearningStore
-import com.fallen.domain.port.OfflineSync
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.learning.ConfirmAction
 import com.fallen.presentation.features.learning.SavedWords
 import com.fallen.presentation.features.learning.isAuthRequired
 import com.fallen.presentation.features.learning.userMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -48,9 +48,9 @@ class VocabularyViewModel internal constructor(
     initialQuery: String?,
     quick: Boolean,
     local: LocalLearningStore? = null,
-    offlineSync: OfflineSync? = null,
+    synced: Flow<*>? = null,
 ) : ViewModel() {
-    internal val savedWords = SavedWords(store, local, dictionary, offlineSync, owner, viewModelScope)
+    internal val savedWords = SavedWords(store, local, dictionary, synced, owner, viewModelScope)
     private val mutable = MutableStateFlow(VocabularyUiState())
     val state = mutable.asStateFlow()
     private var savedGeneration = 0
@@ -69,11 +69,9 @@ class VocabularyViewModel internal constructor(
             }
         }
         viewModelScope.launch { savedWords.refreshMembership() }
-        if (savedWords.usesSampleVocabulary) syncVocabulary()
+        if (savedWords.usesSampleVocabulary) viewModelScope.launch { savedWords.addSampleVocabulary() }
         if (initialQuery.isNullOrBlank() && !quick && local == null) refreshSaved()
     }
-
-    fun syncVocabulary() = savedWords.syncSoon()
 
     fun refreshSaved(quiet: Boolean = false) = viewModelScope.launch {
         val generation = ++savedGeneration
@@ -216,9 +214,9 @@ internal class VocabularyViewModelFactory(
     private val initialQuery: String?,
     private val quick: Boolean,
     private val local: LocalLearningStore?,
-    private val offlineSync: OfflineSync?,
+    private val synced: Flow<*>?,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        VocabularyViewModel(store, dictionary, speech, owner, initialQuery, quick, local, offlineSync) as T
+        VocabularyViewModel(store, dictionary, speech, owner, initialQuery, quick, local, synced) as T
 }

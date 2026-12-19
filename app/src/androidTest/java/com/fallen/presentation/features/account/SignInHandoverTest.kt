@@ -12,7 +12,6 @@ import com.fallen.domain.model.AccountProfile
 import com.fallen.domain.port.AccountRepository
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,7 +19,6 @@ import org.junit.Test
 class SignInHandoverTest {
     @get:Rule val compose = createComposeRule()
 
-    @Ignore("Fails until LOCAL-06")
     @Test fun guestProgressMovesEvenWhenTheProfileCallFails() {
         val handedOver = mutableListOf<String>()
         compose.setContent {

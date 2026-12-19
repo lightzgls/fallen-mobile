@@ -9,18 +9,16 @@ Android namespace là `com.fallen`; application ID vẫn là `vn.fallen.mobile`
 Emulator. Firebase Emulator dùng một Firebase app có tên riêng. Không cần
 `google-services.json` để chạy hai môi trường debug này.
 
-Người chưa đăng nhập dùng được tra cứu, lưu từ, bộ từ, flashcard, SRS, nối nghĩa
-và nghe điền từ. Bản debug có gói ngoại tuyến cho khách chơi cả Hành trình lẫn Vô tận
-của Sinh tồn từ vựng trên máy ([docs/offline.md](docs/offline.md)). Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
-đăng nhập. Khi đăng nhập, app chuyển kho từ,
-lịch ôn và vị trí học local sang tài khoản. Từ thuộc từ điển đã xuất bản và vị trí
-bộ từ được đưa vào hàng đợi đồng bộ; mất mạng sẽ thử lại với cùng mã lệnh.
-Mục KALA chưa xuất bản và kết quả trò chơi của khách vẫn chỉ có trên thiết bị.
+Không cần đăng nhập để học: tra cứu, lưu từ, chủ đề, flashcard, ôn tập, nối nghĩa, nghe
+điền từ, Sinh tồn và thống kê đều chạy trên thiết bị, kể cả khi backend tắt. Nội dung học
+đi kèm bản debug ([docs/offline.md](docs/offline.md)); dữ liệu học nằm trong SQLite, Room và
+DataStore theo từng người dùng.
 
-Backend cần các callable `getPublicDeckSource`, `getPublicImageAsset` và
-`importGuestProgress` trong repo `fallEN`. Kiểm tra trên emulator bằng
-`node tools/check-guest-mode.mjs` và các Android test `GuestLearningTest`,
-`GuestUiJourneyTest`. Script tạo tài khoản kiểm thử riêng rồi tự dọn dữ liệu đó.
+Khi đăng nhập, app chuyển toàn bộ dữ liệu của khách sang tài khoản: từ đã lưu, lịch ôn, chủ đề
+đang học, lịch sử tra cứu, thống kê, kết quả Sinh tồn. Chủ đề và trình độ của khách chỉ được
+dùng khi tài khoản chưa chọn. Sau đó app đồng bộ nền qua callable `syncLearnerData` trong repo
+`fallEN`; không màn hình nào chờ bước này. Cách hoạt động ở
+[docs/architecture.md](docs/architecture.md#sync).
 
 Xem [luồng học và điểm ghép](docs/learning-flows.md). Để thử API thật, chạy
 backend và seed theo README repo `fallEN`, mở app,

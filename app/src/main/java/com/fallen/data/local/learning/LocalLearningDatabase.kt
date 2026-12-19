@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.fallen.data.local.LearnerDataChanges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -24,6 +25,13 @@ internal class LocalLearningDatabase(context: Context) {
         inTransaction { db ->
             action(LocalLearningCodec.decode(assemble(db.records(owner, *collections, key = key))))
         }
+
+    suspend fun isEmpty(owner: String, vararg collections: String): Boolean = inTransaction { db ->
+        db.rawQuery(
+            "SELECT 1 FROM learning_item WHERE owner = ? AND collection IN (${collections.joinToString { "?" }}) LIMIT 1",
+            arrayOf(owner, *collections),
+        ).use { !it.moveToFirst() }
+    }
 
     suspend fun contains(owner: String, collection: String, key: String): Boolean = inTransaction { db ->
         db.rawQuery(
@@ -91,6 +99,7 @@ internal class LocalLearningDatabase(context: Context) {
         val after = flatten(LocalLearningCodec.encode(state))
         before.keys.filterNot(after::containsKey).forEach { (collection, key) ->
             delete("learning_item", "owner = ? AND collection = ? AND item_key = ?", arrayOf(owner, collection, key))
+            LearnerDataChanges.mark()
         }
         after.forEach { (address, json) ->
             if (before[address] != json) put(owner, address, json)
@@ -104,6 +113,7 @@ internal class LocalLearningDatabase(context: Context) {
             put("item_key", address.second)
             put("item_json", json)
         })
+        LearnerDataChanges.mark()
     }
 
     private fun assemble(items: Map<Pair<String, String>, String>): String {
@@ -141,7 +151,7 @@ internal class LocalLearningDatabase(context: Context) {
         val root = JSONObject(json)
         val result = linkedMapOf<Pair<String, String>, String>()
         root.keys().forEach { collectionName ->
-            if (collectionName == "serial" || collectionName == "lastStudyTopicId") {
+            if (collectionName in META) {
                 result["meta" to collectionName] = JSONObject().put("value", root.get(collectionName)).toString()
             } else {
                 val collection = root.getJSONObject(collectionName)
@@ -186,5 +196,9 @@ internal class LocalLearningDatabase(context: Context) {
         }
     }
 
-    private companion object { val gate = Any() }
+    private companion object {
+        val gate = Any()
+        /** Single values of a learner rather than collections. */
+        val META = setOf("serial", "lastStudyTopicId", "deviceId", "accountImported")
+    }
 }

@@ -38,6 +38,9 @@ internal class TestTopicSenses(
         return OfflineTopicPack(RELEASE, own.filter { it.word.id !in excluded })
     }
 
+    override suspend fun senses(ids: Collection<String>) =
+        candidates.filter { it.word.id in ids }.associate { it.word.id to it.word }
+
     private fun candidate(id: String, level: TopicLevel) = OfflineTopicCandidate(
         Word(id, 1, id, meanings = listOf(Meaning(id, "noun", id)), releaseId = RELEASE, speechText = id), level,
     )

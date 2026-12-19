@@ -2,11 +2,8 @@ package com.fallen.data.local.room
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.fallen.domain.model.PendingTopicStudyBatch
-import com.fallen.domain.model.TopicStudyAttempt
-import com.fallen.domain.model.TopicStudyOutcome
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,8 +52,8 @@ class AppDatabaseTest {
             val database = AppDatabase.build(context, name, legacy = null).also { opened += it }
             val history = RoomHistoryStore(database)
             assertEquals(listOf("apple"), history.list("owner").map { it.spelling })
-            assertTrue(RoomTopicStudyOutbox(database.topicStudyOutbox()).pending("owner").isEmpty())
-            assertEquals(3, database.openHelper.readableDatabase.version)
+            assertTrue(database.sync().rows("owner").isEmpty())
+            assertEquals(4, database.openHelper.readableDatabase.version)
         } finally {
             context.deleteDatabase(name)
         }
@@ -75,22 +72,11 @@ class AppDatabaseTest {
                 .toString(),
         ).commit()
         context.getSharedPreferences(outbox, Context.MODE_PRIVATE).edit()
-            .putString(
-                "outbox:owner",
-                JSONArray().put(
-                    JSONObject().put("commandId", "c1").put("releaseId", "r1").put("topicId", "food").put("createdAtMillis", 7L)
-                        .put("attempts", JSONArray().put(JSONObject().put("meaningId", "m1").put("outcome", "LEARNED").put("occurredAtIso", "2026-12-01T00:00:00Z"))),
-                ).toString(),
-            )
-            .putString("outbox:broken", "not json")
+            .putString("outbox:owner", "[]")
             .commit()
         val database = memory(LegacyRecordImport(context, queries, outbox))
         val history = RoomHistoryStore(database)
         assertEquals(listOf("apple", "banana"), history.recentQueries("owner"))
-
-        val batches = RoomTopicStudyOutbox(database.topicStudyOutbox()).pending("owner")
-        assertEquals(listOf("c1"), batches.map(PendingTopicStudyBatch::commandId))
-        assertEquals(TopicStudyOutcome.LEARNED, batches.single().attempts.single().outcome)
 
         listOf(queries, outbox).forEach { name ->
             assertFalse("$name should be gone", File(context.dataDir, "shared_prefs/$name.xml").exists())
@@ -114,26 +100,5 @@ class AppDatabaseTest {
         assertEquals(50, history.recentQueries("c").size)
         history.clear("a")
         assertTrue(history.recentQueries("a").isEmpty())
-    }
-
-    @Test fun outboxKeepsEachCommandOnceInOrder() = runBlocking {
-        val outbox = RoomTopicStudyOutbox(memory().topicStudyOutbox())
-        fun batch(id: String, at: Long) = PendingTopicStudyBatch(
-            commandId = id, releaseId = "r", topicId = "t", createdAtMillis = at,
-            attempts = listOf(TopicStudyAttempt("m-$id", TopicStudyOutcome.REMEMBERED, "2026-12-01T00:00:00Z")),
-        )
-        outbox.enqueue("u", batch("late", 20))
-        outbox.enqueue("u", batch("early", 10))
-        outbox.enqueue("u", batch("early", 30))
-        outbox.enqueue("other", batch("x", 5))
-        outbox.enqueue("u", batch("empty", 1).copy(attempts = emptyList()))
-        assertEquals(listOf("early", "late"), outbox.pending("u").map(PendingTopicStudyBatch::commandId))
-        assertEquals(10, outbox.pending("u").first().createdAtMillis)
-
-        outbox.remove("u", "early")
-        assertEquals(listOf("late"), outbox.pending("u").map(PendingTopicStudyBatch::commandId))
-        outbox.clear("u")
-        assertTrue(outbox.pending("u").isEmpty())
-        assertEquals(listOf("x"), outbox.pending("other").map(PendingTopicStudyBatch::commandId))
     }
 }

@@ -12,7 +12,6 @@ import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
-import com.fallen.domain.port.VocabularyChange
 import com.fallen.domain.port.RemoteMembership
 import com.fallen.domain.port.RemoteReviewPlan
 import com.fallen.domain.port.RemoteVocabularyPage
@@ -180,14 +179,6 @@ class FirebaseLearningStore internal constructor(
             }
             RemoteMembership(id, version, active, word, plan)
         }, response.string("cursor").ifBlank { null })
-    }
-
-    suspend fun sendVocabularyChange(owner: String, change: VocabularyChange): Int? {
-        val result = call("syncVocabulary", mapOf("owner" to owner, "action" to if (change.saved) "save" else "remove",
-            "wordId" to change.id, "commandId" to change.commandId))
-        if (!change.saved) return null
-        return result.obj("savedWord").integer("membershipVersion").takeIf { it > 0 }
-            ?: throw LearningException("INVALID_RESPONSE")
     }
 
     private suspend fun savedPage(response: Map<String, Any?>): SavedPage {

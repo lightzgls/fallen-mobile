@@ -19,14 +19,12 @@ import com.fallen.domain.model.isTopic
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.port.TopicStudyUploader
 import com.fallen.presentation.features.learning.ConfirmAction
 import com.fallen.presentation.features.learning.SavedWords
 import com.fallen.presentation.features.learning.isAuthRequired
 import com.fallen.presentation.features.learning.isConflict
 import com.fallen.presentation.features.learning.userMessage
 import com.fallen.presentation.features.practice.ReviewPractice
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,7 +70,6 @@ class StudySessionViewModel internal constructor(
     private val speech: SpeechPlayer,
     private val owner: String,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
-    private val topicStudySync: TopicStudyUploader? = null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(StudyUiState())
     val state = mutable.asStateFlow()
@@ -324,7 +321,6 @@ class StudySessionViewModel internal constructor(
                 if (choice == RatingChoice.NOT_REMEMBERED && !session.srs) {
                     // The store saves words the learner did not remember.
                     savedWords.markSaved(word.id)
-                    savedWords.syncSoon()
                 }
                 mutable.update { it.copy(pendingRating = null, ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }
                 if (session.source.isTopic && !reviewTopicOnly) {
@@ -505,19 +501,6 @@ class StudySessionViewModel internal constructor(
         }
     }
 
-    fun flushTopicStudy() {
-        val sync = topicStudySync ?: return
-        viewModelScope.launch {
-            try {
-                sync.flush()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Pending batches stay in the outbox until the connection returns.
-            }
-        }
-    }
-
     fun clearMessages() = mutable.update { it.copy(error = null, notice = null, audioError = null) }
     fun dismissAuth() = mutable.update { it.copy(authRequired = false) }
 
@@ -579,9 +562,8 @@ internal class StudySessionViewModelFactory(
     private val speech: SpeechPlayer,
     private val owner: String,
     private val adaptiveFeedback: AdaptiveFeedbackStore?,
-    private val topicStudySync: TopicStudyUploader?,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback, topicStudySync) as T
+        StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback) as T
 }

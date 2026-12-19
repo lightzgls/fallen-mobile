@@ -1,6 +1,7 @@
 package com.fallen.data.stats
 
 import com.fallen.data.local.learning.LocalLearningDatabase
+import com.fallen.data.local.learning.LocalLearningState
 import com.fallen.data.local.learning.activityKey
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.ChartDay
@@ -25,8 +26,8 @@ internal class LocalStatsRepository(
         database.increment(owner, answers, "activityDays" to day, "activityKinds" to activityKey(day, kind))
     }
 
-    override suspend fun overview(): Overview = database.read(owner, "rememberedDays", "activityDays") { state ->
-        Overview(state.rememberedDays.size, streak(state.activityDays.filterValues { it > 0 }.keys, today()))
+    override suspend fun overview(): Overview = database.read(owner, "rememberedDays", "activityDays", "otherActivityDays") { state ->
+        Overview(state.rememberedDays.size, streak(state.days().filterValues { it > 0 }.keys, today()))
     }
 
     /** How many words were learned by the end of each day. */
@@ -39,13 +40,17 @@ internal class LocalStatsRepository(
         }
     }
 
-    override suspend fun heatmap(to: LocalDate): List<HeatmapDay> = database.read(owner, "activityDays") { state ->
-        days(to.minusDays(HEATMAP_DAYS - 1), to).map { HeatmapDay(it, state.activityDays[it.toString()] ?: 0) }
+    override suspend fun heatmap(to: LocalDate): List<HeatmapDay> = database.read(owner, "activityDays", "otherActivityDays") { state ->
+        val counts = state.days()
+        days(to.minusDays(HEATMAP_DAYS - 1), to).map { HeatmapDay(it, counts[it.toString()] ?: 0) }
     }
 
-    override suspend fun day(date: LocalDate): DayActivity? = database.read(owner, "activityDays", "activityKinds") { state ->
-        val total = state.activityDays[date.toString()] ?: return@read null
-        fun count(kind: ActivityKind) = state.activityKinds[activityKey(date.toString(), kind)] ?: 0
+    override suspend fun day(date: LocalDate): DayActivity? = database.read(
+        owner, "activityDays", "activityKinds", "otherActivityDays", "otherActivityKinds",
+    ) { state ->
+        val total = state.days()[date.toString()] ?: return@read null
+        val kinds = allDevices(state.activityKinds, state.otherActivityKinds)
+        fun count(kind: ActivityKind) = kinds[activityKey(date.toString(), kind)] ?: 0
         DayActivity(
             total = total,
             flashcards = (total - ActivityKind.entries.sumOf(::count)).coerceAtLeast(0),
@@ -54,6 +59,13 @@ internal class LocalStatsRepository(
             listens = count(ActivityKind.LISTEN),
             survival = count(ActivityKind.SURVIVAL),
         )
+    }
+
+    private fun LocalLearningState.days() = allDevices(activityDays, otherActivityDays)
+
+    /** Counts of this device and, by "device|day", of the learner's others, added up. */
+    private fun allDevices(own: Map<String, Int>, others: Map<String, Int>): Map<String, Int> = own.toMutableMap().apply {
+        others.forEach { (key, count) -> merge(key.substringAfter('|'), count, Int::plus) }
     }
 
     private fun days(from: LocalDate, to: LocalDate) =

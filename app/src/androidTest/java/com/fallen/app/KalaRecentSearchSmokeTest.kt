@@ -2,7 +2,6 @@ package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.UnreachableBackend
 import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
@@ -56,7 +55,7 @@ class KalaRecentSearchSmokeTest {
             lookUp("train")
             assertTrue(history.list(owner).isEmpty())
 
-            val topic = TopicStore(UnreachableBackend(), owner, local, graph.topicContent, history, graph.adaptiveFeedback)
+            val topic = TopicStore(owner, local, graph.topicContent, history, graph.adaptiveFeedback)
             val lesson = topic.lesson("travel", "A1")
             assertTrue(lesson.words.any { it.spelling in history.recentQueries(owner) })
             local.startTopic("travel", lesson.releaseId, lesson.words)

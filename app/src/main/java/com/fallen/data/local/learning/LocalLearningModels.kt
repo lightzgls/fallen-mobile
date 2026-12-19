@@ -6,8 +6,10 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.model.SourceContent
+import com.fallen.domain.model.mergeTopicRecalls
+import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.VocabularyChange
+import java.time.Instant
 
 internal data class Membership(
     var active: Boolean,
@@ -46,21 +48,17 @@ internal data class LocalSession(
 
 internal data class CommandReceipt(val kind: String, val payload: String, val result: String)
 
-internal data class TopicStudyEvent(
-    val commandId: String,
-    val topicId: String,
-    val releaseId: String,
-    val meaningId: String,
-    val occurredAt: String,
-    val outcome: String = "LEARNED",
-)
-
 internal data class TopicMemory(
     val topicId: String,
     val releaseId: String,
     val learnedAt: String,
     val lastReviewDay: String? = null,
-)
+) {
+    fun mergedWith(other: TopicMemory) = copy(
+        learnedAt = minOf(Instant.parse(learnedAt), Instant.parse(other.learnedAt)).toString(),
+        lastReviewDay = listOfNotNull(lastReviewDay, other.lastReviewDay).maxOrNull(),
+    )
+}
 
 internal data class OfflineTopicCandidate(
     val word: Word,
@@ -76,22 +74,29 @@ internal data class OfflineTopicPack(
 internal data class OfflineTopic(
     val words: List<Word> = emptyList(),
     val learned: Set<String> = emptySet(),
-    val pending: Set<String> = emptySet(),
-    val hasSyncedCollection: Boolean = false,
     val recalls: List<TopicRecall> = emptyList(),
     val levels: Map<String, TopicLevel> = emptyMap(),
-)
+) {
+    fun mergedWith(other: OfflineTopic) = OfflineTopic(
+        words = (words + other.words).distinctBy { it.topicMeaningId },
+        learned = learned + other.learned,
+        recalls = mergeTopicRecalls(recalls, other.recalls),
+        levels = other.levels + levels,
+    )
+}
 
 internal class LocalLearningState {
     val offlineTopics = linkedMapOf<String, OfflineTopic>()
     val topicMemories = linkedMapOf<String, TopicMemory>()
-    val pendingTopicStudy = linkedMapOf<String, TopicStudyEvent>()
     val deckSources = linkedMapOf<String, SourceContent>()
     val rememberedDays = linkedMapOf<String, String>()
     /** Everything practised on a day. */
     val activityDays = linkedMapOf<String, Int>()
     /** The part of a day that was not flashcards, by [activityKey]. */
     val activityKinds = linkedMapOf<String, Int>()
+    /** The same counts from the learner's other devices, by "device|day". */
+    val otherActivityDays = linkedMapOf<String, Int>()
+    val otherActivityKinds = linkedMapOf<String, Int>()
     val words = linkedMapOf<String, Word>()
     val originals = linkedMapOf<String, LocalDictionaryEntry>()
     val memberships = linkedMapOf<String, Membership>()
@@ -101,10 +106,12 @@ internal class LocalLearningState {
     val places = linkedMapOf<String, String?>()
     val placeVersions = linkedMapOf<String, Int>()
     val receipts = linkedMapOf<String, CommandReceipt>()
-    val pendingVocabulary = linkedMapOf<String, VocabularyChange>()
-    val cloudMemberships = linkedMapOf<String, Int>()
     var serial = 0L
     var lastStudyTopicId: String? = null
+    /** Names this device's counts among the learner's devices; set by the first sync. */
+    var deviceId: String? = null
+    /** True once the records of an account older than syncing were read. */
+    var accountImported = false
 
     fun nextId(prefix: String): String = "$prefix:${++serial}"
 }

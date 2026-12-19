@@ -3,7 +3,6 @@ package com.fallen.data.local.learning
 import com.fallen.domain.model.*
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.VocabularyChange
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -38,22 +37,11 @@ internal object LocalLearningCodec {
                 .put("result", receipt.result)
         })
         put("offlineTopics", map(state.offlineTopics, ::offlineTopic))
-        put("topicMemories", map(state.topicMemories) { memory ->
-            JSONObject().put("topicId", memory.topicId).put("releaseId", memory.releaseId)
-                .put("learnedAt", memory.learnedAt).put("lastReviewDay", memory.lastReviewDay)
-        })
-        put("pendingTopicStudy", map(state.pendingTopicStudy) { event ->
-            JSONObject()
-                .put("topicId", event.topicId)
-                .put("releaseId", event.releaseId)
-                .put("meaningId", event.meaningId)
-                .put("occurredAt", event.occurredAt)
-                .put("outcome", event.outcome)
-        })
-        put("cloudMemberships", map(state.cloudMemberships) { it })
-        put("pendingVocabulary", map(state.pendingVocabulary) { change ->
-            JSONObject().put("commandId", change.commandId).put("saved", change.saved)
-        })
+        put("topicMemories", map(state.topicMemories, ::topicMemory))
+        put("otherActivityDays", map(state.otherActivityDays) { it })
+        put("otherActivityKinds", map(state.otherActivityKinds) { it })
+        put("deviceId", state.deviceId)
+        if (state.accountImported) put("accountImported", true)
     }.toString()
 
     fun decode(json: String?): LocalLearningState {
@@ -109,36 +97,20 @@ internal object LocalLearningCodec {
                 result = obj.getString("result"),
             )
         }
-        values(source.optJSONObject("cloudMemberships")) { key, value ->
-            state.cloudMemberships[key] = (value as Number).toInt()
-        }
-        values(source.optJSONObject("pendingVocabulary")) { key, value ->
-            val obj = value as JSONObject
-            state.pendingVocabulary[key] = VocabularyChange(key, obj.getString("commandId"), obj.getBoolean("saved"))
-        }
         values(source.optJSONObject("offlineTopics")) { key, value -> state.offlineTopics[key] = readOfflineTopic(value as JSONObject) }
         values(source.optJSONObject("topicMemories")) { meaningId, value ->
-            val row = value as JSONObject
-            state.topicMemories[meaningId] = TopicMemory(
-                row.getString("topicId"), row.getString("releaseId"), row.getString("learnedAt"),
-                row.optString("lastReviewDay").takeIf(String::isNotBlank),
-            )
+            state.topicMemories[meaningId] = readTopicMemory(value as JSONObject)
         }
-        values(source.optJSONObject("pendingTopicStudy")) { commandId, value ->
-            val event = value as JSONObject
-            state.pendingTopicStudy[commandId] = TopicStudyEvent(
-                commandId, event.getString("topicId"), event.getString("releaseId"),
-                event.getString("meaningId"), event.getString("occurredAt"), event.optString("outcome", "LEARNED"),
-            )
-        }
+        values(source.optJSONObject("otherActivityDays")) { key, value -> state.otherActivityDays[key] = (value as Number).toInt() }
+        values(source.optJSONObject("otherActivityKinds")) { key, value -> state.otherActivityKinds[key] = (value as Number).toInt() }
+        state.deviceId = source.optString("deviceId").takeIf(String::isNotBlank)
+        state.accountImported = source.optBoolean("accountImported")
         return state
     }
 
     private fun offlineTopic(value: OfflineTopic) = JSONObject().apply {
         put("words", JSONArray().apply { value.words.forEach { put(word(it)) } })
         put("learned", JSONArray(value.learned.toList()))
-        put("pending", JSONArray(value.pending.toList()))
-        put("hasSyncedCollection", value.hasSyncedCollection)
         put("levels", JSONObject(value.levels.mapValues { it.value.name }))
         put("recalls", JSONArray().apply {
             value.recalls.forEach { recall ->
@@ -171,7 +143,7 @@ internal object LocalLearningCodec {
                 TopicLevel.parse(stored.optString(id))?.let { put(id, it) }
             }
         }
-        return OfflineTopic(words, ids("learned"), ids("pending"), source.optBoolean("hasSyncedCollection"), recalls, levels)
+        return OfflineTopic(words, ids("learned"), recalls, levels)
     }
 
     private fun <T> map(source: Map<String, T>, encode: (T) -> Any): JSONObject = JSONObject().apply {
@@ -284,6 +256,14 @@ internal object LocalLearningCodec {
             },
         )
     }
+
+    fun topicMemory(value: TopicMemory): JSONObject = JSONObject().put("topicId", value.topicId).put("releaseId", value.releaseId)
+        .put("learnedAt", value.learnedAt).put("lastReviewDay", value.lastReviewDay)
+
+    fun readTopicMemory(obj: JSONObject) = TopicMemory(
+        obj.getString("topicId"), obj.getString("releaseId"), obj.getString("learnedAt"),
+        obj.optString("lastReviewDay").takeIf(String::isNotBlank),
+    )
 
     fun entry(value: LocalDictionaryEntry): JSONObject = JSONObject().apply {
         put("direction", value.direction.name)

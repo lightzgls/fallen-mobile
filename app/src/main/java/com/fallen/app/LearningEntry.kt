@@ -1,14 +1,22 @@
 package com.fallen.app
 
+import com.fallen.data.sync.keepUpToDate
+import com.fallen.data.sync.networkAvailable
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.app.di.AppPracticeFeatures
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.fallen.domain.model.DEMO_OWNER
-import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.GUEST_OWNER
-import com.fallen.domain.model.LevelSource
 import com.fallen.BuildConfig
 import com.fallen.app.di.LearningGraph
 import androidx.compose.foundation.layout.*
@@ -71,6 +79,9 @@ class LearningHostState(context: android.content.Context) : ViewModel() {
     override fun onCleared() { featureOwner?.viewModelStore?.clear(); speech.close() }
 }
 
+/** How long a sign-in waits for the choices an account made on another device. */
+private const val FIRST_SYNC_MILLIS = 8_000L
+
 @Composable
 internal fun LearningEntry(
     initialQuery: String? = null,
@@ -90,7 +101,6 @@ internal fun LearningEntry(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var statisticsDay by rememberSaveable { mutableStateOf<String?>(null) }
     var authRevision by remember { mutableIntStateOf(0) }
-    var guestClaimRevision by remember { mutableIntStateOf(0) }
     val hostState: LearningHostState = viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = LearningHostState(context.applicationContext) as T
@@ -158,7 +168,10 @@ internal fun LearningEntry(
             // Keep the last profile for this account when the connection is unavailable.
         }
     }
-    var showOnboarding by rememberSaveable(mode, owner) {
+    // The owner whose records are ready to show; a sign-in changes the owner before its data has moved.
+    var readyOwner by rememberSaveable { mutableStateOf<String?>(null) }
+    val ready = mode == AppMode.DEMO || readyOwner == owner
+    var showOnboarding by rememberSaveable(mode, owner, ready) {
         mutableStateOf(!quick && !graph.onboardingDrafts.hasDraftOrDecision(owner))
     }
     var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
@@ -206,9 +219,20 @@ internal fun LearningEntry(
             if (saved > 0 || learned > 0) value = "$saved từ đã lưu · $learned từ đã học"
         }
         SignInScreen(graph.account, initializing = owner != GUEST_OWNER, guestProgress = guestProgress, complete = { uid ->
-            graph.offlineSync(GUEST_OWNER).updateVocabulary()
-            graph.guestTransfer.adopt(uid)
-            guestClaimRevision++
+            graph.prepare(uid)
+            if (!graph.onboardingDrafts.hasDraftOrDecision(uid)) {
+                // Nothing chosen on this device: the account may have its topics and level from another one.
+                withTimeoutOrNull(FIRST_SYNC_MILLIS) {
+                    try {
+                        graph.learnerSync.sync(uid)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The sync below tries again.
+                    }
+                }
+            }
+            readyOwner = uid
             showAuth = false
         }) {
             if (auth.currentUser != null) auth.signOut()
@@ -219,16 +243,26 @@ internal fun LearningEntry(
     LaunchedEffect(owner) {
         if (owner == GUEST_OWNER) showProfile = false
     }
-    LaunchedEffect(uid, headerProfile) {
-        // An account used on another phone brings its level along.
-        val account = uid ?: return@LaunchedEffect
-        val level = CefrLevel.entries.firstOrNull { it.code == headerProfile?.englishLevel } ?: return@LaunchedEffect
-        val current = graph.learnerProfiles.read(account)
-        if (current.level == null) {
-            graph.learnerProfiles.save(
-                account,
-                current.copy(level = level, levelSource = LevelSource.SELF_SELECTED, updatedAtMillis = System.currentTimeMillis()),
-            )
+    if (!ready) {
+        LaunchedEffect(owner) {
+            graph.prepare(owner)
+            readyOwner = owner
+        }
+        Surface(Modifier.fillMaxSize(), color = Paper) {}
+        return
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(uid, quick, lifecycle) {
+        val account = uid?.takeUnless { quick } ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { graph.learnerSync.keepUpToDate(account, networkAvailable(context)) }
+    }
+    val synced = remember(uid) { if (uid == null) null else graph.learnerSync.revision.drop(1) }
+    // Reading this redraws what comes straight from the profile, such as the level.
+    val syncRevision by remember(uid) { if (uid == null) MutableStateFlow(0) else graph.learnerSync.revision }.collectAsState()
+    LaunchedEffect(synced, editingInterests) {
+        // The account's choices may arrive after the sign-in stopped waiting for them.
+        if (!editingInterests) synced?.collect {
+            if (graph.onboardingDrafts.read(owner).completed && graph.learnerProfiles.read(owner).level != null) showOnboarding = false
         }
     }
     if (showSettings) {
@@ -284,28 +318,20 @@ internal fun LearningEntry(
         )
         return
     }
-    val featureOwner = remember(mode, owner, guestClaimRevision) { hostState.scope("$mode:$owner:$guestClaimRevision") }
-    LaunchedEffect(uid) {
-        val account = uid ?: return@LaunchedEffect
-        while (true) {
-            try { if (graph.guestTransfer.flush(account)) guestClaimRevision++ }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { /* A pending import stays on disk until connectivity returns. */ }
-            kotlinx.coroutines.delay(30_000)
-        }
-    }
+    val featureOwner = remember(mode, owner) { hostState.scope("$mode:$owner") }
     val stats = remember(owner) { graph.stats(owner) }
     val today = remember(owner, mode) { if (mode == AppMode.FIREBASE) graph.today(owner, stats) else null }
     val reports = remember(uid) { uid?.let { FirebaseReportRepository(graph.callable()) } }
     val topics = remember(owner, mode) {
         if (mode == AppMode.FIREBASE) TopicStore(
-            graph.callable(), owner, graph.localLearning(owner), graph.topicContent,
+            owner, graph.localLearning(owner), graph.topicContent,
             lookupHistory = graph.history,
             feedback = graph.adaptiveFeedback,
         ) else null
     }
     val exploreLabel = if (topics == null) "Bộ từ" else "Chủ đề"
-    key(mode, owner, guestClaimRevision) {
+    if (topics != null) LaunchedEffect(topics, synced) { synced?.collect { topics.reload() } }
+    key(mode, owner) {
         var hasRecommendedSession by remember { mutableStateOf(false) }
         val recommendedTodaySlot: (@Composable (LearningController, Boolean, Boolean) -> Unit)? = if (quick) null else { model, hasDueReviews, compactUnavailable ->
             val studyState by model.study.state.collectAsStateWithLifecycle()
@@ -316,7 +342,7 @@ internal fun LearningEntry(
                 repository = remember(graph, mode, owner) { graph.recommendationRepository(mode) },
                 cache = graph.recommendedSessionCache,
                 feedbackStore = graph.adaptiveFeedback,
-                refreshKey = studyState.adaptiveFeedbackVersion + queryRevision,
+                refreshKey = studyState.adaptiveFeedbackVersion + queryRevision + syncRevision,
                 onStartNow = model::startRecommended,
                 hasDueReviews = hasDueReviews,
                 compactUnavailable = compactUnavailable,
@@ -327,7 +353,7 @@ internal fun LearningEntry(
             LearningApp(
                 if (mode == AppMode.FIREBASE) graph.learningStore(owner) else store,
                 if (mode == AppMode.DEMO) graph.demoStore else graph.dictionary,
-                graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
+                graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true }.takeIf { mode == AppMode.FIREBASE },
                 practice = remember(mode, owner, topics) {
                     if (mode == AppMode.DEMO) null
                     else AppPracticeFeatures(
@@ -335,7 +361,7 @@ internal fun LearningEntry(
                     )
                 },
                 localLearningStore = graph.localLearning(owner),
-                offlineSync = if (mode == AppMode.FIREBASE) graph.offlineSync(owner) else null,
+                synced = synced,
                 onProfile = { showProfile = true }.takeIf { auth != null && owner != GUEST_OWNER },
                 profileAvatar = if (uid != null) {
                     {
@@ -347,10 +373,9 @@ internal fun LearningEntry(
                 onSettings = { showSettings = true }.takeUnless { quick },
                 reports = reports.takeUnless { quick },
                 topics = topics,
-                topicInterests = graph.learnerProfiles.read(owner).selectedTopicIds.ifEmpty { headerProfile?.interestTopicIds.orEmpty() },
-                topicLevel = graph.learnerProfiles.read(owner).level?.code ?: headerProfile?.englishLevel,
+                topicInterests = graph.learnerProfiles.read(owner).selectedTopicIds,
+                topicLevel = graph.learnerProfiles.read(owner).level?.code,
                 adaptiveFeedback = graph.adaptiveFeedback,
-                topicStudySync = graph.topicStudySync(owner).takeIf { mode == AppMode.FIREBASE && owner != GUEST_OWNER },
                 recommendedContent = if (today != null || recommendedTodaySlot == null) null else { model ->
                     recommendedTodaySlot(model, false, false)
                 },

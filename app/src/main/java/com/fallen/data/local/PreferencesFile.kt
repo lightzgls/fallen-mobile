@@ -71,6 +71,7 @@ internal class PreferencesFile private constructor(context: Context, private val
     private fun write(change: Editor.() -> Unit): Deferred<Unit> = synchronized(lock) {
         val next = snapshot.toMutablePreferences().also { Editor(it).change() }.toPreferences()
         current = next
+        LearnerDataChanges.mark()
         writer.async {
             try {
                 store.updateData { next }

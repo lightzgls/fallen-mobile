@@ -4,14 +4,10 @@ import com.fallen.domain.model.studyDay
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.local.learning.OfflineTopic
-import com.fallen.data.mapper.LearningResponseMapper
-import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.remote.callable.asMap
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.Word
-import com.fallen.domain.model.isAccountOwner
 import com.fallen.domain.model.selectTopicDifficulty
 import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.AdaptiveFeedbackStore
@@ -28,30 +24,19 @@ internal fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.For
 
 private const val STUDY_BATCH_SIZE = 10
 
-/**
- * Topics and lessons of one learner, chosen on the device from the bundled [content]. The backend
- * only stores an account's collection; see [offlineSync].
- */
+/** Topics and lessons of one learner, chosen on the device from the bundled [content]. */
 internal class TopicStore(
-    callable: LearningCallable,
     private val owner: String,
     private val local: SQLiteLocalLearningStore,
     private val content: TopicSenses,
     private val lookupHistory: HistoryStore? = null,
     private val feedback: AdaptiveFeedbackStore? = null,
 ) : TopicRepository {
-    private val signedIn = isAccountOwner(owner)
     private val changes = MutableStateFlow(0)
     override val collectionRevision: StateFlow<Int> = changes.asStateFlow()
-    val offlineSync = OfflineTopicSync(callable, local, collectionChanged = { changes.update { it + 1 } })
 
-    override suspend fun syncCollection(topicId: String) {
-        if (signedIn) offlineSync.refreshCollection(topicId)
-    }
-
-    override suspend fun syncPendingTopics(activeTopicId: String?) {
-        if (signedIn) offlineSync.syncPendingTopics(activeTopicId)
-    }
+    /** Open screens read the collection again, for example after a sync. */
+    fun reload() = changes.update { it + 1 }
 
     override suspend fun topics(): List<LearningTopic> = content.topics()
 
@@ -108,7 +93,6 @@ internal class TopicStore(
                 words = topic.words + additions,
                 levels = topic.levels + pack.candidates.filter { it.word.topicMeaningId in collected }
                     .associate { it.word.topicMeaningId to it.level },
-                pending = if (signedIn) topic.pending + additions.map(Word::topicMeaningId) else topic.pending,
             )
         }
         if (selected.isNotEmpty()) changes.update { it + 1 }
@@ -143,14 +127,4 @@ internal class TopicStore(
     }
 
     private fun initialLevel(level: String?) = TopicLevel.parse(level) ?: TopicLevel.A1
-
 }
-
-internal fun Map<String, Any?>.topicWord(releaseId: String = requiredText("releaseId")): Word {
-    val meaning = this["meaning"].asMap()
-    if (meaning.requiredText("id") != requiredText("meaningId")) throw LearningException("INVALID_RESPONSE")
-    return LearningResponseMapper.word(this + mapOf("releaseId" to releaseId, "meanings" to listOf(meaning)))
-}
-
-private fun Map<String, Any?>.requiredText(key: String): String =
-    (get(key) as? String)?.takeIf(String::isNotBlank) ?: throw LearningException("INVALID_RESPONSE")

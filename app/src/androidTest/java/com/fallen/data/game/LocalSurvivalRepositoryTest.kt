@@ -116,7 +116,7 @@ class LocalSurvivalRepositoryTest {
 
     private fun open() = LocalSurvivalRepository(
         ScriptSurvivalEngine(
-            context, owner, TopicStore(backend, owner, SQLiteLocalLearningStore(context, owner), graph.topicContent),
+            context, owner, TopicStore(owner, SQLiteLocalLearningStore(context, owner), graph.topicContent),
             graph.dictionary, graph.topicContent,
         ),
         graph.stats(owner),

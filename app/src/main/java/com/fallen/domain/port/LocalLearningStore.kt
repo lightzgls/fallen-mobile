@@ -19,13 +19,10 @@ interface LocalLearningStore : LearningStore {
     suspend fun originalEntry(wordId: String): LocalDictionaryEntry?
     suspend fun legacySavedEntries(): List<Pair<String, LocalDictionaryEntry>> = emptyList()
     suspend fun migrateLegacy(id: String, word: Word) = Unit
-    suspend fun pendingVocabulary(): List<VocabularyChange> = emptyList()
-    suspend fun acknowledge(change: VocabularyChange, remoteVersion: Int?) = Unit
-    suspend fun mergeVocabulary(items: List<RemoteMembership>): Boolean = false
-    suspend fun adoptGuestVocabulary() = Unit
+    /** Adds saved words this device has never had; true when something changed. */
+    suspend fun addSaved(items: List<RemoteMembership>): Boolean = false
 }
 
-data class VocabularyChange(val id: String, val commandId: String, val saved: Boolean)
 data class RemoteMembership(val id: String, val version: Int, val active: Boolean, val word: Word?, val plan: RemoteReviewPlan?)
 data class RemoteReviewPlan(val level: Int, val due: String, val version: Int, val cycle: String)
 data class RemoteVocabularyPage(val items: List<RemoteMembership>, val cursor: String?)

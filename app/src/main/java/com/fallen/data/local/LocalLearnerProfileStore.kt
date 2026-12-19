@@ -25,8 +25,6 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
         prefs.edit { remove(key(owner)) }
     }
 
-    private fun key(owner: String) = "profile:$owner"
-
     private fun encode(profile: LearnerProfile): JSONObject = JSONObject().apply {
         put("usesCatalogTopicIds", true)
         put("selectedTopicIds", JSONArray(profile.selectedTopicIds))
@@ -59,5 +57,6 @@ internal class LocalLearnerProfileStore(context: Context) : LearnerProfileStore 
 
     companion object {
         const val FILE = "learner_profiles"
+        fun key(owner: String) = "profile:$owner"
     }
 }

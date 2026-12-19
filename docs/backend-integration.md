@@ -20,9 +20,9 @@ Backend dùng Firebase project `demo-fallen`, Functions region
 
 Chạy backend và seed theo README ở repo `fallEN`. Mobile hiện dùng
 `FirebaseLearningStore` qua Firebase Callable; debug khởi tạo một Firebase app
-có tên riêng và trỏ Auth/Functions tới emulator trước khi gọi dịch vụ. Guest
-có thể tra từ điển và xem bộ từ công khai; các thao tác tài khoản và học cần
-đăng nhập. Bản phát hành dùng Firebase resources và App Check của project đã
+có tên riêng và trỏ Auth/Functions tới emulator trước khi gọi dịch vụ. Tra cứu
+và học chạy trên thiết bị, không gọi backend; tài khoản đồng bộ qua
+`syncLearnerData` (xem [kiến trúc](architecture.md#sync)). Bản phát hành dùng Firebase resources và App Check của project đã
 đăng ký.
 
 Không đưa service-account JSON hoặc credential IAM vào app.

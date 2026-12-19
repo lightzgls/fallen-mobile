@@ -1,13 +1,9 @@
 package com.fallen.app
 
-import com.fallen.data.local.PreferencesFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.GuestProgressTransfer
-import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -75,38 +71,5 @@ class GuestLearningTest {
         assertEquals(words[1].id, guest.source(source).nextWordId)
         assertEquals(1, guest.savedCount())
         LocalLearningDatabase(context).removeOwner(owner)
-    }
-
-    @Test fun accountImportSurvivesRestartAndOnlyFlushesForItsOwner() = runBlocking {
-        val guestOwner = "transfer-guest-${UUID.randomUUID()}"
-        val accountOwner = "transfer-account-${UUID.randomUUID()}"
-        val prefs = "transfer-${UUID.randomUUID()}"
-        val guest = SQLiteLocalLearningStore(context, guestOwner)
-        val account = SQLiteLocalLearningStore(context, accountOwner)
-        val source = StudySource("test-deck", "r1")
-        guest.cacheDeck(SourceContent(source, words))
-        val session = guest.start(source, "START_OVER", null, "start")
-        guest.rate(RatingRequest(session.id, words[0].id, RatingChoice.REMEMBERED, "rating", guest.ratingContext(session.id, words[0].id)))
-        val requests = mutableListOf<Map<String, Any?>>()
-        var offline = true
-        val callable = LearningCallable { name, payload ->
-            if (name == "importGuestProgress") requests += payload
-            if (offline) throw LearningException("UNAVAILABLE")
-            mapOf("importedWords" to 1)
-        }
-        fun transfer() = GuestProgressTransfer(context, guest, { account }, callable, guestOwner, prefs)
-        transfer().adopt(accountOwner)
-        assertEquals(1, account.learnedCount())
-        assertEquals(0, guest.learnedCount())
-        assertFalse(transfer().flush("another-account"))
-        assertTrue(requests.isEmpty())
-        try { transfer().flush(accountOwner); fail("Expected offline failure") } catch (_: LearningException) { }
-        offline = false
-        assertTrue(transfer().flush(accountOwner))
-        assertEquals(requests.first(), requests.last())
-        assertFalse(transfer().flush(accountOwner))
-        PreferencesFile.get(context, prefs).edit { clear() }
-        LocalLearningDatabase(context).removeOwner(guestOwner)
-        LocalLearningDatabase(context).removeOwner(accountOwner)
     }
 }

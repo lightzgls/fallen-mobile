@@ -286,7 +286,6 @@ internal fun ColumnScope.TopicDetailScreen(
             loading = false
         }
     }
-    LaunchedEffect(store, topic.id) { store.syncCollection(topic.id) }
     fun studyMore() {
         scope.launch {
             requesting = true

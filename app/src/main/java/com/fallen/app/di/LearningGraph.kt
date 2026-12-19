@@ -1,7 +1,14 @@
 package com.fallen.app.di
 
+import com.fallen.data.game.SurvivalSaves
+import com.fallen.data.learner.OwnerTransfer
+import com.fallen.data.sync.AccountImport
+import com.fallen.data.sync.HistoryRecords
+import com.fallen.data.sync.LearnerDataSync
+import com.fallen.data.sync.LearningRecords
+import com.fallen.data.sync.PreferenceRecords
+import com.fallen.domain.model.isAccountOwner
 import com.fallen.app.FallenApplication
-import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.model.studyDay
 import com.fallen.app.AppMode
 import com.fallen.debug.DebugHooks
@@ -22,14 +29,11 @@ import com.fallen.data.learner.LocalRecommendationRepository
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.data.content.ContentDatabase
 import com.fallen.data.content.LocalDictionary
 import com.fallen.data.content.TopicContent
 import com.fallen.data.local.room.AppDatabase
 import com.fallen.data.local.room.RoomHistoryStore
-import com.fallen.data.local.room.RoomTopicStudyOutbox
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.FirebaseAccountRepository
@@ -45,13 +49,10 @@ import com.fallen.data.local.PreferencesWidgetWordCache
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
 import com.fallen.data.store.SampleRecommendationRepository
-import com.fallen.data.store.TopicStudySync
 import com.fallen.data.stats.LocalStatsRepository
 import com.fallen.data.stats.LocalTodayRepository
-import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.TodayRepository
-import com.fallen.domain.port.TopicStudyOutbox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,11 +84,28 @@ class LearningGraph(private val context: Context) {
     @Synchronized internal fun learningStore(owner: String): DeviceLearningStore = learningStores.getOrPut(owner) {
         DeviceLearningStore(context.applicationContext, firebase(), localLearning(owner))
     }
-    internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning(GUEST_OWNER), ::localLearning, callable()) }
-    private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
-    @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
-        OfflineLearningSync(owner, firebase(), localLearning(owner), dictionary) { auth().currentUser?.uid == owner }
+    private val ownerTransfer by lazy {
+        OwnerTransfer(::localLearning, history, learnerProfiles, onboardingDrafts, adaptiveFeedback, recommendedSessionCache, SurvivalSaves(context))
     }
+    internal val learnerSync by lazy {
+        val import = AccountImport(callable(), firebase(), ::localLearning, topicContent, account::profile, learnerProfiles, onboardingDrafts)
+        LearnerDataSync(
+            callable = callable(),
+            dao = database.sync(),
+            records = listOf(LearningRecords(LocalLearningDatabase(context), topicContent), HistoryRecords(history), PreferenceRecords(context)),
+            signedIn = { auth().currentUser?.uid == it },
+            openAccount = { account.ensureProfile(null) },
+            importOlderAccount = import::run,
+        )
+    }
+
+    /** Readies [owner]'s records before a screen reads them; an account first takes over what a guest left here. */
+    internal suspend fun prepare(owner: String) {
+        if (isAccountOwner(owner)) ownerTransfer.adopt(owner)
+        val store = localLearning(owner)
+        for ((id, entry) in store.legacySavedEntries()) dictionary.resolveLegacy(entry)?.let { store.migrateLegacy(id, it) }
+    }
+
     private var firebaseStore: FirebaseLearningStore? = null
     private var firebaseAuth: FirebaseAuth? = null
     private var firebaseCallable: LearningCallable? = null
@@ -166,8 +184,7 @@ class LearningGraph(private val context: Context) {
     internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
     internal val recommendedSessionCache by lazy { LocalRecommendedSessionCache(context.applicationContext) }
-    internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
-    internal val topicStudyOutbox: TopicStudyOutbox by lazy { RoomTopicStudyOutbox(database.topicStudyOutbox()) }
+    internal val adaptiveFeedback by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
     internal val sampleRecommendationRepository by lazy { SampleRecommendationRepository() }
     private val learnerProgress = object : LearnerProgress {
         override suspend fun learnedMeanings(owner: String) = localLearning(owner).learnedTopicMeaningIds()
@@ -178,12 +195,6 @@ class LearningGraph(private val context: Context) {
     internal val localRecommendations by lazy { LocalRecommendationRepository(topicContent, history, learnerProgress) }
     internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
         if (mode == AppMode.DEMO) sampleRecommendationRepository else localRecommendations
-    internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(
-        owner = owner,
-        outbox = topicStudyOutbox,
-        callable = callable(),
-        isSignedIn = { auth().currentUser?.uid == owner },
-    )
     internal val deletion by lazy { FirebaseAccountDeletionRepository(callable()) }
     internal val deletionReceipts by lazy { KeystoreDeletionReceiptStore(context) }
     internal val widgetWordCache: WidgetWordCache by lazy { PreferencesWidgetWordCache(context) }
@@ -200,7 +211,9 @@ class LearningGraph(private val context: Context) {
         learnerProfiles.clear(uid)
         recommendedSessionCache.clear(uid)
         adaptiveFeedback.clear(uid)
-        topicStudyOutbox.clear(uid)
+        SurvivalSaves(context).clear(uid)
+        database.sync().clearRows(uid)
+        database.sync().clearCursor(uid)
         LocalLearningDatabase(context).removeOwner(uid)
     }
 

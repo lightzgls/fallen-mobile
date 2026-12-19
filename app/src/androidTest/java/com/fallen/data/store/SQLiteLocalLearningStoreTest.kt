@@ -1,7 +1,7 @@
 package com.fallen.data.store
 
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
 import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingRequest
@@ -81,28 +81,22 @@ class SQLiteLocalLearningStoreTest {
         assertEquals(0, result.unrated)
         assertEquals(listOf(words[3].id), result.forgottenWordIds)
         assertTrue(reopened.due().items.isEmpty())
-        assertEquals(setOf("skip-first", "skip-middle", "skip-last"), reopened.pendingVocabulary().filterNot { it.saved }.map { it.commandId }.toSet())
+        assertEquals(setOf(words[1].id, words[3].id), reopened.savedWordIds())
     }
 
-    @Test fun pendingOfflineRemovalSurvivesReopenAndWinsOverAnOlderCloudSnapshot() = runBlocking {
+    @Test fun aRemovedWordIsNotAddedBackFromAnotherCopy() = runBlocking {
         val account = owner()
         val word = Word("canonical-bank", 1, "bank")
-        val active = RemoteMembership(word.id, 1, true, word, null)
+        val elsewhere = RemoteMembership(word.id, 1, true, word, null)
         val original = store(account)
-        original.mergeVocabulary(listOf(active))
-        original.remove(original.saved().items.single(), "offline-remove")
+        assertTrue(original.addSaved(listOf(elsewhere)))
+        assertFalse(original.addSaved(listOf(elsewhere)))
+        original.remove(original.saved().items.single(), "remove")
 
         val reopened = store(account)
-        reopened.mergeVocabulary(listOf(active))
+        assertFalse(reopened.addSaved(listOf(elsewhere)))
         assertEquals(0, reopened.savedCount())
-        val removal = reopened.pendingVocabulary().single()
-        assertEquals("offline-remove", removal.commandId)
-        assertFalse(removal.saved)
-
-        reopened.save(word, "offline-resave")
-        reopened.acknowledge(removal, null)
-        assertEquals("offline-resave", reopened.pendingVocabulary().single().commandId)
-        reopened.mergeVocabulary(listOf(active.copy(version = 2, active = false)))
+        reopened.save(word, "save-again")
         assertEquals(word.id, reopened.saved().items.single().wordId)
     }
 

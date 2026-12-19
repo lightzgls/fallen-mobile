@@ -10,15 +10,14 @@ import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalLearningStore
-import com.fallen.domain.port.OfflineSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import java.util.UUID
 
 /**
@@ -34,10 +33,11 @@ internal class SavedWords(
     /** The device copy of the learner's vocabulary, when there is one. */
     val local: LocalLearningStore?,
     private val dictionary: DictionaryReader,
-    private val offlineSync: OfflineSync?,
+    /** Emits after a sync wrote words from another device. */
+    synced: Flow<*>?,
     owner: String,
-    /** Where background syncs run; the owning view model's scope. */
-    private val scope: CoroutineScope,
+    /** The owning view model's scope. */
+    scope: CoroutineScope,
 ) {
     /** [revision] goes up whenever what is saved may have changed, so open lists know to reload. */
     data class State(val ids: Set<String> = emptySet(), val count: Int? = null, val revision: Int = 0)
@@ -48,13 +48,16 @@ internal class SavedWords(
     val state: StateFlow<State> = mutable.asStateFlow()
     private val saveCommands = mutableMapOf<String, SaveCommand>()
     private val removeCommands = mutableMapOf<String, String>()
-    private val syncing = Mutex()
     private var membershipGeneration = 0
+
+    init {
+        if (synced != null) scope.launch { synced.collect { changedElsewhere() } }
+    }
 
     /** Where saved words are read and written: the device copy when there is one. */
     val active: LearningStore get() = local ?: remote
 
-    /** The demo merges the sample store's words into the device copy instead of syncing. */
+    /** The demo merges the sample store's words into the device copy instead. */
     val usesSampleVocabulary = owner == DEMO_OWNER && remote.isDemo && local != null
 
     /** Saved words with the device dictionary's entry, when it has one at least as new as the saved copy. */
@@ -76,36 +79,20 @@ internal class SavedWords(
         if (generation == membershipGeneration) mutable.update { it.copy(ids = ids, count = ids.size) }
     }
 
-    /** Exchanges vocabulary changes with the backend; true when what is stored changed. Skips while a sync runs. */
-    suspend fun sync(): Boolean {
-        if ((offlineSync == null && !usesSampleVocabulary) || !syncing.tryLock()) return false
-        return try {
-            val changed = offlineSync?.updateVocabulary() ?: mergeSampleVocabulary()
-            if (changed) {
-                refreshMembership()
-                mutable.update { it.copy(revision = it.revision + 1) }
-            }
-            changed
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false // Pending writes stay on disk for the next attempt.
-        } finally {
-            syncing.unlock()
-        }
-    }
-
-    fun syncSoon() {
-        scope.launch { sync() }
-    }
-
-    private suspend fun mergeSampleVocabulary(): Boolean {
-        val local = local ?: return false
+    /** Adds the sample store's saved words to the device copy. */
+    suspend fun addSampleVocabulary() {
+        val local = local?.takeIf { usesSampleVocabulary } ?: return
         val plans = remote.due().items.associateBy { it.word.id }
-        return local.mergeVocabulary(remote.saved().items.map { saved ->
+        val added = local.addSaved(remote.saved().items.map { saved ->
             val plan = plans[saved.wordId]?.let { RemoteReviewPlan(it.level, it.dueDate, it.planVersion, it.cycleId) }
             RemoteMembership(saved.wordId, saved.membershipVersion, true, saved.word, plan)
         })
+        if (added) changedElsewhere()
+    }
+
+    private suspend fun changedElsewhere() {
+        refreshMembership()
+        mutable.update { it.copy(revision = it.revision + 1) }
     }
 
     /** Saves [word]; a retried save reuses its command id so the backend applies it once. */
@@ -116,7 +103,6 @@ internal class SavedWords(
         saveCommands.remove(key)
         markSaved(word.id)
         refreshMembership()
-        syncSoon()
     }
 
     /** Saves an entry of the legacy offline dictionary to the device vocabulary. */
@@ -126,7 +112,6 @@ internal class SavedWords(
         local.save(word, UUID.randomUUID().toString())
         mutable.update { it.copy(ids = it.ids + word.id, revision = it.revision + 1) }
         refreshMembership()
-        syncSoon()
         return word
     }
 
@@ -152,7 +137,6 @@ internal class SavedWords(
             )
         }
         refreshMembership()
-        syncSoon()
         return updated
     }
 

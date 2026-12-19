@@ -83,7 +83,6 @@ class SampleDataActivity : ComponentActivity() {
                 val marker = PreferencesFile.get(this@SampleDataActivity, "sample_data")
                 if (reset || marker.string(owner) != fixture.getString("asOfDay")) {
                     val local = graph.localLearning(owner)
-                    if (key != "guest") graph.offlineSync(owner).updateVocabulary()
                     val words = fixture.getJSONArray("words").objects().map { LearningResponseMapper.word(it.map()) }
                     LocalLearningDatabase(this@SampleDataActivity).removeOwner(owner)
                     val today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
@@ -91,6 +90,8 @@ class SampleDataActivity : ComponentActivity() {
                     val due = profile?.getInt("due") ?: 0
                     LocalLearningDatabase(this@SampleDataActivity).transaction(owner) { state ->
                         state.serial = 100_000
+                        // These records replace what the account had on the backend.
+                        state.accountImported = true
                         words.forEach { state.words[it.id] = it }
                         words.take(saved).forEachIndexed { index, word ->
                             state.memberships[word.id] = Membership(true, 1, "DICTIONARY")
@@ -98,7 +99,6 @@ class SampleDataActivity : ComponentActivity() {
                                 if (key == "returning") -1-index%21 else if (index < 6) -1-index%7 else 0
                             } else 1+index%30
                             state.plans[word.id] = ReviewPlan(1+index%5, today.plusDays(offset.toLong()).toString(), 2, "sample-cycle-$owner-$index")
-                            state.cloudMemberships[word.id] = 1
                         }
                         words.take(profile?.getInt("learned") ?: 0).forEach { state.memories[it.id] = 2 }
                         if (saved > 3) {

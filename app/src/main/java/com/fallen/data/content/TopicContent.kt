@@ -21,6 +21,9 @@ internal interface TopicSenses {
      * most certain senses. Null when this build ships no content.
      */
     suspend fun pack(topic: String, queries: List<String>, excluded: Set<String>): OfflineTopicPack?
+
+    /** The words of these sense ids, each with that meaning alone; ids this content does not have are left out. */
+    suspend fun senses(ids: Collection<String>): Map<String, Word>
 }
 
 /** The topics of the bundled content and the word senses filed under them. */
@@ -64,6 +67,11 @@ internal class TopicContent(private val content: ContentDatabase) : TopicSenses 
             *keys.toTypedArray(),
         ) { it.getString(0) }
     }.orEmpty()
+
+    override suspend fun senses(ids: Collection<String>): Map<String, Word> =
+        if (ids.isEmpty()) emptyMap() else content.read {
+            buildMap { ids.forEach { id -> sense(id)?.let { put(id, it) } } }
+        }.orEmpty()
 
     /** Adds words missed earlier in a Survival run, a few synonym pairs and easy senses with an example to [pool]. */
     suspend fun addChallenges(pool: JSONArray, misses: JSONArray) {

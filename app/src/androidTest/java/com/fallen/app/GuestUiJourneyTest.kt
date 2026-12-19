@@ -3,7 +3,6 @@ package com.fallen.app
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import com.fallen.data.store.TopicStore
-import com.fallen.data.UnreachableBackend
 import com.fallen.app.di.AppPracticeFeatures
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -48,7 +47,7 @@ class GuestUiJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(store, graph.dictionary, graph.history, speech, "guest", localLearningStore = local,
                     practice = AppPracticeFeatures(
-                        context, owner, store, TopicStore(UnreachableBackend(), owner, local, graph.topicContent),
+                        context, owner, store, TopicStore(owner, local, graph.topicContent),
                         graph.learnerProfiles, graph.dictionary, graph.topicContent, graph.stats(owner),
                     ),
                     onSignIn = { signIns.incrementAndGet() })

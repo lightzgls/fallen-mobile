@@ -1,6 +1,7 @@
 package com.fallen.data.local
 
 import android.content.Context
+import com.fallen.data.sync.mergeOutcomes
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.CefrLevel
@@ -10,18 +11,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class LocalAdaptiveFeedbackStore(context: Context) : AdaptiveFeedbackStore {
-    private val prefs = PreferencesFile.get(context, "adaptive_feedback")
+    private val prefs = PreferencesFile.get(context, FILE)
 
     override fun record(owner: String, outcome: SessionOutcomeRecord) {
         val updated = (history(owner) + outcome)
             .sortedBy(SessionOutcomeRecord::completedAtMillis)
             .takeLast(MAX_RECORDS)
         val array = JSONArray().apply { updated.forEach { put(encode(it)) } }
-        prefs.edit { put(key(owner), array.toString()) }
+        prefs.edit { put(outcomesKey(owner), array.toString()) }
     }
 
     override fun history(owner: String): List<SessionOutcomeRecord> {
-        val raw = prefs.string(key(owner)) ?: return emptyList()
+        val raw = prefs.string(outcomesKey(owner)) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
@@ -34,24 +35,37 @@ internal class LocalAdaptiveFeedbackStore(context: Context) : AdaptiveFeedbackSt
         buildAdaptiveFeedbackSnapshot(history(owner))
 
     override fun encountered(owner: String): Set<String> =
-        prefs.stringSet("encountered:$owner")
+        prefs.stringSet(encounteredKey(owner))
 
     @Synchronized
     override fun recordEncountered(owner: String, meaningIds: List<String>) {
         val before = encountered(owner)
         val next = before + meaningIds
-        if (next.size != before.size) prefs.edit { put("encountered:$owner", next) }
+        if (next.size != before.size) prefs.edit { put(encounteredKey(owner), next) }
     }
 
     @Synchronized
     override fun clear(owner: String) {
         prefs.edit {
-            remove(key(owner))
-            remove("encountered:$owner")
+            remove(outcomesKey(owner))
+            remove(encounteredKey(owner))
         }
     }
 
-    private fun key(owner: String) = "outcomes:$owner"
+    /** Hands [from]'s finished sessions and seen words to [to]. */
+    suspend fun move(from: String, to: String) {
+        val outcomes = prefs.string(outcomesKey(from))
+        val seen = encountered(from)
+        if (outcomes == null && seen.isEmpty()) return
+        prefs.commit {
+            if (outcomes != null) {
+                put(outcomesKey(to), prefs.string(outcomesKey(to))?.let { mergeOutcomes(it, outcomes, MAX_RECORDS) } ?: outcomes)
+            }
+            if (seen.isNotEmpty()) put(encounteredKey(to), encountered(to) + seen)
+            remove(outcomesKey(from))
+            remove(encounteredKey(from))
+        }
+    }
 
     private fun encode(record: SessionOutcomeRecord): JSONObject = JSONObject().apply {
         put("sessionId", record.sessionId)
@@ -94,8 +108,11 @@ internal class LocalAdaptiveFeedbackStore(context: Context) : AdaptiveFeedbackSt
         return (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
     }
 
-    private companion object {
-        const val MAX_RECORDS = 20
+    companion object {
+        const val FILE = "adaptive_feedback"
+        private const val MAX_RECORDS = 20
+        fun outcomesKey(owner: String) = "outcomes:$owner"
+        fun encounteredKey(owner: String) = "encountered:$owner"
     }
 }
 

@@ -1,5 +1,6 @@
 package com.fallen.presentation.navigation
 
+import kotlinx.coroutines.flow.Flow
 import com.fallen.domain.model.STUDY_ZONE
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
@@ -42,19 +43,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.LearningTopic
-import com.fallen.domain.model.isRecommended
-import com.fallen.domain.model.isTopic
 import com.fallen.domain.model.reportTarget
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalLearningStore
-import com.fallen.domain.port.OfflineSync
 import com.fallen.domain.port.ReportRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.TopicRepository
-import com.fallen.domain.port.TopicStudyUploader
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.DemoBanner
 import com.fallen.presentation.components.OutlineButton
@@ -91,7 +88,6 @@ import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Rule
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.ZonedDateTime
 
@@ -113,9 +109,10 @@ internal fun LearningApp(
     initialQuery: String? = null,
     quick: Boolean = false,
     onClose: () -> Unit = {},
-    onSignIn: () -> Unit = {},
+    onSignIn: (() -> Unit)? = null,
     localLearningStore: LocalLearningStore? = null,
-    offlineSync: OfflineSync? = null,
+    /** Emits after a sync wrote records from another device. */
+    synced: Flow<*>? = null,
     onProfile: (() -> Unit)? = null,
     profileAvatar: (@Composable () -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
@@ -128,13 +125,12 @@ internal fun LearningApp(
     topicLevel: String? = null,
     recommendedContent: (@Composable (LearningController) -> Unit)? = null,
     adaptiveFeedback: AdaptiveFeedbackStore? = null,
-    topicStudySync: TopicStudyUploader? = null,
 ) {
     val key = "$owner:$quick"
     val vocabulary: VocabularyViewModel = viewModel(
         key = "vocabulary:$key",
-        factory = remember(store, words, speech, owner, initialQuery, quick, localLearningStore, offlineSync) {
-            VocabularyViewModelFactory(store, words, speech, owner, initialQuery, quick, localLearningStore, offlineSync)
+        factory = remember(store, words, speech, owner, initialQuery, quick, localLearningStore, synced) {
+            VocabularyViewModelFactory(store, words, speech, owner, initialQuery, quick, localLearningStore, synced)
         },
     )
     val dictionary: DictionaryViewModel = viewModel(
@@ -146,8 +142,8 @@ internal fun LearningApp(
     val decks: DecksViewModel = viewModel(key = "decks:$key", factory = remember(store, speech) { DecksViewModelFactory(store, speech) })
     val study: StudySessionViewModel = viewModel(
         key = "study:$key",
-        factory = remember(vocabulary, speech, owner, adaptiveFeedback, topicStudySync) {
-            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback, topicStudySync)
+        factory = remember(vocabulary, speech, owner, adaptiveFeedback) {
+            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback)
         },
     )
     val start = if (initialQuery.isNullOrBlank() && !quick) Route.Today else Route.Search
@@ -184,44 +180,7 @@ internal fun LearningApp(
 
     var lastTopicId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
     LaunchedEffect(route) { (route as? Route.Topic)?.let { lastTopicId = it.id } }
-    LaunchedEffect(topics, route, studyState.phase, owner) {
-        if (topics != null && owner != GUEST_OWNER && route == Route.Study && studyState.phase == StudyPhase.RESULT &&
-            studyState.session?.source?.let { it.isTopic || it.isRecommended } == true
-        ) {
-            topics.syncPendingTopics(lastTopicId)
-        }
-    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, topics, owner, lastTopicId) {
-        if (topics == null) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(30_000)
-                topics.syncPendingTopics(lastTopicId)
-            }
-        }
-    }
-    LaunchedEffect(lifecycle, offlineSync, topicStudySync, controller) {
-        if (offlineSync == null && topicStudySync == null) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (offlineSync != null) {
-                launch {
-                    while (true) {
-                        vocabulary.syncVocabulary()
-                        delay(30_000)
-                    }
-                }
-            }
-            if (topicStudySync != null) {
-                launch {
-                    while (true) {
-                        study.flushTopicStudy()
-                        delay(30_000)
-                    }
-                }
-            }
-        }
-    }
     DisposableEffect(lifecycle, speech) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) speech.stop() }
         lifecycle.addObserver(observer)
@@ -293,7 +252,7 @@ internal fun LearningApp(
                     TodayScreen(
                         localDue = vocabularyState.due?.items?.size.takeIf { localLearningStore != null },
                         recentDeck = decksState.deck?.takeIf { it.id == studyState.session?.source?.deckId },
-                        onSignIn = onSignIn.takeIf { owner == GUEST_OWNER && offlineSync != null },
+                        onSignIn = onSignIn.takeIf { owner == GUEST_OWNER },
                         onProfile = onProfile,
                         profileAvatar = profileAvatar,
                         exploreTopics = explore == Route.Topics,
@@ -399,7 +358,7 @@ internal fun LearningApp(
             title = { Text(stringResource(R.string.can_dang_nhap), color = Ink) },
             text = { Text(stringResource(R.string.dang_nhap_de_tiep_tuc), color = Muted) },
             confirmButton = {
-                TextButton(onClick = { dismissAuth(); onSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dang_nhap)) }
+                TextButton(onClick = { dismissAuth(); onSignIn?.invoke() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dang_nhap)) }
             },
             dismissButton = {
                 TextButton(onClick = dismissAuth, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.de_sau), color = Ink) }

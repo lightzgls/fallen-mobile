@@ -36,7 +36,7 @@ class LocalGameRepositoryTest {
     private val profiles = LocalLearnerProfileStore(context)
     private val games = LocalGameRepository(
         owner, DeviceLearningStore(context, FirebaseLearningStore(backend, null), local),
-        TopicStore(backend, owner, local, graph.topicContent), profiles, graph.stats(owner),
+        TopicStore(owner, local, graph.topicContent), profiles, graph.stats(owner),
     )
 
     @After fun removeOwner() = runBlocking {

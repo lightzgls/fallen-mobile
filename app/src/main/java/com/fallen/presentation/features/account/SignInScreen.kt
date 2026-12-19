@@ -134,7 +134,13 @@ internal fun SignInScreen(
     }
 
     suspend fun finish() {
-        store.ensureProfile(name.trim().takeIf { page in setOf(AuthPage.REGISTER, AuthPage.VERIFY) && it.isNotEmpty() })
+        try {
+            store.ensureProfile(name.trim().takeIf { page in setOf(AuthPage.REGISTER, AuthPage.VERIFY) && it.isNotEmpty() })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Signing in already worked; syncing creates the profile when the backend answers again.
+        }
         password = ""
         store.uid?.let { complete(it) }
     }

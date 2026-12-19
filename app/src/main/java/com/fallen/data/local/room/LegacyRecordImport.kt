@@ -21,7 +21,7 @@ internal class LegacyRecordImport(
 ) {
     fun run(db: SupportSQLiteDatabase) {
         importFile(db, recentQueriesFile) { key, value -> recentQueries(key, value) }
-        importFile(db, topicStudyOutboxFile) { key, value -> topicStudyBatches(key, value) }
+        context.deleteSharedPreferences(topicStudyOutboxFile)
     }
 
     private fun importFile(
@@ -60,26 +60,6 @@ internal class LegacyRecordImport(
                 put("ownerId", owner)
                 put("text", text)
                 put("visitedAt", visitedAt)
-            }
-        }
-    }
-
-    private fun topicStudyBatches(key: String, json: String): List<Pair<String, ContentValues>> {
-        val owner = key.removePrefix("outbox:").takeIf { key.startsWith("outbox:") && it.isNotBlank() } ?: return emptyList()
-        val batches = JSONArray(json)
-        return (0 until batches.length()).mapNotNull { index ->
-            val batch = batches.optJSONObject(index) ?: return@mapNotNull null
-            val commandId = batch.optString("commandId").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val topicId = batch.optString("topicId").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val releaseId = batch.optString("releaseId").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val attempts = batch.optJSONArray("attempts")?.takeIf { it.length() > 0 } ?: return@mapNotNull null
-            "topic_study_outbox" to ContentValues().apply {
-                put("ownerId", owner)
-                put("commandId", commandId)
-                put("topicId", topicId)
-                put("releaseId", releaseId)
-                put("createdAtMillis", batch.optLong("createdAtMillis", 0L))
-                put("attemptsJson", attempts.toString())
             }
         }
     }

@@ -2,6 +2,7 @@ package com.fallen.data.local.room
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.fallen.data.local.LearnerDataChanges
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -37,7 +38,10 @@ class RoomHistoryStore internal constructor(private val database: AppDatabase) :
             queries.trim(owner, MAX_QUERIES)
             queries.list(owner, MAX_QUERIES).map(RecentQuery::text) != previous.map(RecentQuery::text)
         }
-        if (changed) queryChanges.update { it + 1 }
+        if (changed) {
+            queryChanges.update { it + 1 }
+            LearnerDataChanges.mark()
+        }
     }
 
     override suspend fun list(owner: String): List<Word> {
@@ -55,6 +59,7 @@ class RoomHistoryStore internal constructor(private val database: AppDatabase) :
             val recordedAt = maxOf(System.currentTimeMillis(), dao.latestTimestamp(normalizedOwner) + 1)
             dao.upsert(HistoryEntry(normalizedOwner, canonicalId, encodeWord(word), recordedAt))
         }
+        LearnerDataChanges.mark()
     }
 
     override suspend fun clear(owner: String) {
@@ -62,6 +67,47 @@ class RoomHistoryStore internal constructor(private val database: AppDatabase) :
         if (normalizedOwner.isEmpty()) return
         dao.clear(normalizedOwner)
         if (queries.clear(normalizedOwner) > 0) queryChanges.update { it + 1 }
+        LearnerDataChanges.mark()
+    }
+
+    internal suspend fun entries(owner: String): List<HistoryEntry> = dao.all(owner)
+    internal suspend fun queries(owner: String): List<RecentQuery> = queries.list(owner, MAX_QUERIES)
+
+    /** Changes to one learner's history, made together; a null row removes the record. */
+    internal class Changes {
+        val entries = mutableMapOf<String, HistoryEntry?>()
+        val queries = mutableMapOf<String, RecentQuery?>()
+    }
+
+    internal suspend fun <T> replace(owner: String, change: Changes.(List<HistoryEntry>, List<RecentQuery>) -> T): T {
+        val result = database.withTransaction {
+            val changes = Changes()
+            val result = changes.change(entries(owner), queries(owner))
+            changes.entries.forEach { (id, entry) -> if (entry == null) dao.delete(owner, id) else dao.upsert(entry) }
+            changes.queries.forEach { (text, query) -> if (query == null) queries.delete(owner, text) else queries.upsert(query) }
+            queries.trim(owner, MAX_QUERIES)
+            result
+        }
+        queryChanges.update { it + 1 }
+        return result
+    }
+
+    /** Hands [from]'s history to [to]; where both have a word or search, the later visit stays. */
+    internal suspend fun move(from: String, to: String) {
+        val entries = entries(from)
+        val searches = queries(from)
+        if (entries.isEmpty() && searches.isEmpty()) return
+        database.withTransaction {
+            val known = entries(to).associate { it.canonicalWordId to it.recordedAt }
+            entries.filter { it.recordedAt > (known[it.canonicalWordId] ?: 0) }.forEach { dao.upsert(it.copy(ownerId = to)) }
+            val searched = queries(to).associate { it.text to it.visitedAt }
+            searches.filter { it.visitedAt > (searched[it.text] ?: 0) }.forEach { queries.upsert(it.copy(ownerId = to)) }
+            queries.trim(to, MAX_QUERIES)
+            dao.clear(from)
+            queries.clear(from)
+        }
+        queryChanges.update { it + 1 }
+        LearnerDataChanges.mark()
     }
 
     private companion object {

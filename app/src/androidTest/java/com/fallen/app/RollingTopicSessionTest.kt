@@ -1,7 +1,6 @@
 package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.UnreachableBackend
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
@@ -38,7 +37,7 @@ class RollingTopicSessionTest {
         val owner = "rolling-food-" + UUID.randomUUID()
         val local = SQLiteLocalLearningStore(context, owner)
         fun id(number: Int) = "food-" + number.toString().padStart(2, '0')
-        val store = TopicStore(UnreachableBackend(), owner, local, TestTopicSenses((1..30).map(::id)))
+        val store = TopicStore(owner, local, TestTopicSenses((1..30).map(::id)))
         val first = store.collection("food", "A1")
         assertEquals((1..10).map(::id), first.words.map(Word::topicMeaningId))
 

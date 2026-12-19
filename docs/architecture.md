@@ -50,13 +50,14 @@ them.
   `SampleRecommendationRepository`. The prefix names the source.
 - `…Store`: a domain port that combines several sources, such as `LearningStore`, or a local document.
 - `…Dao`: a Room data access object.
-- `Local…`, `…Cache`, `…Outbox`: device storage; a cache may be dropped, an outbox may not.
+- `Local…`, `…Cache`: device storage; a cache may be dropped.
+- `…Records`: one store's records as rows the sync can compare, in `data/sync`.
 
 ## Where data lives
 
 | Kind | Store | Why |
 |---|---|---|
-| Records that must not be lost: lookup history, recent queries, the topic study outbox | Room, one `AppDatabase` (`fallen-history.db`) through KSP, schemas in `app/schemas` | Migrations and transactions |
+| Records that must not be lost: lookup history, recent queries, what was last synced | Room, one `AppDatabase` (`fallen-history.db`) through KSP, schemas in `app/schemas` | Migrations and transactions |
 | Settings, drafts, small documents and caches | DataStore Preferences through `PreferencesFile` | Async writes, corruption handling |
 | Words, related words, topics, game synonyms | One read-only SQLite, `ContentDatabase`, shipped with the build | The same for every learner; a new build replaces it |
 | Learning state per owner (saved words, review plans, sessions, receipts) | Hand-written SQLite, `LocalLearningDatabase` | Row-level writes inside one transaction; moving it is its own project |
@@ -74,6 +75,32 @@ the same device stores, split by owner: `LocalDictionary` and `TopicContent` rea
 and the charts from the answers counted there per day and kind of practice. None of them waits for the network.
 Sign-in, sync, word reports, avatars and account deletion do need it; their calls give up after 20 seconds and
 offer a retry.
+
+## Sync
+
+An account keeps its records on the device like a guest does; syncing copies them between its devices.
+
+1. **Signing in.** `OwnerTransfer` moves the guest's records to the account before any screen shows the account.
+   Each store moves in one write, so a transfer cut short continues and nothing counts twice. Topics and level
+   are copied only when the account has none.
+2. **An older account.** `AccountImport` reads once, through the Callables that used to run its studying, the saved
+   words, topics and study days. The result is synced, so later devices skip this.
+3. **Staying the same.** `LearnerDataSync` compares the stores with `sync_rows`, what it last exchanged, so no
+   store has to note its own changes. `syncLearnerData` keeps rows of `collection, key, value, changedAt` in the
+   order they came and returns those a device has not read; it accepts changes only from a device that has read
+   everything. The backend does not look inside a value.
+
+`keepUpToDate` runs this while the app is open: at once, when the network returns, and a few seconds after a change.
+A failed sync is tried again and never shows on a screen.
+
+When two devices changed the same record, `mergeRows` decides. The later change wins, except that:
+
+- counts per day are kept for each device and added up when shown;
+- the first day a word was remembered, the latest review and the best Survival result are kept;
+- a word learned on either device stays learned;
+- records from before a device joined the account add to it but do not replace its choices.
+
+Sessions, receipts and version numbers guard writes on one device and are not synced.
 
 ## Tests
 

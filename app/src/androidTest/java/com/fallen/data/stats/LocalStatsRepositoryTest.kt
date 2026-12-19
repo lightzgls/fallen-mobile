@@ -56,7 +56,7 @@ class LocalStatsRepositoryTest {
         assertEquals(Overview(learned = 2, streak = 1), stats.overview())
         // Each word counts for the topic it came from, and the forgotten one is due for review.
         assertEquals(setOf("ticket-1", "lamp-1"), learning.learnedTopicMeaningIds())
-        assertEquals(setOf("travel", "home"), learning.pendingTopicStudy().map { it.topicId }.toSet())
+        assertEquals(setOf("travel", "home"), database.read(owner, "topicMemories") { state -> state.topicMemories.values.map { it.topicId }.toSet() })
         assertEquals(setOf("bread"), learning.savedWordIds())
 
         day = day.plusDays(1)

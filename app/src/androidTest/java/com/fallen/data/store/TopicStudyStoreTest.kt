@@ -1,12 +1,9 @@
 package com.fallen.data.store
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.core.errors.LearningException
-import com.fallen.data.UnreachableBackend
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.local.learning.OfflineTopicCandidate
 import com.fallen.data.local.learning.OfflineTopicPack
-import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.RatingChoice
@@ -17,7 +14,6 @@ import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 class TopicStudyStoreTest {
@@ -36,10 +32,11 @@ class TopicStudyStoreTest {
                 OfflineTopicCandidate(word, TopicLevel.A1)
             },
         )
+        override suspend fun senses(ids: Collection<String>) = emptyMap<String, Word>()
     }
 
     @Test fun collectionKeepsBothMeaningsOfTheSameWordInOrder() = runBlocking {
-        val store = TopicStore(UnreachableBackend(), owner, local, meals)
+        val store = TopicStore(owner, local, meals)
         // A batch shows one card per headword, so the second meaning of "meal" arrives in the next batch.
         val first = store.lesson("food", "A2")
         val second = store.lesson("food", "A2", setOf("food"))
@@ -47,7 +44,7 @@ class TopicStudyStoreTest {
         assertTrue("The same spelling is not shown twice in a session", second.words.isEmpty())
         val third = store.lesson("food", "A2")
         assertEquals(listOf("event"), third.words.map { it.meanings.single().id })
-        val lesson = TopicStore(UnreachableBackend(), owner, local, meals).collection("food", "A2")
+        val lesson = TopicStore(owner, local, meals).collection("food", "A2")
         assertEquals(first.releaseId, lesson.releaseId)
         assertEquals(first.words + third.words, lesson.words)
 
@@ -62,46 +59,5 @@ class TopicStudyStoreTest {
         val result = local.end(session.id, UUID.randomUUID().toString())
         assertEquals(2, result.rated)
         assertTrue(local.due().items.isEmpty())
-    }
-
-    @Test fun failedUploadIsRetriedWithTheOriginalPayload() = runBlocking {
-        var firstAttempt: Map<String, Any?>? = null
-        val store = TopicStore(LearningCallable { name, input ->
-            assertEquals("recordTopicStudy", name)
-            assertEquals("food", input["topicId"])
-            assertEquals("test-release", input["releaseId"])
-            val attempt = (input["attempts"] as List<*>).single() as Map<*, *>
-            assertEquals("event", attempt["meaningId"])
-            assertEquals("LEARNED", attempt["outcome"])
-            if (firstAttempt == null) {
-                firstAttempt = input
-                throw LearningException("UNAVAILABLE")
-            }
-            assertEquals(firstAttempt, input)
-            mapOf("learned" to 1)
-        }, owner, local, meals)
-        // One card per headword in a batch: take two batches to study two meanings of "meal".
-        val words = store.lesson("food", "A2").words + store.lesson("food", "A2").words
-        assertEquals(listOf("food", "event"), words.map { it.meanings.single().id })
-        val session = local.startTopic("food", "test-release", words)
-        val ratings = listOf(RatingChoice.NOT_REMEMBERED, RatingChoice.REMEMBERED)
-        session.words.zip(ratings).forEach { (word, choice) ->
-            val request = RatingRequest(session.id, word.id, choice, UUID.randomUUID().toString(),
-                local.ratingContext(session.id, word.id))
-            local.rate(request)
-            local.rate(request)
-        }
-
-        try {
-            store.offlineSync.syncStudy()
-            fail("Expected sync to fail")
-        } catch (error: LearningException) {
-            assertEquals("UNAVAILABLE", error.code)
-        }
-        assertEquals(words, store.collection("food", "A2").words)
-        val reopened = SQLiteLocalLearningStore(context, owner)
-        assertEquals(1, reopened.pendingTopicStudy().size)
-        store.offlineSync.syncStudy()
-        assertTrue(reopened.pendingTopicStudy().isEmpty())
     }
 }

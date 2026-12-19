@@ -25,8 +25,6 @@ internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
         prefs.edit { remove(key(owner)) }
     }
 
-    private fun key(owner: String) = "draft:$owner"
-
     private fun encode(draft: InterestDraft): JSONObject = JSONObject()
         .put("usesCatalogTopicIds", true)
         .put("selectedTopicIds", JSONArray(draft.selectedTopicIds))
@@ -48,5 +46,6 @@ internal class OnboardingDraftStore(context: Context) : InterestDraftStore {
 
     companion object {
         const val FILE = "onboarding_drafts"
+        fun key(owner: String) = "draft:$owner"
     }
 }

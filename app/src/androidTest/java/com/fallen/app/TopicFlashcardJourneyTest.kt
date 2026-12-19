@@ -5,7 +5,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.UnreachableBackend
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
@@ -32,7 +31,7 @@ class TopicFlashcardJourneyTest {
         }
         // The account backup stays unreachable for the whole journey; nothing on screen depends on it.
         val topics = TopicStore(
-            UnreachableBackend(), owner, local, TestTopicSenses(listOf("coffee", "tea", "milk"), LearningTopic("food", "Food")),
+            owner, local, TestTopicSenses(listOf("coffee", "tea", "milk"), LearningTopic("food", "Food")),
         )
 
         compose.setContent {

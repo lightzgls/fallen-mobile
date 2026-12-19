@@ -35,20 +35,20 @@ internal class ScriptSurvivalEngine(
     private val dictionary: DictionaryReader,
     private val content: TopicContent,
 ) : SurvivalEngine {
-    private val preferences = PreferencesFile.get(context, "endless_offline")
+    private val preferences = PreferencesFile.get(context, SurvivalSaves.FILE)
     private var engine: WebView? = null
     private var script: String? = null
     private var batch: Pair<String, Int>? = null
     private var pool = JSONArray()
-    override val record get() = preferences.int("record:$owner", 0)
+    override val record get() = preferences.int(SurvivalSaves.recordKey(owner), 0)
 
     override fun close() {
         engine?.destroy()
         engine = null
     }
 
-    private fun runKey(mode: V4Mode) = if (mode == V4Mode.ENDLESS) "run:$owner" else "journey:$owner"
-    private val bossKey get() = "journeyBoss:$owner"
+    private fun runKey(mode: V4Mode) = if (mode == V4Mode.ENDLESS) SurvivalSaves.endlessKey(owner) else SurvivalSaves.journeyKey(owner)
+    private val bossKey get() = SurvivalSaves.bossKey(owner)
 
     private fun saved(mode: V4Mode) = preferences.string(runKey(mode))?.let(::JSONObject)
 
@@ -115,7 +115,7 @@ internal class ScriptSurvivalEngine(
                     val best = run.optJSONObject("endlessResult")?.optInt("record") ?: record
                     preferences.commit {
                         put(runKey(mode), run.toString())
-                        put("record:$owner", best)
+                        put(SurvivalSaves.recordKey(owner), best)
                         if (run.optJSONObject("rewards") != null) put(bossKey, true)
                     }
                 }

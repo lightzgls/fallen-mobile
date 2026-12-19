@@ -2,22 +2,6 @@ package com.fallen.domain.model
 
 enum class AdaptiveSessionSourceType { RECOMMENDED, SRS_REVIEW, DECK_OR_SAVED }
 
-enum class TopicStudyOutcome { LEARNED, REMEMBERED, NOT_REMEMBERED }
-
-data class TopicStudyAttempt(
-    val meaningId: String,
-    val outcome: TopicStudyOutcome,
-    val occurredAtIso: String,
-)
-
-data class PendingTopicStudyBatch(
-    val commandId: String,
-    val releaseId: String,
-    val topicId: String,
-    val attempts: List<TopicStudyAttempt>,
-    val createdAtMillis: Long,
-)
-
 /**
  * Persisted record of a delivered session and its outcome, used both for immediate
  * next-session adaptation (ADP-01) and future 7-day retention comparison (ADP-02).

@@ -24,6 +24,12 @@ internal interface HistoryDao {
     @Query("SELECT * FROM history_entries WHERE ownerId = :ownerId ORDER BY recordedAt DESC, canonicalWordId ASC LIMIT 30")
     suspend fun list(ownerId: String): List<HistoryEntry>
 
+    @Query("SELECT * FROM history_entries WHERE ownerId = :ownerId")
+    suspend fun all(ownerId: String): List<HistoryEntry>
+
+    @Query("DELETE FROM history_entries WHERE ownerId = :ownerId AND canonicalWordId = :wordId")
+    suspend fun delete(ownerId: String, wordId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: HistoryEntry)
 

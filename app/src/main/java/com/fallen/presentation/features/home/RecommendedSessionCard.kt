@@ -56,6 +56,7 @@ import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.components.topicCover
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
@@ -229,9 +230,9 @@ internal fun RecommendedSessionCard(
         when {
             session != null -> {
                 val minutes = estimatedRecommendedMinutes(session.wordCount)
-                if (session.topicId in setOf("food", "daily", "travel", "camping", "work")) {
+                topicCover(session.topicId)?.let { cover ->
                     Asset(
-                        filename = "topic-${session.topicId}.jpg",
+                        filename = cover,
                         modifier = Modifier.fillMaxWidth().height(if (hasDueReviews) 96.dp else 128.dp).clip(MaterialTheme.shapes.medium),
                         scale = ContentScale.Crop,
                     )

@@ -80,10 +80,16 @@ class StudyWidget : AppWidgetProvider() {
         val slot = System.currentTimeMillis() / (prefs.widgetMinutes.coerceAtLeast(30) * 60_000L)
         var dueCount: Int? = null
         var word: WidgetWord? = null
+        var suggested = false
         val status = try {
             val saved = graph.localLearning(owner)
             dueCount = saved.due().items.size
-            word = saved.widgetWord(slot)?.toWidgetWord()
+            // Saved words and words the learner may like take turns; either fills in when the other has none.
+            val turn = slot / 2
+            suspend fun fromSaved() = saved.widgetWord(turn)
+            suspend fun fromInterests() = graph.interestWords.words(owner).takeIf { it.isNotEmpty() }
+                ?.let { it[Math.floorMod(turn, it.size.toLong()).toInt()] }?.also { suggested = true }
+            word = (if (slot % 2 == 0L) fromInterests() ?: fromSaved() else fromSaved() ?: fromInterests())?.toWidgetWord()
             if (word == null) "Kho từ còn trống" else "Xem từ ↗"
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -91,17 +97,17 @@ class StudyWidget : AppWidgetProvider() {
             "Chưa tải được từ"
         }
         if ((graph.auth().currentUser?.uid ?: GUEST_OWNER) != owner) return
-        updateWidgets(context, manager, ids, dark, owner, dueCount, status, word)
+        updateWidgets(context, manager, ids, dark, owner, dueCount, status, word, suggested)
     }
 
-    private fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, dark: Boolean, owner: String?, dueCount: Int?, status: String, word: WidgetWord? = null) {
+    private fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, dark: Boolean, owner: String?, dueCount: Int?, status: String, word: WidgetWord?, suggested: Boolean) {
         ids.forEach { id ->
             val options = manager.getAppWidgetOptions(id)
             val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
             val height = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
             val width = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
             val layout = selectWidgetLayout(width, height)
-            manager.updateAppWidget(id, buildWidgetViews(context, dark, owner, status, word, layout, height, dueCount))
+            manager.updateAppWidget(id, buildWidgetViews(context, dark, owner, status, word, layout, height, dueCount, suggested))
         }
     }
 
@@ -121,6 +127,7 @@ class StudyWidget : AppWidgetProvider() {
             layout: Int,
             height: Int,
             dueCount: Int? = null,
+            suggested: Boolean = false,
         ): RemoteViews {
             val palette = widgetPalette(dark)
             val intent = Intent(context, MainActivity::class.java)
@@ -137,8 +144,8 @@ class StudyWidget : AppWidgetProvider() {
                 setTextViewText(R.id.widget_status, if (word == null) "Mở fallEN ↗" else if (status == "Dữ liệu gần nhất") status else "Xem từ ↗")
                 setTextColor(R.id.widget_word, palette.foreground)
                 setTextColor(R.id.widget_meaning, palette.secondary)
-                val due = dueCount?.takeIf { it > 0 }
-                setTextViewText(R.id.widget_label, if (due == null) "Từ đã lưu" else "$due từ đến hạn")
+                val due = dueCount?.takeIf { it > 0 && !suggested }
+                setTextViewText(R.id.widget_label, if (suggested) "Gợi ý cho bạn" else if (due == null) "Từ đã lưu" else "$due từ đến hạn")
                 setTextColor(R.id.widget_label, if (due == null) palette.secondary else palette.accent)
                 setTextColor(R.id.widget_title, palette.accent)
                 setTextColor(R.id.widget_status, palette.accent)

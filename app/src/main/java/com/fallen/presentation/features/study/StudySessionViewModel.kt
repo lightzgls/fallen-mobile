@@ -15,10 +15,12 @@ import com.fallen.domain.model.StudyResult
 import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.WordLevel
 import com.fallen.domain.model.isTopic
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.WordLevelSource
 import com.fallen.presentation.components.ConfirmAction
 import com.fallen.presentation.features.practice.ReviewPractice
 import com.fallen.presentation.features.vocabulary.SavedWords
@@ -26,6 +28,7 @@ import com.fallen.presentation.isAuthRequired
 import com.fallen.presentation.isConflict
 import com.fallen.presentation.userMessage
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,7 +65,12 @@ data class StudyUiState(
     val pendingRating: RatingRequest? = null,
     val confirm: ConfirmAction? = null,
     val studyRemovalName: String? = null,
-)
+    /** Levels looked up by meaning ID for session words that were stored without one. */
+    val wordLevels: Map<String, WordLevel> = emptyMap(),
+) {
+    /** Level of the meaning shown on the card, or null when it is not known. */
+    fun levelOf(word: Word): WordLevel? = word.level ?: word.meanings.firstOrNull()?.let { wordLevels[it.id] }
+}
 
 /** One flashcard session at a time: starting it, rating each card, and its result. */
 class StudySessionViewModel internal constructor(
@@ -70,6 +78,7 @@ class StudySessionViewModel internal constructor(
     private val speech: SpeechPlayer,
     private val owner: String,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
+    private val wordLevels: WordLevelSource? = null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(StudyUiState())
     val state = mutable.asStateFlow()
@@ -204,6 +213,24 @@ class StudySessionViewModel internal constructor(
         }
         rememberDisplayedCard(session, 0)
         autoReadCurrent()
+        loadMissingLevels(session)
+    }
+
+    private fun loadMissingLevels(session: StudySession) {
+        val source = wordLevels ?: return
+        val missing = session.words.filter { state.value.levelOf(it) == null }
+            .mapNotNullTo(mutableSetOf()) { it.meanings.firstOrNull()?.id }
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val found = try {
+                source.levels(missing)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@launch // The level is extra information; the card works without it.
+            }
+            mutable.update { it.copy(wordLevels = it.wordLevels + found) }
+        }
     }
 
     private fun rememberDisplayedCard(session: StudySession, index: Int) {
@@ -562,8 +589,9 @@ internal class StudySessionViewModelFactory(
     private val speech: SpeechPlayer,
     private val owner: String,
     private val adaptiveFeedback: AdaptiveFeedbackStore?,
+    private val wordLevels: WordLevelSource?,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback) as T
+        StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback, wordLevels) as T
 }

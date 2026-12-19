@@ -26,12 +26,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.MeaningExample
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.WordLevel
 import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.Ink
@@ -45,6 +48,7 @@ import kotlinx.coroutines.CancellationException
 internal fun FlashcardFace(word: Word, state: StudyUiState, model: StudySessionViewModel, back: Boolean, modifier: Modifier) {
     val review = state.session?.srs == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.levelOf(word)?.let { LevelBadge(it) }
         var expanded by remember(word.id, back) { mutableStateOf(false) }
         key(back) {
             val scroll = rememberScrollState()
@@ -78,6 +82,14 @@ internal fun FlashcardFace(word: Word, state: StudyUiState, model: StudySessionV
             }
         }
     }
+}
+
+@Composable
+private fun LevelBadge(level: WordLevel) {
+    StatusPill(
+        level.name,
+        Modifier.testTag("flashcard_level").clearAndSetSemantics { contentDescription = "Trình độ CEFR ${level.name}" },
+    )
 }
 
 @Composable

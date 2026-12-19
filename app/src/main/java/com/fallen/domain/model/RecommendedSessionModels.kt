@@ -35,6 +35,7 @@ data class RecommendedWordItem(
         releaseId = releaseId,
         image = image,
         speechText = spelling,
+        level = WordLevel.parse(level.code),
     )
 }
 

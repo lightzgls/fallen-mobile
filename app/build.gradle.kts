@@ -45,7 +45,11 @@ android {
         }
     }
 
-    sourceSets.getByName("debug").assets.directories.add(rootProject.file(".local/offline/assets").path)
+    val offlineAssets = rootProject.file(".local/offline/assets")
+    sourceSets.getByName("debug").assets.directories.add(offlineAssets.path)
+    if (!offlineAssets.resolve("content.sqlite").exists()) {
+        logger.warn("No offline content: a debug app built now has only the 50 sample words. See \"Máy mới\" in README.md.")
+    }
 
     lint {
         // Library upgrades are their own change, tested against the lockfile; lint should report the code.

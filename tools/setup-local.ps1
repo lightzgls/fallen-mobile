@@ -4,7 +4,7 @@ param(
   [string]$KalaVenv,
   [ValidateRange(1, 3600)]
   [int]$StartupTimeoutSeconds = 180,
-  # Skip building the offline dictionary, topic pack and Survival rules for the debug APK.
+  # Install the app without building its dictionary, topics and Survival rules first.
   [switch]$SkipOffline
 )
 
@@ -24,6 +24,7 @@ if (-not $npm) { throw 'Khong tim thay npm. Hay cai Node.js 22 va npm.' }
 
 $setupArguments = @('run', 'setup:all', '--', '-Mobile', '-StartupTimeoutSeconds', "$StartupTimeoutSeconds")
 if ($Serial) { $setupArguments += @('-Serial', $Serial) }
+if ($SkipOffline) { $setupArguments += '-SkipOffline' }
 if ($KalaVenv) {
   $setupArguments += @('-KalaVenv', $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($KalaVenv))
 }
@@ -35,8 +36,4 @@ try {
 }
 finally {
   Pop-Location
-}
-
-if (-not $SkipOffline) {
-  & (Join-Path $PSScriptRoot 'build-offline.ps1')
 }

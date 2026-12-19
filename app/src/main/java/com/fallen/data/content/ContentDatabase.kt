@@ -24,7 +24,7 @@ internal interface ContentBundle {
     fun open(): InputStream
 }
 
-/** The file `tools/build-offline.ps1` writes to `.local/offline/assets` (see docs/offline.md). */
+/** The file `tools/build-offline.mjs` writes to `.local/offline/assets` (see docs/offline.md). */
 internal class AssetContentBundle(context: Context) : ContentBundle {
     private val assets = context.applicationContext.assets
 

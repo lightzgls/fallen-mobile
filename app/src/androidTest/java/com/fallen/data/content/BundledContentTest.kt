@@ -17,7 +17,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The real KALA content, for builds made after tools/build-offline.ps1. */
+/** The real KALA content, for builds made after tools/build-offline.mjs. */
 class BundledContentTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val graph = LearningGraph.get(context)

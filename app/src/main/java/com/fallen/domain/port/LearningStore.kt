@@ -3,8 +3,10 @@ package com.fallen.domain.port
 import com.fallen.domain.model.*
 
 interface DeckReader {
+    /** The decks on this device. */
     suspend fun decks(): List<Deck>
-    suspend fun cachedDecks(): List<Deck>? = null
+    /** Looks for newly published decks, which needs a connection. */
+    suspend fun refreshDecks(): List<Deck> = decks()
     suspend fun source(source: StudySource): SourceContent
     suspend fun deckProgress(deck: Deck): DeckProgress {
         val content = source(StudySource(deck.id, deck.revisionId))

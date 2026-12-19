@@ -7,8 +7,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.store.GuestLearningStore
+import com.fallen.data.learner.DeckDownloads
+import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.data.game.LocalGameRepository
@@ -21,7 +24,7 @@ import org.junit.Test
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Exercises real public emulator APIs with no Firebase user. Storage is isolated from the demo learner. */
+/** A guest's path through decks and games. The decks come from the sample data, as if downloaded earlier. */
 class GuestUiJourneyTest {
     @get:Rule val compose = createComposeRule()
 
@@ -31,8 +34,8 @@ class GuestUiJourneyTest {
         graph.auth().signOut()
         val owner = "ui-guest-${UUID.randomUUID()}"
         val local = SQLiteLocalLearningStore(context, owner)
-        val store = GuestLearningStore(context, graph.firebase(), local)
-        val deck = runBlocking { store.decks().first() }
+        val store = DeviceLearningStore(context, DemoDecks(DemoLearningStore()), local)
+        val deck = runBlocking { store.refreshDecks().first() }
         val signIns = AtomicInteger()
         val speech = object : SpeechPlayer {
             override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
@@ -75,6 +78,11 @@ class GuestUiJourneyTest {
         assertEquals(0, signIns.get())
         runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
         PreferencesFile.get(context, "ui-$owner").edit { clear() }
+    }
+
+    private class DemoDecks(private val demo: DemoLearningStore) : DeckDownloads {
+        override suspend fun decks() = demo.decks()
+        override suspend fun publicSource(source: StudySource) = demo.source(source)
     }
 
     private fun awaitTag(tag: String) {

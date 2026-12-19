@@ -12,14 +12,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.domain.port.InterestDraftStore
-import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.domain.model.InterestDraft
-import com.fallen.domain.model.InterestTopic
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.LearnerProfile
-import com.fallen.domain.model.Word
 import com.fallen.domain.port.LearnerProfileStore
-import com.fallen.domain.port.LearningTopicsRepository
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.onboarding.InterestSelectionFlow
 import com.fallen.presentation.theme.FallenTheme
 import kotlinx.coroutines.CompletableDeferred
@@ -30,9 +26,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 internal val interestTestTopics = listOf(
-    InterestTopic("travel", "Du lịch", "Travel", "", cardHeightDp = 180),
-    InterestTopic("food", "Ăn uống", "Food", "", cardHeightDp = 180),
-    InterestTopic("camping", "Cắm trại", "Camping", "", cardHeightDp = 180),
+    LearningTopic("travel", "Du lịch"),
+    LearningTopic("food", "Ăn uống"),
+    LearningTopic("camping", "Cắm trại"),
 )
 
 @RunWith(AndroidJUnit4::class)
@@ -54,26 +50,14 @@ class InterestSelectionJourneyTest {
         override fun clear(owner: String) { profiles.remove(owner) }
     }
 
-    private val speech = object : SpeechPlayer {
-        override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
-        override fun stop() = Unit
-        override fun close() = Unit
-    }
-
-    private fun topicsRepository(load: suspend () -> List<InterestTopic>) = object : LearningTopicsRepository {
-        override suspend fun listTopics(interestTopicIds: List<String>, useLearningProgress: Boolean) = load()
-    }
-
     @Test fun multiSelectTopicsAndBackFromLevelPreserveSelections() {
         val store = MemoryDraftStore()
         val profiles = MemoryProfileStore()
         var finished = false
-        val response = CompletableDeferred<List<InterestTopic>>()
-        val repository = topicsRepository { response.await() }
+        val response = CompletableDeferred<List<LearningTopic>>()
         compose.setContent {
             FallenTheme(darkTheme = false) {
-                InterestSelectionFlow("journey-user", store, speech, profiles, SamplePlacementRepository(),
-                    topicsRepository = repository) { finished = true }
+                InterestSelectionFlow("journey-user", store, profiles, topics = { response.await() }) { finished = true }
             }
         }
 
@@ -108,11 +92,9 @@ class InterestSelectionJourneyTest {
         val store = MemoryDraftStore()
         val profiles = MemoryProfileStore()
         var finished = false
-        val repository = topicsRepository { interestTestTopics }
         compose.setContent {
             FallenTheme(darkTheme = true) {
-                InterestSelectionFlow("dark-user", store, speech, profiles, SamplePlacementRepository(),
-                    topicsRepository = repository) { finished = true }
+                InterestSelectionFlow("dark-user", store, profiles, topics = { interestTestTopics }) { finished = true }
             }
         }
 

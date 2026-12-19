@@ -4,25 +4,17 @@ import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLesson
 import kotlinx.coroutines.flow.StateFlow
 
-/** Topic catalogue and per-topic lessons, served from the device pack when offline. */
+/** The learner's topics and lessons. Everything is read from the device; syncing only backs it up. */
 internal interface TopicRepository {
     /** Bumps whenever a topic collection changes on the device. */
-    val offlineRevision: StateFlow<Int>
-    suspend fun cachedTopics(): List<LearningTopic>?
-    suspend fun topics(interests: List<String>, signedIn: Boolean): List<LearningTopic>
-    suspend fun cachedLesson(topicId: String): TopicLesson?
-    suspend fun cachedOfflineCollection(topicId: String, level: String? = null): TopicLesson?
-    suspend fun collection(topicId: String, level: String?, interests: List<String>, signedIn: Boolean): TopicLesson
-    suspend fun lesson(
-        topicId: String,
-        level: String?,
-        interests: List<String>,
-        signedIn: Boolean,
-        excludeMeaningIds: Set<String> = emptySet(),
-        refreshPackIfEmpty: Boolean = false,
-    ): TopicLesson
-    /** Best effort: pulls the topic's collection and pushes local changes; failures stay queued. */
-    suspend fun refreshCollection(topicId: String, signedIn: Boolean)
+    val collectionRevision: StateFlow<Int>
+    suspend fun topics(): List<LearningTopic>
+    /** The words collected in a topic; picks the first ones when it is new. */
+    suspend fun collection(topicId: String, level: String?): TopicLesson
+    /** The next words to study, leaving out [excludeMeaningIds]; empty once the topic has no more. */
+    suspend fun lesson(topicId: String, level: String?, excludeMeaningIds: Set<String> = emptySet()): TopicLesson
+    /** Best effort: exchanges one topic's collection with the account. */
+    suspend fun syncCollection(topicId: String)
     /** Best effort: uploads every topic with unsent study, plus the active one. */
-    suspend fun syncPendingTopics(activeTopicId: String?, signedIn: Boolean)
+    suspend fun syncPendingTopics(activeTopicId: String?)
 }

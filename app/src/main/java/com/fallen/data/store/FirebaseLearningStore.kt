@@ -4,6 +4,7 @@ import com.fallen.data.remote.callable.CommandReceipts
 import com.fallen.data.remote.callable.FirebaseLearningCallable
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
+import com.fallen.data.learner.DeckDownloads
 import com.fallen.data.mapper.LearningResponseMapper
 import com.fallen.data.remote.dto.SaveRatingReceiptDto
 import com.fallen.data.remote.dto.SaveRatingRequestDto
@@ -22,7 +23,7 @@ import java.net.URI
 class FirebaseLearningStore internal constructor(
     internal val callable: LearningCallable,
     private val emulatorHost: String?,
-) : LearningStore {
+) : LearningStore, DeckDownloads {
     constructor(functions: FirebaseFunctions, emulatorHost: String? = null) :
         this(FirebaseLearningCallable(functions), emulatorHost)
 
@@ -106,7 +107,7 @@ class FirebaseLearningStore internal constructor(
         val response = call("getStudySource", mapOf("source" to LearningResponseMapper.sourcePayload(source)))
         return decodeSource(response)
     }
-    internal suspend fun publicSource(source: StudySource): SourceContent = decodeSource(
+    override suspend fun publicSource(source: StudySource): SourceContent = decodeSource(
         call("getPublicDeckSource", mapOf("source" to LearningResponseMapper.sourcePayload(source))))
 
     internal suspend fun previewWords(source: StudySource): List<Word> {

@@ -194,7 +194,7 @@ internal fun LearningApp(
         if (topics != null && owner != GUEST_OWNER && route == Route.Study && studyState.phase == StudyPhase.RESULT &&
             studyState.session?.source?.isTopic == true
         ) {
-            topics.syncPendingTopics(lastTopicId, signedIn = true)
+            topics.syncPendingTopics(lastTopicId)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -203,7 +203,7 @@ internal fun LearningApp(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(30_000)
-                topics.syncPendingTopics(lastTopicId, signedIn = owner != GUEST_OWNER)
+                topics.syncPendingTopics(lastTopicId)
             }
         }
     }
@@ -349,17 +349,17 @@ internal fun LearningApp(
                     onOpenWord = controller::openWord,
                 )
                 Route.Topics -> if (topics != null) TopicsScreen(
-                    topics, topicInterests, owner != GUEST_OWNER, { controller.open(Route.Decks) },
+                    topics, topicInterests, { controller.open(Route.Decks) },
                 ) { topic -> controller.openTopic(topic) }
                 is Route.Topic -> if (topics != null) TopicDetailScreen(
-                    topics, LearningTopic(route.id, route.title), topicLevel, topicInterests, owner != GUEST_OWNER,
+                    topics, LearningTopic(route.id, route.title), topicLevel,
                     studyState.busy, studyState.error, studyState.audioError,
                     onBack = { controller.back() },
                     onWord = controller::openWord,
                     onPlay = { study.speak(it, studyState.britishAccent) },
                 ) { lesson, index ->
                     controller.startTopic(route, lesson.releaseId, lesson.words.drop(index), lesson.reviewOnly) { seen ->
-                        topics.lesson(route.id, topicLevel, topicInterests, owner != GUEST_OWNER, seen, refreshPackIfEmpty = true).words
+                        topics.lesson(route.id, topicLevel, seen).words
                     }
                 }
                 Route.Search -> SearchScreen(dictionaryState, dictionary, onOpenWord = controller::openWord)

@@ -58,5 +58,5 @@ class TopicFlashcardRankingTest {
         .map(Word::topicMeaningId)
 
     private fun card(word: String, level: TopicLevel = TopicLevel.A2, sense: String = word) =
-        OfflineTopicCandidate(Word(word, 1, word, meanings = listOf(Meaning(sense, "noun", sense))), emptyMap(), level)
+        OfflineTopicCandidate(Word(word, 1, word, meanings = listOf(Meaning(sense, "noun", sense))), level)
 }

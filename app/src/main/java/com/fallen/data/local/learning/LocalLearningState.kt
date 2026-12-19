@@ -133,20 +133,6 @@ internal object LocalLearningCodec {
     }
 
     private fun offlineTopic(value: OfflineTopic) = JSONObject().apply {
-        value.pack?.let { pack ->
-            put("pack", JSONObject()
-                .put("releaseId", pack.releaseId)
-                .put("cachedAtMillis", pack.cachedAtMillis)
-                .put("includesHarder", pack.includesHarder)
-                .put("recentSearchOrder", JSONArray(pack.recentSearchOrder))
-                .put("indexedMeaningCount", pack.indexedMeaningCount)
-                .put("candidates", JSONArray().apply {
-                    pack.candidates.forEach { candidate ->
-                        put(JSONObject().put("word", word(candidate.word))
-                            .put("scores", JSONObject(candidate.scores)).put("level", candidate.level.name))
-                    }
-                }))
-        }
         put("words", JSONArray().apply { value.words.forEach { put(word(it)) } })
         put("learned", JSONArray(value.learned.toList()))
         put("pending", JSONArray(value.pending.toList()))
@@ -161,23 +147,6 @@ internal object LocalLearningCodec {
     }
 
     private fun readOfflineTopic(source: JSONObject): OfflineTopic {
-        val pack = source.optJSONObject("pack")?.let { row ->
-            val candidates = buildList {
-                array(row.optJSONArray("candidates")) { item ->
-                    val scores = item.getJSONObject("scores")
-                    add(OfflineTopicCandidate(readWord(item.getJSONObject("word")),
-                        scores.keys().asSequence().associateWith(scores::getDouble),
-                        TopicLevel.parse(item.optString("level")) ?: TopicLevel.A1))
-                }
-            }
-            val order = row.optJSONArray("recentSearchOrder")
-            OfflineTopicPack(
-                row.getString("releaseId"), row.getLong("cachedAtMillis"), candidates,
-                row.optBoolean("includesHarder"),
-                order?.let { ids -> List(ids.length()) { ids.getString(it) } }.orEmpty(),
-                row.optInt("indexedMeaningCount"),
-            )
-        }
         val words = buildList { array(source.optJSONArray("words")) { add(readWord(it)) } }
         fun ids(field: String) = source.getJSONArray(field).let { array ->
             List(array.length()) { array.getString(it) }.toSet()
@@ -189,12 +158,18 @@ internal object LocalLearningCodec {
             }
         }
         val levels = buildMap<String, TopicLevel> {
+            // Older versions kept the downloaded pack, and only there the level of words collected before levels were stored.
+            array(source.optJSONObject("pack")?.optJSONArray("candidates")) { item ->
+                val level = TopicLevel.parse(item.optString("level")) ?: return@array
+                array(item.getJSONObject("word").optJSONArray("meanings")) { put(it.getString("id"), level) }
+            }
+            keys.retainAll(words.mapTo(mutableSetOf()) { it.topicMeaningId })
             val stored = source.optJSONObject("levels") ?: return@buildMap
             for (id in stored.keys()) {
                 TopicLevel.parse(stored.optString(id))?.let { put(id, it) }
             }
         }
-        return OfflineTopic(pack, words, ids("learned"), ids("pending"), source.optBoolean("hasSyncedCollection"), recalls, levels)
+        return OfflineTopic(words, ids("learned"), ids("pending"), source.optBoolean("hasSyncedCollection"), recalls, levels)
     }
 
     private fun <T> map(source: Map<String, T>, encode: (T) -> Any): JSONObject = JSONObject().apply {

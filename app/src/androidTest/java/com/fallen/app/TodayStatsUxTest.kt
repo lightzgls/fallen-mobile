@@ -31,7 +31,6 @@ import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.RecommendedSession
-import com.fallen.domain.model.RecommendedSessionSource
 import com.fallen.domain.model.RecommendedWordItem
 import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.home.RecommendedSessionCard
@@ -107,14 +106,9 @@ class TodayStatsUxTest {
         compose.onNodeWithText("Làm mới gợi ý").performClick()
         assertEquals(2, refreshCalls)
 
-        uiState = RecommendedSessionUiState(
-            session = session,
-            source = RecommendedSessionSource.CACHED,
-            offlineFallback = true,
-        )
+        uiState = RecommendedSessionUiState(session = session)
         compose.onNodeWithText("B1 · 10 từ · 6 phút").assertIsDisplayed()
         compose.onNodeWithTag("recommended_adaptation_badge").assertIsDisplayed()
-        compose.onNodeWithTag("recommended_offline_badge").assertIsDisplayed()
         compose.onNodeWithTag("recommended_study_now").assertIsDisplayed()
         val refreshBounds = compose.onNodeWithTag("recommended_refresh").fetchSemanticsNode().boundsInRoot
         assertTrue("Refresh button height >= 48dp", refreshBounds.height >= 47.5f * densityDp)

@@ -42,36 +42,35 @@ class DecksViewModel(private val store: LearningStore, private val speech: Speec
     val state = mutable.asStateFlow()
     private var loadJob: Job? = null
 
-    /** Shows the cached decks at once, then the backend's list, then each deck's progress as it arrives. */
+    /** Shows the decks on the device at once, then looks for new ones; being offline only matters while there are none. */
     fun loadDecks() {
         if (loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
             mutable.update { it.copy(decksLoading = true, decksError = null) }
-            val decks = try {
-                if (!state.value.decksLoaded) {
-                    store.cachedDecks()?.let { cached -> mutable.update { it.copy(decks = cached, decksLoaded = true) } }
-                }
-                val refreshed = withTimeoutOrNull(12_000) { store.decks() } ?: throw LearningException("DEADLINE_EXCEEDED")
-                mutable.update { it.copy(decks = refreshed, decksLoaded = true, deckProgress = emptyMap()) }
-                refreshed
+            try {
+                val onDevice = store.decks()
+                if (onDevice.isNotEmpty()) show(onDevice)
+                val refreshed = withTimeoutOrNull(12_000) { store.refreshDecks() } ?: throw LearningException("DEADLINE_EXCEEDED")
+                if (refreshed != onDevice || onDevice.isEmpty()) show(refreshed)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                mutable.update { it.copy(decksError = e.userMessage(), authRequired = it.authRequired || e.isAuthRequired()) }
-                return@launch
+                if (state.value.decks.isEmpty()) mutable.update { it.copy(decksError = e.userMessage()) }
             } finally {
                 mutable.update { it.copy(decksLoading = false) }
             }
-            decks.forEach { deck ->
-                launch {
-                    try {
-                        val progress = store.deckProgress(deck)
-                        mutable.update { it.copy(deckProgress = it.deckProgress + (deck.id to progress)) }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                    }
-                }
-            }
         }
+    }
+
+    private suspend fun show(decks: List<Deck>) {
+        mutable.update { it.copy(decks = decks, decksLoaded = true) }
+        val progress = decks.mapNotNull { deck ->
+            try {
+                deck.id to store.deckProgress(deck)
+            } catch (_: LearningException) {
+                null // The deck is still listed, without its progress.
+            }
+        }.toMap()
+        mutable.update { it.copy(deckProgress = progress) }
     }
 
     fun openDeck(deck: Deck) {

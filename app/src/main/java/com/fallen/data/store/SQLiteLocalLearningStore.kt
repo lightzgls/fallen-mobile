@@ -607,7 +607,6 @@ class SQLiteLocalLearningStore(
         state.topicMemories[meaningId] = memory
         state.offlineTopics.toMap().forEach { (topicId, offline) ->
             val level = offline.levels[meaningId]
-                ?: offline.pack?.candidates?.firstOrNull { it.word.meanings.singleOrNull()?.id == meaningId }?.level
             if (level != null || offline.words.any { it.meanings.singleOrNull()?.id == meaningId }) {
                 val recalls = if (outcome != "LEARNED" && level != null) {
                     mergeTopicRecalls(offline.recalls, listOf(TopicRecall(meaningId, level, LocalDate.parse(day), remembered)))

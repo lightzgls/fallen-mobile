@@ -6,12 +6,6 @@ enum class CefrLevel(val code: String, val titleVi: String, val descriptionVi: S
     B1("B1", "B1 · Trung cấp", "Đọc hiểu văn bản ngắn và diễn đạt ý tưởng rõ ràng."),
 }
 
-enum class PlacementSkill(val code: String, val titleVi: String) {
-    VOCABULARY_IN_CONTEXT("VOCABULARY_IN_CONTEXT", "Từ vựng trong ngữ cảnh"),
-    READING("READING", "Đọc hiểu"),
-    LISTENING("LISTENING", "Nghe hiểu"),
-}
-
 enum class LevelSource { SELF_SELECTED, PLACEMENT_TEST }
 
 data class LearnerProfile(
@@ -25,17 +19,14 @@ data class LearnerProfile(
 
 const val DONT_KNOW_OPTION_INDEX = -1
 
+/** [options] explain [targetWord] as it is used in [prompt]; one of them is right. */
 data class PlacementQuestion(
     val id: String,
-    val skill: PlacementSkill,
+    val targetLevel: CefrLevel,
     val prompt: String,
+    val targetWord: String,
     val options: List<String>,
     val correctIndex: Int,
-    val targetLevel: CefrLevel,
-    val passage: String? = null,
-    val audioText: String? = null,
-    val optionIds: List<String> = listOf("a", "b", "c", "d"),
-    val targetWord: String? = null,
 )
 
 data class PlacementThresholds(
@@ -45,10 +36,8 @@ data class PlacementThresholds(
 
 data class PlacementTestPack(
     val version: String,
-    val estimatedMinutes: Int,
-    val thresholds: PlacementThresholds,
     val questions: List<PlacementQuestion>,
-    val isRemoteGraded: Boolean = false,
+    val thresholds: PlacementThresholds = PlacementThresholds(),
 )
 
 data class PlacementResult(
@@ -63,8 +52,8 @@ data class PlacementResult(
 internal object PlacementScorer {
     fun grade(pack: PlacementTestPack, answers: Map<String, Int>): PlacementResult {
         val total = pack.questions.size
-        val correct = pack.questions.count { question -> answers[question.id] == question.correctIndex }
-        val scorePercent = if (total == 0) 0 else (correct * 100) / total
+        val correct = pack.questions.filter { answers[it.id] == it.correctIndex }
+        val scorePercent = if (total == 0) 0 else (correct.size * 100) / total
         val level = when {
             scorePercent >= pack.thresholds.b1MinPercent -> CefrLevel.B1
             scorePercent >= pack.thresholds.a2MinPercent -> CefrLevel.A2
@@ -73,9 +62,10 @@ internal object PlacementScorer {
         return PlacementResult(
             level = level,
             version = pack.version,
-            totalCorrect = correct,
+            totalCorrect = correct.size,
             totalQuestions = total,
             scorePercent = scorePercent,
+            levelCorrectCounts = CefrLevel.entries.associateWith { entry -> correct.count { it.targetLevel == entry } },
         )
     }
 }

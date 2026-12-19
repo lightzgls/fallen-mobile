@@ -18,13 +18,12 @@ internal class SampleScenarioCallable(context: Context, private val delegate: Le
         when {
             mode == "offline" -> throw LearningException("UNAVAILABLE")
             mode == "slow" -> delay(1800)
-            mode == "retry" && failedMode != mode && name in setOf("getDashboard", "getPublishedDecks", "getLearningTopics") -> {
+            mode == "retry" && failedMode != mode && name in setOf("getDashboard", "getPublishedDecks") -> {
                 failedMode = mode
                 throw LearningException("UNAVAILABLE")
             }
             mode == "image-error" && name == "getImageAsset" -> throw LearningException("UNAVAILABLE")
             mode == "empty-decks" && name == "getPublishedDecks" -> return mapOf("items" to emptyList<Any>())
-            mode == "empty-topics" && name == "getLearningTopics" -> return mapOf("items" to emptyList<Any>())
             mode == "conflict" && name in setOf("startStudy", "saveRating", "startGame", "saveRound", "saveProfile") -> throw LearningException("CONFLICT")
         }
         return delegate.callNullable(name, payload)
@@ -38,7 +37,6 @@ internal class SampleScenarioCallable(context: Context, private val delegate: Le
             "retry" to "Lỗi tải lần đầu · thử lại thành công",
             "image-error" to "Ảnh tải lỗi",
             "empty-decks" to "Danh sách bộ từ trống",
-            "empty-topics" to "Danh sách chủ đề trống",
             "conflict" to "Xung đột phiên bản",
         )
     }

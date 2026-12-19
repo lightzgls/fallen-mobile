@@ -1,8 +1,7 @@
 package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.core.errors.LearningException
-import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.UnreachableBackend
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
@@ -39,23 +38,9 @@ class RollingTopicSessionTest {
         val owner = "rolling-food-" + UUID.randomUUID()
         val local = SQLiteLocalLearningStore(context, owner)
         fun id(number: Int) = "food-" + number.toString().padStart(2, '0')
-        val items = (1..30).map { number ->
-            val word = id(number)
-            mapOf(
-                "wordId" to word, "meaningId" to word, "wordVersion" to 1, "spelling" to word,
-                "meaning" to mapOf("id" to word, "text" to word),
-                "scores" to mapOf("food" to (1.0 - number / 100.0)),
-            )
-        }
-        var networkUp = true
-        val store = TopicStore(context, LearningCallable { name, _ ->
-            if (!networkUp) throw LearningException("UNAVAILABLE")
-            assertEquals("getOfflineTopicPack", name)
-            mapOf("releaseId" to "pilot", "items" to items)
-        }, owner, local, noTopicContent(context))
-        val first = store.collection("food", "A1", emptyList(), signedIn = false)
+        val store = TopicStore(UnreachableBackend(), owner, local, TestTopicSenses((1..30).map(::id)))
+        val first = store.collection("food", "A1")
         assertEquals((1..10).map(::id), first.words.map(Word::topicMeaningId))
-        networkUp = false
 
         val model = withContext(Dispatchers.Main) {
             StudySessionViewModel(testSavedWords(DemoLearningStore(), owner, local), speech, owner)
@@ -82,7 +67,7 @@ class RollingTopicSessionTest {
                     firstRefillStarted.complete(Unit)
                     letFirstRefillFinish.await()
                 }
-                store.lesson("food", "A1", emptyList(), signedIn = false, seen).words
+                store.lesson("food", "A1", seen).words
             }
         }
         await { it.phase == StudyPhase.STUDYING && !it.busy }
@@ -98,7 +83,7 @@ class RollingTopicSessionTest {
         assertEquals(8, firstExtension.studyIndex)
         assertTrue(firstExtension.flipped)
         assertEquals(id(9), firstExtension.session!!.words[firstExtension.studyIndex].topicMeaningId)
-        assertEquals((1..20).map(::id), store.cachedOfflineCollection("food")!!.words.map(Word::topicMeaningId))
+        assertEquals((1..20).map(::id), store.collection("food", "A1").words.map(Word::topicMeaningId))
 
         for (number in 9..16) rate(number)
         assertEquals(20, model.state.value.session?.words?.size)
@@ -106,7 +91,7 @@ class RollingTopicSessionTest {
         val secondExtension = await { it.session?.words?.size == 30 && !it.loadingTopicWords }
         assertEquals(17, secondExtension.studyIndex)
         assertEquals((1..30).map(::id), secondExtension.session!!.words.map(Word::topicMeaningId))
-        assertEquals((1..30).map(::id), store.cachedOfflineCollection("food")!!.words.map(Word::topicMeaningId))
+        assertEquals((1..30).map(::id), store.collection("food", "A1").words.map(Word::topicMeaningId))
         assertEquals(listOf(10, 20), requests)
     }
 

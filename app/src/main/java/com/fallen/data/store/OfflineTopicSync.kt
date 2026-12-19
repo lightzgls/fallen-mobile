@@ -20,29 +20,22 @@ import com.fallen.domain.model.topicMeaningId
 private const val SYNC_BATCH_SIZE = 30
 private const val BACKGROUND_SYNC_TIMEOUT_MILLIS = 12_000L
 
+/** Backs up an account's topic collections and study results; nothing on screen waits for it. */
 internal class OfflineTopicSync(
     private val callable: LearningCallable,
     private val local: SQLiteLocalLearningStore,
-    private val refreshPack: suspend (String) -> Unit,
     private val collectionChanged: () -> Unit,
 ) {
     private val studyLock = Mutex()
     private val collectionLock = Mutex()
 
-    suspend fun refreshCollection(
-        topicId: String,
-        signedIn: Boolean,
-        timeoutMillis: Long = BACKGROUND_SYNC_TIMEOUT_MILLIS,
-    ) = bestEffort(timeoutMillis) {
-        syncOfflineTopic(topicId, signedIn, pull = true)
+    suspend fun refreshCollection(topicId: String) = bestEffort {
+        syncOfflineTopic(topicId, pull = true)
     }
 
-    private suspend fun bestEffort(
-        timeoutMillis: Long = BACKGROUND_SYNC_TIMEOUT_MILLIS,
-        action: suspend () -> Unit,
-    ) {
+    private suspend fun bestEffort(action: suspend () -> Unit) {
         try {
-            withTimeoutOrNull(timeoutMillis) { action() }
+            withTimeoutOrNull(BACKGROUND_SYNC_TIMEOUT_MILLIS) { action() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -84,28 +77,23 @@ internal class OfflineTopicSync(
         }
     }
 
-    suspend fun syncPendingTopics(activeTopicId: String?, signedIn: Boolean) = bestEffort {
-        val pending = if (signedIn) local.pendingOfflineTopicIds() else emptyList()
-        for (topicId in (pending + listOfNotNull(activeTopicId)).distinct()) {
-            syncOfflineTopic(topicId, signedIn)
+    suspend fun syncPendingTopics(activeTopicId: String?) = bestEffort {
+        for (topicId in (local.pendingOfflineTopicIds() + listOfNotNull(activeTopicId)).distinct()) {
+            syncOfflineTopic(topicId)
         }
-        if (signedIn) syncStudy(inBatches = true)
+        syncStudy(inBatches = true)
     }
 
-    suspend fun syncOfflineTopic(topicId: String, signedIn: Boolean, pull: Boolean = false) =
-        collectionLock.withLock {
-            val state = local.offlineTopic(topicId) ?: return@withLock
-            if (signedIn) {
-                val pending = state.words.filter { it.topicMeaningId in state.pending }
-                uploadCollection(topicId, pending)
-                val hadRatings = local.pendingTopicStudy().isNotEmpty()
-                if (hadRatings) syncStudy(inBatches = true)
-                if (pull || pending.isNotEmpty() || hadRatings || !state.hasSyncedCollection) {
-                    pullCollection(topicId, state)
-                }
-            }
-            refreshPack(topicId)
+    suspend fun syncOfflineTopic(topicId: String, pull: Boolean = false) = collectionLock.withLock {
+        val state = local.offlineTopic(topicId) ?: return@withLock
+        val pending = state.words.filter { it.topicMeaningId in state.pending }
+        uploadCollection(topicId, pending)
+        val hadRatings = local.pendingTopicStudy().isNotEmpty()
+        if (hadRatings) syncStudy(inBatches = true)
+        if (pull || pending.isNotEmpty() || hadRatings || !state.hasSyncedCollection) {
+            pullCollection(topicId, state)
         }
+    }
 
     private suspend fun uploadCollection(topicId: String, pending: List<Word>) {
         for ((releaseId, words) in pending.groupBy { it.releaseId }) {

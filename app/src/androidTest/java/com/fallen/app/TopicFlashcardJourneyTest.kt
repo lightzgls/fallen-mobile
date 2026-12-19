@@ -5,16 +5,16 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.UnreachableBackend
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
 import java.util.UUID
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -30,41 +30,10 @@ class TopicFlashcardJourneyTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
-        fun item(spelling: String) = mapOf(
-            "wordId" to spelling, "spelling" to spelling, "wordVersion" to 1,
-            "scores" to mapOf("food" to (3 - listOf("coffee", "tea", "milk").indexOf(spelling)).toDouble()),
-            "meaningId" to spelling, "meaning" to mapOf("id" to spelling, "text" to spelling),
+        // The account backup stays unreachable for the whole journey; nothing on screen depends on it.
+        val topics = TopicStore(
+            UnreachableBackend(), owner, local, TestTopicSenses(listOf("coffee", "tea", "milk"), LearningTopic("food", "Food")),
         )
-        var sentLearned = false
-        val collected = linkedMapOf<String, Map<String, Any?>>()
-        val topics = TopicStore(context, LearningCallable { name, input ->
-            when (name) {
-                "getLearningTopics" -> mapOf("items" to listOf(mapOf("id" to "food", "title" to "Food")))
-                "getTopicCollection" -> mapOf(
-                    "items" to collected.values.toList(),
-                    "learnedMeaningIds" to if (sentLearned) listOf("coffee") else emptyList<String>(),
-                    "total" to collected.size,
-                )
-                "recordTopicStudy" -> {
-                    val attempt = (input.getValue("attempts") as List<*>).single() as Map<*, *>
-                    assertEquals("coffee", attempt["meaningId"])
-                    sentLearned = true
-                    mapOf("learned" to 1)
-                }
-                "getOfflineTopicPack" -> {
-                    assertEquals("food", input["topicId"])
-                    assertEquals(true, input["includeHarder"])
-                    mapOf("releaseId" to "test-release", "items" to
-                        listOf(item("coffee"), item("tea"), item("milk")))
-                }
-                "syncOfflineTopic" -> {
-                    val ids = (input["meaningIds"] as List<*>).filterIsInstance<String>()
-                    ids.forEach { id -> collected.putIfAbsent(id, item(id) + ("releaseId" to "test-release")) }
-                    mapOf("meaningIds" to ids)
-                }
-                else -> error("Unexpected call: " + name)
-            }
-        }, owner, local, noTopicContent(context))
 
         compose.setContent {
             FallenTheme {

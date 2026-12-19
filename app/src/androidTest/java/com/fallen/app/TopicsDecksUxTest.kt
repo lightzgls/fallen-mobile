@@ -213,7 +213,7 @@ class TopicsDecksUxTest {
     }
 
     @Test
-    fun topicsScreenHandlesOfflineBannerEqualGridAndDarkScaling() {
+    fun topicsScreenHandlesFailureEqualGridAndDarkScaling() {
         val travel = LearningTopic("travel", "Du lịch")
         val longCustom = LearningTopic("custom_long_topic", "Giao tiếp công sở và thuyết trình nâng cao")
         val daily = LearningTopic("daily", "Sinh hoạt")
@@ -248,25 +248,22 @@ class TopicsDecksUxTest {
         compose.onNodeWithText("Mở bộ từ").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, legacyClicks)
 
-        // Cached catalog + offline banner at top + 2-column grid with equal row heights.
+        compose.onNodeWithText("Thử lại").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, retryClicks)
+
+        // 2-column grid with equal row heights.
         catalog = listOf(travel, longCustom, daily)
-        failed = true
+        failed = false
         compose.onNodeWithText("3 chủ đề").assertIsDisplayed()
-        compose.onNodeWithTag("topics_offline_banner").assertIsDisplayed()
         compose.onNodeWithText("Theo sở thích của bạn").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         compose.onNodeWithText("Chủ đề khác").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
 
-        val bannerBounds = compose.onNodeWithTag("topics_offline_banner").fetchSemanticsNode().boundsInRoot
         val tile1 = compose.onNodeWithTag("topic_travel").fetchSemanticsNode().boundsInRoot
         val tile2 = compose.onNodeWithTag("topic_custom_long_topic").fetchSemanticsNode().boundsInRoot
-        assertTrue("Offline banner should sit above topic tiles", bannerBounds.bottom <= tile1.top)
         assertTrue(
             "2-column favorite tiles should have equal height (got ${tile1.height} vs ${tile2.height})",
             abs(tile1.height - tile2.height) <= 2f,
         )
-
-        compose.onNodeWithText("Thử lại").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(1, retryClicks)
     }
 
     @Test

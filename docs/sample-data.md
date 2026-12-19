@@ -52,7 +52,7 @@ Mật khẩu local cho các tài khoản: `Local-demo-2026!`.
 
 ## Kịch bản lỗi
 
-Trong bộ chọn debug có các chế độ `live`, `slow`, `offline`, `retry`, `image-error`, `empty-decks`, `empty-topics`, `conflict`.
+Trong bộ chọn debug có các chế độ `live`, `slow`, `offline`, `retry`, `image-error`, `empty-decks`, `conflict`.
 
 ```powershell
 .\tools\load-sample-data.ps1 -DeviceOnly -SkipBuild -Profile active -Scenario retry

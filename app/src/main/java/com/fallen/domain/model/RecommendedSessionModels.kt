@@ -53,5 +53,3 @@ data class RecommendedSession(
     val wordCount: Int get() = items.size
     fun toWords(): List<Word> = items.map(RecommendedWordItem::toWord)
 }
-
-internal enum class RecommendedSessionSource { LIVE, CACHED }

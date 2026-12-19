@@ -5,7 +5,9 @@ import com.fallen.R
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.fallen.domain.model.DEMO_OWNER
+import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.GUEST_OWNER
+import com.fallen.domain.model.LevelSource
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.app.di.AppConnectedFeatures
 import com.fallen.BuildConfig
@@ -226,28 +228,16 @@ internal fun LearningEntry(
     LaunchedEffect(owner) {
         if (owner == GUEST_OWNER) showProfile = false
     }
-    LaunchedEffect(mode, owner) {
-        if (mode == AppMode.FIREBASE && owner != GUEST_OWNER) {
-            val currentProfile = graph.learnerProfiles.read(owner)
-            if (currentProfile.level == null) {
-                try {
-                    val remote = graph.placementRepository(mode).fetchSavedLevel(owner)
-                    if (remote != null) {
-                        graph.learnerProfiles.save(
-                            owner,
-                            currentProfile.copy(
-                                level = remote.first,
-                                levelSource = remote.second,
-                                updatedAtMillis = System.currentTimeMillis(),
-                            ),
-                        )
-                    }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Keep local profile state when offline.
-                }
-            }
+    LaunchedEffect(uid, headerProfile) {
+        // An account used on another phone brings its level along.
+        val account = uid ?: return@LaunchedEffect
+        val level = CefrLevel.entries.firstOrNull { it.code == headerProfile?.englishLevel } ?: return@LaunchedEffect
+        val current = graph.learnerProfiles.read(account)
+        if (current.level == null) {
+            graph.learnerProfiles.save(
+                account,
+                current.copy(level = level, levelSource = LevelSource.SELF_SELECTED, updatedAtMillis = System.currentTimeMillis()),
+            )
         }
     }
     if (showSettings) {
@@ -280,11 +270,9 @@ internal fun LearningEntry(
         InterestSelectionFlow(
             owner = owner,
             store = graph.onboardingDrafts,
-            speech = speech,
             profileStore = graph.learnerProfiles,
-            placementRepository = graph.placementRepository(mode),
             editingExisting = editingInterests,
-            topicsRepository = graph.firebaseTopicsRepository.takeIf { mode == AppMode.FIREBASE },
+            topics = graph.topicContent::topics,
         ) {
             showOnboarding = false
             editingInterests = false
@@ -293,13 +281,12 @@ internal fun LearningEntry(
     }
     if (showLevelSettings) {
         val draft = remember(owner, showLevelSettings) { graph.onboardingDrafts.read(owner) }
+        val topicTitles by produceState(emptyMap<String, String>()) { value = graph.topicContent.topics().associate { it.id to it.title } }
         LevelPlacementFlow(
             owner = owner,
             selectedTopicIds = draft.selectedTopicIds,
-            selectedTopicLabels = draft.allTopicLabels(graph.learningTopicsCache.read().associate { it.id to it.title }),
-            speech = speech,
+            selectedTopicLabels = draft.allTopicLabels(topicTitles),
             profileStore = graph.learnerProfiles,
-            placementRepository = graph.placementRepository(mode),
             standalone = true,
             onBack = { showLevelSettings = false },
             onFinished = { showLevelSettings = false },
@@ -320,7 +307,7 @@ internal fun LearningEntry(
     val reports = remember(uid) { uid?.let { FirebaseReportRepository(graph.callable()) } }
     val topics = remember(owner, mode) {
         if (mode == AppMode.FIREBASE) TopicStore(
-            context.applicationContext, graph.callable(), owner, graph.localLearning(owner), graph.topicContent,
+            graph.callable(), owner, graph.localLearning(owner), graph.topicContent,
             lookupHistory = graph.history,
             feedback = graph.adaptiveFeedback,
         ) else null
@@ -347,7 +334,7 @@ internal fun LearningEntry(
         }
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
-                if (mode == AppMode.FIREBASE && owner == GUEST_OWNER) graph.guestStore else store,
+                if (mode == AppMode.FIREBASE) graph.learningStore(owner) else store,
                 if (mode == AppMode.DEMO) graph.demoStore else graph.dictionary,
                 graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
                 onConnectForFeature = { target ->

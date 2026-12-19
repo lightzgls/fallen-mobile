@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.topics
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -23,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
@@ -39,7 +36,6 @@ import com.fallen.presentation.features.decks.DeckWordRow
 import com.fallen.presentation.features.decks.DeckWordsHeading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.domain.port.TopicRepository
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -53,7 +49,6 @@ import com.fallen.presentation.theme.Radius
 internal fun ColumnScope.TopicsScreen(
     store: TopicRepository,
     interests: List<String>,
-    signedIn: Boolean,
     onLegacyDecks: () -> Unit,
     open: (LearningTopic) -> Unit,
 ) {
@@ -61,13 +56,11 @@ internal fun ColumnScope.TopicsScreen(
     var loading by remember(store) { mutableStateOf(true) }
     var failed by remember(store) { mutableStateOf(false) }
     var retry by remember(store) { mutableIntStateOf(0) }
-    LaunchedEffect(store, retry, interests, signedIn) {
+    LaunchedEffect(store, retry) {
         failed = false
         loading = true
-        if (topics == null) topics = store.cachedTopics()
         try {
-            val catalog = withTimeoutOrNull(12_000) { store.topics(interests, signedIn) }
-            if (catalog == null) failed = true else topics = catalog
+            topics = store.topics()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -146,25 +139,6 @@ internal fun ColumnScope.TopicsContent(
                             color = Primary,
                             trackColor = Rule,
                         )
-                    }
-                }
-                if (failed) {
-                    item {
-                        Row(
-                            Modifier.fillMaxWidth().testTag("topics_offline_banner"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(R.string.dang_dung_ban_da_luu),
-                                Modifier.weight(1f),
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            androidx.compose.material3.TextButton(
-                                onClick = onRetry,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.thu_lai)) }
-                        }
                     }
                 }
                 val (favorites, others) = catalog.partition { it.id in interests }
@@ -280,8 +254,6 @@ internal fun ColumnScope.TopicDetailScreen(
     store: TopicRepository,
     topic: LearningTopic,
     level: String?,
-    interests: List<String>,
-    signedIn: Boolean,
     busy: Boolean,
     studyError: String?,
     audioError: String?,
@@ -298,17 +270,12 @@ internal fun ColumnScope.TopicDetailScreen(
     var actionError by remember(store, topic.id) { mutableStateOf<String?>(null) }
     var exhausted by remember(store, topic.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val offlineRevision by store.offlineRevision.collectAsState()
-    LaunchedEffect(store, topic.id, level, offlineRevision) {
-        store.cachedOfflineCollection(topic.id, level)?.let { lesson = it }
-    }
-    LaunchedEffect(store, topic.id, level, interests, signedIn, retry) {
+    val revision by store.collectionRevision.collectAsState()
+    LaunchedEffect(store, topic.id, level, revision, retry) {
         failure = null
         loading = true
-        if (lesson == null) lesson = store.cachedOfflineCollection(topic.id, level) ?: store.cachedLesson(topic.id)
         try {
-            val fresh = withTimeoutOrNull(12_000) { store.collection(topic.id, level, interests, signedIn) }
-            if (fresh == null) failure = "Chưa tải được từ gợi ý." else lesson = fresh
+            lesson = store.collection(topic.id, level)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -318,19 +285,14 @@ internal fun ColumnScope.TopicDetailScreen(
         } finally {
             loading = false
         }
-        if (lesson != null) {
-            store.refreshCollection(topic.id, signedIn)
-        }
     }
+    LaunchedEffect(store, topic.id) { store.syncCollection(topic.id) }
     fun studyMore() {
         scope.launch {
             requesting = true
             actionError = null
             try {
-                val batch = withTimeoutOrNull(12_000) {
-                    store.lesson(topic.id, level, interests, signedIn, refreshPackIfEmpty = true)
-                }
-                    ?: throw LearningException("DEADLINE_EXCEEDED")
+                val batch = store.lesson(topic.id, level)
                 exhausted = batch.words.isEmpty()
                 if (!exhausted) study(batch, 0)
             } catch (e: CancellationException) {
@@ -417,17 +379,7 @@ internal fun ColumnScope.TopicDetailContent(
         }
         failure?.let { err ->
             item {
-                if (displayed != null) {
-                    StatusBanner(
-                        message = "Bản đã lưu",
-                        tone = StatusTone.WARNING,
-                        actionLabel = "Thử lại",
-                        onAction = onRetry,
-                        modifier = Modifier.testTag("topic_offline_banner"),
-                    )
-                } else {
-                    ErrorText(err, retry = onRetry)
-                }
+                ErrorText(err, retry = onRetry)
             }
         }
         if (loading && displayed == null) {

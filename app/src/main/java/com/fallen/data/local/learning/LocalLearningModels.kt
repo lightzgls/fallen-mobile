@@ -61,21 +61,16 @@ internal data class TopicMemory(
 
 internal data class OfflineTopicCandidate(
     val word: Word,
-    val scores: Map<String, Double>,
     val level: TopicLevel = TopicLevel.A1,
 )
 
 internal data class OfflineTopicPack(
     val releaseId: String,
-    val cachedAtMillis: Long,
+    /** Best first. */
     val candidates: List<OfflineTopicCandidate>,
-    val includesHarder: Boolean = false,
-    val recentSearchOrder: List<String> = emptyList(),
-    val indexedMeaningCount: Int = 0,
 )
 
 internal data class OfflineTopic(
-    val pack: OfflineTopicPack? = null,
     val words: List<Word> = emptyList(),
     val learned: Set<String> = emptySet(),
     val pending: Set<String> = emptySet(),

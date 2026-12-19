@@ -21,7 +21,8 @@ data class InterestDraft(
         normalizeLegacyTopicIds(selectedTopicIds, titlesById.keys).mapNotNull(titlesById::get)
 }
 
-internal fun enrichBackendTopic(id: String, title: String, index: Int): InterestTopic {
+/** The topic as a tile of the interest picker; [index] varies the tile heights. */
+internal fun LearningTopic.asInterest(index: Int): InterestTopic {
     val heights = listOf(160, 184, 168, 196)
     return InterestTopic(
         id = id,

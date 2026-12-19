@@ -29,7 +29,7 @@ import java.util.UUID
  * main thread only.
  */
 internal class SavedWords(
-    /** The backend (or sample) store; deck sessions always run against it. */
+    /** Decks and, for the sample data, vocabulary; everything else goes to [local] when there is one. */
     val remote: LearningStore,
     /** The device copy of the learner's vocabulary, when there is one. */
     val local: LocalLearningStore?,

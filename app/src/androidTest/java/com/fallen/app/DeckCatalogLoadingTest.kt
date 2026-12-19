@@ -25,8 +25,8 @@ class DeckCatalogLoadingTest {
         val updated = Deck("updated", "2", "Bộ từ mới")
         val network = CompletableDeferred<List<Deck>>()
         val store = object : LearningStore by DemoLearningStore() {
-            override suspend fun cachedDecks() = listOf(cached)
-            override suspend fun decks() = network.await()
+            override suspend fun decks() = listOf(cached)
+            override suspend fun refreshDecks() = network.await()
         }
         val history = object : HistoryStore {
             override suspend fun list(owner: String) = emptyList<Word>()

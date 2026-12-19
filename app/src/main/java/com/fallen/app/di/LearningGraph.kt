@@ -15,11 +15,13 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import com.fallen.domain.port.WidgetWordCache
 import com.fallen.domain.port.DictionaryReader
+import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.learner.LearnerProgress
+import com.fallen.data.learner.LocalRecommendationRepository
 import com.fallen.data.store.DemoLearningStore
 import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.GuestProgressTransfer
 import com.fallen.data.game.LocalGameRepository
 import com.fallen.data.content.ContentDatabase
@@ -36,21 +38,15 @@ import com.fallen.data.remote.FirebaseAvatarRepository
 import com.fallen.data.local.KeystoreDeletionReceiptStore
 import com.fallen.data.local.LocalAdaptiveFeedbackStore
 import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.LocalLearningTopicsCache
 import com.fallen.data.local.LocalRecommendedSessionCache
 import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.PreferencesFile
 import com.fallen.data.local.PreferencesWidgetWordCache
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
-import com.fallen.data.store.FirebasePlacementRepository
-import com.fallen.data.store.FirebaseRecommendationRepository
-import com.fallen.data.store.SamplePlacementRepository
 import com.fallen.data.store.SampleRecommendationRepository
 import com.fallen.data.store.TopicStudySync
 import com.fallen.domain.port.AdaptiveFeedbackStore
-import com.fallen.domain.port.LearningTopicsRepository
-import com.fallen.domain.port.PlacementRepository
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.TopicStudyOutbox
 import kotlinx.coroutines.CoroutineScope
@@ -77,8 +73,11 @@ class LearningGraph(private val context: Context) {
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
     val dictionary: DictionaryReader by lazy { LocalDictionary(content) }
     internal val topicContent by lazy { TopicContent(content) }
-    internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning(GUEST_OWNER)) }
-    internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
+    private val learningStores = mutableMapOf<String, DeviceLearningStore>()
+    @Synchronized internal fun learningStore(owner: String): DeviceLearningStore = learningStores.getOrPut(owner) {
+        DeviceLearningStore(context.applicationContext, firebase(), localLearning(owner))
+    }
+    internal val guestGames by lazy { LocalGameRepository(context.applicationContext, learningStore(GUEST_OWNER)) }
     internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning(GUEST_OWNER), ::localLearning, callable()) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
     @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
@@ -161,41 +160,19 @@ class LearningGraph(private val context: Context) {
     internal val preferences by lazy { StudyPreferencesStore(context) }
     internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
-    internal val learningTopicsCache by lazy { LocalLearningTopicsCache(context.applicationContext) }
-    internal val samplePlacementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
-    internal fun placementRepository(mode: AppMode): PlacementRepository =
-        if (mode == AppMode.DEMO) {
-            samplePlacementRepository
-        } else {
-            FirebasePlacementRepository(callable(), fallback = samplePlacementRepository)
-        }
     internal val recommendedSessionCache by lazy { LocalRecommendedSessionCache(context.applicationContext) }
     internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
     internal val topicStudyOutbox: TopicStudyOutbox by lazy { RoomTopicStudyOutbox(database.topicStudyOutbox()) }
     internal val sampleRecommendationRepository by lazy { SampleRecommendationRepository() }
-    internal val firebaseTopicsRepository: LearningTopicsRepository by lazy {
-        FirebaseRecommendationRepository(
-            callable = callable(),
-            topicsCache = learningTopicsCache,
-            emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-            offlineTopics = topicContent::topics,
-        )
+    private val learnerProgress = object : LearnerProgress {
+        override suspend fun learnedMeanings(owner: String) = localLearning(owner).learnedTopicMeaningIds()
+        override suspend fun encounteredMeanings(owner: String) = adaptiveFeedback.encountered(owner)
+        override suspend fun recalls(owner: String, topicId: String) = localLearning(owner).offlineTopic(topicId)?.recalls.orEmpty()
+        override suspend fun lastTopic(owner: String) = localLearning(owner).lastStudyTopicId()
     }
+    internal val localRecommendations by lazy { LocalRecommendationRepository(topicContent, history, learnerProgress) }
     internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
-        if (mode == AppMode.DEMO) {
-            sampleRecommendationRepository
-        } else {
-            FirebaseRecommendationRepository(
-                callable = callable(),
-                topicsCache = learningTopicsCache,
-                emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-                lookupHistory = history,
-                learnedMeanings = { localLearning(it).learnedTopicMeaningIds() },
-                encounteredMeanings = { adaptiveFeedback.encountered(it) },
-                activeStudyTopic = { localLearning(it).lastStudyTopicId() },
-                offlineTopics = topicContent::topics,
-            )
-        }
+        if (mode == AppMode.DEMO) sampleRecommendationRepository else localRecommendations
     internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(
         owner = owner,
         outbox = topicStudyOutbox,

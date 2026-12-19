@@ -7,8 +7,6 @@ import com.fallen.R
 import androidx.compose.material3.IconButton
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
-import com.fallen.core.errors.LearningException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.RecommendedSession
-import com.fallen.domain.model.RecommendedSessionSource
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
@@ -74,9 +71,7 @@ import kotlinx.coroutines.launch
 
 internal data class RecommendedSessionUiState(
     val session: RecommendedSession? = null,
-    val source: RecommendedSessionSource? = null,
     val loading: Boolean = false,
-    val offlineFallback: Boolean = false,
     val unchanged: Boolean = false,
     val preview: Boolean = false,
     val error: String? = null,
@@ -89,26 +84,12 @@ internal class RecommendedSessionController(
     private val cache: RecommendedSessionCache,
     private val feedbackStore: AdaptiveFeedbackStore? = null,
 ) {
-    private val mutable: MutableStateFlow<RecommendedSessionUiState>
-
-    init {
-        val cached = available(cache.read(owner))
-        mutable = MutableStateFlow(
-            RecommendedSessionUiState(
-                session = cached,
-                source = cached?.let { RecommendedSessionSource.CACHED },
-            ),
-        )
-    }
-
+    private val mutable = MutableStateFlow(RecommendedSessionUiState(session = available(cache.read(owner))))
     val state: StateFlow<RecommendedSessionUiState> = mutable.asStateFlow()
 
-    private companion object {
-        const val REFRESH_TIMEOUT_MILLIS = 15_000L
-    }
-
+    /** The session without the words studied since it was made, or null when none are left. */
     private fun available(session: RecommendedSession?): RecommendedSession? {
-        if (session == null || !session.releaseId.startsWith("kala-local-")) return session
+        if (session == null) return null
         val seen = feedbackStore?.encountered(owner).orEmpty()
         val remaining = session.items.filterNot { it.meaningId in seen }
         return session.copy(items = remaining).takeIf { remaining.isNotEmpty() }
@@ -121,52 +102,27 @@ internal class RecommendedSessionController(
         try {
             val profile = profileStore.read(owner)
             val feedback = feedbackStore?.snapshot(owner) ?: AdaptiveFeedbackSnapshot()
-            // A recommendation takes several backend calls; past this, show the cached session or a retry.
-            val fresh = withTimeoutOrNull(REFRESH_TIMEOUT_MILLIS) {
-                if (excluded.isEmpty()) {
-                    repository.fetchSession(owner, profile, feedback)
-                } else {
-                    repository.fetchAlternative(owner, profile, feedback, excluded)
-                }
-            } ?: throw LearningException("DEADLINE_EXCEEDED")
+            val fresh = if (excluded.isEmpty()) {
+                repository.fetchSession(owner, profile, feedback)
+            } else {
+                repository.fetchAlternative(owner, profile, feedback, excluded)
+            }
             val ready = available(fresh)?.takeIf { it.items.isNotEmpty() }
             if (manual && current != null && ready?.items.orEmpty().none { it.meaningId !in excluded }) {
-                mutable.update { it.copy(loading = false, offlineFallback = false, unchanged = true) }
+                mutable.update { it.copy(loading = false, unchanged = true) }
                 return
             }
             if (ready != null) cache.save(owner, fresh)
-            mutable.update {
-                it.copy(
-                    session = ready,
-                    preview = manual,
-                    source = ready?.let { RecommendedSessionSource.LIVE },
-                    loading = false,
-                    offlineFallback = false,
-                    error = null,
-                )
-            }
+            mutable.update { it.copy(session = ready, preview = manual, loading = false) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            mutable.update { current ->
-                val cached = available(current.session)
-                if (cached != null) {
-                    current.copy(
-                        session = cached,
-                        source = RecommendedSessionSource.CACHED,
-                        loading = false,
-                        offlineFallback = true,
-                        error = null,
-                    )
-                } else {
-                    current.copy(
-                        session = null,
-                        source = null,
-                        loading = false,
-                        offlineFallback = false,
-                        error = "Chưa tải được buổi học gợi ý. Bạn vẫn có thể học các phần khác.",
-                    )
-                }
+            mutable.update {
+                it.copy(
+                    loading = false,
+                    unchanged = it.session != null,
+                    error = if (it.session == null) "Chưa tạo được buổi học gợi ý. Bạn vẫn có thể học các phần khác." else null,
+                )
             }
         }
     }
@@ -289,13 +245,6 @@ internal fun RecommendedSessionCard(
                         )
                         if (uiState.unchanged) {
                             Text(stringResource(R.string.chua_co_goi_y_khac), color = Muted, style = MaterialTheme.typography.bodySmall)
-                        } else if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
-                            Text(
-                                if (uiState.offlineFallback) "Không thể làm mới. Đang dùng bản đã lưu." else "Có thể học ngoại tuyến",
-                                Modifier.testTag("recommended_offline_badge"),
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
                         } else if (uiState.preview) {
                             Text(
                                 session.items.take(3).joinToString(" · ") { it.spelling },
@@ -384,7 +333,7 @@ private fun RecommendedSessionCompactStatus(
             Text(
                 text = when {
                     uiState.loading -> "Đang chuẩn bị buổi học gợi ý..."
-                    uiState.error != null -> "Chưa tải được buổi học gợi ý"
+                    uiState.error != null -> "Chưa tạo được buổi học gợi ý"
                     else -> "Chưa có buổi học gợi ý"
                 },
                 modifier = Modifier.weight(1f),

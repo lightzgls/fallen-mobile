@@ -4,15 +4,15 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
+import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.store.FirebaseRecommendationRepository
-import com.fallen.data.store.GuestLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
+import com.fallen.domain.model.SourceContent
 import com.fallen.domain.model.StudySource
 import com.fallen.presentation.features.dictionary.DictionaryLookup
 import com.fallen.app.di.LearningGraph
@@ -21,7 +21,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -40,25 +39,21 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
 
     @After fun removeOwner() = runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
 
-    @Ignore("Fails until LOCAL-03")
     @Test fun topicsOpen() {
-        val topics = answers("topics") { topicStore().topics(emptyList(), signedIn) }
+        val topics = answers("topics") { topicStore().topics() }
         assertEquals(14, topics.size)
         noBackendCalls()
     }
 
-    @Ignore("Fails until LOCAL-03")
     @Test fun topicLessonHasWords() {
-        val lesson = answers("lesson") { topicStore().lesson("travel", "A2", listOf("travel"), signedIn) }
+        val lesson = answers("lesson") { topicStore().lesson("travel", "A2") }
         assertEquals(10, lesson.words.size)
         noBackendCalls()
     }
 
-    @Ignore("Fails until LOCAL-03")
     @Test fun recommendedSessionHasWords() {
-        val repository = FirebaseRecommendationRepository(backend, offlineTopics = graph.topicContent::topics)
         val session = answers("recommendation") {
-            repository.fetchSession(owner, LearnerProfile(listOf("travel"), CefrLevel.A2), AdaptiveFeedbackSnapshot())
+            graph.localRecommendations.fetchSession(owner, LearnerProfile(listOf("travel"), CefrLevel.A2), AdaptiveFeedbackSnapshot())
         }
         assertTrue(session.items.isNotEmpty())
         noBackendCalls()
@@ -82,17 +77,16 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
         noBackendCalls()
     }
 
-    @Ignore("Fails until LOCAL-03")
     @Test fun studyingADeckNeedsNoBackend() {
-        // An account studies decks on the backend; a guest caches the words but first needs the catalogue.
-        val remote = FirebaseLearningStore(backend, null)
-        val store = if (signedIn) remote else GuestLearningStore(context, remote, local)
+        val store = DeviceLearningStore(context, FirebaseLearningStore(backend, null), local)
+        val source = StudySource("deck", "r1")
+        runBlocking { local.cacheDeck(SourceContent(source, listOf(checkNotNull(graph.dictionary.entry("happy"))))) }
         answers("decks") { store.decks() }
-        answers("saved words session") { store.start(StudySource(null, null), "CONTINUE", null, UUID.randomUUID().toString()) }
+        answers("deck session") { store.start(source, "CONTINUE", null, UUID.randomUUID().toString()) }
         noBackendCalls()
     }
 
-    private fun topicStore() = TopicStore(context, backend, owner, local, graph.topicContent)
+    private fun topicStore() = TopicStore(backend, owner, local, graph.topicContent)
 
     private fun lookup() = DictionaryLookup(graph.dictionary, local, graph.history, owner)
 

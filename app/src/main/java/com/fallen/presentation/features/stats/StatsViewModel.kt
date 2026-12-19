@@ -5,8 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fallen.core.errors.LearningException
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.fallen.domain.model.Overview
@@ -77,7 +77,9 @@ internal class StatsViewModel(private val store: StatsRepository) : ViewModel() 
 
     private suspend fun <T> load(action: suspend () -> T): StatsLoad<T> = try {
         StatsLoad.Ready(action())
-    } catch (_: LearningException) {
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
         StatsLoad.Failed
     }
 }

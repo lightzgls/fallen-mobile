@@ -45,6 +45,7 @@ class LearningJourneyTest {
     }
     @Test fun lookupSaveAndBrowseVocabulary() {
         start()
+        compose.onNodeWithTag("nav_dictionary").performClick()
         compose.onNodeWithTag("search_input").performTextInput("reservation")
         awaitTag("word_reservation")
         compose.onNodeWithTag("word_reservation").performClick()

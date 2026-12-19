@@ -2,6 +2,7 @@ package com.fallen.app.di
 
 import com.fallen.app.FallenApplication
 import com.fallen.domain.model.GUEST_OWNER
+import com.fallen.domain.model.studyDay
 import com.fallen.app.AppMode
 import com.fallen.debug.DebugHooks
 import com.fallen.BuildConfig
@@ -45,8 +46,11 @@ import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
 import com.fallen.data.store.SampleRecommendationRepository
 import com.fallen.data.store.TopicStudySync
+import com.fallen.data.stats.LocalStatsRepository
+import com.fallen.data.stats.LocalTodayRepository
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.RecommendationRepository
+import com.fallen.domain.port.TodayRepository
 import com.fallen.domain.port.TopicStudyOutbox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +74,9 @@ class LearningGraph(private val context: Context) {
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
+    internal fun stats(owner: String) = LocalStatsRepository(LocalLearningDatabase(context), owner, ::studyDay)
+    internal fun today(owner: String, stats: LocalStatsRepository): TodayRepository =
+        LocalTodayRepository(localLearning(owner), stats, ::studyDay)
     val dictionary: DictionaryReader by lazy { LocalDictionary(content) }
     internal val topicContent by lazy { TopicContent(content) }
     private val learningStores = mutableMapOf<String, DeviceLearningStore>()

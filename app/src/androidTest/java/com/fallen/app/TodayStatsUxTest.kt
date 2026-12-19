@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.domain.model.DayActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +28,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.RecommendedSession
@@ -46,7 +46,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.data.remote.FirebaseStatsRepository
 
 class TodayStatsUxTest {
     @get:Rule val compose = createComposeRule()
@@ -176,52 +175,10 @@ class TodayStatsUxTest {
         val today = LocalDate.of(2026, 11, 20)
         val yesterday = today.minusDays(1)
         val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-        val callable = LearningCallable { name, payload ->
-            when (name) {
-                "getStats" -> mapOf("learnedCount" to 4, "studyStreak" to 2)
-                "getChart" -> mapOf(
-                    "items" to (0L..6L).map { offset ->
-                        val d = today.minusDays(6 - offset)
-                        mapOf("dayKey" to d.toString(), "learnedCount" to if (d == today) 4 else 0)
-                    },
-                )
-                "getHeatmap" -> mapOf(
-                    "items" to (0L..364L).map { offset ->
-                        val d = today.minusDays(364 - offset)
-                        val count = when (d) {
-                            today -> 12
-                            yesterday -> 0
-                            else -> 2
-                        }
-                        mapOf("dayKey" to d.toString(), "totalCount" to count)
-                    },
-                )
-                "getDayActivity" -> {
-                    val dayKey = payload["dayKey"] as String
-                    if (dayKey == today.toString()) {
-                        mapOf(
-                            "totalCount" to 12,
-                            "flashcardCount" to 6,
-                            "srsCount" to 3,
-                            "matchCount" to 2,
-                            "listenCount" to 1,
-                            "survivalCount" to 0,
-                        )
-                    } else {
-                        mapOf(
-                            "totalCount" to 0,
-                            "flashcardCount" to 0,
-                            "srsCount" to 0,
-                            "matchCount" to 0,
-                            "listenCount" to 0,
-                            "survivalCount" to 0,
-                        )
-                    }
-                }
-                else -> error("Unexpected request: $name")
-            }
-        }
-        val store = FirebaseStatsRepository(callable)
+        val store = TestStats(
+            learned = 4, streak = 2,
+            days = mapOf(today to DayActivity(total = 12, flashcards = 6, reviews = 3, matches = 2, listens = 1, survival = 0)),
+        )
         val densityDp = compose.density.density
 
         compose.setContent {

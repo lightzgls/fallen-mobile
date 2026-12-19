@@ -39,7 +39,6 @@ import com.fallen.data.store.TopicStore
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.features.home.TodayDashboard
-import com.fallen.presentation.features.home.GuestTodayDashboard
 import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.features.stats.StatsScreen
 import java.time.LocalDate
@@ -54,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.data.remote.FirebaseTodayRepository
 import com.fallen.data.remote.FirebaseReportRepository
 
 class LearningHostState(context: android.content.Context) : ViewModel() {
@@ -296,7 +294,8 @@ internal fun LearningEntry(
             kotlinx.coroutines.delay(30_000)
         }
     }
-    val today = remember(uid) { uid?.let { FirebaseTodayRepository(graph.callable()) } }
+    val stats = remember(owner) { graph.stats(owner) }
+    val today = remember(owner, mode) { if (mode == AppMode.FIREBASE) graph.today(owner, stats) else null }
     val reports = remember(uid) { uid?.let { FirebaseReportRepository(graph.callable()) } }
     val topics = remember(owner, mode) {
         if (mode == AppMode.FIREBASE) TopicStore(
@@ -308,7 +307,6 @@ internal fun LearningEntry(
     val exploreLabel = if (topics == null) "Bộ từ" else "Chủ đề"
     key(mode, owner, guestClaimRevision) {
         var hasRecommendedSession by remember { mutableStateOf(false) }
-        val hasTodayDashboard = today != null || (owner == GUEST_OWNER && mode == AppMode.FIREBASE)
         val recommendedTodaySlot: (@Composable (LearningController, Boolean, Boolean) -> Unit)? = if (quick) null else { model, hasDueReviews, compactUnavailable ->
             val studyState by model.study.state.collectAsStateWithLifecycle()
             val queryRevision by graph.history.recentQueryRevision.collectAsStateWithLifecycle()
@@ -333,7 +331,7 @@ internal fun LearningEntry(
                 practice = remember(mode, owner, topics) {
                     if (mode == AppMode.DEMO) null
                     else AppPracticeFeatures(
-                        context, owner, graph.learningStore(owner), topics, graph.learnerProfiles, graph.dictionary, graph.topicContent,
+                        context, owner, graph.learningStore(owner), topics, graph.learnerProfiles, graph.dictionary, graph.topicContent, stats,
                     )
                 },
                 localLearningStore = graph.localLearning(owner),
@@ -352,9 +350,8 @@ internal fun LearningEntry(
                 topicInterests = graph.learnerProfiles.read(owner).selectedTopicIds.ifEmpty { headerProfile?.interestTopicIds.orEmpty() },
                 topicLevel = graph.learnerProfiles.read(owner).level?.code ?: headerProfile?.englishLevel,
                 adaptiveFeedback = graph.adaptiveFeedback,
-                topicStudyOutbox = graph.topicStudyOutbox.takeIf { mode == AppMode.FIREBASE && owner != GUEST_OWNER },
                 topicStudySync = graph.topicStudySync(owner).takeIf { mode == AppMode.FIREBASE && owner != GUEST_OWNER },
-                recommendedContent = if (hasTodayDashboard || recommendedTodaySlot == null) null else { model ->
+                recommendedContent = if (today != null || recommendedTodaySlot == null) null else { model ->
                     recommendedTodaySlot(model, false, false)
                 },
                 todayContent = today?.let { dashboard ->
@@ -373,21 +370,7 @@ internal fun LearningEntry(
                             hasRecommendedSession = hasRecommendedSession,
                         )
                     }
-                } ?: if (owner == GUEST_OWNER && mode == AppMode.FIREBASE) {
-                    { model, _, practiceSlot ->
-                        GuestTodayDashboard(
-                            store = graph.localLearning(GUEST_OWNER),
-                            onReview = model::openDue,
-                            onExplore = model::openExplore,
-                            exploreLabel = exploreLabel,
-                            practiceSlot = practiceSlot,
-                            recommendedSlot = recommendedTodaySlot?.let { slot ->
-                                { hasDue, compactUnavailable -> slot(model, hasDue, compactUnavailable) }
-                            },
-                            hasRecommendedSession = hasRecommendedSession,
-                        )
-                    }
-                } else null,
+                },
                 onLaunch = launch?.let { target ->
                     { model ->
                         when {

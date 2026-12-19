@@ -49,7 +49,7 @@ class GuestUiJourneyTest {
                 LearningApp(store, graph.dictionary, graph.history, speech, "guest", localLearningStore = local,
                     practice = AppPracticeFeatures(
                         context, owner, store, TopicStore(UnreachableBackend(), owner, local, graph.topicContent),
-                        graph.learnerProfiles, graph.dictionary, graph.topicContent,
+                        graph.learnerProfiles, graph.dictionary, graph.topicContent, graph.stats(owner),
                     ),
                     onSignIn = { signIns.incrementAndGet() })
             }

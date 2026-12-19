@@ -68,11 +68,12 @@ receipt is encrypted with a Keystore key a restore would not bring.
 
 ## Offline behaviour
 
-Every backend read has a deadline: Firebase callables give up after 20 seconds, and screens
-that chain several calls bound the whole wait. When it passes, the screen shows cached data, the offline pack,
-or a retry. Dictionary lookups, spelling suggestions and related words never ask the backend: `LocalDictionary`
-reads the content the build ships. The onboarding topics come from the last server list or that content while
-the server is asked.
+The backend stores data; it does not decide what a screen shows. Guests and accounts use the same screens over
+the same device stores, split by owner: `LocalDictionary` and `TopicContent` read the content the build ships,
+`SQLiteLocalLearningStore` holds words, plans and sessions, and `data/stats` derives Today, the streak, the heatmap
+and the charts from the answers counted there per day and kind of practice. None of them waits for the network.
+Sign-in, sync, word reports, avatars and account deletion do need it; their calls give up after 20 seconds and
+offer a retry.
 
 ## Tests
 

@@ -1,5 +1,6 @@
 package com.fallen.data.local.learning
 
+import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.TopicLevel
@@ -27,6 +28,8 @@ internal data class SessionItem(
     val plan: ReviewPlan? = null,
     val membershipVersion: Int = 0,
     var rated: Boolean = false,
+    /** Set in a suggested session, whose words come from several topics. */
+    val topicId: String? = null,
 )
 
 internal data class LocalSession(
@@ -85,7 +88,10 @@ internal class LocalLearningState {
     val pendingTopicStudy = linkedMapOf<String, TopicStudyEvent>()
     val deckSources = linkedMapOf<String, SourceContent>()
     val rememberedDays = linkedMapOf<String, String>()
+    /** Everything practised on a day. */
     val activityDays = linkedMapOf<String, Int>()
+    /** The part of a day that was not flashcards, by [activityKey]. */
+    val activityKinds = linkedMapOf<String, Int>()
     val words = linkedMapOf<String, Word>()
     val originals = linkedMapOf<String, LocalDictionaryEntry>()
     val memberships = linkedMapOf<String, Membership>()
@@ -102,3 +108,5 @@ internal class LocalLearningState {
 
     fun nextId(prefix: String): String = "$prefix:${++serial}"
 }
+
+internal fun activityKey(day: String, kind: ActivityKind) = "$day:${kind.name}"

@@ -1,5 +1,6 @@
 package com.fallen.data.learner
 
+import com.fallen.domain.model.studyDay
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.store.lookupKey
@@ -19,7 +20,6 @@ import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.RecommendationRepository
 import java.time.LocalDate
-import java.time.ZoneId
 
 private const val SESSION_SIZE = 10
 private const val MAX_TOPICS = 3
@@ -42,7 +42,7 @@ internal class LocalRecommendationRepository(
     private val history: HistoryStore,
     private val progress: LearnerProgress,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) },
+    private val today: () -> LocalDate = ::studyDay,
 ) : RecommendationRepository {
     private class Lane(val topicId: String, val level: TopicLevel, words: List<RecommendedWordItem>) {
         val regular = words.filterNot(RecommendedWordItem::isChallenge).toMutableList()

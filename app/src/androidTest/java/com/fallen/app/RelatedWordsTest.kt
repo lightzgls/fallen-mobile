@@ -41,6 +41,7 @@ class RelatedWordsTest {
 
     @Test fun aMisspeltWordLeadsToItsEntryAndARelatedWordAndBack() {
         compose.setContent { FallenTheme { LearningApp(DemoLearningStore(), dictionary, history, speech, "related-test") } }
+        compose.onNodeWithTag("nav_dictionary").performClick()
         compose.onNodeWithTag("search_input").performTextInput("hapy")
         awaitText("Không có từ này. Có phải bạn muốn tìm:")
         compose.onNodeWithTag("word_happy").performClick()

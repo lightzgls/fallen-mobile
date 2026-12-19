@@ -1,5 +1,11 @@
 package com.fallen.app
 
+import org.junit.After
+import java.util.UUID
+import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.local.learning.LocalLearningDatabase
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -65,6 +71,12 @@ class RecommendedSessionJourneyTest {
         override fun close() = Unit
     }
 
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val owner = "recommended-" + UUID.randomUUID()
+    private val local = SQLiteLocalLearningStore(context, owner)
+
+    @After fun removeOwner() = runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
+
     @Test fun studyNowOpensExactRecommendedWordImageAndMeaning() {
         val profile = LearnerProfile(selectedTopicIds = listOf("travel"), level = CefrLevel.A2)
         val cache = MemorySessionCache()
@@ -74,13 +86,14 @@ class RecommendedSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    localLearningStore = local,
                     words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
-                    owner = "guest",
+                    owner = owner,
                     recommendedContent = { model ->
                         RecommendedSessionSection(
-                            owner = "guest",
+                            owner = owner,
                             profileStore = MemoryProfileStore(profile),
                             repository = repo,
                             cache = cache,
@@ -148,13 +161,14 @@ class RecommendedSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    localLearningStore = local,
                     words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
-                    owner = "guest",
+                    owner = owner,
                     recommendedContent = { model ->
                         RecommendedSessionSection(
-                            owner = "guest",
+                            owner = owner,
                             profileStore = MemoryProfileStore(profile),
                             repository = slowRepo,
                             cache = MemorySessionCache(),
@@ -173,11 +187,11 @@ class RecommendedSessionJourneyTest {
         compose.onNodeWithTag("search_input").assertIsDisplayed()
     }
 
-    @Test fun offlineCachedSessionStillOpensOnStudyNow() {
+    @Test fun cachedSessionStillOpensWhenANewOneFails() {
         val profile = LearnerProfile(selectedTopicIds = listOf("travel"), level = CefrLevel.B1)
         val cache = MemorySessionCache()
-        val cached = runBlocking { SampleRecommendationRepository(clock = { 1000L }).fetchSession("guest", profile) }
-        cache.save("guest", cached)
+        val cached = runBlocking { SampleRecommendationRepository(clock = { 1000L }).fetchSession(owner, profile) }
+        cache.save(owner, cached)
         val failingRepo = object : RecommendationRepository {
             override suspend fun fetchSession(
                 owner: String,
@@ -192,13 +206,14 @@ class RecommendedSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    localLearningStore = local,
                     words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
-                    owner = "guest",
+                    owner = owner,
                     recommendedContent = { model ->
                         RecommendedSessionSection(
-                            owner = "guest",
+                            owner = owner,
                             profileStore = MemoryProfileStore(profile),
                             repository = failingRepo,
                             cache = cache,
@@ -210,9 +225,8 @@ class RecommendedSessionJourneyTest {
         }
 
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithTag("recommended_offline_badge").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("recommended_study_now").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("recommended_offline_badge").assertIsDisplayed()
         compose.onNodeWithTag("recommended_study_now").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("study_card").fetchSemanticsNodes().isNotEmpty()

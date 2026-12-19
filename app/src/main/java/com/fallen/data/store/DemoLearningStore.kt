@@ -5,14 +5,13 @@ import com.fallen.domain.port.*
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.SampleDictionary
 import java.time.LocalDate
-import java.time.ZoneId
 
 /** Explicit, deterministic local learning fixture. It is never selected implicitly by FirebaseLearningStore. */
 class DemoLearningStore(
     previewWords: List<Word> = emptyList(),
     previewAliases: Map<String, List<String>> = emptyMap(),
     private val release: String = SampleDictionary.releaseId,
-    private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) },
+    private val today: () -> LocalDate = ::studyDay,
 ) : LearningStore, DictionaryReader {
     override val isDemo: Boolean = true
     private val aliases = SampleDictionary.aliases + previewAliases

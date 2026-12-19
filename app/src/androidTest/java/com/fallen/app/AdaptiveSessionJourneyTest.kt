@@ -1,5 +1,10 @@
 package com.fallen.app
 
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import java.util.UUID
+import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.local.learning.LocalLearningDatabase
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +31,7 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,9 +53,13 @@ class AdaptiveSessionJourneyTest {
         override fun close() = Unit
     }
 
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val owner = "recommended-" + UUID.randomUUID()
+    private val local = SQLiteLocalLearningStore(context, owner)
+
+    @After fun removeOwner() = runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
+
     @Test fun completingRecommendedSessionAdaptsNextSessionOnToday() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val owner = "guest"
         val profileStore = LocalLearnerProfileStore(context).apply {
             clear(owner)
             save(owner, LearnerProfile(selectedTopicIds = listOf("travel"), level = CefrLevel.A2))
@@ -62,6 +72,7 @@ class AdaptiveSessionJourneyTest {
             FallenTheme(darkTheme = false) {
                 LearningApp(
                     store = DemoLearningStore(),
+                    localLearningStore = local,
                     words = testDictionary,
                     history = MemoryHistoryStore(),
                     speech = speech,
@@ -126,12 +137,14 @@ class AdaptiveSessionJourneyTest {
             .performScrollTo()
             .assertIsDisplayed()
 
-        // Next session reinforces "journey" first
+        // "journey" waits in the review schedule; the next session brings words not seen yet.
         assertTrue(feedbackStore.snapshot(owner).forgottenWordIds.contains("journey"))
+        assertEquals(setOf("journey"), runBlocking { local.savedWordIds() })
         compose.onNodeWithTag("recommended_study_now").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("study_card").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("journey").assertIsDisplayed()
+        compose.onNodeWithText("ticket").assertIsDisplayed()
+        compose.onNodeWithText("journey").assertDoesNotExist()
     }
 }

@@ -1,5 +1,6 @@
 package com.fallen.data.store
 
+import com.fallen.domain.model.studyDay
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.local.learning.OfflineTopic
@@ -21,8 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.text.Normalizer
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 
 internal fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
@@ -70,7 +69,7 @@ internal class TopicStore(
         local.offlineTopic(topicId)?.takeIf { it.words.isNotEmpty() }?.let { topic ->
             TopicLesson(
                 releaseId = topic.words.first().releaseId.orEmpty(),
-                level = selectTopicDifficulty(initialLevel(level), topic.recalls, topicToday()).level.name,
+                level = selectTopicDifficulty(initialLevel(level), topic.recalls, studyDay()).level.name,
                 words = topic.words,
                 learnedMeaningIds = topic.learned,
             )
@@ -86,7 +85,7 @@ internal class TopicStore(
         val known = local.learnedTopicMeaningIds() + feedback?.encountered(owner).orEmpty() + excluded
         val pack = content.pack(topicId, queries, known) ?: throw LearningException("RELEASE_UNAVAILABLE")
         val lookedUp = queries.map(::lookupKey).toSet()
-        val today = topicToday()
+        val today = studyDay()
         var selected = emptyList<Word>()
         var current = initial
         local.updateOfflineTopic(topicId) { topic ->
@@ -123,10 +122,10 @@ internal class TopicStore(
         val queries = lookupHistory?.recentQueries(owner).orEmpty()
         val current: OfflineTopic? = local.offlineTopic(topic)
         val recalls = current?.recalls.orEmpty()
-        val difficulty = selectTopicDifficulty(initialLevel(level), recalls, topicToday())
+        val difficulty = selectTopicDifficulty(initialLevel(level), recalls, studyDay())
         val pack = content.pack(topic, queries, emptySet()) ?: return emptyList()
         val ranked = selectTopicFlashcards(
-            pack.candidates.filter { accept(it.word) }, current?.learned.orEmpty(), queries, difficulty, recalls, topicToday(), fresh,
+            pack.candidates.filter { accept(it.word) }, current?.learned.orEmpty(), queries, difficulty, recalls, studyDay(), fresh,
         )
         return (current?.words.orEmpty().filter(accept).shuffled().take(studied) + ranked).distinctBy { it.id }
     }
@@ -145,7 +144,6 @@ internal class TopicStore(
 
     private fun initialLevel(level: String?) = TopicLevel.parse(level) ?: TopicLevel.A1
 
-    private fun topicToday() = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
 }
 
 internal fun Map<String, Any?>.topicWord(releaseId: String = requiredText("releaseId")): Word {

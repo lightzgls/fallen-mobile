@@ -10,6 +10,10 @@ data class StudySource(val deckId: String? = null, val revisionId: String? = nul
 
 internal val StudySource.isTopic: Boolean get() = deckId?.startsWith("topic:") == true
 
+private const val RECOMMENDED = "recommended"
+internal fun recommendedSource(releaseId: String) = StudySource(RECOMMENDED, releaseId)
+internal val StudySource.isRecommended: Boolean get() = deckId == RECOMMENDED
+
 /** Position in the current pass through a deck, not a measure of word mastery. */
 data class DeckProgress(val studied: Int, val total: Int) {
     val fraction: Float get() = if (total > 0) (studied.toFloat() / total).coerceIn(0f, 1f) else 0f

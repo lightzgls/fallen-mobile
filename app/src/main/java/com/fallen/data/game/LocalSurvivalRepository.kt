@@ -1,8 +1,10 @@
 package com.fallen.data.game
 
 import com.fallen.core.errors.LearningException
+import com.fallen.domain.port.ActivityLog
 import com.fallen.domain.port.SurvivalV4Repository
 import com.fallen.data.remote.callable.asMap
+import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.V4Status
 import com.fallen.domain.model.V4Mode
 import com.fallen.domain.model.V4RestChoice
@@ -27,7 +29,10 @@ import com.fallen.domain.model.SurvivalChallenge
 import com.fallen.domain.model.SurvivalQuestion
 
 /** Survival on the device: [engine] plays the turns, this reads its runs into the domain model. */
-internal class LocalSurvivalRepository(private val engine: SurvivalEngine) : SurvivalV4Repository {
+internal class LocalSurvivalRepository(
+    private val engine: SurvivalEngine,
+    private val activity: ActivityLog,
+) : SurvivalV4Repository {
     override fun close() = engine.close()
 
     override suspend fun vocabulary(runId: String): List<V4VocabularyWord> = engine.vocabulary(runId)
@@ -60,6 +65,7 @@ internal class LocalSurvivalRepository(private val engine: SurvivalEngine) : Sur
 
     override suspend fun answer(run: V4Run, questionId: String, choice: Any): V4Run =
         turn("answerSurvivalV4", run, mapOf("questionId" to questionId, "choice" to choice))
+            .also { activity.add(ActivityKind.SURVIVAL, 1) }
 
     private suspend fun turn(command: String, run: V4Run, input: Map<String, Any?> = emptyMap()): V4Run =
         decode(engine.execute(command, run, input) ?: invalidResponse())

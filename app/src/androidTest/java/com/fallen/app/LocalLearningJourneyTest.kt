@@ -81,6 +81,7 @@ class LocalLearningJourneyTest {
             history.record(owner, word)
         }
         compose.setContent { FallenTheme { LearningApp(cloud, testDictionary, history, speech, owner, localLearningStore = local) } }
+        compose.onNodeWithTag("nav_dictionary").performClick()
 
         compose.waitUntil(15_000) { compose.onAllNodesWithText("sprint").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("sprint").performClick()

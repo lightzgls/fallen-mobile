@@ -4,6 +4,7 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.store.TopicStore
 import com.fallen.data.store.lookupKey
+import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.GameAnswer
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.GameQuestion
@@ -16,6 +17,7 @@ import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.gameExamples
+import com.fallen.domain.port.ActivityLog
 import com.fallen.domain.port.GameRepository
 import com.fallen.domain.port.LearnerProfileStore
 import java.util.UUID
@@ -29,6 +31,7 @@ internal class LocalGameRepository(
     private val learning: DeviceLearningStore,
     private val topics: TopicStore?,
     private val profiles: LearnerProfileStore,
+    private val activity: ActivityLog,
 ) : GameRepository {
     private class Play(val mode: GameMode, val words: List<Word>) {
         val id = UUID.randomUUID().toString()
@@ -94,6 +97,7 @@ internal class LocalGameRepository(
         }
         current.unanswered += current.questions.size - counted.size
         current.saved = true
+        activity.add(if (current.mode == GameMode.MATCH_MEANINGS) ActivityKind.MATCH else ActivityKind.LISTEN, counted.size)
         return current.view()
     }
 

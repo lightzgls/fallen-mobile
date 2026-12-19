@@ -71,7 +71,7 @@ class KalaRecentSearchSmokeTest {
 
             val seen = first.items.first().meaningId
             withTimeout(15_000) { study.state.first { !it.busy } }
-            withContext(Dispatchers.Main) { study.startRecommendedSession(first) }
+            withContext(Dispatchers.Main) { study.startRecommendedSession(first).join() }
             assertTrue(seen in graph.adaptiveFeedback.encountered(owner))
             val next = repo.fetchSession(owner, profile, AdaptiveFeedbackSnapshot())
             assertTrue(next.items.isNotEmpty() && next.items.none { it.meaningId == seen })

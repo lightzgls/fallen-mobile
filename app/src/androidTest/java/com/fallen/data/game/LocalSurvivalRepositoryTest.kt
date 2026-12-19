@@ -1,5 +1,6 @@
 package com.fallen.data.game
 
+import com.fallen.domain.model.studyDay
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
@@ -96,6 +97,7 @@ class LocalSurvivalRepositoryTest {
         assertEquals(1, run.wins)
         assertEquals(true, run.endlessResult?.newRecord)
         assertEquals(1, survival.saved(V4Mode.ENDLESS).endlessRecord)
+        assertEquals(run.answers, graph.stats(owner).day(studyDay())?.survival)
         val met = survival.vocabulary(run.id)
         assertTrue(met.any { it.primary })
 
@@ -117,6 +119,7 @@ class LocalSurvivalRepositoryTest {
             context, owner, TopicStore(backend, owner, SQLiteLocalLearningStore(context, owner), graph.topicContent),
             graph.dictionary, graph.topicContent,
         ),
+        graph.stats(owner),
     )
 
     /** The rules run in a WebView, which belongs to the main thread. */

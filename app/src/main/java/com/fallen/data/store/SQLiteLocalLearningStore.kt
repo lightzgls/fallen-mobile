@@ -13,7 +13,6 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import org.json.JSONObject
@@ -24,7 +23,7 @@ class SQLiteLocalLearningStore(
     context: Context,
     owner: String,
     private val clock: () -> Instant = Instant::now,
-    private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) },
+    private val today: () -> LocalDate = ::studyDay,
 ) : LocalLearningStore {
     override val isDemo: Boolean = false
     private val owner = owner.trim().also { require(it.isNotEmpty()) { "Owner is required" } }
@@ -46,7 +45,6 @@ class SQLiteLocalLearningStore(
     }
 
     internal suspend fun learnedCount(): Int = database.read(owner, "rememberedDays") { it.rememberedDays.size }
-    override suspend fun rememberedHistory(): Map<String, String> = database.read(owner, "rememberedDays") { it.rememberedDays.toMap() }
 
     internal suspend fun guestProgress(): JSONObject = database.transaction(owner, persist = false) { state ->
         JSONObject().put("remembered", JSONArray().apply {
@@ -114,6 +112,7 @@ class SQLiteLocalLearningStore(
             }
             guest.rememberedDays.forEach { (id, day) -> account.rememberedDays.putIfAbsent(id, day) }
             guest.activityDays.forEach { (day, count) -> account.activityDays[day] = (account.activityDays[day] ?: 0) + count }
+            guest.activityKinds.forEach { (key, count) -> account.activityKinds[key] = (account.activityKinds[key] ?: 0) + count }
             guest.memories.forEach { (id, version) -> account.memories[id] = maxOf(version, account.memories[id] ?: 0) }
             for ((id, membership) in guest.memberships) {
                 val word = guest.words[id] ?: continue
@@ -134,6 +133,7 @@ class SQLiteLocalLearningStore(
             guest.deckSources.clear()
             guest.rememberedDays.clear()
             guest.activityDays.clear()
+            guest.activityKinds.clear()
             guest.memories.clear()
             guest.places.clear()
             guest.placeVersions.clear()
@@ -452,6 +452,21 @@ class SQLiteLocalLearningStore(
             view(session)
         }
 
+    override suspend fun startRecommended(recommended: RecommendedSession): StudySession = database.transaction(owner) { state ->
+        if (recommended.items.isEmpty()) throw LearningException("EMPTY_SOURCE")
+        val items = recommended.items.map { suggestion ->
+            val word = suggestion.toWord()
+            state.words.putIfAbsent(word.id, word)
+            SessionItem(
+                word, membershipVersion = state.memberships[word.id]?.version ?: 0,
+                topicId = suggestion.topicId ?: recommended.topicId,
+            )
+        }.toMutableList()
+        val session = LocalSession(state.nextId("local-session"), false, recommendedSource(recommended.releaseId), items)
+        state.sessions[session.id] = session
+        view(session)
+    }
+
     override suspend fun appendTopicWords(sessionId: String, words: List<Word>): StudySession =
         database.transaction(owner) { state ->
             val session = state.sessions[sessionId] ?: throw LearningException("NOT_FOUND")
@@ -499,7 +514,7 @@ class SQLiteLocalLearningStore(
                 membershipVersion = item.membershipVersion,
             )
         } else {
-            val version = if (session.source.isTopic) session.index else state.placeVersions[positionKey(session.source)] ?: 0
+            val version = if (session.source.hasNoPlace) session.index else state.placeVersions[positionKey(session.source)] ?: 0
             RatingContext(state.memories[wordId] ?: 0, placeVersion = version)
         }
     }
@@ -517,7 +532,7 @@ class SQLiteLocalLearningStore(
         }.toString()
         command(state, request.eventId, "saveRating", payload, LocalLearningCodec::readRating, LocalLearningCodec::rating) {
             val session = state.sessions[request.sessionId] ?: throw LearningException("NOT_FOUND")
-            val item = (if (session.source.isTopic) session.items.getOrNull(session.index)?.takeIf { it.word.id == request.wordId }
+            val item = (if (session.source.hasNoPlace) session.items.getOrNull(session.index)?.takeIf { it.word.id == request.wordId }
                 else session.items.firstOrNull { it.word.id == request.wordId }) ?: throw LearningException("NOT_FOUND")
             if (session.ended || item.rated || (state.memories[request.wordId] ?: 0) != request.context.memoryVersion) {
                 throw LearningException("CONFLICT")
@@ -539,12 +554,12 @@ class SQLiteLocalLearningStore(
                 current.version++
             } else {
                 val key = positionKey(session.source)
-                val stalePlace = if (session.source.isTopic) request.context.placeVersion != session.index else
+                val stalePlace = if (session.source.hasNoPlace) request.context.placeVersion != session.index else
                     request.context.placeVersion != state.placeVersions[key] ||
                         state.places[key] != request.wordId || session.items.getOrNull(session.index) !== item
                 if (stalePlace) throw LearningException("CONFLICT")
                 session.index++
-                if (!session.source.isTopic) {
+                if (!session.source.hasNoPlace) {
                     state.places[key] = session.items.getOrNull(session.index)?.word?.id
                     state.placeVersions[key] = (state.placeVersions[key] ?: 0) + 1
                 }
@@ -558,7 +573,11 @@ class SQLiteLocalLearningStore(
             state.memories[request.wordId] = (state.memories[request.wordId] ?: 0) + 1
             val day = today().toString()
             state.activityDays[day] = (state.activityDays[day] ?: 0) + 1
-            if (session.source.isTopic || session.srs) recordTopicRating(state, session, item.word, request, day)
+            if (session.srs) {
+                val key = activityKey(day, ActivityKind.REVIEW)
+                state.activityKinds[key] = (state.activityKinds[key] ?: 0) + 1
+            }
+            if (session.source.hasNoPlace || session.srs) recordTopicRating(state, session, item, request, day)
             if (request.choice == RatingChoice.REMEMBERED) {
                 state.rememberedDays.putIfAbsent(request.wordId, day)
                 session.remembered++
@@ -578,10 +597,11 @@ class SQLiteLocalLearningStore(
     private fun recordTopicRating(
         state: LocalLearningState,
         session: LocalSession,
-        word: Word,
+        item: SessionItem,
         request: RatingRequest,
         day: String,
     ) {
+        val word = item.word
         val meaningId = word.meanings.singleOrNull()?.id ?: return
         val now = clock()
         val remembered = request.choice == RatingChoice.REMEMBERED
@@ -590,10 +610,12 @@ class SQLiteLocalLearningStore(
         val memory: TopicMemory
         if (previous == null) {
             if (!remembered) return
-            val source = if (session.source.isTopic) session.source else state.sessions.values.lastOrNull { past ->
-                past.source.isTopic && past.items.any { it.rated && it.word.meanings.singleOrNull()?.id == meaningId }
-            }?.source ?: return
-            val topicId = source.deckId.orEmpty().removePrefix("topic:")
+            val (source, studied) = if (session.source.hasNoPlace) session.source to item else {
+                state.sessions.values.reversed().filter { it.source.hasNoPlace }.firstNotNullOfOrNull { past ->
+                    past.items.firstOrNull { it.rated && it.word.meanings.singleOrNull()?.id == meaningId }?.let { past.source to it }
+                } ?: return
+            }
+            val topicId = studied.topicId ?: source.deckId.orEmpty().removePrefix("topic:")
             val releaseId = word.releaseId ?: source.revisionId ?: return
             memory = TopicMemory(topicId, releaseId, now.toString())
             outcome = "LEARNED"
@@ -614,7 +636,7 @@ class SQLiteLocalLearningStore(
                 state.offlineTopics[topicId] = offline.copy(learned = offline.learned + meaningId, recalls = recalls)
             }
         }
-        if (owner != GUEST_OWNER) {
+        if (isAccountOwner(owner)) {
             state.pendingTopicStudy[request.eventId] = TopicStudyEvent(
                 request.eventId, memory.topicId, memory.releaseId, meaningId, now.toString(), outcome,
             )
@@ -724,3 +746,6 @@ class SQLiteLocalLearningStore(
 
     private fun positionKey(source: StudySource) = if (source.deckId == null) placeKey else "deck:${source.deckId}:${source.revisionId}"
 }
+
+/** Lessons and suggested sessions are made for the moment: there is no place in them to come back to. */
+private val StudySource.hasNoPlace get() = isTopic || isRecommended

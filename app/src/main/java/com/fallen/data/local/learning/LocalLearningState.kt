@@ -16,6 +16,7 @@ internal object LocalLearningCodec {
         put("deckSources", map(state.deckSources) { content -> JSONObject().put("source", source(content.source)).put("words", JSONArray().apply { content.words.forEach { put(word(it)) } }) })
         put("rememberedDays", map(state.rememberedDays) { it })
         put("activityDays", map(state.activityDays) { it })
+        put("activityKinds", map(state.activityKinds) { it })
         put("words", map(state.words) { word(it) })
         put("originals", map(state.originals) { entry(it) })
         put("memberships", map(state.memberships) { membership ->
@@ -69,6 +70,7 @@ internal object LocalLearningCodec {
         }
         values(source.optJSONObject("rememberedDays")) { key, value -> state.rememberedDays[key] = value as String }
         values(source.optJSONObject("activityDays")) { key, value -> state.activityDays[key] = (value as Number).toInt() }
+        values(source.optJSONObject("activityKinds")) { key, value -> state.activityKinds[key] = (value as Number).toInt() }
         values(source.optJSONObject("words")) { key, value ->
             state.words[key] = readWord(value as JSONObject)
         }
@@ -342,6 +344,7 @@ internal object LocalLearningCodec {
                     put("plan", item.plan?.let(::plan) ?: JSONObject.NULL)
                     put("membershipVersion", item.membershipVersion)
                     put("rated", item.rated)
+                    item.topicId?.let { put("topicId", it) }
                 })
             }
         })
@@ -355,6 +358,7 @@ internal object LocalLearningCodec {
                 plan = item.optJSONObject("plan")?.let(::readPlan),
                 membershipVersion = item.optInt("membershipVersion"),
                 rated = item.optBoolean("rated"),
+                topicId = nullableString(item, "topicId"),
             )
         }
         val forgottenIds = mutableListOf<String>()

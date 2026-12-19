@@ -1,13 +1,10 @@
 package com.fallen.presentation.features.study
 
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.NonCancellable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.Deck
-import com.fallen.domain.model.PendingTopicStudyBatch
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.RecommendedSession
@@ -17,14 +14,11 @@ import com.fallen.domain.model.SessionOutcomeRecord
 import com.fallen.domain.model.StudyResult
 import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.StudySource
-import com.fallen.domain.model.TopicStudyAttempt
-import com.fallen.domain.model.TopicStudyOutcome
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.isTopic
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.port.TopicStudyOutbox
 import com.fallen.domain.port.TopicStudyUploader
 import com.fallen.presentation.features.learning.ConfirmAction
 import com.fallen.presentation.features.learning.SavedWords
@@ -40,7 +34,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.util.UUID
 
 /** Where a study session is: rating flashcards, the practice games after a review, or the result. */
@@ -79,7 +72,6 @@ class StudySessionViewModel internal constructor(
     private val speech: SpeechPlayer,
     private val owner: String,
     private val adaptiveFeedback: AdaptiveFeedbackStore? = null,
-    private val topicStudyOutbox: TopicStudyOutbox? = null,
     private val topicStudySync: TopicStudyUploader? = null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(StudyUiState())
@@ -92,7 +84,6 @@ class StudySessionViewModel internal constructor(
     private var completedReviewFlashcards = false
     private var reviewTopicOnly = false
     private var topicRefill: TopicSessionRefill? = null
-    private val recommendedRatings = linkedMapOf<String, RatingChoice>()
     private var activeRecommendedSession: RecommendedSession? = null
     private val startCommands = mutableMapOf<String, String>()
     internal var reviewPractice: ReviewPractice? = null
@@ -109,8 +100,6 @@ class StudySessionViewModel internal constructor(
 
     private fun sessionStore(id: String): LearningStore =
         if (id.startsWith("local-session:")) local ?: error("Local learning unavailable") else store
-
-    internal fun isRecommendedSession(id: String) = id.startsWith(RECOMMENDED_SESSION_PREFIX)
 
     fun startDeck(deck: Deck, mode: String, wordId: String? = null, onStarted: () -> Unit = {}) =
         start(StudySource(deck.id, deck.revisionId), mode, wordId, onStarted)
@@ -184,14 +173,20 @@ class StudySessionViewModel internal constructor(
         }
     }
 
-    /** Studies a recommended set in memory; ratings are kept for the adaptive model, not the review schedule. */
-    fun startRecommendedSession(recommended: RecommendedSession, onStarted: () -> Unit = {}) {
-        val words = recommended.toWords()
-        if (words.isEmpty() || state.value.busy) return
-        recommendedRatings.clear()
-        activeRecommendedSession = recommended
-        enterSession(StudySession(id = "$RECOMMENDED_SESSION_PREFIX${recommended.id}", srs = false, source = StudySource(), words = words))
-        onStarted()
+    /** Studies a suggested set once; its outcome also steers the next suggestion. */
+    fun startRecommendedSession(recommended: RecommendedSession, onStarted: () -> Unit = {}) = viewModelScope.launch {
+        val local = local ?: return@launch
+        if (recommended.items.isEmpty() || state.value.busy) return@launch
+        mutable.update { it.copy(busy = true, error = null) }
+        try {
+            enterSession(local.startRecommended(recommended))
+            activeRecommendedSession = recommended
+            onStarted()
+        } catch (e: Exception) {
+            fail(e)
+        } finally {
+            mutable.update { it.copy(busy = false) }
+        }
     }
 
     private fun enterSession(session: StudySession) {
@@ -201,10 +196,7 @@ class StudySessionViewModel internal constructor(
         ratingCommand = null
         endCommandId = null
         completedReviewFlashcards = false
-        if (!isRecommendedSession(session.id)) {
-            recommendedRatings.clear()
-            activeRecommendedSession = null
-        }
+        activeRecommendedSession = null
         reviewPractice = null
         mutable.update {
             it.copy(
@@ -317,13 +309,6 @@ class StudySessionViewModel internal constructor(
         if (!uiState.revealedOnce || uiState.busy || uiState.conflict || uiState.awaitingResult ||
             uiState.confirm == ConfirmAction.REMOVE_STUDY_WORD || (ratingCommand != null && ratingCommand?.choice != choice)
         ) return
-        if (isRecommendedSession(session.id)) {
-            recommendedRatings[word.id] = choice
-            mutable.update { it.copy(ratingFeedbackVersion = it.ratingFeedbackVersion + 1) }
-            val nextIndex = uiState.studyIndex + 1
-            if (nextIndex >= session.words.size) finishRecommendedSession(session) else showNextCard(session, nextIndex)
-            return
-        }
         mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             var ratingAccepted = false
@@ -463,10 +448,6 @@ class StudySessionViewModel internal constructor(
 
     private suspend fun finishSession(session: StudySession) {
         closeTopicRefill()
-        if (isRecommendedSession(session.id)) {
-            finishRecommendedSession(session)
-            return
-        }
         val command = endCommandId ?: UUID.randomUUID().toString().also { endCommandId = it }
         val result = sessionStore(session.id).end(session.id, command)
         if (completedReviewFlashcards && result.rated == session.words.size && session.words.isNotEmpty()) {
@@ -478,6 +459,10 @@ class StudySessionViewModel internal constructor(
         var feedbackDelta = 0
         if (session.srs && reviewPractice == null && result.rated > 0) {
             recordSrsOutcome(session, result, practiceMissedIds = emptyList())
+            feedbackDelta = 1
+        }
+        activeRecommendedSession?.takeIf { result.rated > 0 }?.let { recommended ->
+            recordRecommendedOutcome(recommended, session, result)
             feedbackDelta = 1
         }
         mutable.update {
@@ -541,54 +526,25 @@ class StudySessionViewModel internal constructor(
         mutable.update { it.copy(error = message, authRequired = it.authRequired || e.isAuthRequired()) }
     }
 
-    private fun finishRecommendedSession(session: StudySession) {
-        speech.stop()
-        val now = System.currentTimeMillis()
-        val remembered = recommendedRatings.values.count { it == RatingChoice.REMEMBERED }
-        val notRemembered = recommendedRatings.values.count { it == RatingChoice.NOT_REMEMBERED }
-        val rememberedIds = session.words.map(Word::id).filter { recommendedRatings[it] == RatingChoice.REMEMBERED }
-        val forgotten = session.words.map(Word::id).filter { recommendedRatings[it] == RatingChoice.NOT_REMEMBERED }
-        val result = StudyResult(
-            sessionId = session.id,
-            planned = session.words.size,
-            rated = recommendedRatings.size,
-            remembered = remembered,
-            notRemembered = notRemembered,
-            unrated = (session.words.size - recommendedRatings.size).coerceAtLeast(0),
-            forgottenWordIds = forgotten,
+    private fun recordRecommendedOutcome(recommended: RecommendedSession, session: StudySession, result: StudyResult) {
+        val forgotten = result.forgottenWordIds.toSet()
+        val ids = session.words.map(Word::id)
+        adaptiveFeedback?.record(
+            owner,
+            SessionOutcomeRecord(
+                sessionId = session.id,
+                sourceType = AdaptiveSessionSourceType.RECOMMENDED,
+                modelVersion = recommended.releaseId.ifBlank { SAMPLE_RELEASE_ID },
+                topicId = recommended.topicId,
+                level = recommended.effectiveLevel ?: recommended.level,
+                deliveredWordIds = ids,
+                deliveredMeaningIds = session.words.mapNotNull { it.meanings.firstOrNull()?.id },
+                // Cards are rated in order.
+                rememberedWordIds = ids.take(result.rated).filterNot { it in forgotten },
+                forgottenWordIds = result.forgottenWordIds,
+                completedAtMillis = System.currentTimeMillis(),
+            ),
         )
-        val priorSnapshot = adaptiveFeedback?.snapshot(owner)
-        val recommendedMeta = activeRecommendedSession
-        var feedbackDelta = 0
-        if (recommendedRatings.isNotEmpty()) {
-            adaptiveFeedback?.record(
-                owner,
-                SessionOutcomeRecord(
-                    sessionId = session.id,
-                    sourceType = AdaptiveSessionSourceType.RECOMMENDED,
-                    modelVersion = recommendedMeta?.releaseId?.ifBlank { "sample-v1" } ?: "sample-v1",
-                    topicId = recommendedMeta?.topicId,
-                    level = recommendedMeta?.effectiveLevel ?: recommendedMeta?.level,
-                    deliveredWordIds = session.words.map(Word::id),
-                    deliveredMeaningIds = session.words.mapNotNull { it.meanings.firstOrNull()?.id },
-                    rememberedWordIds = rememberedIds,
-                    forgottenWordIds = forgotten,
-                    completedAtMillis = now,
-                ),
-            )
-            enqueueRemoteTopicStudy(recommendedMeta, session.words, priorSnapshot?.rememberedMeaningIds.orEmpty(), now)
-            feedbackDelta = 1
-        }
-        mutable.update {
-            it.copy(
-                phase = StudyPhase.RESULT,
-                result = result,
-                pendingRating = null,
-                awaitingResult = false,
-                audioError = null,
-                adaptiveFeedbackVersion = it.adaptiveFeedbackVersion + feedbackDelta,
-            )
-        }
     }
 
     private fun recordSrsOutcome(session: StudySession, result: StudyResult, practiceMissedIds: List<String>) {
@@ -611,55 +567,10 @@ class StudySessionViewModel internal constructor(
         )
     }
 
-    /** Queues the topic progress of a recommended session for the backend; sample sessions stay on the device. */
-    private fun enqueueRemoteTopicStudy(recommended: RecommendedSession?, words: List<Word>, learnedMeaningIds: Set<String>, nowMillis: Long) {
-        val outbox = topicStudyOutbox ?: return
-        if (recommended == null) return
-        if (recommended.releaseId.isBlank() || recommended.releaseId == SAMPLE_RELEASE_ID) return
-
-        val occurredAtIso = Instant.ofEpochMilli(nowMillis).toString()
-        val topicByMeaning = recommended.items.associate { it.meaningId to (it.topicId ?: recommended.topicId) }
-        val attemptsByTopic = words.mapNotNull { word ->
-            val choice = recommendedRatings[word.id] ?: return@mapNotNull null
-            val meaningId = word.meanings.firstOrNull()?.id ?: return@mapNotNull null
-            val topicId = topicByMeaning[meaningId] ?: return@mapNotNull null
-            val outcome = when {
-                meaningId in learnedMeaningIds && choice == RatingChoice.REMEMBERED -> TopicStudyOutcome.REMEMBERED
-                meaningId in learnedMeaningIds -> TopicStudyOutcome.NOT_REMEMBERED
-                choice == RatingChoice.REMEMBERED -> TopicStudyOutcome.LEARNED
-                else -> return@mapNotNull null
-            }
-            topicId to TopicStudyAttempt(meaningId = meaningId, outcome = outcome, occurredAtIso = occurredAtIso)
-        }.groupBy({ it.first }, { it.second })
-        if (attemptsByTopic.isEmpty()) return
-        viewModelScope.launch {
-            // The answers are the learner's progress: finish writing them even if the screen goes away.
-            withContext(NonCancellable) {
-                attemptsByTopic.forEach { (topicId, attempts) ->
-                    outbox.enqueue(
-                        owner,
-                        PendingTopicStudyBatch(
-                            commandId = UUID.randomUUID().toString(),
-                            releaseId = recommended.releaseId,
-                            topicId = topicId,
-                            attempts = attempts,
-                            createdAtMillis = nowMillis,
-                        ),
-                    )
-                }
-            }
-            flushTopicStudy()
-        }
-    }
-
     override fun onCleared() {
         closeTopicRefill()
         speech.stop()
         super.onCleared()
-    }
-
-    private companion object {
-        const val RECOMMENDED_SESSION_PREFIX = "recommended-session:"
     }
 }
 
@@ -668,10 +579,9 @@ internal class StudySessionViewModelFactory(
     private val speech: SpeechPlayer,
     private val owner: String,
     private val adaptiveFeedback: AdaptiveFeedbackStore?,
-    private val topicStudyOutbox: TopicStudyOutbox?,
     private val topicStudySync: TopicStudyUploader?,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback, topicStudyOutbox, topicStudySync) as T
+        StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback, topicStudySync) as T
 }

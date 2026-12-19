@@ -7,6 +7,7 @@ import com.fallen.data.game.LocalSurvivalRepository
 import com.fallen.data.game.ScriptSurvivalEngine
 import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.store.TopicStore
+import com.fallen.domain.port.ActivityLog
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.SurvivalV4Repository
@@ -21,10 +22,11 @@ internal class AppPracticeFeatures(
     profiles: LearnerProfileStore,
     private val dictionary: DictionaryReader,
     private val topicContent: TopicContent,
+    private val activity: ActivityLog,
 ) : PracticeFeatures {
     private val context = context.applicationContext
-    override val games = LocalGameRepository(owner, learning, topics, profiles)
+    override val games = LocalGameRepository(owner, learning, topics, profiles, activity)
 
     override fun survival(): SurvivalV4Repository =
-        LocalSurvivalRepository(ScriptSurvivalEngine(context, owner, topics, dictionary, topicContent))
+        LocalSurvivalRepository(ScriptSurvivalEngine(context, owner, topics, dictionary, topicContent), activity)
 }

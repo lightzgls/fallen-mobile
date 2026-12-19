@@ -1,5 +1,6 @@
 package com.fallen.presentation.navigation
 
+import com.fallen.domain.model.STUDY_ZONE
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import androidx.activity.compose.BackHandler
@@ -41,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.isRecommended
 import com.fallen.domain.model.isTopic
 import com.fallen.domain.model.reportTarget
 import com.fallen.domain.port.AdaptiveFeedbackStore
@@ -52,7 +54,6 @@ import com.fallen.domain.port.OfflineSync
 import com.fallen.domain.port.ReportRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.TopicRepository
-import com.fallen.domain.port.TopicStudyOutbox
 import com.fallen.domain.port.TopicStudyUploader
 import com.fallen.platform.widget.StudyWidget
 import com.fallen.presentation.components.DemoBanner
@@ -92,7 +93,6 @@ import com.fallen.presentation.theme.Rule
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** Keeps the back stack for as long as the learner's view models. */
@@ -128,7 +128,6 @@ internal fun LearningApp(
     topicLevel: String? = null,
     recommendedContent: (@Composable (LearningController) -> Unit)? = null,
     adaptiveFeedback: AdaptiveFeedbackStore? = null,
-    topicStudyOutbox: TopicStudyOutbox? = null,
     topicStudySync: TopicStudyUploader? = null,
 ) {
     val key = "$owner:$quick"
@@ -147,11 +146,11 @@ internal fun LearningApp(
     val decks: DecksViewModel = viewModel(key = "decks:$key", factory = remember(store, speech) { DecksViewModelFactory(store, speech) })
     val study: StudySessionViewModel = viewModel(
         key = "study:$key",
-        factory = remember(vocabulary, speech, owner, adaptiveFeedback, topicStudyOutbox, topicStudySync) {
-            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback, topicStudyOutbox, topicStudySync)
+        factory = remember(vocabulary, speech, owner, adaptiveFeedback, topicStudySync) {
+            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback, topicStudySync)
         },
     )
-    val start = if (owner == GUEST_OWNER && initialQuery.isNullOrBlank() && !quick) Route.Today else Route.Search
+    val start = if (initialQuery.isNullOrBlank() && !quick) Route.Today else Route.Search
     val navigator = viewModel(key = "navigation:$key") { NavigationHolder(start) }.navigator
     val explore = if (topics != null) Route.Topics else Route.Decks
     val controller = remember(navigator, dictionary, vocabulary, decks, study, speech, explore) {
@@ -187,7 +186,7 @@ internal fun LearningApp(
     LaunchedEffect(route) { (route as? Route.Topic)?.let { lastTopicId = it.id } }
     LaunchedEffect(topics, route, studyState.phase, owner) {
         if (topics != null && owner != GUEST_OWNER && route == Route.Study && studyState.phase == StudyPhase.RESULT &&
-            studyState.session?.source?.isTopic == true
+            studyState.session?.source?.let { it.isTopic || it.isRecommended } == true
         ) {
             topics.syncPendingTopics(lastTopicId)
         }
@@ -281,12 +280,11 @@ internal fun LearningApp(
                     if (localLearningStore != null) {
                         LaunchedEffect(vocabulary, lifecycle) {
                             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                                // Reviews fall due at midnight in Vietnam, the backend's study day.
-                                val zone = ZoneId.of("Asia/Ho_Chi_Minh")
+                                // Reviews fall due when the study day changes.
                                 while (true) {
                                     vocabulary.loadDue(quiet = true)
-                                    val now = ZonedDateTime.now(zone)
-                                    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
+                                    val now = ZonedDateTime.now(STUDY_ZONE)
+                                    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(STUDY_ZONE)
                                     delay(Duration.between(now, midnight).toMillis() + 1)
                                 }
                             }

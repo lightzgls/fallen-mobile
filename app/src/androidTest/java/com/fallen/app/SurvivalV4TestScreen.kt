@@ -24,7 +24,7 @@ internal fun SurvivalV4ForEngine(
     onAnimationMeasured: ((startNanos: Long, endNanos: Long) -> Unit)? = null,
     back: () -> Unit,
 ) {
-    val survival = remember(engine) { LocalSurvivalRepository(engine) }
+    val survival = remember(engine) { LocalSurvivalRepository(engine) { _, _ -> } }
     DisposableEffect(survival) { onDispose { survival.close() } }
     SurvivalV4Screen(
         survival, speech, owner, onSaveWord = {},

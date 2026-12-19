@@ -32,6 +32,15 @@ internal class LocalLearningDatabase(context: Context) {
         ).use { it.moveToFirst() }
     }
 
+    /** Adds to counters without reading the rest of the owner's records. */
+    suspend fun increment(owner: String, amount: Int, vararg counters: Pair<String, String>) = inTransaction { db ->
+        for ((collection, key) in counters) {
+            val stored = db.records(owner, collection, key = key).values.firstOrNull()
+            val value = stored?.let { JSONObject(it).getInt("value") } ?: 0
+            db.put(owner, collection to key, JSONObject().put("value", value + amount).toString())
+        }
+    }
+
     suspend fun <T> transaction(
         owner: String,
         persist: Boolean = true,
@@ -84,15 +93,17 @@ internal class LocalLearningDatabase(context: Context) {
             delete("learning_item", "owner = ? AND collection = ? AND item_key = ?", arrayOf(owner, collection, key))
         }
         after.forEach { (address, json) ->
-            if (before[address] != json) {
-                replaceOrThrow("learning_item", null, ContentValues().apply {
-                    put("owner", owner)
-                    put("collection", address.first)
-                    put("item_key", address.second)
-                    put("item_json", json)
-                })
-            }
+            if (before[address] != json) put(owner, address, json)
         }
+    }
+
+    private fun SQLiteDatabase.put(owner: String, address: Pair<String, String>, json: String) {
+        replaceOrThrow("learning_item", null, ContentValues().apply {
+            put("owner", owner)
+            put("collection", address.first)
+            put("item_key", address.second)
+            put("item_json", json)
+        })
     }
 
     private fun assemble(items: Map<Pair<String, String>, String>): String {

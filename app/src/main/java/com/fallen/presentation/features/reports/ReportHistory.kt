@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.reports
 
+import com.fallen.domain.model.STUDY_ZONE
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import androidx.activity.compose.BackHandler
@@ -54,7 +55,6 @@ import com.fallen.presentation.theme.SuccessSurface
 import com.fallen.presentation.theme.SurfaceLow
 import com.fallen.presentation.theme.Tint
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.Report
@@ -291,5 +291,5 @@ private fun statusTone(status: String): StatusTone = when (status) {
 }
 
 private fun reportDay(value: String): String = runCatching {
-    Instant.parse(value).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    Instant.parse(value).atZone(STUDY_ZONE).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
 }.getOrDefault(value)

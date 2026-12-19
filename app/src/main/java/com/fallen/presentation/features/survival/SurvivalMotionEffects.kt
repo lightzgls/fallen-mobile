@@ -27,7 +27,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.fallen.domain.model.V4Action
+import com.fallen.domain.model.SurvivalAction
 
 private val gold = Color(0xFFFFCF79)
 private val paleGold = Color(0xFFFFEDB0)
@@ -36,11 +36,11 @@ private val ice = Color(0xFF9DE8FF)
 private val violet = Color(0xFFD9A3FF)
 private val leaf = Color(0xFFBDE8A3)
 
-private val V4Action.spellColor get() = if (this == V4Action.ATTACK) violet else ice
+private val SurvivalAction.spellColor get() = if (this == SurvivalAction.ATTACK) violet else ice
 
 @Composable
-internal fun SurvivalV4AnswerFlight(
-    cast: V4AnswerCast,
+internal fun SurvivalAnswerFlight(
+    cast: SurvivalAnswerCast,
     elapsed: State<Float>,
     source: Offset?,
     book: Offset,
@@ -56,7 +56,7 @@ internal fun SurvivalV4AnswerFlight(
     val totalWidth = remember(glyphs) { glyphs.sumOf { it.size.width }.coerceAtLeast(1) }
     val shadow = remember { Shadow(Color(0xFF1C142E), Offset(1f, 2f), 4f) }
     val color = cast.action.spellColor
-    Canvas(modifier.testTag("v4_answer_to_book").semantics {
+    Canvas(modifier.testTag("survival_answer_to_book").semantics {
         stateDescription = "Đáp án bay vào sách: ${cast.word}"
     }) {
         val progress = ((elapsed.value - cast.beat.startsAt) / (cast.releaseAt - cast.beat.startsAt)).coerceIn(0f, 1f)
@@ -90,13 +90,13 @@ internal fun SurvivalV4AnswerFlight(
     }
 }
 
-internal fun DrawScope.drawV4AnswerSpell(cast: V4AnswerCast, time: Int, book: Offset, enemy: Offset, shield: Offset) {
+internal fun DrawScope.drawAnswerSpell(cast: SurvivalAnswerCast, time: Int, book: Offset, enemy: Offset, shield: Offset) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
     val color = cast.action.spellColor
     val sinceRelease = time - cast.releaseAt
     val sinceContact = time - cast.beat.hitsAt
     if (sinceRelease < 88) pixelBurst(book, unit, sinceRelease / 88f, color, 7)
-    if (cast.action == V4Action.GUARD) {
+    if (cast.action == SurvivalAction.GUARD) {
         val open = (sinceRelease / 70f).coerceIn(.2f, 1f)
         val fade = (1f - (time - cast.beat.endsAt + 80) / 80f).coerceIn(0f, 1f)
         for (row in -10..10) {
@@ -105,7 +105,7 @@ internal fun DrawScope.drawV4AnswerSpell(cast: V4AnswerCast, time: Int, book: Of
             pixel(tip - Offset(2f * unit, 0f), unit * 4f, Color(0xFF4091B8).copy(alpha = fade))
             pixel(tip, unit * 2f, ice.copy(alpha = fade))
         }
-        if (cast.beat.kind == V4BeatKind.ENEMY_ATTACK && sinceContact in 0 until 135) {
+        if (cast.beat.kind == SurvivalBeatKind.ENEMY_ATTACK && sinceContact in 0 until 135) {
             pixelBurst(shield, unit, sinceContact / 135f, ice, 9)
         }
     } else if (sinceContact < 0) {
@@ -121,7 +121,7 @@ internal fun DrawScope.drawV4AnswerSpell(cast: V4AnswerCast, time: Int, book: Of
     }
 }
 
-internal fun DrawScope.drawV4EnemyIntent(intent: String?, hero: Offset, enemy: Offset, progress: Float) {
+internal fun DrawScope.drawEnemyIntent(intent: String?, hero: Offset, enemy: Offset, progress: Float) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
     when (intent) {
         "CHARGE" -> {
@@ -160,7 +160,7 @@ internal fun DrawScope.drawV4EnemyIntent(intent: String?, hero: Offset, enemy: O
     }
 }
 
-internal fun DrawScope.drawV4Celebration(center: Offset, progress: Float) {
+internal fun DrawScope.drawCelebration(center: Offset, progress: Float) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
     pixelBurst(center, unit, progress, gold, 10)
     if (progress in 0.2f..0.72f) {
@@ -169,7 +169,7 @@ internal fun DrawScope.drawV4Celebration(center: Offset, progress: Float) {
     }
 }
 
-internal fun DrawScope.drawV4BossDust(ground: Offset, progress: Float, opacity: Float = 1f) {
+internal fun DrawScope.drawBossDust(ground: Offset, progress: Float, opacity: Float = 1f) {
     val unit = (size.width / 384f).roundToInt().coerceAtLeast(1).toFloat()
     for (index in 0..15) {
         val direction = if (index % 2 == 0) -1 else 1

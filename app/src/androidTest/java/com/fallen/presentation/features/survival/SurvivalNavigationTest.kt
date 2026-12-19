@@ -34,7 +34,7 @@ import org.junit.Assert.assertNotEquals
 import com.fallen.app.MainActivity
 
 /** A guest's Journey through the real app: leaving, coming back and a recreated activity keep the same question. */
-class SurvivalV4NavigationTest {
+class SurvivalNavigationTest {
     @get:Rule val compose = createEmptyComposeRule()
 
     /** Debug builds ask for this to reach a local backend; the system dialog would cover the app. */
@@ -60,22 +60,22 @@ class SurvivalV4NavigationTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) click(hasText("Kết nối Firebase Emulator"), scroll = false)
                 openJourney()
-                waitFor(hasTestTag("v4_start") and isEnabled())
-                compose.onNodeWithTag("v4_entry_resume").assertDoesNotExist()
-                click(hasTestTag("v4_close_mode"))
-                click(hasTestTag("v4_entry_guide"))
+                waitFor(hasTestTag("survival_start") and isEnabled())
+                compose.onNodeWithTag("survival_entry_resume").assertDoesNotExist()
+                click(hasTestTag("survival_close_mode"))
+                click(hasTestTag("survival_entry_guide"))
                 compose.onNodeWithText("Cách chơi").assertIsDisplayed()
                 click(hasText("Đóng"), scroll = false)
 
-                click(hasTestTag("v4_mode_journey"))
-                click(hasTestTag("v4_start"))
+                click(hasTestTag("survival_mode_journey"))
+                click(hasTestTag("survival_start"))
                 waitFor(hasText("Chọn nâng cấp"))
                 val offered = SemanticsMatcher("an offered upgrade") {
-                    it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("v4_upgrade_") == true
+                    it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("survival_upgrade_") == true
                 } and hasClickAction()
                 compose.waitUntil(20_000) { compose.onAllNodes(offered and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
                 compose.onAllNodes(offered and isEnabled()).onFirst().performScrollTo().performClick()
-                click(hasTestTag("v4_attack"))
+                click(hasTestTag("survival_attack"))
                 val instruction = hasTestTag("survival_instruction")
                 waitFor(instruction)
                 val asked = checkNotNull(saved())
@@ -85,11 +85,11 @@ class SurvivalV4NavigationTest {
                 compose.onNodeWithContentDescription("Đòn đã chọn: Tấn Công").performScrollTo().assertIsDisplayed()
                 assertEquals(asked, saved())
                 compose.onNodeWithContentDescription("Quay lại").performClick()
-                waitFor(hasTestTag("v4_mode_journey"))
+                waitFor(hasTestTag("survival_mode_journey"))
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
                 openJourney()
-                click(hasTestTag("v4_entry_resume"))
+                click(hasTestTag("survival_entry_resume"))
                 waitFor(instruction)
                 assertEquals(asked, saved())
                 if (question().getString("kind") != "SPELLING") {
@@ -101,14 +101,14 @@ class SurvivalV4NavigationTest {
                 }
                 compose.onNodeWithContentDescription("Quay lại").performClick()
 
-                click(hasTestTag("v4_mode_journey"))
+                click(hasTestTag("survival_mode_journey"))
                 val first = JSONObject(checkNotNull(saved())).getString("id")
-                click(hasTestTag("v4_start"))
+                click(hasTestTag("survival_start"))
                 waitFor(hasText("Bắt đầu hành trình mới?"))
-                click(hasTestTag("v4_cancel_restart"), scroll = false)
+                click(hasTestTag("survival_cancel_restart"), scroll = false)
                 assertEquals(first, JSONObject(checkNotNull(saved())).getString("id"))
-                click(hasTestTag("v4_start"))
-                click(hasTestTag("v4_confirm_restart"), scroll = false)
+                click(hasTestTag("survival_start"))
+                click(hasTestTag("survival_confirm_restart"), scroll = false)
                 waitFor(hasText("Chọn nâng cấp"))
                 assertNotEquals(first, JSONObject(checkNotNull(saved())).getString("id"))
             }
@@ -120,7 +120,7 @@ class SurvivalV4NavigationTest {
     private fun openJourney() {
         click(hasTestTag("home_choose_practice"))
         click(hasTestTag("home_survival"))
-        click(hasTestTag("v4_mode_journey"))
+        click(hasTestTag("survival_mode_journey"))
     }
 
     private fun waitFor(matcher: SemanticsMatcher) {

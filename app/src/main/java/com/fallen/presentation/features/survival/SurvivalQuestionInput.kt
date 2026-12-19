@@ -130,7 +130,7 @@ internal fun SurvivalQuestionInput(
         ListeningPrompt(question, roundKey, enabled, speech, battleStyle, onListeningUnavailable)
     } else {
         if (battleStyle) {
-            V4QuestionPrompt(question, enabled, speech, denseBattle)
+            SurvivalQuestionPrompt(question, enabled, speech, denseBattle)
         } else {
             Text(question.prompt, Modifier.testTag("survival_prompt"), style = MaterialTheme.typography.headlineSmall)
         }
@@ -178,12 +178,12 @@ internal fun SurvivalQuestionInput(
     }
 }
 
-private val SpeakerKeyColors = V4KeyColors(
-    V4BattleColors.Rune, V4BattleColors.Frame, V4BattleColors.Edge, V4BattleColors.Light,
+private val SpeakerKeyColors = SurvivalKeyColors(
+    SurvivalBattleColors.Rune, SurvivalBattleColors.Frame, SurvivalBattleColors.Edge, SurvivalBattleColors.Light,
 )
 
 @Composable
-private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speech: SpeechPlayer, dense: Boolean) {
+private fun SurvivalQuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speech: SpeechPlayer, dense: Boolean) {
     val canListen = question.challenge == null && question.direction == "MEANING"
     var unavailable by remember(question.id) { mutableStateOf(false) }
     if (canListen) {
@@ -191,8 +191,8 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 54.dp)
-            .background(V4BattleColors.Rune, V4KeyRim).padding(2.dp)
-            .background(V4BattleColors.PaperInset, V4KeyFace).border(1.dp, V4BattleColors.Light, V4KeyFace)
+            .background(SurvivalBattleColors.Rune, SurvivalKeyRim).padding(2.dp)
+            .background(SurvivalBattleColors.PaperInset, SurvivalKeyFace).border(1.dp, SurvivalBattleColors.Light, SurvivalKeyFace)
             .padding(start = 10.dp, end = 4.dp, top = 1.dp, bottom = 1.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -209,8 +209,8 @@ private fun V4QuestionPrompt(question: SurvivalQuestion, enabled: Boolean, speec
             },
         )
         if (canListen) {
-            V4SoundKey(
-                Modifier.size(48.dp).testTag("v4_question_audio").semantics { contentDescription = "Nghe phát âm" },
+            SurvivalSoundKey(
+                Modifier.size(48.dp).testTag("survival_question_audio").semantics { contentDescription = "Nghe phát âm" },
                 enabled,
                 onClick = {
                     unavailable = false
@@ -247,7 +247,7 @@ private fun AnswerCommandCard(
         onClick()
     }
     if (battleStyle) {
-        V4AnswerKey(answer, index, state, enabled, card, dense, submit)
+        SurvivalAnswerKey(answer, index, state, enabled, card, dense, submit)
         return
     }
     val colors = MaterialTheme.colorScheme
@@ -322,11 +322,11 @@ private fun AnswerCommandCard(
     }
 }
 
-private val AnswerKeyColors = V4KeyColors(V4BattleColors.Rune, Color(0xFFF4DEC8), Color(0xFFFFF4E6), V4BattleColors.Ink)
-private val WrongAnswerKeyColors = V4KeyColors(Color(0xFF783A35), Color(0xFFF1C0B5), Color(0xFFFFDDD1), Color(0xFF572925))
+private val AnswerKeyColors = SurvivalKeyColors(SurvivalBattleColors.Rune, Color(0xFFF4DEC8), Color(0xFFFFF4E6), SurvivalBattleColors.Ink)
+private val WrongAnswerKeyColors = SurvivalKeyColors(Color(0xFF783A35), Color(0xFFF1C0B5), Color(0xFFFFDDD1), Color(0xFF572925))
 
 @Composable
-private fun V4AnswerKey(
+private fun SurvivalAnswerKey(
     answer: String,
     index: Int,
     state: AnswerCardState,
@@ -338,32 +338,32 @@ private fun V4AnswerKey(
     val palette = MaterialTheme.colorScheme
     val colors = when (state) {
         AnswerCardState.READY -> AnswerKeyColors
-        AnswerCardState.DISABLED -> V4DisabledKeyColors
-        AnswerCardState.CORRECT -> V4CorrectKeyColors
+        AnswerCardState.DISABLED -> SurvivalDisabledKeyColors
+        AnswerCardState.CORRECT -> SurvivalCorrectKeyColors
         AnswerCardState.WRONG -> WrongAnswerKeyColors
     }
-    SurvivalV4PixelKey(
+    SurvivalPixelKey(
         modifier, colors, enabled, minHeight = 49.dp,
         padding = PaddingValues(horizontal = 6.dp, vertical = if (dense) 2.dp else 4.dp),
         arrangement = Arrangement.spacedBy(7.dp),
         onClick = onClick,
     ) {
         val mark = when (state) {
-            AnswerCardState.CORRECT -> V4PixelIcon.Check
-            AnswerCardState.WRONG -> V4PixelIcon.Cross
+            AnswerCardState.CORRECT -> SurvivalPixelIcon.Check
+            AnswerCardState.WRONG -> SurvivalPixelIcon.Cross
             else -> null
         }
         if (mark != null || !dense) {
             val badgeSize = if (dense) 16.dp else 24.dp
             Box(
-                Modifier.size(badgeSize).background(colors.rim, V4KeyFace),
+                Modifier.size(badgeSize).background(colors.rim, SurvivalKeyFace),
                 contentAlignment = Alignment.Center,
             ) {
                 if (mark != null) {
-                    V4PixelMark(mark, V4BattleColors.Light, Modifier.size(if (dense) 11.dp else 15.dp))
+                    SurvivalPixelMark(mark, SurvivalBattleColors.Light, Modifier.size(if (dense) 11.dp else 15.dp))
                 } else {
                     Text(
-                        ('A' + index).toString(), color = V4BattleColors.Light,
+                        ('A' + index).toString(), color = SurvivalBattleColors.Light,
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
                     )
                 }
@@ -393,7 +393,7 @@ private fun ListeningPrompt(
         speech.pronounceSurvivalWord(question.id, text) { unavailable = true }
     }
     if (battleStyle) {
-        V4SoundKey(Modifier.testTag("v4_listen_audio"), enabled, label = "Nghe từ", onClick = play)
+        SurvivalSoundKey(Modifier.testTag("survival_listen_audio"), enabled, label = "Nghe từ", onClick = play)
     } else {
         OutlineButton("Nghe từ", enabled = enabled, onClick = play)
     }
@@ -401,20 +401,20 @@ private fun ListeningPrompt(
         Text(stringResource(R.string.khong_phat_duoc_am_thanh_ban))
         question.clue?.let { Text(it, Modifier.testTag("survival_clue")) }
         onListeningUnavailable?.let { retry ->
-            if (battleStyle) V4ListeningFallback(enabled, retry)
+            if (battleStyle) SurvivalListeningFallback(enabled, retry)
             else OutlineButton("Đổi sang chọn từ", enabled = enabled, onClick = retry)
         }
     }
 }
 
 @Composable
-private fun V4SoundKey(modifier: Modifier, enabled: Boolean, label: String? = null, onClick: () -> Unit) {
-    val colors = if (enabled) SpeakerKeyColors else V4DisabledKeyColors
-    SurvivalV4PixelKey(
+private fun SurvivalSoundKey(modifier: Modifier, enabled: Boolean, label: String? = null, onClick: () -> Unit) {
+    val colors = if (enabled) SpeakerKeyColors else SurvivalDisabledKeyColors
+    SurvivalPixelKey(
         modifier, colors, enabled, minHeight = 48.dp, padding = PaddingValues(0.dp),
         arrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), onClick = onClick,
     ) {
-        V4PixelMark(V4PixelIcon.Speaker, colors.ink, Modifier.size(22.dp))
+        SurvivalPixelMark(SurvivalPixelIcon.Speaker, colors.ink, Modifier.size(22.dp))
         if (label != null) {
             Text(label, color = colors.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
@@ -422,8 +422,8 @@ private fun V4SoundKey(modifier: Modifier, enabled: Boolean, label: String? = nu
 }
 
 @Composable
-internal fun V4ListeningFallback(enabled: Boolean, onClick: () -> Unit) {
-    V4QuestionTextKey("Đổi sang chọn từ", Modifier, AnswerKeyColors, enabled, onClick)
+internal fun SurvivalListeningFallback(enabled: Boolean, onClick: () -> Unit) {
+    SurvivalQuestionTextKey("Đổi sang chọn từ", Modifier, AnswerKeyColors, enabled, onClick)
 }
 
 internal fun SpeechPlayer.pronounceSurvivalWord(id: String, text: String, onUnavailable: () -> Unit) {
@@ -463,20 +463,20 @@ private fun SpellingTiles(
             letters.indices.forEach { slot ->
                 val letter = if (solution == null) picked.getOrNull(slot)?.let(letters::get) else solution.getOrNull(slot)?.toString()
                 val fill = when {
-                    letter == null -> V4BattleColors.PaperInset
-                    solution != null -> V4CorrectKeyColors.face
-                    else -> V4BattleColors.Paper
+                    letter == null -> SurvivalBattleColors.PaperInset
+                    solution != null -> SurvivalCorrectKeyColors.face
+                    else -> SurvivalBattleColors.Paper
                 }
                 Box(
                     Modifier.sizeIn(minWidth = if (dense) 21.dp else 26.dp, minHeight = 30.dp)
-                        .background(fill, V4KeyFace)
-                        .border(1.dp, V4BattleColors.Frame, V4KeyFace).padding(horizontal = 2.dp),
+                        .background(fill, SurvivalKeyFace)
+                        .border(1.dp, SurvivalBattleColors.Frame, SurvivalKeyFace).padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (letter == null) {
-                        Box(Modifier.size(9.dp, 1.dp).background(V4BattleColors.Edge))
+                        Box(Modifier.size(9.dp, 1.dp).background(SurvivalBattleColors.Edge))
                     } else {
-                        Text(letter.uppercase(), color = if (solution != null) V4CorrectKeyColors.ink else ink,
+                        Text(letter.uppercase(), color = if (solution != null) SurvivalCorrectKeyColors.ink else ink,
                             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -515,7 +515,7 @@ private fun SpellingTiles(
                 val pick: () -> Unit = { if (enabled && index !in picked) picked = picked + index }
                 val tile = Modifier.testTag("survival_letter_$index")
                 if (compactBattle) {
-                    V4QuestionTextKey(label, tile.width(keyWidth), AnswerKeyColors, enabled && available, pick)
+                    SurvivalQuestionTextKey(label, tile.width(keyWidth), AnswerKeyColors, enabled && available, pick)
                 } else {
                     Surface(
                         onClick = pick,
@@ -542,10 +542,10 @@ private fun SpellingTiles(
         }
         if (compactBattle) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                V4QuestionTextKey("Xóa chữ", Modifier.weight(1f), SpeakerKeyColors, picked.isNotEmpty()) {
+                SurvivalQuestionTextKey("Xóa chữ", Modifier.weight(1f), SpeakerKeyColors, picked.isNotEmpty()) {
                     picked = picked.dropLast(1)
                 }
-                V4QuestionTextKey("Ra đòn", Modifier.weight(1.35f), V4AttackKeyColors, complete, submit)
+                SurvivalQuestionTextKey("Ra đòn", Modifier.weight(1.35f), SurvivalAttackKeyColors, complete, submit)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -557,9 +557,9 @@ private fun SpellingTiles(
 }
 
 @Composable
-private fun V4QuestionTextKey(label: String, modifier: Modifier, palette: V4KeyColors, enabled: Boolean, onClick: () -> Unit) {
-    val colors = if (enabled) palette else V4DisabledKeyColors
-    SurvivalV4PixelKey(
+private fun SurvivalQuestionTextKey(label: String, modifier: Modifier, palette: SurvivalKeyColors, enabled: Boolean, onClick: () -> Unit) {
+    val colors = if (enabled) palette else SurvivalDisabledKeyColors
+    SurvivalPixelKey(
         modifier, colors, enabled, minHeight = 48.dp,
         padding = PaddingValues(horizontal = 4.dp, vertical = 3.dp),
         arrangement = Arrangement.Center, onClick = onClick,

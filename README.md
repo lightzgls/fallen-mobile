@@ -48,10 +48,9 @@ hoặc để Android Studio tạo `local.properties`, rồi chạy:
 ```
 
 Trên macOS/Linux dùng `./gradlew`. Debug APK nằm ở
-`app/build/outputs/apk/debug/app-debug.apk`. Có kiểm thử thiết bị cho
-tra cứu/lưu, ôn SRS và Room.
-Chạy `:app:connectedDebugAndroidTest` với emulator Android đang bật. Test Room
-không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và seed.
+`app/build/outputs/apk/debug/app-debug.apk`. Chạy
+`:app:connectedDebugAndroidTest` với emulator Android đang bật để kiểm tra dữ liệu và giao diện.
+Chỉ `LearningBackendTest` và `SampleDataSmokeTest` cần backend emulator và seed.
 
 ## Từ điển KALA trên máy
 
@@ -99,11 +98,9 @@ rồi truyền `-Serial emulator-5554` trên Windows hoặc `--serial emulator-5
 Lần đầu, setup tải mô hình E5 và gói KALA v3 chứa nhãn chủ đề cùng chỉ mục FAISS, kiểm tra SHA-256 rồi nhập từ điển vào
 Firebase Emulator (`demo-fallen`). Giữ terminal mở. Chờ dòng
 `KALA local topics ready (14 topics, full meaning index).` và thông báo server sẵn sàng.
-Trong app, tab **Chủ đề** sẽ hiện **14 chủ đề**. Nếu tab đang mở từ trước, chuyển
-sang tab khác rồi mở lại **Chủ đề** để tải danh mục mới.
+App không cần phiên này để học: 14 chủ đề và từ điển đi kèm bản debug. Backend dùng cho đăng nhập,
+đồng bộ, bộ từ đã xuất bản, báo lỗi nội dung và web admin.
 
-Một phiên Firebase mới chạy `start:local` và seed mặc định có 4 chủ đề mẫu.
-Chạy `setup:all` khi cần nạp lại danh mục KALA vào một phiên Firebase mới.
 Nhấn Ctrl+C trong terminal chạy setup để dừng phiên local.
 
 ### Dùng script Firebase Emulator riêng
@@ -159,11 +156,11 @@ Hành trình và Vô tận chạy trên máy bằng luật `endless.js` đóng g
 [docs/offline.md](docs/offline.md). Để đo FPS của đòn phản công trên máy thật:
 
 ```powershell
-.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.fallen.app.SurvivalV4CounterBenchmark" "-Pandroid.testInstrumentationRunnerArguments.survivalV4Benchmark=true"
+.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.fallen.presentation.features.survival.SurvivalCounterBenchmark" "-Pandroid.testInstrumentationRunnerArguments.survivalBenchmark=true"
 ```
 
 Bảng ghi nguồn và giấy phép ảnh nằm trong
-[CREDITS.txt](app/src/survivalV4/assets/licenses/survival-v4/CREDITS.txt)
+[CREDITS.txt](app/src/main/assets/licenses/survival/CREDITS.txt)
 và được đóng gói trong APK.
 
 ## Nền tảng

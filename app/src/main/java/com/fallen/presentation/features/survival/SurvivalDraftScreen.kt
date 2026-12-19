@@ -56,31 +56,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import com.fallen.domain.model.V4Upgrade
-import com.fallen.domain.model.V4Draft
-import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.SurvivalUpgrade
+import com.fallen.domain.model.SurvivalDraft
+import com.fallen.domain.model.SurvivalRun
 
 private val stageBackgrounds = listOf("FOREST", "CAVE", "BEACH", "DESERT")
 private val effectNumbers = Regex("""\d+(?:[.,]\d+)?%?""")
 
-private fun V4Run.completedMap(): String =
+private fun SurvivalRun.completedMap(): String =
     stageBackgrounds[((wins.coerceAtLeast(1) - 1) / 3) % stageBackgrounds.size]
 
-internal fun V4Run.stageDepartureBackground(): String? =
+internal fun SurvivalRun.stageDepartureBackground(): String? =
     completedMap().takeIf { wins > 0 && it != encounter.background }
 
-internal fun V4Run.draftBackground(): String {
+internal fun SurvivalRun.draftBackground(): String {
     return draft?.background?.takeIf { it in stageBackgrounds } ?: completedMap()
 }
 
-internal fun V4Run.restBackground(): String = when (completedMap()) {
+internal fun SurvivalRun.restBackground(): String = when (completedMap()) {
     "CAVE" -> "CAMPFIRE_CAVE"
     "BEACH" -> "CAMPFIRE_BEACH"
     else -> "CAMPFIRE"
 }
 
 @Composable
-internal fun SurvivalV4MapBackdrop(artwork: SurvivalV4Art, background: String, modifier: Modifier = Modifier) {
+internal fun SurvivalMapBackdrop(artwork: SurvivalArt, background: String, modifier: Modifier = Modifier) {
     val image by key(background) {
         produceState<ImageBitmap?>(null, artwork) {
             value = withContext(Dispatchers.IO) { artwork.load(background.lowercase()) }
@@ -93,7 +93,7 @@ internal fun SurvivalV4MapBackdrop(artwork: SurvivalV4Art, background: String, m
                 val backdrop = image
                 val crop = backdrop?.let { arenaCrop(it, destination) }
                 val opacity = listOf(.96f, .43f, .45f, .97f)
-                val shade = Brush.verticalGradient(opacity.map { V4BattleColors.Night.copy(alpha = it) })
+                val shade = Brush.verticalGradient(opacity.map { SurvivalBattleColors.Night.copy(alpha = it) })
                 onDrawBehind {
                     if (backdrop != null && crop != null) {
                         drawImage(backdrop, srcOffset = crop.topLeft, srcSize = crop.size,
@@ -106,9 +106,9 @@ internal fun SurvivalV4MapBackdrop(artwork: SurvivalV4Art, background: String, m
 }
 
 @Composable
-internal fun SurvivalV4Draft(
-    draft: V4Draft,
-    owned: List<V4Upgrade>,
+internal fun SurvivalDraftScreen(
+    draft: SurvivalDraft,
+    owned: List<SurvivalUpgrade>,
     tokens: Int,
     enabled: Boolean,
     animate: Boolean,
@@ -123,11 +123,11 @@ internal fun SurvivalV4Draft(
         Text(
             stringResource(R.string.chon_nang_cap),
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { heading() },
-            color = V4BattleColors.Light, style = MaterialTheme.typography.headlineSmall,
+            color = SurvivalBattleColors.Light, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
         )
         if (draft.options.isEmpty()) {
-            Text(stringResource(R.string.chua_co_nang_cap_de_chon), color = V4BattleColors.Quiet)
+            Text(stringResource(R.string.chua_co_nang_cap_de_chon), color = SurvivalBattleColors.Quiet)
         } else {
             key(draft.options.map { it.id }) {
                 val pager = rememberPagerState { draft.options.size }
@@ -138,14 +138,14 @@ internal fun SurvivalV4Draft(
                 }
                 HorizontalPager(
                     state = pager,
-                    modifier = Modifier.fillMaxWidth().clipToBounds().testTag("v4_draft_pager"),
+                    modifier = Modifier.fillMaxWidth().clipToBounds().testTag("survival_draft_pager"),
                     pageSpacing = 8.dp,
                     userScrollEnabled = enabled,
                     key = { draft.options[it].id },
                 ) { page ->
                     val option = draft.options[page]
                     Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.TopCenter) {
-                        SurvivalV4UpgradeCard(
+                        SurvivalUpgradeCard(
                             option, owned.firstOrNull { it.id == option.id },
                             enabled = ready && page == pager.settledPage,
                         ) { choose(option.id) }
@@ -156,9 +156,9 @@ internal fun SurvivalV4Draft(
                         Modifier.widthIn(max = 330.dp).fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        V4IconButton(
+                        SurvivalIconButton(
                             AppIcon.Back, "Nâng cấp trước", { move(pager.currentPage - 1) },
-                            enabled = ready && pager.currentPage > 0, modifier = Modifier.testTag("v4_draft_previous"),
+                            enabled = ready && pager.currentPage > 0, modifier = Modifier.testTag("survival_draft_previous"),
                         )
                         Row(
                             Modifier.semantics { stateDescription = "Nâng cấp ${pager.currentPage + 1} trên ${draft.options.size}" },
@@ -166,14 +166,14 @@ internal fun SurvivalV4Draft(
                         ) {
                             repeat(draft.options.size) { page ->
                                 val active = page == pager.currentPage
-                                val color = if (active) V4BattleColors.Gold else V4BattleColors.Frame
+                                val color = if (active) SurvivalBattleColors.Gold else SurvivalBattleColors.Frame
                                 Box(Modifier.size(if (active) 9.dp else 6.dp).rotate(45f).background(color))
                             }
                         }
-                        V4IconButton(
+                        SurvivalIconButton(
                             AppIcon.Next, "Nâng cấp sau", { move(pager.currentPage + 1) },
                             enabled = ready && pager.currentPage < draft.options.lastIndex,
-                            modifier = Modifier.testTag("v4_draft_next"),
+                            modifier = Modifier.testTag("survival_draft_next"),
                         )
                     }
                 }
@@ -182,11 +182,11 @@ internal fun SurvivalV4Draft(
         if (tokens > 0) {
             OutlinedButton(
                 reroll, Modifier.widthIn(max = 330.dp).fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
-                enabled = enabled && draft.canReroll, shape = CutCornerShape(8.dp), border = BorderStroke(1.dp, V4BattleColors.Edge),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = V4BattleColors.Night, contentColor = V4BattleColors.Light),
+                enabled = enabled && draft.canReroll, shape = CutCornerShape(8.dp), border = BorderStroke(1.dp, SurvivalBattleColors.Edge),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = SurvivalBattleColors.Night, contentColor = SurvivalBattleColors.Light),
             ) { Text("Đổi bảng · $tokens vé") }
             if (!draft.canReroll) {
-                Text(stringResource(R.string.da_xem_het_nang_cap_cung), color = V4BattleColors.Quiet,
+                Text(stringResource(R.string.da_xem_het_nang_cap_cung), color = SurvivalBattleColors.Quiet,
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             }
         }
@@ -194,29 +194,29 @@ internal fun SurvivalV4Draft(
 }
 
 @Composable
-private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled: Boolean, choose: () -> Unit) {
+private fun SurvivalUpgradeCard(option: SurvivalUpgrade, owned: SurvivalUpgrade?, enabled: Boolean, choose: () -> Unit) {
     val (rarity, accent) = when (option.rarity) {
         "COMMON" -> "Thường" to Color(0xFFB5C9E8)
-        "RARE" -> "Hiếm" to V4BattleColors.Cyan
-        "EPIC" -> "Sử thi" to V4BattleColors.Gold
-        else -> null to V4BattleColors.Light
+        "RARE" -> "Hiếm" to SurvivalBattleColors.Cyan
+        "EPIC" -> "Sử thi" to SurvivalBattleColors.Gold
+        else -> null to SurvivalBattleColors.Light
     }
     val level = if (option.level > 1) "Cấp ${option.level - 1} → ${option.level}" else "Cấp 1"
     Column(
-        Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("v4_upgrade_card_${option.id}")
-            .survivalV4RewardFrame(accent).padding(14.dp),
+        Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("survival_upgrade_card_${option.id}")
+            .survivalRewardFrame(accent).padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             listOfNotNull(rarity, level).joinToString(" · "),
-            Modifier.background(V4BattleColors.Night, CutCornerShape(5.dp))
+            Modifier.background(SurvivalBattleColors.Night, CutCornerShape(5.dp))
                 .border(1.dp, accent.copy(alpha = .52f), CutCornerShape(5.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
             color = accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
         )
         UpgradeEmblem(option.id, accent)
         Text(option.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center, color = V4BattleColors.Light)
+            textAlign = TextAlign.Center, color = SurvivalBattleColors.Light)
         option.description?.let { effect ->
             val highlighted = buildAnnotatedString {
                 append(effect)
@@ -229,15 +229,15 @@ private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled:
             }
             Text(
                 highlighted,
-                Modifier.fillMaxWidth().testTag("v4_upgrade_effect")
-                    .background(V4BattleColors.Paper, V4KeyRim)
-                    .padding(3.dp).border(1.dp, V4BattleColors.PaperInset, V4KeyFace)
+                Modifier.fillMaxWidth().testTag("survival_upgrade_effect")
+                    .background(SurvivalBattleColors.Paper, SurvivalKeyRim)
+                    .padding(3.dp).border(1.dp, SurvivalBattleColors.PaperInset, SurvivalKeyFace)
                     .padding(horizontal = 12.dp, vertical = 11.dp),
-                color = V4BattleColors.Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                color = SurvivalBattleColors.Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
             )
             owned?.description?.takeIf { it != effect }?.let { previous ->
                 Text(
-                    "Hiện tại · $previous", Modifier.fillMaxWidth(), color = V4BattleColors.Quiet,
+                    "Hiện tại · $previous", Modifier.fillMaxWidth(), color = SurvivalBattleColors.Quiet,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -245,12 +245,12 @@ private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled:
         for (synergy in option.synergies) {
             Text(
                 "Hợp với ${synergy.title} · ${synergy.effect}", Modifier.fillMaxWidth(),
-                color = V4BattleColors.Quiet, style = MaterialTheme.typography.bodySmall,
+                color = SurvivalBattleColors.Quiet, style = MaterialTheme.typography.bodySmall,
             )
         }
-        val colors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
-        SurvivalV4PixelKey(
-            Modifier.testTag("v4_upgrade_${option.id}")
+        val colors = if (enabled) SurvivalAttackKeyColors else SurvivalDisabledKeyColors
+        SurvivalPixelKey(
+            Modifier.testTag("survival_upgrade_${option.id}")
                 .semantics { contentDescription = "Chọn ${option.title}" },
             colors, enabled, minHeight = 48.dp, padding = PaddingValues(8.dp),
             arrangement = Arrangement.Center, onClick = choose,
@@ -261,12 +261,12 @@ private fun SurvivalV4UpgradeCard(option: V4Upgrade, owned: V4Upgrade?, enabled:
 @Composable
 private fun UpgradeEmblem(id: String, accent: Color) {
     val icon = when (id) {
-        "C01", "R03", "R04", "E01" -> V4PixelIcon.Flame
-        "C03", "R06", "E05" -> V4PixelIcon.Bolt
-        "C04", "C07", "R05", "E04" -> V4PixelIcon.Shield
-        "C08", "R08" -> V4PixelIcon.Heart
-        "C06", "R01", "R02", "R07", "E02", "E03", "E06" -> V4PixelIcon.DrainCrystal
-        else -> V4PixelIcon.Blades
+        "C01", "R03", "R04", "E01" -> SurvivalPixelIcon.Flame
+        "C03", "R06", "E05" -> SurvivalPixelIcon.Bolt
+        "C04", "C07", "R05", "E04" -> SurvivalPixelIcon.Shield
+        "C08", "R08" -> SurvivalPixelIcon.Heart
+        "C06", "R01", "R02", "R07", "E02", "E03", "E06" -> SurvivalPixelIcon.DrainCrystal
+        else -> SurvivalPixelIcon.Blades
     }
     Box(Modifier.size(width = 136.dp, height = 84.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -279,9 +279,9 @@ private fun UpgradeEmblem(id: String, accent: Color) {
         }
         val seal = CutCornerShape(23.dp)
         Box(
-            Modifier.size(76.dp).background(V4BattleColors.Night, seal).border(2.dp, accent, seal)
+            Modifier.size(76.dp).background(SurvivalBattleColors.Night, seal).border(2.dp, accent, seal)
                 .padding(6.dp).border(1.dp, accent.copy(alpha = .48f), CutCornerShape(17.dp)),
             contentAlignment = Alignment.Center,
-        ) { V4PixelMark(icon, accent, Modifier.size(37.dp)) }
+        ) { SurvivalPixelMark(icon, accent, Modifier.size(37.dp)) }
     }
 }

@@ -27,13 +27,13 @@ function ask(run, input, items) {
 
 function advance(run, command, input, words) {
   switch (command) {
-    case "beginSurvivalV4Encounter": return journey.beginSurvivalV4Encounter(run)
-    case "chooseSurvivalV4Upgrade": return journey.chooseSurvivalV4Upgrade(run, input.upgradeId)
-    case "rerollSurvivalV4Draft": return journey.rerollSurvivalV4Draft(run)
-    case "chooseSurvivalV4Rest": return journey.chooseSurvivalV4Rest(run, input.choice)
-    case "chooseSurvivalV4Action": return ask(run, input, words)
-    case "answerSurvivalV4": return journey.answerSurvivalV4Run(run, input.questionId, input.choice)
-    case "fallbackSurvivalV4Listening": {
+    case "beginSurvivalEncounter": return journey.beginSurvivalV4Encounter(run)
+    case "chooseSurvivalUpgrade": return journey.chooseSurvivalV4Upgrade(run, input.upgradeId)
+    case "rerollSurvivalDraft": return journey.rerollSurvivalV4Draft(run)
+    case "chooseSurvivalRest": return journey.chooseSurvivalV4Rest(run, input.choice)
+    case "chooseSurvivalAction": return ask(run, input, words)
+    case "answerSurvival": return journey.answerSurvivalV4Run(run, input.questionId, input.choice)
+    case "fallbackSurvivalListening": {
       const q = run.question
       if (q.kind !== "LISTEN" || q.id !== input.questionId) throw Error("CONFLICT")
       return { ...run, question: { ...q, kind: "WORD", prompt: q.meaning, audioText: undefined } }
@@ -42,11 +42,11 @@ function advance(run, command, input, words) {
   }
 }
 
-// Runs one Survival V4 command on the device. Journey and Endless use the same
+// Runs one Survival command on the device. Journey and Endless use the same
 // rules as the server; the caller keeps one saved run per mode.
 export function execute({ run, command, input, id, version, words, record, bossDefeatedBefore }) {
   try {
-    if (command === "startSurvivalV4") {
+    if (command === "startSurvival") {
       const mode = input?.mode === "ENDLESS" ? "ENDLESS" : "JOURNEY"
       run = journey.newSurvivalV4Run(id, id, run?.misses, mode)
     } else if (command !== "resume") {

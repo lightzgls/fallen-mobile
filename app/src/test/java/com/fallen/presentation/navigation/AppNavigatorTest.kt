@@ -54,7 +54,7 @@ class AppNavigatorTest {
     }
 
     @Test fun popToReturnsToAScreenFurtherDown() {
-        val survival = Route.Practice(PracticeFeature.SURVIVAL_V4)
+        val survival = Route.Practice(PracticeFeature.SURVIVAL_)
         val navigator = AppNavigator()
         navigator.push(survival)
         navigator.push(Route.Search)

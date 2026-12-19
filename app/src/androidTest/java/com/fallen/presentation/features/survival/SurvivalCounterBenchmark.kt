@@ -31,10 +31,10 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlin.math.ceil
 
-class SurvivalV4CounterBenchmark {
+class SurvivalCounterBenchmark {
     @Test fun measuresTheGuardCounterattackWithTheRealAndroidClock() {
         val args = InstrumentationRegistry.getArguments()
-        assumeTrue(args.getString("survivalV4Benchmark") == "true")
+        assumeTrue(args.getString("survivalBenchmark") == "true")
         check(ValueAnimator.areAnimatorsEnabled()) { "The benchmark needs Android animations enabled." }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val metricsThread = HandlerThread("survival-counter-frames").apply { start() }
@@ -70,7 +70,7 @@ class SurvivalV4CounterBenchmark {
                     activity.setContent {
                         FallenTheme {
                             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                                SurvivalV4ForEngine(
+                                SurvivalForEngine(
                                     engine,
                                     silentSpeech,
                                     owner = "counter-benchmark",
@@ -106,7 +106,7 @@ class SurvivalV4CounterBenchmark {
                 .map { it.vsync }.distinct().count()
             val summary = String.format(
                 Locale.ROOT,
-                "V4 counter: %s, %.2f Hz; %d idle frames in 1 s; %d combat frames over %.3f s, %.1f FPS by actual vsync; render P95 %.2f ms; %d long gaps, %d dropped metric reports.",
+                "Survival counter: %s, %.2f Hz; %d idle frames in 1 s; %d combat frames over %.3f s, %.1f FPS by actual vsync; render P95 %.2f ms; %d long gaps, %d dropped metric reports.",
                 Build.MODEL, refreshRate, idleFrames, times.size, span, (times.size - 1) / span,
                 p95, slowGaps, reports.sumOf { it.dropped },
             )
@@ -143,7 +143,7 @@ class SurvivalV4CounterBenchmark {
 
         override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> = when (name) {
             "getRun" -> mapOf("run" to waiting)
-            "answerSurvivalV4" -> waiting - "question" + mapOf(
+            "answerSurvival" -> waiting - "question" + mapOf(
                 "version" to 2, "answers" to 5, "correct" to 5, "energy" to 2,
                 "combat" to mapOf(
                     "enemyHp" to 3, "enemyMaxHp" to 32, "enemyShieldHp" to 0, "intent" to "REST", "guardAvailable" to true,

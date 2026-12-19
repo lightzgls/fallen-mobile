@@ -1,4 +1,4 @@
-// Plays Survival V4 through the bundled rules without a KALA pack.
+// Plays Survival through the bundled rules with a few made-up words.
 // Build first: node tools/offline/build-endless.cjs <backend>
 const fs = require("node:fs")
 const vm = require("node:vm")
@@ -24,17 +24,17 @@ function play(mode, bossDefeatedBefore) {
     run = JSON.parse(JSON.stringify(result.run))
     return result.view
   }
-  let view = step("startSurvivalV4", mode === "ENDLESS" ? { mode } : {})
+  let view = step("startSurvival", mode === "ENDLESS" ? { mode } : {})
   assert.equal(view.mode, mode === "ENDLESS" ? "ENDLESS" : undefined)
   for (let i = 0; i < 600 && run.status !== "WON" && run.status !== "LOST" && !(mode === "ENDLESS" && run.wins > 12); i++) {
-    if (view.draft) view = step("chooseSurvivalV4Upgrade", { upgradeId: view.draft.options[0].id })
-    else if (run.rest) view = step("chooseSurvivalV4Rest", { choice: "HEAL" })
-    else if (run.status === "CHECKPOINT") view = step("beginSurvivalV4Encounter")
+    if (view.draft) view = step("chooseSurvivalUpgrade", { upgradeId: view.draft.options[0].id })
+    else if (run.rest) view = step("chooseSurvivalRest", { choice: "HEAL" })
+    else if (run.status === "CHECKPOINT") view = step("beginSurvivalEncounter")
     else {
-      view = step("chooseSurvivalV4Action", { action: "ATTACK", canListen: false })
+      view = step("chooseSurvivalAction", { action: "ATTACK", canListen: false })
       const q = run.question
       assert.equal(step("resume").question.id, q.id)
-      view = step("answerSurvivalV4", { questionId: q.id, choice: q.kind === "SPELLING" ? q.solution : q.correctChoice })
+      view = step("answerSurvival", { questionId: q.id, choice: q.kind === "SPELLING" ? q.solution : q.correctChoice })
       assert.equal(view.feedback.correct, true)
     }
   }

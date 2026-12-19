@@ -54,9 +54,9 @@ import com.fallen.domain.model.SurvivalMotion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.model.V4Status
-import com.fallen.presentation.features.survival.V4UltimateAnimation
-import com.fallen.presentation.features.survival.survivalV4BattleDuration
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.presentation.features.survival.SurvivalUltimateAnimation
+import com.fallen.presentation.features.survival.survivalBattleDuration
 import com.fallen.presentation.theme.FallenTheme
 import com.fallen.platform.tts.TtsSpeechPlayer
 import java.io.File
@@ -72,7 +72,7 @@ import org.junit.Test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class SurvivalV4ScreenTest {
+class SurvivalScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun castsTheCarriedUltimateBeforeOfferingTheNextAction() {
@@ -96,7 +96,7 @@ class SurvivalV4ScreenTest {
         val callable = RunScript { name, payload ->
             when (name) {
                 "getRun" -> mapOf("run" to checkpoint)
-                "beginSurvivalV4Encounter" -> {
+                "beginSurvivalEncounter" -> {
                     assertEquals(4, payload["expectedVersion"])
                     beginCalls.incrementAndGet()
                     allowBegin.await()
@@ -107,14 +107,14 @@ class SurvivalV4ScreenTest {
         }
         val engine = ScriptedEngine(callable)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} } }
-        waitFor("v4_advancing")
+        compose.setContent { FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} } }
+        waitFor("survival_advancing")
         compose.onNodeWithText("Đang sang trận tiếp theo").assertDoesNotExist()
         compose.onNodeWithText("Vào trận").assertDoesNotExist()
         compose.mainClock.autoAdvance = false
         try {
             allowBegin.complete(Unit)
-            val casting = hasTestTag("v4_arena") and
+            val casting = hasTestTag("survival_arena") and
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pháp sư tung Bão Từ")
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
@@ -123,15 +123,15 @@ class SurvivalV4ScreenTest {
             compose.onNode(casting).assertIsDisplayed()
             compose.onNodeWithText("Ultimate · Bão Từ").assertDoesNotExist()
             compose.onNodeWithText("32/32 HP").assertIsDisplayed()
-            compose.onNodeWithTag("v4_guard").assertDoesNotExist()
-            advanceBattleTime(V4UltimateAnimation.impact - 64)
+            compose.onNodeWithTag("survival_guard").assertDoesNotExist()
+            advanceBattleTime(SurvivalUltimateAnimation.impact - 64)
             compose.onNodeWithText("32/32 HP").assertIsDisplayed()
             advanceBattleTime(125)
             compose.onNodeWithText("2/32 HP").assertIsDisplayed()
-            compose.onNodeWithTag("v4_guard").assertDoesNotExist()
-            advanceBattleTime(V4UltimateAnimation.duration - V4UltimateAnimation.impact)
+            compose.onNodeWithTag("survival_guard").assertDoesNotExist()
+            advanceBattleTime(SurvivalUltimateAnimation.duration - SurvivalUltimateAnimation.impact)
             compose.onNodeWithText("2/32 HP").assertIsDisplayed()
-            compose.onNodeWithTag("v4_guard").assertDoesNotExist()
+            compose.onNodeWithTag("survival_guard").assertDoesNotExist()
             advanceBattleTime(120)
             compose.onNodeWithText("Đỡ Đòn").assertIsDisplayed()
             compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
@@ -143,32 +143,32 @@ class SurvivalV4ScreenTest {
 
     @Test fun showsContactBeforeAdvancingToTheNextOpponent() {
         assumeTrue(ValueAnimator.areAnimatorsEnabled())
-        val backend = TestV4Callable(animatedVictory = true)
+        val backend = TestCallable(animatedVictory = true)
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
         val haptic = CountingHapticFeedback()
         compose.setContent {
             FallenTheme {
                 CompositionLocalProvider(LocalHapticFeedback provides haptic) {
-                    SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                    SurvivalForEngine(engine, silentSpeech, owner) {}
                 }
             }
         }
         waitFor("survival_choice_0")
-        waitFor("v4_arena")
-        compose.onNodeWithTag("v4_arena").performScrollTo()
+        waitFor("survival_arena")
+        compose.onNodeWithTag("survival_arena").performScrollTo()
         compose.onNodeWithContentDescription("Đòn đã chọn: Tấn Công").assertIsDisplayed()
         compose.onNodeWithText("Tấn Công").assertDoesNotExist()
         captureNode(null, "hero-attack-question")
-        val wordMagic = hasTestTag("v4_arena") and
+        val wordMagic = hasTestTag("survival_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tấn Công · Chuyến đi")
-        val travel = hasTestTag("v4_arena") and
+        val travel = hasTestTag("survival_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Tiến sang trận tiếp theo")
-        val windup = hasTestTag("v4_arena") and
+        val windup = hasTestTag("survival_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Quái Nấm lấy đà")
         compose.onNode(wordMagic).assertDoesNotExist()
         compose.onNode(windup).assertDoesNotExist()
-        captureNode("v4_arena", "ready")
+        captureNode("survival_arena", "ready")
         captureNode(null, "mushroom-intent-attack")
         val originalChoiceBounds = (0..3).map { index ->
             compose.onNodeWithTag("survival_choice_$index").fetchSemanticsNode().boundsInRoot
@@ -177,34 +177,34 @@ class SurvivalV4ScreenTest {
         compose.mainClock.autoAdvance = false
         try {
             choice.performClick()
-            val playing = hasTestTag("v4_playback")
+            val playing = hasTestTag("survival_playback")
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
                 compose.onAllNodes(playing).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
-                    compose.onAllNodesWithTag("v4_arena").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("survival_arena").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
+            compose.onNodeWithTag("survival_answer_to_book").assertIsDisplayed()
             originalChoiceBounds.forEachIndexed { index, bounds ->
                 val choiceTile = compose.onNodeWithTag("survival_choice_$index").assertIsNotEnabled()
                 assertEquals(bounds, choiceTile.fetchSemanticsNode().boundsInRoot)
             }
-            compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
-            compose.onNodeWithTag("v4_begin").assertDoesNotExist()
+            compose.onNodeWithTag("survival_selected_action").assertDoesNotExist()
+            compose.onNodeWithTag("survival_begin").assertDoesNotExist()
             compose.onNodeWithText("Đang diễn ra lượt đánh").assertDoesNotExist()
             compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
             compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 2/5"))
                 .assertIsDisplayed()
             compose.onNodeWithContentDescription("Khiên quái 8").assertIsDisplayed()
-            val arena = compose.onNodeWithTag("v4_arena")
+            val arena = compose.onNodeWithTag("survival_arena")
             val arenaBounds = arena.fetchSemanticsNode().boundsInRoot
             val damage = compose.onNodeWithContentDescription("Quái −0,2 HP · Khiên −8")
             damage.assertDoesNotExist()
             compose.onNode(wordMagic).assertIsDisplayed()
             advanceBattleTime(112)
-            compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
+            compose.onNodeWithTag("survival_answer_to_book").assertIsDisplayed()
             captureNode(null, "mushroom-answer-flight")
             advanceBattleTime(108)
-            compose.onNodeWithTag("v4_answer_to_book").assertDoesNotExist()
+            compose.onNodeWithTag("survival_answer_to_book").assertDoesNotExist()
             compose.onNodeWithTag("survival_choice_0").assertDoesNotExist()
             compose.onNode(wordMagic).assertIsDisplayed()
             compose.onNodeWithText("0,2/26 HP").assertIsDisplayed()
@@ -213,7 +213,7 @@ class SurvivalV4ScreenTest {
             assertEquals(0, haptic.count.get())
             advanceBattleTime(110)
             compose.onNodeWithText("0/26 HP").assertIsDisplayed()
-            assertHealthTrack("v4_enemy_hp", 0f)
+            assertHealthTrack("survival_enemy_hp", 0f)
             damage.assertIsDisplayed()
             assertEquals(arenaBounds, arena.fetchSemanticsNode().boundsInRoot)
             compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 3/5"))
@@ -221,24 +221,24 @@ class SurvivalV4ScreenTest {
             compose.onNodeWithContentDescription("Khiên quái 8").assertDoesNotExist()
             compose.onNode(wordMagic).assertDoesNotExist()
             assertEquals(1, haptic.count.get())
-            captureNode("v4_arena", "impact")
+            captureNode("survival_arena", "impact")
             captureNode(null, "mushroom-spell-impact")
             advanceBattleTime(200)
-            captureNode("v4_arena", "lingering-damage")
+            captureNode("survival_arena", "lingering-damage")
             advanceBattleTime(280)
-            compose.onNodeWithTag("v4_begin").assertDoesNotExist()
+            compose.onNodeWithTag("survival_begin").assertDoesNotExist()
             compose.onNode(travel).assertDoesNotExist()
-            captureNode("v4_arena", "defeat")
+            captureNode("survival_arena", "defeat")
             advanceBattleTime(220)
             compose.onNode(travel).assertIsDisplayed()
-            compose.onNodeWithTag("v4_begin").assertDoesNotExist()
-            captureNode("v4_arena", "journey-travel")
+            compose.onNodeWithTag("survival_begin").assertDoesNotExist()
+            captureNode("survival_arena", "journey-travel")
             advanceBattleTime(230)
             compose.onNode(travel).assertIsDisplayed()
             advanceBattleTime(160)
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
-                compose.onAllNodesWithTag("v4_guard").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("survival_guard").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("Goblin").assertIsDisplayed()
             compose.onNodeWithText("Vào trận").assertDoesNotExist()
@@ -251,30 +251,30 @@ class SurvivalV4ScreenTest {
 
     @Test fun goblinGuardGathersTheAnswerBeforeBlockingAndSettling() {
         assumeTrue(ValueAnimator.areAnimatorsEnabled())
-        val engine = ScriptedEngine(TestV4Callable(successfulGuard = true))
+        val engine = ScriptedEngine(TestCallable(successfulGuard = true))
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        click("v4_start")
-        click("v4_upgrade_C03")
-        click("v4_guard")
+        click("survival_start")
+        click("survival_upgrade_C03")
+        click("survival_guard")
         waitFor("survival_choice_1")
         val answer = compose.onNodeWithTag("survival_choice_1").performScrollTo()
-        val windup = hasTestTag("v4_arena") and
+        val windup = hasTestTag("survival_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Goblin kéo kiếm ra sau")
-        val resting = hasTestTag("v4_arena") and
+        val resting = hasTestTag("survival_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Goblin hạ kiếm")
         compose.onNode(windup).assertDoesNotExist()
         compose.mainClock.autoAdvance = false
         try {
             answer.performClick()
-            waitForAnimatedPhase("v4_answer_to_book")
+            waitForAnimatedPhase("survival_answer_to_book")
             advanceBattleTime(92)
-            compose.onNodeWithTag("v4_answer_to_book").assertIsDisplayed()
+            compose.onNodeWithTag("survival_answer_to_book").assertIsDisplayed()
             captureNode(null, "goblin-guard-flight")
             advanceBattleTime(138)
-            compose.onNodeWithTag("v4_answer_to_book").assertDoesNotExist()
+            compose.onNodeWithTag("survival_answer_to_book").assertDoesNotExist()
             compose.onNodeWithText("100/100 HP").assertIsDisplayed()
             captureNode(null, "goblin-pixel-shield")
             advanceBattleTime(100)
@@ -283,7 +283,7 @@ class SurvivalV4ScreenTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        waitFor("v4_guard")
+        waitFor("survival_guard")
         compose.onNode(resting).assertDoesNotExist()
         captureNode(null, "goblin-intent-rest")
     }
@@ -293,22 +293,22 @@ class SurvivalV4ScreenTest {
         val engine = ScriptedEngine(restVictoryCallable())
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        waitFor("v4_arena")
+        waitFor("survival_arena")
         val choice = compose.onNodeWithTag("survival_choice_0").performScrollTo()
         compose.mainClock.autoAdvance = false
         try {
             choice.performClick()
-            waitForAnimatedPhase("v4_playback")
+            waitForAnimatedPhase("survival_playback")
             advanceBattleTime(420)
             compose.onNodeWithText("0/26 HP").assertIsDisplayed()
             compose.onNodeWithText("50/100 HP").assertIsDisplayed()
             advanceBattleTime(180)
             compose.onNodeWithText("70/100 HP").assertIsDisplayed()
             compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
-            captureNode("v4_arena", "rest-health-restored")
-            waitForAnimatedPhase("v4_rest_arrival_0")
+            captureNode("survival_arena", "rest-health-restored")
+            waitForAnimatedPhase("survival_rest_arrival_0")
             advanceBattleTime(240)
             assertRestArrival(0, "rest-arrival-run")
             advanceBattleTime(545)
@@ -317,7 +317,7 @@ class SurvivalV4ScreenTest {
             assertRestArrival(5, "rest-arrival-seated")
             advanceBattleTime(320)
             compose.onNodeWithText("Điểm nghỉ").assertExists()
-            compose.onNodeWithTag("v4_rest_backdrop_CAMPFIRE").assertExists()
+            compose.onNodeWithTag("survival_rest_backdrop_CAMPFIRE").assertExists()
             compose.onNodeWithText("70/100 HP").assertExists()
             compose.onNodeWithText("Sau khi hồi · 70 → 90 HP").assertExists()
             captureNode(null, "rest-arrival-choices")
@@ -332,22 +332,22 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 CompositionLocalProvider(LocalStudyPreferences provides StudyPreferences(reduceMotion = true)) {
-                    SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                    SurvivalForEngine(engine, silentSpeech, owner) {}
                 }
             }
         }
         click("survival_choice_0")
-        waitFor("v4_rest_backdrop_CAMPFIRE")
-        compose.onNodeWithTag("v4_rest_arrival_6").assertExists()
+        waitFor("survival_rest_backdrop_CAMPFIRE")
+        compose.onNodeWithTag("survival_rest_arrival_6").assertExists()
         compose.onNodeWithText("Hồi phục").assertIsDisplayed()
         compose.onNodeWithText("Nhận Vé Đổi").assertIsDisplayed()
-        compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+        compose.onNodeWithTag("survival_feedback").assertDoesNotExist()
         compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
     }
 
     @Test fun arrivesAtCampAfterChoosingTheUpgradeAtTheSameCheckpoint() {
         assumeTrue(ValueAnimator.areAnimatorsEnabled())
-        val backend = TestV4Callable(draftWithSynergy = true)
+        val backend = TestCallable(draftWithSynergy = true)
         val checkpoint = mapOf(
             "rest" to true, "wins" to 6, "heroHp" to 68, "tokens" to 0, "energy" to 5,
             "encounter" to mapOf("number" to 7, "stage" to 3, "enemy" to "SEA_SLIME", "background" to "BEACH"),
@@ -364,20 +364,20 @@ class SurvivalV4ScreenTest {
         val engine = ScriptedEngine(callable)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        waitFor("v4_draft_backdrop_CAVE")
-        compose.onNodeWithTag("v4_checkpoint_energy", useUnmergedTree = true).assertIsDisplayed()
+        waitFor("survival_draft_backdrop_CAVE")
+        compose.onNodeWithTag("survival_checkpoint_energy", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Bão Từ sẵn sàng", useUnmergedTree = true).assertIsDisplayed()
         captureNode(null, "ultimate-ready")
         compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
-        repeat(2) { clickEnabled(hasTestTag("v4_draft_next")) }
-        val upgrade = compose.onNodeWithTag("v4_upgrade_R05").performScrollTo()
+        repeat(2) { clickEnabled(hasTestTag("survival_draft_next")) }
+        val upgrade = compose.onNodeWithTag("survival_upgrade_R05").performScrollTo()
         compose.mainClock.autoAdvance = false
         try {
             upgrade.performClick()
-            waitForAnimatedPhase("v4_rest_arrival_0")
-            compose.onNodeWithTag("v4_rest_backdrop_CAMPFIRE_CAVE").assertExists()
+            waitForAnimatedPhase("survival_rest_arrival_0")
+            compose.onNodeWithTag("survival_rest_backdrop_CAMPFIRE_CAVE").assertExists()
             compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
             advanceBattleTime(1550)
             compose.onNodeWithText("Sau khi hồi · 68 → 88 HP").assertExists()
@@ -426,12 +426,12 @@ class SurvivalV4ScreenTest {
         val callable = RunScript { name, payload ->
             when (name) {
                 "getRun" -> mapOf("run" to state)
-                "chooseSurvivalV4Rest" -> {
+                "chooseSurvivalRest" -> {
                     assertEquals("HEAL", payload["choice"])
                     assertEquals(1, payload["expectedVersion"])
                     departing.also { state = it }
                 }
-                "beginSurvivalV4Encounter" -> {
+                "beginSurvivalEncounter" -> {
                     assertEquals(2, payload["expectedVersion"])
                     beginCalls.incrementAndGet()
                     allowBegin.await()
@@ -445,11 +445,11 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 CompositionLocalProvider(LocalStudyPreferences provides StudyPreferences(reduceMotion = reducedMotion)) {
-                    SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                    SurvivalForEngine(engine, silentSpeech, owner) {}
                 }
             }
         }
-        val travel = hasTestTag("v4_arena") and
+        val travel = hasTestTag("survival_arena") and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang sang ải $stage")
         val heal = compose.onNodeWithText("Hồi phục")
         compose.waitUntil(8_000) { compose.onAllNodes(hasText("Hồi phục")).fetchSemanticsNodes().isNotEmpty() }
@@ -458,8 +458,8 @@ class SurvivalV4ScreenTest {
         compose.mainClock.autoAdvance = false
         try {
             heal.performClick()
-            waitForAnimatedPhase("v4_advancing")
-            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+            waitForAnimatedPhase("survival_advancing")
+            compose.onNodeWithTag("survival_attack").assertDoesNotExist()
             allowBegin.complete(Unit)
             if (!reducedMotion) {
                 compose.waitUntil(10_000) {
@@ -467,22 +467,22 @@ class SurvivalV4ScreenTest {
                     compose.onAllNodes(travel).fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNode(travel).assertIsDisplayed()
-                compose.onNodeWithTag("v4_enemy_hp").assertDoesNotExist()
-                captureNode("v4_arena", "$capture-start")
+                compose.onNodeWithTag("survival_enemy_hp").assertDoesNotExist()
+                captureNode("survival_arena", "$capture-start")
                 advanceBattleTime(460)
                 compose.onNode(travel).assertIsDisplayed()
-                captureNode("v4_arena", "$capture-middle")
+                captureNode("survival_arena", "$capture-middle")
                 advanceBattleTime(450)
                 compose.onNode(travel).assertIsDisplayed()
-                compose.onNodeWithTag("v4_attack").assertDoesNotExist()
-                captureNode("v4_arena", "$capture-arriving")
+                compose.onNodeWithTag("survival_attack").assertDoesNotExist()
+                captureNode("survival_arena", "$capture-arriving")
                 advanceBattleTime(400)
-                captureNode("v4_arena", "$capture-portal-exit")
+                captureNode("survival_arena", "$capture-portal-exit")
                 advanceBattleTime(550)
                 compose.onNode(travel).assertDoesNotExist()
                 if (carryUltimate) {
                     compose.onNodeWithText("40/40 HP").assertIsDisplayed()
-                    compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+                    compose.onNodeWithTag("survival_attack").assertDoesNotExist()
                     advanceBattleTime(570)
                     compose.onNodeWithText("10/40 HP").assertIsDisplayed()
                 }
@@ -490,8 +490,8 @@ class SurvivalV4ScreenTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        waitFor("v4_attack")
-        compose.onNodeWithTag("v4_attack").assertIsEnabled()
+        waitFor("survival_attack")
+        compose.onNodeWithTag("survival_attack").assertIsEnabled()
         compose.onNode(travel).assertDoesNotExist()
         compose.onNodeWithText("88/100 HP").assertIsDisplayed()
         assertEquals(1, beginCalls.get())
@@ -503,14 +503,14 @@ class SurvivalV4ScreenTest {
     }
 
     private fun assertRestArrival(phase: Int, screenshot: String) {
-        compose.onNodeWithTag("v4_rest_arrival_$phase").assertExists()
+        compose.onNodeWithTag("survival_rest_arrival_$phase").assertExists()
         compose.onNodeWithText("Hồi phục").assertDoesNotExist()
         compose.onNodeWithText("Nhận Vé Đổi").assertDoesNotExist()
         captureNode(null, screenshot)
     }
 
     private fun restVictoryCallable(): RunScript {
-        val backend = TestV4Callable(animatedVictory = true)
+        val backend = TestCallable(animatedVictory = true)
         val clearingElite = mapOf(
             "wins" to 2, "heroHp" to 50,
             "encounter" to mapOf("number" to 3, "stage" to 1, "enemy" to "GOBLIN_ELITE", "background" to "FOREST"),
@@ -553,7 +553,7 @@ class SurvivalV4ScreenTest {
         val callable = RunScript { name, payload ->
             when (name) {
                 "getRun" -> mapOf("run" to state)
-                "answerSurvivalV4" -> {
+                "answerSurvival" -> {
                     assertEquals("q1", payload["questionId"])
                     assertEquals(0, payload["choice"])
                     state = state + mapOf(
@@ -570,37 +570,37 @@ class SurvivalV4ScreenTest {
         val engine = ScriptedEngine(callable)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        waitFor("v4_arena")
+        waitFor("survival_arena")
         val option = compose.onNodeWithTag("survival_choice_0").performScrollTo()
         compose.mainClock.autoAdvance = false
         try {
             option.performClick()
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
-                compose.onAllNodesWithTag("v4_playback").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
-                    compose.onAllNodesWithTag("v4_arena").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("survival_playback").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
+                    compose.onAllNodesWithTag("survival_arena").fetchSemanticsNodes().isNotEmpty()
             }
             advanceBattleTime(210)
             compose.onNodeWithText("100/100 HP").assertIsDisplayed()
-            assertHealthTrack("v4_hero_hp", 1f)
+            assertHealthTrack("survival_hero_hp", 1f)
             val damage = compose.onNodeWithContentDescription("Pháp sư −30 HP")
             damage.assertDoesNotExist()
-            captureNode("v4_arena", "fire-ball-flight")
+            captureNode("survival_arena", "fire-ball-flight")
             captureNode(null, "hud-before-impact")
             advanceBattleTime(104)
             compose.onNodeWithText("70/100 HP").assertIsDisplayed()
-            assertHealthTrack("v4_hero_hp", .7f)
+            assertHealthTrack("survival_hero_hp", .7f)
             damage.assertIsDisplayed()
-            compose.onNodeWithTag("v4_playback").assertExists()
-            captureNode("v4_arena", "fire-ball-impact")
+            compose.onNodeWithTag("survival_playback").assertExists()
+            captureNode("survival_arena", "fire-ball-impact")
             captureNode(null, "hud-at-impact")
             advanceBattleTime(300)
             damage.assertDoesNotExist()
             compose.onNodeWithTag("survival_choice_0").assertIsDisplayed().assertIsNotEnabled()
             compose.mainClock.advanceTimeBy(650)
-            compose.onNodeWithTag("v4_playback").assertDoesNotExist()
+            compose.onNodeWithTag("survival_playback").assertDoesNotExist()
             compose.onNodeWithContentDescription("Ý định của quái: Dựng khiên").assertIsDisplayed()
         } finally {
             compose.mainClock.autoAdvance = true
@@ -608,11 +608,11 @@ class SurvivalV4ScreenTest {
     }
 
     private fun captureNode(tag: String?, name: String) {
-        if (InstrumentationRegistry.getArguments().getString("survivalV4Capture") != "true") return
+        if (InstrumentationRegistry.getArguments().getString("survivalCapture") != "true") return
         val folder = checkNotNull(compose.activity.getExternalFilesDir(null))
         val node = if (tag == null) compose.onRoot() else compose.onNodeWithTag(tag)
         val image = node.captureToImage().asAndroidBitmap()
-        File(folder, "v4_$name.png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        File(folder, "survival_$name.png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     @Test fun keepsTheFireWormArenaForTheVictoryBanner() {
@@ -633,7 +633,7 @@ class SurvivalV4ScreenTest {
         val engine = ScriptedEngine(RunScript { name, payload ->
             when (name) {
                 "getRun" -> mapOf("run" to state)
-                "beginSurvivalV4Encounter" -> {
+                "beginSurvivalEncounter" -> {
                     assertEquals(11, payload["expectedVersion"])
                     allowBegin.await()
                     state = state + mapOf(
@@ -643,7 +643,7 @@ class SurvivalV4ScreenTest {
                     )
                     state
                 }
-                "chooseSurvivalV4Action" -> {
+                "chooseSurvivalAction" -> {
                     assertEquals(12, payload["expectedVersion"])
                     state = state + mapOf(
                         "version" to 13, "combat" to fight + mapOf("enemyHp" to 62, "action" to "ATTACK"),
@@ -656,7 +656,7 @@ class SurvivalV4ScreenTest {
                     )
                     state
                 }
-                "answerSurvivalV4" -> {
+                "answerSurvival" -> {
                     assertEquals(13, payload["expectedVersion"])
                     assertEquals(0, payload["choice"])
                     state = state + mapOf(
@@ -682,40 +682,40 @@ class SurvivalV4ScreenTest {
             }
         })
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} } }
+        compose.setContent { FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} } }
 
         fun waitForArenaPhase(description: String) {
-            val phase = hasTestTag("v4_arena") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
+            val phase = hasTestTag("survival_arena") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
             compose.waitUntil(8_000) {
                 compose.mainClock.advanceTimeByFrame()
                 compose.onAllNodes(phase).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
         }
 
-        waitFor("v4_advancing")
+        waitFor("survival_advancing")
         compose.mainClock.autoAdvance = false
         try {
             allowBegin.complete(Unit)
             waitForArenaPhase("Fire Worm trồi lên từ cát")
             advanceBattleTime(520)
-            compose.onNodeWithTag("v4_boss_entrance").assertIsDisplayed()
+            compose.onNodeWithTag("survival_boss_entrance").assertIsDisplayed()
             compose.onNodeWithText("92/92 HP").assertIsDisplayed()
-            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+            compose.onNodeWithTag("survival_attack").assertDoesNotExist()
             captureNode(null, "fire-worm-arrival")
 
             waitForArenaPhase("Pháp sư tung Bão Từ")
             compose.onNodeWithText("92/92 HP").assertIsDisplayed()
-            compose.onNodeWithTag("v4_boss_entrance").assertDoesNotExist()
-            advanceBattleTime(V4UltimateAnimation.impact + 40)
+            compose.onNodeWithTag("survival_boss_entrance").assertDoesNotExist()
+            advanceBattleTime(SurvivalUltimateAnimation.impact + 40)
             compose.onNodeWithText("62/92 HP").assertIsDisplayed()
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        click("v4_attack")
+        click("survival_attack")
         waitFor("survival_choice_0")
-        val arena = compose.onNodeWithTag("v4_arena")
+        val arena = compose.onNodeWithTag("survival_arena")
         val arenaBounds = arena.fetchSemanticsNode().boundsInRoot
-        val victory = compose.onNodeWithTag("v4_victory_scene")
+        val victory = compose.onNodeWithTag("survival_victory_scene")
 
         compose.mainClock.autoAdvance = false
         try {
@@ -738,13 +738,13 @@ class SurvivalV4ScreenTest {
             compose.onNodeWithText("Chiến thắng").assertIsDisplayed()
             compose.onNodeWithContentDescription("Huy hiệu chiến thắng").assertIsDisplayed()
             compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
-            compose.onNodeWithTag("v4_result_overview").assertDoesNotExist()
+            compose.onNodeWithTag("survival_result_overview").assertDoesNotExist()
             captureNode(null, "fire-worm-outro-banner")
         } finally {
             compose.mainClock.autoAdvance = true
             allowSummary.complete(Unit)
         }
-        waitFor("v4_result_restart")
+        waitFor("survival_result_restart")
         compose.waitUntil(8_000) { compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").isDisplayed() }
         compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
         compose.onNodeWithText("Chiến thắng").assertIsDisplayed()
@@ -755,7 +755,7 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun reducedMotionShowsTheCommittedResultWithoutPlayback() {
-        val engine = ScriptedEngine(TestV4Callable(animatedVictory = true))
+        val engine = ScriptedEngine(TestCallable(animatedVictory = true))
         val owner = UUID.randomUUID().toString()
         val haptic = CountingHapticFeedback()
         compose.setContent {
@@ -764,7 +764,7 @@ class SurvivalV4ScreenTest {
                     LocalStudyPreferences provides StudyPreferences(reduceMotion = true, survivalHaptics = false),
                     LocalHapticFeedback provides haptic,
                 ) {
-                    SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                    SurvivalForEngine(engine, silentSpeech, owner) {}
                 }
             }
         }
@@ -775,8 +775,8 @@ class SurvivalV4ScreenTest {
             choice.performClick()
             compose.waitUntil(10_000) {
                 compose.mainClock.advanceTimeByFrame()
-                compose.onNodeWithTag("v4_playback").assertDoesNotExist()
-                compose.onAllNodesWithTag("v4_guard").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                compose.onNodeWithTag("survival_playback").assertDoesNotExist()
+                compose.onAllNodesWithTag("survival_guard").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
             compose.onNodeWithText("Goblin").assertIsDisplayed()
             assertEquals(0, haptic.count.get())
@@ -794,7 +794,7 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun restoresTheLockedQuestionAndDisplaysAHealthBarAfterAnswering() {
-        val backend = TestV4Callable()
+        val backend = TestCallable()
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
         val showing = mutableStateOf(true)
@@ -807,39 +807,39 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 if (showing.value) {
-                    SurvivalV4ForEngine(engine, speech, owner) {
+                    SurvivalForEngine(engine, speech, owner) {
                         showing.value = false
                     }
                 }
             }
         }
-        click("v4_start")
-        waitFor("v4_upgrade_C03")
+        click("survival_start")
+        waitFor("survival_upgrade_C03")
         compose.onNodeWithText("Thường · Cấp 1").assertIsDisplayed()
         compose.onNodeWithText("Tích lũy câu đúng để hồi 1 Energy.").assertIsDisplayed()
-        click("v4_upgrade_C03")
-        waitFor("v4_guard")
+        click("survival_upgrade_C03")
+        waitFor("survival_guard")
         compose.onNodeWithText("Chọn đòn").assertDoesNotExist()
         compose.onNodeWithContentDescription("Ý định của quái: Tấn công").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ý định ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sát thương trước khiên", substring = true).assertDoesNotExist()
         compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Đỡ Đòn").performScrollTo().assertIsDisplayed()
-        val battlefield = compose.onNodeWithTag("v4_battlefield").assertIsDisplayed()
-        val commandBoard = compose.onNodeWithTag("v4_command_board").assertIsDisplayed()
+        val battlefield = compose.onNodeWithTag("survival_battlefield").assertIsDisplayed()
+        val commandBoard = compose.onNodeWithTag("survival_command_board").assertIsDisplayed()
         val fieldBounds = battlefield.fetchSemanticsNode().boundsInRoot
         val boardBounds = commandBoard.fetchSemanticsNode().boundsInRoot
-        compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
-        val attack = compose.onNodeWithTag("v4_attack").assertIsDisplayed()
-        val guard = compose.onNodeWithTag("v4_guard").assertIsDisplayed()
+        compose.onNodeWithTag("survival_selected_action").assertDoesNotExist()
+        val attack = compose.onNodeWithTag("survival_attack").assertIsDisplayed()
+        val guard = compose.onNodeWithTag("survival_guard").assertIsDisplayed()
         val attackBounds = attack.fetchSemanticsNode().boundsInRoot
         val guardBounds = guard.fetchSemanticsNode().boundsInRoot
         captureNode(null, "fixed-dock-commands")
-        click("v4_guard")
+        click("survival_guard")
         waitFor("survival_prompt")
-        waitFor("v4_arena")
-        compose.onNodeWithTag("v4_journey_progress").assertIsDisplayed()
-        compose.onNodeWithTag("v4_arena").assertIsDisplayed()
+        waitFor("survival_arena")
+        compose.onNodeWithTag("survival_journey_progress").assertIsDisplayed()
+        compose.onNodeWithTag("survival_arena").assertIsDisplayed()
         assertEquals(fieldBounds, battlefield.fetchSemanticsNode().boundsInRoot)
         assertEquals(boardBounds, commandBoard.fetchSemanticsNode().boundsInRoot)
         val options = (0..3).map { index ->
@@ -864,8 +864,8 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithContentDescription("Đòn đã chọn: Đỡ Đòn").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Đỡ Đòn").assertDoesNotExist()
         captureNode(null, "hero-guard-question")
-        compose.onNodeWithTag("v4_guard").assertDoesNotExist()
-        compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+        compose.onNodeWithTag("survival_guard").assertDoesNotExist()
+        compose.onNodeWithTag("survival_attack").assertDoesNotExist()
         compose.onNodeWithText(" EN", substring = true).assertDoesNotExist()
 
         compose.runOnIdle { showing.value = false }
@@ -873,7 +873,7 @@ class SurvivalV4ScreenTest {
         compose.runOnIdle { showing.value = true }
         waitFor("survival_prompt")
         compose.onNodeWithTag("survival_prompt").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("v4_explanation").assertDoesNotExist()
+        compose.onNodeWithTag("survival_explanation").assertDoesNotExist()
         compose.onNodeWithTag("survival_clue").assertIsDisplayed()
         compose.onNodeWithText("The journey lasted all day.").assertIsDisplayed()
         compose.onNodeWithText("Ôn từ đã sai").assertDoesNotExist()
@@ -886,15 +886,15 @@ class SurvivalV4ScreenTest {
             compose.mainClock.autoAdvance = false
             try {
                 wrongChoice.performClick()
-                waitForAnimatedPhase("v4_playback")
+                waitForAnimatedPhase("survival_playback")
                 compose.onNode(revealedWrong).assertIsDisplayed().assertIsNotEnabled()
                 compose.onNode(revealedCorrect).assertIsDisplayed().assertIsNotEnabled()
                 options.forEachIndexed { index, bounds ->
                     val choice = compose.onNodeWithTag("survival_choice_$index").assertIsNotEnabled()
                     assertEquals(bounds, choice.fetchSemanticsNode().boundsInRoot)
                 }
-                compose.onNodeWithTag("v4_selected_action").assertDoesNotExist()
-                compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+                compose.onNodeWithTag("survival_selected_action").assertDoesNotExist()
+                compose.onNodeWithTag("survival_feedback").assertDoesNotExist()
                 advanceBattleTime(320)
                 compose.onNodeWithText("94/100 HP").assertIsDisplayed()
                 compose.onNode(revealedCorrect).assertIsDisplayed()
@@ -902,7 +902,7 @@ class SurvivalV4ScreenTest {
                 advanceBattleTime(680)
                 compose.onNode(revealedWrong).assertIsDisplayed().assertIsNotEnabled()
                 compose.onNode(revealedCorrect).assertIsDisplayed().assertIsNotEnabled()
-                compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+                compose.onNodeWithTag("survival_attack").assertDoesNotExist()
                 captureNode(null, "wrong-answer-hold")
             } finally {
                 compose.mainClock.autoAdvance = true
@@ -910,8 +910,8 @@ class SurvivalV4ScreenTest {
         } else {
             click("survival_choice_0")
         }
-        waitFor("v4_attack")
-        compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+        waitFor("survival_attack")
+        compose.onNodeWithTag("survival_feedback").assertDoesNotExist()
         compose.onNodeWithTag("survival_prompt").assertDoesNotExist()
         compose.onNodeWithText("Chuyến đi").assertDoesNotExist()
         compose.onNodeWithText("Đáp án ·", substring = true).assertDoesNotExist()
@@ -930,17 +930,17 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun draftShowsUpgradeLevelsAndAnInteractionWithTheOwnedBuild() {
-        val backend = TestV4Callable(draftWithSynergy = true)
+        val backend = TestCallable(draftWithSynergy = true)
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        waitFor("v4_upgrade_R01")
-        compose.onNodeWithTag("v4_draft_backdrop_CAVE").assertIsDisplayed()
+        waitFor("survival_upgrade_R01")
+        compose.onNodeWithTag("survival_draft_backdrop_CAVE").assertIsDisplayed()
         compose.onNodeWithText("Chọn nâng cấp").assertIsDisplayed()
         compose.onNodeWithText("Hiếm · Cấp 1 → 2").performScrollTo().assertIsDisplayed()
-        val primaryEffect = compose.onNode(hasTestTag("v4_upgrade_effect") and hasText("Vọng Âm gây 60% sát thương gốc."))
+        val primaryEffect = compose.onNode(hasTestTag("survival_upgrade_effect") and hasText("Vọng Âm gây 60% sát thương gốc."))
         primaryEffect.performScrollTo().assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         primaryEffect.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -952,47 +952,47 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Phản Văn").assertDoesNotExist()
         compose.onNodeWithText("Đổi bảng · 1 vé").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Đã xem hết nâng cấp cùng độ hiếm.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("v4_draft_pager").performScrollTo()
+        compose.onNodeWithTag("survival_draft_pager").performScrollTo()
         captureNode(null, "draft-pager-first")
-        val pager = compose.onNodeWithTag("v4_draft_pager").performScrollTo()
+        val pager = compose.onNodeWithTag("survival_draft_pager").performScrollTo()
         pager.performTouchInput { swipeLeft() }
-        waitFor("v4_upgrade_R02")
+        waitFor("survival_upgrade_R02")
         compose.onNodeWithText("Phân Thân Ma Thuật").assertIsDisplayed()
-        val cloneCard = hasAnyAncestor(hasTestTag("v4_upgrade_card_R02"))
+        val cloneCard = hasAnyAncestor(hasTestTag("survival_upgrade_card_R02"))
         compose.onNode(cloneCard and hasText("Hiếm · Cấp 1")).assertIsDisplayed()
-        compose.onNode(cloneCard and hasTestTag("v4_upgrade_effect")).assertIsDisplayed()
-        assertTrue(!compose.onNodeWithTag("v4_upgrade_card_R01").isDisplayed())
+        compose.onNode(cloneCard and hasTestTag("survival_upgrade_effect")).assertIsDisplayed()
+        assertTrue(!compose.onNodeWithTag("survival_upgrade_card_R01").isDisplayed())
         pager.performTouchInput { swipeRight() }
-        waitFor("v4_upgrade_R01")
+        waitFor("survival_upgrade_R01")
         compose.onNodeWithText("Vọng Âm").assertIsDisplayed()
-        click("v4_draft_next")
-        waitFor("v4_upgrade_R02")
-        click("v4_draft_next")
-        waitFor("v4_upgrade_R05")
-        val counterCard = hasAnyAncestor(hasTestTag("v4_upgrade_card_R05"))
+        click("survival_draft_next")
+        waitFor("survival_upgrade_R02")
+        click("survival_draft_next")
+        waitFor("survival_upgrade_R05")
+        val counterCard = hasAnyAncestor(hasTestTag("survival_upgrade_card_R05"))
         compose.onNode(counterCard and hasText("Hiếm · Cấp 1")).assertIsDisplayed()
-        compose.onNode(counterCard and hasTestTag("v4_upgrade_effect")).assertIsDisplayed()
-        assertTrue(!compose.onNodeWithTag("v4_upgrade_card_R02").isDisplayed())
+        compose.onNode(counterCard and hasTestTag("survival_upgrade_effect")).assertIsDisplayed()
+        assertTrue(!compose.onNodeWithTag("survival_upgrade_card_R02").isDisplayed())
         compose.onNodeWithText("Hợp với Phòng Thủ Tỉnh Táo · Chặn đòn có thể vừa hồi năng lượng vừa phản kích")
             .performScrollTo().assertIsDisplayed()
         captureNode(null, "draft-pager-third")
-        click("v4_upgrade_R05")
-        waitFor("v4_guard")
-        compose.onNodeWithTag("v4_upgrade_R05").assertDoesNotExist()
+        click("survival_upgrade_R05")
+        waitFor("survival_guard")
+        compose.onNodeWithTag("survival_upgrade_R05").assertDoesNotExist()
     }
 
     @Test fun showsACompactResultWithoutVocabularyLists() {
-        val engine = ScriptedEngine(TestV4Callable(result = V4Status.LOST))
+        val engine = ScriptedEngine(TestCallable(result = SurvivalStatus.LOST))
         val owner = UUID.randomUUID().toString()
         val exitCalls = AtomicInteger()
         val restorer = StateRestorationTester(compose)
         restorer.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) { exitCalls.incrementAndGet() } }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) { exitCalls.incrementAndGet() } }
         }
-        waitFor("v4_result_restart")
-        compose.onNodeWithTag("v4_result_overview").assertIsDisplayed()
-        compose.onNodeWithTag("v4_result_defeat").assertIsDisplayed()
-        compose.onNodeWithTag("v4_result_victory").assertDoesNotExist()
+        waitFor("survival_result_restart")
+        compose.onNodeWithTag("survival_result_overview").assertIsDisplayed()
+        compose.onNodeWithTag("survival_result_defeat").assertIsDisplayed()
+        compose.onNodeWithTag("survival_result_victory").assertDoesNotExist()
         compose.onNodeWithText("Dừng tại Fire Worm").assertIsDisplayed()
         compose.onNodeWithText("35/42 câu trả lời đúng · 83% chính xác").assertIsDisplayed()
         assertJourneyProgress("11/12 trận thắng", "Kết thúc tại Ải 4 · Trận 12/12")
@@ -1000,11 +1000,11 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("Từ đã luyện", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Câu trả lời cuối").assertDoesNotExist()
         compose.onNodeWithText("Ôn lại từ sai").assertDoesNotExist()
-        compose.onNodeWithTag("v4_result_restart").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("survival_result_restart").performScrollTo().assertIsDisplayed()
         captureNode(null, "journey-defeat-screen")
 
         restorer.emulateSavedInstanceStateRestore()
-        waitFor("v4_result_restart")
+        waitFor("survival_result_restart")
         compose.onNodeWithContentDescription("Quay lại").performClick()
         assertEquals(1, exitCalls.get())
     }
@@ -1032,7 +1032,7 @@ class SurvivalV4ScreenTest {
                 } else {
                     mapOf("run" to journey)
                 }
-                "answerSurvivalV4" -> {
+                "answerSurvival" -> {
                     assertEquals("endless-run", payload["runId"])
                     assertEquals(5, payload["expectedVersion"])
                     endless = battle - setOf("combat", "question") + mapOf(
@@ -1046,33 +1046,33 @@ class SurvivalV4ScreenTest {
         }
         val engine = ScriptedEngine(callable)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner, showEntry = true) {} } }
-        waitFor("v4_mode_journey")
-        compose.onNodeWithTag("v4_mode_endless").assertIsDisplayed()
-        compose.onNodeWithTag("v4_entry_guide").assertIsDisplayed()
+        compose.setContent { FallenTheme { SurvivalForEngine(engine, silentSpeech, owner, showEntry = true) {} } }
+        waitFor("survival_mode_journey")
+        compose.onNodeWithTag("survival_mode_endless").assertIsDisplayed()
+        compose.onNodeWithTag("survival_entry_guide").assertIsDisplayed()
         compose.onNodeWithText("Tiếp tục").assertDoesNotExist()
         compose.onNodeWithText("Chơi mới").assertDoesNotExist()
         captureNode(null, "mode-selection")
-        click("v4_mode_journey")
-        click("v4_close_mode")
-        compose.onNodeWithTag("v4_mode_dialog").assertDoesNotExist()
-        click("v4_mode_journey")
-        click("v4_entry_resume")
+        click("survival_mode_journey")
+        click("survival_close_mode")
+        compose.onNodeWithTag("survival_mode_dialog").assertDoesNotExist()
+        click("survival_mode_journey")
+        click("survival_entry_resume")
         compose.onNodeWithText("Ải 4 · Trận 12/12").assertIsDisplayed()
         compose.onNodeWithContentDescription("Quay lại").performClick()
-        click("v4_mode_endless")
-        waitFor("v4_endless_record")
+        click("survival_mode_endless")
+        waitFor("survival_endless_record")
         compose.onNodeWithText("Kỷ lục cao nhất").assertIsDisplayed()
         compose.onNodeWithText("8 trận đã vượt").assertIsDisplayed()
-        click("v4_start")
-        waitFor("v4_restart_dialog")
-        click("v4_cancel_restart")
-        captureNode("v4_mode_dialog", "mode-dialog")
-        click("v4_entry_resume")
+        click("survival_start")
+        waitFor("survival_restart_dialog")
+        click("survival_cancel_restart")
+        captureNode("survival_mode_dialog", "mode-dialog")
+        click("survival_entry_resume")
         compose.onNodeWithText("Ải 5 · Trận 13").assertIsDisplayed()
         compose.onNodeWithText("Kỷ lục cá nhân", substring = true).assertDoesNotExist()
         compose.onNodeWithText("nhà ga").performScrollTo().performClick()
-        waitFor("v4_result_restart")
+        waitFor("survival_result_restart")
         compose.onNodeWithText("12 trận đã vượt").assertIsDisplayed()
         compose.onNodeWithText("Kỷ lục mới").assertIsDisplayed()
         compose.onNodeWithText("Kỷ lục cá nhân · 12 trận").assertIsDisplayed()
@@ -1080,15 +1080,15 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun showsVictoryAndItsAward() {
-        val engine = ScriptedEngine(TestV4Callable(result = V4Status.WON))
+        val engine = ScriptedEngine(TestCallable(result = SurvivalStatus.WON))
         val owner = UUID.randomUUID().toString()
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        waitFor("v4_result_restart")
+        waitFor("survival_result_restart")
         compose.waitUntil(8_000) { compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").isDisplayed() }
         compose.onNodeWithText("+1.000 XP").assertDoesNotExist()
-        compose.onNodeWithTag("v4_result_victory").assertIsDisplayed()
+        compose.onNodeWithTag("survival_result_victory").assertIsDisplayed()
         compose.onNodeWithText("Đã hạ Fire Worm").assertIsDisplayed()
         compose.onNodeWithText("Thành tích · Lần đầu hạ Fire Worm").assertIsDisplayed()
         compose.onNodeWithText("Từ đã luyện", substring = true).assertDoesNotExist()
@@ -1096,7 +1096,7 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun refreshesVoiceAvailabilityOnResumeAndPreservesTheLockedAction() {
-        val backend = TestV4Callable(listening = true)
+        val backend = TestCallable(listening = true)
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
         val scenario = compose.activityRule.scenario
@@ -1109,14 +1109,14 @@ class SurvivalV4ScreenTest {
         }
         compose.setContent {
             FallenTheme {
-                Column { SurvivalV4ForEngine(engine, changingVoice, owner) {} }
+                Column { SurvivalForEngine(engine, changingVoice, owner) {} }
             }
         }
-        click("v4_start")
-        click("v4_upgrade_C03")
-        click("v4_guard")
+        click("survival_start")
+        click("survival_upgrade_C03")
+        click("survival_guard")
         compose.waitUntil(8_000) { compose.onNodeWithText("Nghe từ").isDisplayed() }
-        val listeningKey = compose.onNodeWithTag("v4_listen_audio").assertIsDisplayed().assertIsEnabled()
+        val listeningKey = compose.onNodeWithTag("survival_listen_audio").assertIsDisplayed().assertIsEnabled()
         assertTrue(listeningKey.fetchSemanticsNode().boundsInRoot.height >= 48f * compose.density.density)
         repeat(4) { index -> compose.onNodeWithTag("survival_choice_$index").assertIsDisplayed() }
         captureNode(null, "question-listen-pixel")
@@ -1157,7 +1157,7 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun refreshesTheLatestSnapshotWhenResumingDuringAnEarlierRead() {
-        val backend = TestV4Callable(guardFeedback = true)
+        val backend = TestCallable(guardFeedback = true)
         val pausedRead = CompletableDeferred<Unit>()
         val releaseRead = CompletableDeferred<Unit>()
         val reads = AtomicInteger()
@@ -1181,9 +1181,9 @@ class SurvivalV4ScreenTest {
         val owner = UUID.randomUUID().toString()
         val scenario = compose.activityRule.scenario
         compose.setContent {
-            FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+            FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} }
         }
-        waitFor("v4_guard")
+        waitFor("survival_guard")
         compose.onNodeWithText("100/100 HP").performScrollTo().assertIsDisplayed()
 
         scenario.moveToState(Lifecycle.State.STARTED)
@@ -1198,13 +1198,13 @@ class SurvivalV4ScreenTest {
         compose.onNode(hp).performScrollTo().assertIsDisplayed()
         val energy = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Năng lượng 1/5")
         compose.onNode(energy).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("v4_playback").assertDoesNotExist()
+        compose.onNodeWithTag("survival_playback").assertDoesNotExist()
         assertEquals(3, reads.get())
     }
 
     @Test fun playsTheLockedListeningQuestionWithAndroidSpeech() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("survivalV4RealSpeech") == "true")
-        val backend = TestV4Callable(listening = true)
+        assumeTrue(InstrumentationRegistry.getArguments().getString("survivalRealSpeech") == "true")
+        val backend = TestCallable(listening = true)
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
         val playback = CountDownLatch(1)
@@ -1212,12 +1212,12 @@ class SurvivalV4ScreenTest {
         try {
             compose.setContent {
                 FallenTheme {
-                    Column { SurvivalV4ForEngine(engine, speech, owner) {} }
+                    Column { SurvivalForEngine(engine, speech, owner) {} }
                 }
             }
-            click("v4_start")
-            click("v4_upgrade_C03")
-            click("v4_guard")
+            click("survival_start")
+            click("survival_upgrade_C03")
+            click("survival_guard")
             clickEnabled(hasText("Nghe từ"))
             assertTrue("Android TTS did not complete playback", playback.await(12, TimeUnit.SECONDS))
             compose.onNodeWithText("Không phát được âm thanh. Bạn có thể thử nghe lại.").assertDoesNotExist()
@@ -1229,7 +1229,7 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun unreadableRunShowsRetryInsteadOfStartingAnotherJourney() {
-        val backend = TestV4Callable()
+        val backend = TestCallable()
         var firstRead = true
         val transport = RunScript { name, payload ->
             if (name == "getRun" && firstRead) {
@@ -1243,20 +1243,20 @@ class SurvivalV4ScreenTest {
         val owner = UUID.randomUUID().toString()
         compose.setContent {
             FallenTheme {
-                Column { SurvivalV4ForEngine(engine, silentSpeech, owner) {} }
+                Column { SurvivalForEngine(engine, silentSpeech, owner) {} }
             }
         }
         waitForRecoveryError()
-        compose.onNodeWithTag("v4_start").assertDoesNotExist()
+        compose.onNodeWithTag("survival_start").assertDoesNotExist()
         clickEnabled(hasText("Thử lại"))
-        waitFor("v4_start")
+        waitFor("survival_start")
     }
 
     @Test fun continuesWhenRestHpAndTicketsAreFull() {
-        val backend = TestV4Callable(fullRest = true)
+        val backend = TestCallable(fullRest = true)
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} } }
+        compose.setContent { FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} } }
         compose.waitUntil(8_000) {
             compose.onAllNodes(hasText("Điểm nghỉ")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
@@ -1268,7 +1268,7 @@ class SurvivalV4ScreenTest {
         compose.onNodeWithText("HP đã đầy").assertIsDisplayed()
         compose.onNodeWithText("Đã mang tối đa 2 vé").performScrollTo().assertIsDisplayed()
         clickEnabled(hasText("Tiếp tục"))
-        waitFor("v4_guard")
+        waitFor("survival_guard")
         compose.onNodeWithText("Điểm nghỉ").assertDoesNotExist()
     }
 
@@ -1297,13 +1297,13 @@ class SurvivalV4ScreenTest {
         compose.setContent {
             FallenTheme {
                 val index = map.value
-                key(index) { SurvivalV4ForEngine(stores[index], silentSpeech, owners[index]) {} }
+                key(index) { SurvivalForEngine(stores[index], silentSpeech, owners[index]) {} }
             }
         }
         checkpoints.forEachIndexed { index, (_, _, camp) ->
             compose.runOnIdle { map.value = index }
-            waitFor("v4_rest_backdrop_$camp")
-            compose.onNodeWithTag("v4_rest_arrival_6").assertExists()
+            waitFor("survival_rest_backdrop_$camp")
+            compose.onNodeWithTag("survival_rest_arrival_6").assertExists()
             compose.onNodeWithText("Sau khi hồi · 68 → 88 HP").assertIsDisplayed()
             compose.onNodeWithText("Sau khi nhận · 0 → 1 vé").assertIsDisplayed()
             captureNode(null, "rest-${camp.lowercase()}")
@@ -1311,24 +1311,24 @@ class SurvivalV4ScreenTest {
     }
 
     @Test fun restoresBattleWithoutRepeatingThePreviousTurn() {
-        val backend = TestV4Callable(guardFeedback = true)
+        val backend = TestCallable(guardFeedback = true)
         val engine = ScriptedEngine(backend)
         val owner = UUID.randomUUID().toString()
-        compose.setContent { FallenTheme { SurvivalV4ForEngine(engine, silentSpeech, owner) {} } }
-        waitFor("v4_attack")
+        compose.setContent { FallenTheme { SurvivalForEngine(engine, silentSpeech, owner) {} } }
+        waitFor("survival_attack")
         compose.onNodeWithText("Bắt Bài ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Chính xác").assertDoesNotExist()
         compose.onNodeWithText("Quái mất", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Phản Văn").assertDoesNotExist()
-        val attack = compose.onNodeWithTag("v4_attack").performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val guard = compose.onNodeWithTag("v4_guard").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val attack = compose.onNodeWithTag("survival_attack").performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val guard = compose.onNodeWithTag("survival_guard").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertEquals(attack.top, guard.top, 1f)
         assertEquals(attack.width, guard.width, 1f)
         assertTrue(attack.right < guard.left && guard.height >= 48f * compose.density.density)
     }
 
     @Test fun keepsBattleCommandsAndAnswersUsableOnANarrowScreenWithLargeText() {
-        val engine = ScriptedEngine(TestV4Callable(guardFeedback = true))
+        val engine = ScriptedEngine(TestCallable(guardFeedback = true))
         val owner = UUID.randomUUID().toString()
         compose.setContent {
             CompositionLocalProvider(
@@ -1337,14 +1337,14 @@ class SurvivalV4ScreenTest {
             ) {
                 FallenTheme(darkTheme = true) {
                     Column(Modifier.width(320.dp).height(430.dp)) {
-                        SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                        SurvivalForEngine(engine, silentSpeech, owner) {}
                     }
                 }
             }
         }
-        val attack = compose.onNodeWithTag("v4_attack")
-        val guard = compose.onNodeWithTag("v4_guard")
-        waitFor("v4_guard")
+        val attack = compose.onNodeWithTag("survival_attack")
+        val guard = compose.onNodeWithTag("survival_guard")
+        waitFor("survival_guard")
         attack.performScrollTo().assertIsDisplayed()
         val attackBounds = attack.fetchSemanticsNode().boundsInRoot
         guard.performScrollTo().assertIsDisplayed()
@@ -1384,12 +1384,12 @@ class SurvivalV4ScreenTest {
             }
             compose.mainClock.advanceTimeBy(950)
             compose.onNode(revealedCorrect).assertIsDisplayed()
-            compose.onNodeWithTag("v4_attack").assertDoesNotExist()
+            compose.onNodeWithTag("survival_attack").assertDoesNotExist()
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        waitFor("v4_attack")
-        compose.onNodeWithTag("v4_feedback").assertDoesNotExist()
+        waitFor("survival_attack")
+        compose.onNodeWithTag("survival_feedback").assertDoesNotExist()
         compose.onNodeWithText("94/100 HP").performScrollTo().assertIsDisplayed()
     }
 
@@ -1414,7 +1414,7 @@ class SurvivalV4ScreenTest {
         kind: String, prompt: String, options: List<String>, clue: String? = null,
         letters: List<String> = emptyList(),
     ) {
-        val backend = TestV4Callable(guardFeedback = true)
+        val backend = TestCallable(guardFeedback = true)
         val callable = RunScript { name, payload ->
             val response = backend.call(name, payload)
             (response["run"] as? Map<*, *>)?.let { run ->
@@ -1430,7 +1430,7 @@ class SurvivalV4ScreenTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
                 FallenTheme {
                     Column(Modifier.width(320.dp).height(430.dp)) {
-                        SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                        SurvivalForEngine(engine, silentSpeech, owner) {}
                     }
                 }
             }
@@ -1457,12 +1457,12 @@ class SurvivalV4ScreenTest {
             firstKey.assertIsEnabled()
             letters.indices.forEach { compose.onNodeWithTag("survival_letter_$it").performClick() }
             compose.onNodeWithText("Ra đòn").assertIsDisplayed().assertIsEnabled()
-            captureNode("v4_command_board", "question-spelling-pixel")
+            captureNode("survival_command_board", "question-spelling-pixel")
         }
     }
 
     @Test fun keepsTheResultUsableOnANarrowScreenWithLargeText() {
-        val engine = ScriptedEngine(TestV4Callable(result = V4Status.LOST))
+        val engine = ScriptedEngine(TestCallable(result = SurvivalStatus.LOST))
         val owner = UUID.randomUUID().toString()
         compose.setContent {
             CompositionLocalProvider(
@@ -1471,23 +1471,23 @@ class SurvivalV4ScreenTest {
             ) {
                 FallenTheme(darkTheme = true) {
                     Column(Modifier.width(320.dp).height(430.dp).background(MaterialTheme.colorScheme.background)) {
-                        SurvivalV4ForEngine(engine, silentSpeech, owner) {}
+                        SurvivalForEngine(engine, silentSpeech, owner) {}
                     }
                 }
             }
         }
-        waitFor("v4_result_restart")
+        waitFor("survival_result_restart")
         val heading = hasText("Thất bại") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         val title = compose.onNode(heading).performScrollTo().assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertTrue(layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
         captureNode(null, "journey-defeat-large-text")
-        compose.onNodeWithTag("v4_result_restart").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("survival_result_restart").performScrollTo().assertIsDisplayed()
     }
 
     private fun assertJourneyProgress(label: String, description: String) {
-        val progress = hasTestTag("v4_journey_progress") and hasText(label) and
+        val progress = hasTestTag("survival_journey_progress") and hasText(label) and
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
         compose.waitUntil(10_000) {
             compose.onAllNodes(progress).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -1514,7 +1514,7 @@ class SurvivalV4ScreenTest {
     }
 
     private fun advanceBattleTime(timelineMs: Int) {
-        val playbackMs = SurvivalMotion.NORMAL.survivalV4BattleDuration(timelineMs)
+        val playbackMs = SurvivalMotion.NORMAL.survivalBattleDuration(timelineMs)
         compose.mainClock.advanceTimeBy(playbackMs.toLong())
     }
 
@@ -1535,12 +1535,12 @@ internal val silentSpeech = object : SpeechPlayer {
     override fun close() = Unit
 }
 
-private class TestV4Callable(
+private class TestCallable(
     private val listening: Boolean = false,
     fullRest: Boolean = false,
     guardFeedback: Boolean = false,
     private val draftWithSynergy: Boolean = false,
-    private val result: V4Status? = null,
+    private val result: SurvivalStatus? = null,
     private val animatedVictory: Boolean = false,
     private val successfulGuard: Boolean = false,
 ) : RunScript {
@@ -1554,8 +1554,8 @@ private class TestV4Callable(
             ),
         )
         result != null -> baseState(version) + mapOf(
-            "status" to result.name, "heroHp" to if (result == V4Status.WON) 32 else 0,
-            "answers" to 42, "correct" to 35, "wins" to if (result == V4Status.WON) 12 else 11,
+            "status" to result.name, "heroHp" to if (result == SurvivalStatus.WON) 32 else 0,
+            "answers" to 42, "correct" to 35, "wins" to if (result == SurvivalStatus.WON) 12 else 11,
             "encounter" to mapOf("number" to 12, "stage" to 4, "enemy" to "FIRE_WORM", "background" to "DESERT"),
         )
         draftWithSynergy -> baseState(version) + mapOf(
@@ -1610,7 +1610,7 @@ private class TestV4Callable(
 
     override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> {
         if (name == "getRun") return mapOf("run" to state)
-        if (name == "getRewards" && result == V4Status.WON) return mapOf(
+        if (name == "getRewards" && result == SurvivalStatus.WON) return mapOf(
             "rewards" to mapOf("firstBossDefeated" to true),
             "words" to listOf(
                 mapOf("spelling" to "book", "meaning" to "Sách", "correct" to 1, "incorrect" to 1, "needsReview" to false),
@@ -1621,9 +1621,9 @@ private class TestV4Callable(
                 mapOf("spelling" to "station", "meaning" to "Nhà ga", "correct" to 0, "incorrect" to 2, "needsReview" to true),
             ),
         )
-        if (version > 0 && name != "startSurvivalV4") assertEquals(version, payload["expectedVersion"])
+        if (version > 0 && name != "startSurvival") assertEquals(version, payload["expectedVersion"])
         val next = when (name) {
-            "startSurvivalV4" -> mapOf(
+            "startSurvival" -> mapOf(
                 "draft" to mapOf(
                     "quality" to "STANDARD",
                     "options" to listOf(mapOf(
@@ -1632,16 +1632,16 @@ private class TestV4Callable(
                     )),
                 ),
             )
-            "chooseSurvivalV4Upgrade" -> {
+            "chooseSurvivalUpgrade" -> {
                 if (draftWithSynergy) assertEquals("R05", payload["upgradeId"])
                 emptyMap()
             }
-            "chooseSurvivalV4Rest" -> {
+            "chooseSurvivalRest" -> {
                 assertEquals("PASS", payload["choice"])
                 mapOf("tokens" to 2)
             }
-            "beginSurvivalV4Encounter" -> state.orEmpty() + mapOf("status" to "BATTLE", "combat" to combat, "feedback" to null)
-            "chooseSurvivalV4Action" -> {
+            "beginSurvivalEncounter" -> state.orEmpty() + mapOf("status" to "BATTLE", "combat" to combat, "feedback" to null)
+            "chooseSurvivalAction" -> {
                 assertEquals("GUARD", payload["action"])
                 mapOf("status" to "BATTLE", "combat" to combat + ("action" to "GUARD"), "question" to mapOf(
                     "id" to "q1", "kind" to if (listening) "LISTEN" else "MEANING", "prompt" to "Journey",
@@ -1651,14 +1651,14 @@ private class TestV4Callable(
                     "review" to true,
                 ))
             }
-            "fallbackSurvivalV4Listening" -> {
+            "fallbackSurvivalListening" -> {
                 assertEquals("q1", payload["questionId"])
                 mapOf("status" to "BATTLE", "combat" to combat + ("action" to "GUARD"), "question" to mapOf(
                     "id" to "q1", "kind" to "WORD", "prompt" to "Chuyến đi",
                     "options" to listOf("station", "journey", "passenger", "schedule"), "letters" to emptyList<String>(),
                 ))
             }
-            "answerSurvivalV4" -> {
+            "answerSurvival" -> {
                 assertEquals("q1", payload["questionId"])
                 assertEquals(if (successfulGuard) 1 else 0, payload["choice"])
                 if (successfulGuard) mapOf(

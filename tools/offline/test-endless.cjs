@@ -27,19 +27,19 @@ function step(command, input = {}) {
   assert.equal(result.view.version, run.version)
   return result.view
 }
-let view = step("startSurvivalV4", {mode:"ENDLESS"})
+let view = step("startSurvival", {mode:"ENDLESS"})
 const kinds = new Set()
 for (let i = 0; i < 300 && run.wins < 13; i++) {
-  if (view.draft) view = step("chooseSurvivalV4Upgrade", {upgradeId:view.draft.options[0].id})
-  else if (run.rest) view = step("chooseSurvivalV4Rest", {choice: view.restRewards.healedHp > run.heroHp ? "HEAL" : view.restRewards.ticketsAfter > run.tokens ? "TOKEN" : "PASS"})
-  else if (run.status === "CHECKPOINT") view = step("beginSurvivalV4Encounter")
+  if (view.draft) view = step("chooseSurvivalUpgrade", {upgradeId:view.draft.options[0].id})
+  else if (run.rest) view = step("chooseSurvivalRest", {choice: view.restRewards.healedHp > run.heroHp ? "HEAL" : view.restRewards.ticketsAfter > run.tokens ? "TOKEN" : "PASS"})
+  else if (run.status === "CHECKPOINT") view = step("beginSurvivalEncounter")
   else {
     assert.equal(run.status,"BATTLE")
-    view = step("chooseSurvivalV4Action",{action:"ATTACK",canListen:true})
+    view = step("chooseSurvivalAction",{action:"ATTACK",canListen:true})
     const q = run.question
     if (q.kind === "LISTEN") {
       const before = run
-      step("fallbackSurvivalV4Listening", {questionId:q.id})
+      step("fallbackSurvivalListening", {questionId:q.id})
       assert.equal(run.question.kind, "WORD")
       assert.equal(run.question.correctChoice, q.correctChoice)
       run = before
@@ -49,23 +49,23 @@ for (let i = 0; i < 300 && run.wins < 13; i++) {
     assert.equal(step("resume").question.id,q.id)
     const turn = run.version
     const answer = {questionId:q.id,choice:q.kind === "SPELLING" ? q.solution : q.correctChoice}
-    view = step("answerSurvivalV4",answer)
+    view = step("answerSurvival",answer)
     assert.equal(view.feedback.correct,true)
-    assert.equal(context.Endless.execute({run,command:"answerSurvivalV4",input:answer,id:run.id,version:turn}).error,"CONFLICT")
+    assert.equal(context.Endless.execute({run,command:"answerSurvival",input:answer,id:run.id,version:turn}).error,"CONFLICT")
 
   }
 }
 assert.equal(run.wins,13)
 console.log("Offline",run.wins,"wins",run.answers,"answers",Array.from(kinds))
 for (let i = 0; i < 100 && run.status !== "LOST"; i++) {
-  if (view.draft) view = step("chooseSurvivalV4Upgrade", {upgradeId:view.draft.options[0].id})
-  else if (run.status === "CHECKPOINT") view = step("beginSurvivalV4Encounter")
+  if (view.draft) view = step("chooseSurvivalUpgrade", {upgradeId:view.draft.options[0].id})
+  else if (run.status === "CHECKPOINT") view = step("beginSurvivalEncounter")
   else {
-    step("chooseSurvivalV4Action", {action:"ATTACK",canListen:false})
+    step("chooseSurvivalAction", {action:"ATTACK",canListen:false})
     const q = run.question
     assert.notEqual(q.kind, "LISTEN")
     const choice = q.kind === "SPELLING" ? q.solution.slice(1) + q.solution[0] : (q.correctChoice + 1) % 4
-    view = step("answerSurvivalV4", {questionId:q.id, choice})
+    view = step("answerSurvival", {questionId:q.id, choice})
     assert.equal(view.feedback.correct, false)
   }
 }

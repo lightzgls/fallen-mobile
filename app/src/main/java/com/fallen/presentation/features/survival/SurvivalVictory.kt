@@ -34,19 +34,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
-import com.fallen.domain.model.V4Rewards
-import com.fallen.domain.port.SurvivalV4Repository
+import com.fallen.domain.model.SurvivalRewards
+import com.fallen.domain.port.SurvivalRepository
 
-internal data class V4VictoryAward(
-    val rewards: V4Rewards?,
+internal data class SurvivalVictoryAward(
+    val rewards: SurvivalRewards?,
     val loading: Boolean,
     val failed: Boolean,
     val retry: () -> Unit,
 )
 
 @Composable
-internal fun rememberV4VictoryAward(runId: String, store: SurvivalV4Repository): V4VictoryAward {
-    var rewards by remember(runId, store) { mutableStateOf<V4Rewards?>(null) }
+internal fun rememberVictoryAward(runId: String, store: SurvivalRepository): SurvivalVictoryAward {
+    var rewards by remember(runId, store) { mutableStateOf<SurvivalRewards?>(null) }
     var loading by remember(runId, store) { mutableStateOf(true) }
     var failed by remember(runId, store) { mutableStateOf(false) }
     var retry by remember(runId, store) { mutableIntStateOf(0) }
@@ -61,39 +61,39 @@ internal fun rememberV4VictoryAward(runId: String, store: SurvivalV4Repository):
             loading = false
         }
     }
-    return V4VictoryAward(rewards, loading, failed) { retry++ }
+    return SurvivalVictoryAward(rewards, loading, failed) { retry++ }
 }
 
 @Composable
-internal fun SurvivalV4VictoryBanner(
+internal fun SurvivalVictoryBanner(
     compact: Boolean,
     entrance: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val gold = V4BattleColors.Gold
+    val gold = SurvivalBattleColors.Gold
     Row(
         modifier.widthIn(max = 350.dp).graphicsLayer {
             val progress = entrance().coerceIn(0f, 1f)
             alpha = progress
             translationY = -8.dp.toPx() * (1f - progress)
         }
-            .background(Color(0xFF69432E), V4KeyRim).border(1.dp, gold, V4KeyRim).padding(4.dp)
-            .background(Brush.verticalGradient(listOf(Color(0xFF3E3244), V4BattleColors.Night)), V4KeyFace)
-            .border(1.dp, Color(0xFFAC7751), V4KeyFace)
+            .background(Color(0xFF69432E), SurvivalKeyRim).border(1.dp, gold, SurvivalKeyRim).padding(4.dp)
+            .background(Brush.verticalGradient(listOf(Color(0xFF3E3244), SurvivalBattleColors.Night)), SurvivalKeyFace)
+            .border(1.dp, Color(0xFFAC7751), SurvivalKeyFace)
             .padding(horizontal = if (compact) 8.dp else 14.dp, vertical = if (compact) 5.dp else 9.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier.size(if (compact) 32.dp else 46.dp)
-                .testTag("v4_result_victory")
+                .testTag("survival_result_victory")
                 .semantics { contentDescription = "Huy hiệu chiến thắng" }
-                .background(gold, V4KeyRim).padding(3.dp)
-                .background(Color(0xFF684329), V4KeyFace)
-                .border(1.dp, Color(0xFFFFE9A9), V4KeyFace),
+                .background(gold, SurvivalKeyRim).padding(3.dp)
+                .background(Color(0xFF684329), SurvivalKeyFace)
+                .border(1.dp, Color(0xFFFFE9A9), SurvivalKeyFace),
             contentAlignment = Alignment.Center,
         ) {
-            V4PixelMark(V4PixelIcon.Laurel, Color(0xFFFFE9A9), Modifier.size(if (compact) 22.dp else 31.dp))
+            SurvivalPixelMark(SurvivalPixelIcon.Laurel, Color(0xFFFFE9A9), Modifier.size(if (compact) 22.dp else 31.dp))
         }
         Column {
             Text(
@@ -102,7 +102,7 @@ internal fun SurvivalV4VictoryBanner(
                 style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
             )
             if (!compact) {
-                Text(stringResource(R.string.da_ha_fire_worm), color = V4BattleColors.Light, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.da_ha_fire_worm), color = SurvivalBattleColors.Light, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

@@ -271,7 +271,6 @@ class TodayStatsUxTest {
         compose.onNodeWithTag("home_match").assertIsDisplayed()
         compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
         compose.onNodeWithText("Sinh tồn từ vựng").assertIsDisplayed()
-        compose.onNodeWithText("Sinh tồn từ vựng V4").assertDoesNotExist()
 
         val closeBtn = compose.onNodeWithTag("practice_sheet_close")
         assertTrue("Close button height >= 48dp", closeBtn.fetchSemanticsNode().boundsInRoot.height >= 47.5f * densityDp)

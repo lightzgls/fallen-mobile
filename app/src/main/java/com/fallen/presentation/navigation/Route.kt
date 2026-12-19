@@ -1,7 +1,7 @@
 package com.fallen.presentation.navigation
 
 /** A game, opened full screen over the learning app. */
-enum class PracticeFeature { GAMES, LISTEN, SURVIVAL_V4 }
+enum class PracticeFeature { GAMES, LISTEN, SURVIVAL_ }
 
 /** A screen of the learning app. */
 internal sealed interface Route {

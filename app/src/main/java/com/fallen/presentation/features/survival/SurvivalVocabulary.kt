@@ -2,7 +2,7 @@ package com.fallen.presentation.features.survival
 
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
-import com.fallen.domain.port.SurvivalV4Repository
+import com.fallen.domain.port.SurvivalRepository
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,30 +46,30 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.model.partOfSpeechLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.fallen.domain.model.V4VocabularyWord
+import com.fallen.domain.model.SurvivalVocabularyWord
 
 @Composable
-internal fun SurvivalV4VocabularyButton(enabled: Boolean, open: () -> Unit) {
+internal fun SurvivalVocabularyButton(enabled: Boolean, open: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        SurvivalV4PixelKey(
-            Modifier.size(48.dp).testTag("v4_open_vocabulary").semantics { contentDescription = "Từ vừa gặp" },
-            V4KeyColors(V4BattleColors.Rune, V4BattleColors.Edge, V4BattleColors.Night, V4BattleColors.Light),
+        SurvivalPixelKey(
+            Modifier.size(48.dp).testTag("survival_open_vocabulary").semantics { contentDescription = "Từ vừa gặp" },
+            SurvivalKeyColors(SurvivalBattleColors.Rune, SurvivalBattleColors.Edge, SurvivalBattleColors.Night, SurvivalBattleColors.Light),
             enabled, 48.dp, PaddingValues(8.dp), Arrangement.Center, open,
-        ) { V4PixelMark(V4PixelIcon.BookPlus, V4BattleColors.Light, Modifier.size(28.dp)) }
+        ) { SurvivalPixelMark(SurvivalPixelIcon.BookPlus, SurvivalBattleColors.Light, Modifier.size(28.dp)) }
     }
 }
 
 @Composable
-internal fun SurvivalV4VocabularySheet(
+internal fun SurvivalVocabularySheet(
     runId: String,
-    store: SurvivalV4Repository,
+    store: SurvivalRepository,
     speech: SpeechPlayer,
     savedWordIds: Set<String>,
     save: suspend (Word) -> Unit,
     dismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var words by remember(runId) { mutableStateOf<List<V4VocabularyWord>?>(null) }
+    var words by remember(runId) { mutableStateOf<List<SurvivalVocabularyWord>?>(null) }
     var selected by remember(runId) { mutableStateOf<String?>(null) }
     var saving by remember(runId) { mutableStateOf<String?>(null) }
     var error by remember(runId) { mutableStateOf<String?>(null) }
@@ -88,18 +88,18 @@ internal fun SurvivalV4VocabularySheet(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp)
                 .widthIn(max = 560.dp).fillMaxWidth().heightIn(max = maxHeight * .85f)
-                .verticalScroll(rememberScrollState()).testTag("v4_vocabulary_sheet")) {
-                SurvivalV4CommandBoard {
+                .verticalScroll(rememberScrollState()).testTag("survival_vocabulary_sheet")) {
+                SurvivalCommandBoard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.tu_vua_gap), Modifier.weight(1f), color = V4BattleColors.Ink,
+                        Text(stringResource(R.string.tu_vua_gap), Modifier.weight(1f), color = SurvivalBattleColors.Ink,
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                         VocabularyKey("Đóng", Modifier.size(48.dp).semantics { contentDescription = "Đóng" }, saving == null,
-                            V4PixelIcon.Cross, iconOnly = true, click = dismiss)
+                            SurvivalPixelIcon.Cross, iconOnly = true, click = dismiss)
                     }
                     when {
                         words == null && error == null -> Text(stringResource(R.string.dang_tai_tu), Modifier.padding(vertical = 20.dp))
                         words == null -> {
-                            Text(error.orEmpty(), color = V4BattleColors.Ink)
+                            Text(error.orEmpty(), color = SurvivalBattleColors.Ink)
                             VocabularyKey("Thử lại", Modifier.fillMaxWidth(), true) { retry++ }
                         }
                         words!!.isEmpty() -> Text(stringResource(R.string.tra_loi_mot_cau_de_xem), Modifier.padding(vertical = 20.dp))
@@ -118,21 +118,21 @@ internal fun SurvivalV4VocabularySheet(
                             val meaning = item.word.meanings.first { it.id == item.senseId }
                             val saved = item.saved || item.word.id in savedWordIds
                             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(item.word.spelling, color = V4BattleColors.Ink, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                                Text(item.word.spelling, color = SurvivalBattleColors.Ink, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (item.word.phonetic.isNotBlank()) Text(item.word.phonetic, color = V4BattleColors.Rune)
+                                    if (item.word.phonetic.isNotBlank()) Text(item.word.phonetic, color = SurvivalBattleColors.Rune)
                                     VocabularyKey("Nghe phát âm", Modifier.size(48.dp).semantics { contentDescription = "Nghe ${item.word.spelling}" }, true,
-                                        V4PixelIcon.Speaker, iconOnly = true) {
+                                        SurvivalPixelIcon.Speaker, iconOnly = true) {
                                         speech.pronounceSurvivalWord(item.word.id, item.word.spelling) { error = "Thiết bị chưa có giọng đọc phù hợp." }
                                     }
                                 }
-                                Text(partOfSpeechLabel(meaning.partOfSpeech), color = V4BattleColors.Frame, style = MaterialTheme.typography.labelLarge)
-                                Text(meaning.text, color = V4BattleColors.Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(partOfSpeechLabel(meaning.partOfSpeech), color = SurvivalBattleColors.Frame, style = MaterialTheme.typography.labelLarge)
+                                Text(meaning.text, color = SurvivalBattleColors.Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 if (meaning.example.isNotBlank()) {
-                                    Column(Modifier.fillMaxWidth().background(V4BattleColors.PaperInset, V4KeyRim)
-                                        .border(1.dp, V4BattleColors.Edge, V4KeyRim).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(meaning.example, color = V4BattleColors.Ink, fontWeight = FontWeight.Bold)
-                                        if (meaning.translation.isNotBlank()) Text(meaning.translation, color = V4BattleColors.Rune)
+                                    Column(Modifier.fillMaxWidth().background(SurvivalBattleColors.PaperInset, SurvivalKeyRim)
+                                        .border(1.dp, SurvivalBattleColors.Edge, SurvivalKeyRim).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(meaning.example, color = SurvivalBattleColors.Ink, fontWeight = FontWeight.Bold)
+                                        if (meaning.translation.isNotBlank()) Text(meaning.translation, color = SurvivalBattleColors.Rune)
                                     }
                                 }
                             }
@@ -142,11 +142,11 @@ internal fun SurvivalV4VocabularySheet(
                                     others = !others
                                 }
                             }
-                            error?.let { Text(it, color = V4BattleColors.Ink, modifier = Modifier.testTag("v4_vocabulary_error")) }
+                            error?.let { Text(it, color = SurvivalBattleColors.Ink, modifier = Modifier.testTag("survival_vocabulary_error")) }
                             VocabularyKey(
                                 when { saved -> "Đã lưu"; saving == item.word.id -> "Đang lưu…"; else -> "Lưu từ" },
-                                Modifier.fillMaxWidth().testTag("v4_save_word"), !saved && saving == null,
-                                if (saved) V4PixelIcon.Check else V4PixelIcon.BookPlus, gold = !saved, active = saved,
+                                Modifier.fillMaxWidth().testTag("survival_save_word"), !saved && saving == null,
+                                if (saved) SurvivalPixelIcon.Check else SurvivalPixelIcon.BookPlus, gold = !saved, active = saved,
                             ) {
                                 saving = item.word.id
                                 error = null
@@ -159,7 +159,7 @@ internal fun SurvivalV4VocabularySheet(
                                     finally { saving = null }
                                 }
                             }
-                            if (saved) Text(stringResource(R.string.da_co_trong_bo_tu_cua), color = V4BattleColors.Rune, style = MaterialTheme.typography.bodySmall)
+                            if (saved) Text(stringResource(R.string.da_co_trong_bo_tu_cua), color = SurvivalBattleColors.Rune, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -171,16 +171,16 @@ internal fun SurvivalV4VocabularySheet(
 @Composable
 private fun VocabularyKey(
     label: String, modifier: Modifier, enabled: Boolean,
-    icon: V4PixelIcon? = null, iconOnly: Boolean = false, gold: Boolean = false, active: Boolean = false,
+    icon: SurvivalPixelIcon? = null, iconOnly: Boolean = false, gold: Boolean = false, active: Boolean = false,
     click: () -> Unit,
 ) {
     val colors = when {
-        gold -> V4AttackKeyColors
-        active -> V4KeyColors(V4BattleColors.Rune, V4BattleColors.Edge, V4BattleColors.Night, V4BattleColors.Light)
-        else -> V4KeyColors(V4BattleColors.Paper, V4BattleColors.Light, V4BattleColors.Frame, V4BattleColors.Ink)
+        gold -> SurvivalAttackKeyColors
+        active -> SurvivalKeyColors(SurvivalBattleColors.Rune, SurvivalBattleColors.Edge, SurvivalBattleColors.Night, SurvivalBattleColors.Light)
+        else -> SurvivalKeyColors(SurvivalBattleColors.Paper, SurvivalBattleColors.Light, SurvivalBattleColors.Frame, SurvivalBattleColors.Ink)
     }
-    SurvivalV4PixelKey(modifier, colors, enabled, 48.dp, PaddingValues(10.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), click) {
-        icon?.let { V4PixelMark(it, colors.ink, Modifier.size(22.dp)) }
+    SurvivalPixelKey(modifier, colors, enabled, 48.dp, PaddingValues(10.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), click) {
+        icon?.let { SurvivalPixelMark(it, colors.ink, Modifier.size(22.dp)) }
         if (!iconOnly) Text(label, color = colors.ink, fontWeight = FontWeight.Bold)
     }
 }

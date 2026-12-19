@@ -10,7 +10,7 @@ import com.fallen.data.learner.TopicStore
 import com.fallen.domain.port.ActivityLog
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearnerProfileStore
-import com.fallen.domain.port.SurvivalV4Repository
+import com.fallen.domain.port.SurvivalRepository
 import com.fallen.presentation.navigation.PracticeFeatures
 
 /** Builds the games for one learner, signed in or not; all of them run on the device. */
@@ -27,6 +27,6 @@ internal class AppPracticeFeatures(
     private val context = context.applicationContext
     override val games = LocalGameRepository(owner, learning, topics, profiles, activity)
 
-    override fun survival(): SurvivalV4Repository =
+    override fun survival(): SurvivalRepository =
         LocalSurvivalRepository(ScriptSurvivalEngine(context, owner, topics, dictionary, topicContent), activity)
 }

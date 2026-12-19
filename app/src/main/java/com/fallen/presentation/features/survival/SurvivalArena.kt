@@ -59,8 +59,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.fallen.domain.model.V4Action
-import com.fallen.domain.model.V4Encounter
+import com.fallen.domain.model.SurvivalAction
+import com.fallen.domain.model.SurvivalEncounter
 
 private data class Sprite(
     val file: String,
@@ -72,14 +72,14 @@ private data class Sprite(
 )
 
 private val wizard = Sprite("wizard", 231, 190, 141)
-internal const val v4HeroPosition = .23f
+internal const val arenaHeroPosition = .23f
 private fun wizardBattleScale(width: Float, height: Float) = minOf(1.23f, height / width * 2.6f)
 
-internal fun v4WizardBookOffset(arena: IntSize) = wizardBookOffset(arena.width.toFloat(), arena.height.toFloat())
+internal fun arenaBookOffset(arena: IntSize) = wizardBookOffset(arena.width.toFloat(), arena.height.toFloat())
 
 private fun wizardBookOffset(width: Float, height: Float): Offset {
     val scale = width / 384f * wizardBattleScale(width, height)
-    return Offset(width * v4HeroPosition + 13f * scale, height * .92f - 71f * scale)
+    return Offset(width * arenaHeroPosition + 13f * scale, height * .92f - 71f * scale)
 }
 
 private val fireBallSprite = Sprite("fire_ball", 46, 46, 23, 2)
@@ -125,23 +125,23 @@ private val enemyColors = mapOf(
     ))),
 )
 
-internal data class SurvivalV4Clip(val image: ImageBitmap, val bounds: IntRect)
-private data class ActorArt(val idle: SurvivalV4Clip, val attack: SurvivalV4Clip, val hit: SurvivalV4Clip, val death: SurvivalV4Clip)
+internal data class SurvivalClip(val image: ImageBitmap, val bounds: IntRect)
+private data class ActorArt(val idle: SurvivalClip, val attack: SurvivalClip, val hit: SurvivalClip, val death: SurvivalClip)
 private data class WizardArt(
     val actor: ActorArt,
-    val run: SurvivalV4Clip,
-    val guard: SurvivalV4Clip,
-    val ultimate: SurvivalV4Clip,
-    val victory: SurvivalV4Clip,
+    val run: SurvivalClip,
+    val guard: SurvivalClip,
+    val ultimate: SurvivalClip,
+    val victory: SurvivalClip,
 )
-private data class FireBallArt(val move: SurvivalV4Clip, val explosion: SurvivalV4Clip)
+private data class FireBallArt(val move: SurvivalClip, val explosion: SurvivalClip)
 private data class Scene(
     val background: ImageBitmap,
     val wizard: WizardArt,
     val enemy: ActorArt,
-    val intents: Map<String, SurvivalV4Clip>,
+    val intents: Map<String, SurvivalClip>,
     val fireBall: FireBallArt?,
-    val ultimate: SurvivalV4Clip,
+    val ultimate: SurvivalClip,
 )
 private data class ImpactLabels(
     val damage: TextLayoutResult?,
@@ -152,7 +152,7 @@ private data class ImpactLabels(
 private val damageLabelStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
 private val shieldDamageLabelStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
-internal class SurvivalV4Art(private val assets: AssetManager) {
+internal class SurvivalArt(private val assets: AssetManager) {
     private val bitmaps = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
@@ -160,7 +160,7 @@ internal class SurvivalV4Art(private val assets: AssetManager) {
     private val portraits = LruCache<String, IntRect>(12)
 
     private fun bitmap(file: String): Bitmap =
-        bitmaps.get(file) ?: assets.open("survival_v4/$file.png").use { stream ->
+        bitmaps.get(file) ?: assets.open("survival/$file.png").use { stream ->
             BitmapFactory.decodeStream(stream).also {
                 it.prepareToDraw()
                 bitmaps.put(file, it)
@@ -169,10 +169,10 @@ internal class SurvivalV4Art(private val assets: AssetManager) {
 
     fun load(file: String): ImageBitmap = bitmap(file).asImageBitmap()
 
-    fun clip(file: String, frameWidth: Int): SurvivalV4Clip {
+    fun clip(file: String, frameWidth: Int): SurvivalClip {
         val image = bitmap(file)
         val bounds = clipBounds.get(file) ?: image.frameBounds(frameWidth).also { clipBounds.put(file, it) }
-        return SurvivalV4Clip(image.asImageBitmap(), bounds)
+        return SurvivalClip(image.asImageBitmap(), bounds)
     }
 
     fun portrait(enemyId: String?): BitmapPainter? {
@@ -210,7 +210,7 @@ private fun Bitmap.frameBounds(frameWidth: Int, firstFrameOnly: Boolean = false)
 }
 
 @Composable
-internal fun SurvivalV4Portrait(artwork: SurvivalV4Art, enemy: String?, modifier: Modifier = Modifier) {
+internal fun SurvivalPortrait(artwork: SurvivalArt, enemy: String?, modifier: Modifier = Modifier) {
     val painter by produceState<BitmapPainter?>(null, artwork, enemy) {
         value = null
         value = withContext(Dispatchers.IO) { artwork.portrait(enemy) }
@@ -219,12 +219,12 @@ internal fun SurvivalV4Portrait(artwork: SurvivalV4Art, enemy: String?, modifier
 }
 
 @Composable
-internal fun SurvivalV4Arena(
-    encounter: V4Encounter,
-    artwork: SurvivalV4Art,
+internal fun SurvivalArena(
+    encounter: SurvivalEncounter,
+    artwork: SurvivalArt,
     modifier: Modifier = Modifier,
     motion: Boolean = false,
-    playback: V4Playback? = null,
+    playback: SurvivalPlayback? = null,
     elapsed: State<Float>? = null,
     effects: Boolean = true,
     charging: Boolean = false,
@@ -277,14 +277,14 @@ internal fun SurvivalV4Arena(
             val damage = beat.damageToHero + beat.damageToEnemy
             val shield = beat.heroShieldDamage + beat.enemyShieldDamage
             val healing = beat.heroHealing + beat.enemyHealing
-            val damageText = if (damage > 0) "−${survivalV4Points(damage)}" else null
-            val shieldText = if (shield > 0) "Khiên −${survivalV4Points(shield)}" else null
-            val target = if (beat.kind == V4BeatKind.ENEMY_ATTACK) "Pháp sư" else "Quái"
+            val damageText = if (damage > 0) "−${survivalPoints(damage)}" else null
+            val shieldText = if (shield > 0) "Khiên −${survivalPoints(shield)}" else null
+            val target = if (beat.kind == SurvivalBeatKind.ENEMY_ATTACK) "Pháp sư" else "Quái"
             val changes = listOfNotNull(damageText?.let { "$it HP" }, shieldText)
             ImpactLabels(
                 damageText?.let { textMeasurer.measure(it, damageLabelStyle) },
                 shieldText?.let { textMeasurer.measure(it, shieldDamageLabelStyle) },
-                if (healing > 0) textMeasurer.measure("+${survivalV4Points(healing)} HP", damageLabelStyle) else null,
+                if (healing > 0) textMeasurer.measure("+${survivalPoints(healing)} HP", damageLabelStyle) else null,
                 if (changes.isEmpty()) null else "$target ${changes.joinToString(" · ")}",
             )
         }
@@ -292,26 +292,26 @@ internal fun SurvivalV4Arena(
     val shownDamage by remember(playback, elapsed, effects) {
         derivedStateOf { if (effects) playback?.damageBeatAt(elapsed?.value?.toInt() ?: 0) else null }
     }
-    val travel = playback?.beats?.lastOrNull()?.takeIf { it.kind == V4BeatKind.TRAVEL }
+    val travel = playback?.beats?.lastOrNull()?.takeIf { it.kind == SurvivalBeatKind.TRAVEL }
     val stageTravel = playback?.stageTravel
     val guarded = playback?.events?.any { it.type == "GuardCastSuccess" } == true
     val bossDefeated = encounter.enemy == "FIRE_WORM" && (victoryScene || playback?.enemyDefeated == true)
     val victory = playback?.victory
-    val bossFall = playback?.beats?.firstOrNull { it.kind == V4BeatKind.DEFEAT && bossDefeated }
+    val bossFall = playback?.beats?.firstOrNull { it.kind == SurvivalBeatKind.DEFEAT && bossDefeated }
     val description by remember(answerCast, playback, elapsed, travel, victoryScene, bossDefeated, waitingStageFrom) {
         derivedStateOf {
             val time = elapsed?.value?.toInt() ?: 0
             val beat = playback?.beatAt(time)
             when {
-                beat?.kind == V4BeatKind.STAGE_TRAVEL -> "Đang sang ải ${encounter.stage}"
+                beat?.kind == SurvivalBeatKind.STAGE_TRAVEL -> "Đang sang ải ${encounter.stage}"
                 waitingStageFrom != null -> "Chuẩn bị sang ải ${encounter.stage}"
                 travel != null && time >= travel.startsAt -> "Tiến sang trận tiếp theo"
                 victoryScene || (victory != null && time >= victory.startsAt) -> "Pháp sư ăn mừng"
-                beat?.kind == V4BeatKind.BOSS_ARRIVAL -> "Fire Worm trồi lên từ cát"
-                bossDefeated && beat?.kind == V4BeatKind.DEFEAT -> "Fire Worm gục xuống"
-                beat?.kind == V4BeatKind.BOSS_SETTLE -> "Bụi đang lắng sau khi Fire Worm gục"
-                beat?.kind == V4BeatKind.ULTIMATE -> "Pháp sư tung Bão Từ"
-                beat?.kind == V4BeatKind.GUARD || (beat?.kind == V4BeatKind.ENEMY_ATTACK && guarded) -> "Pháp sư đỡ đòn"
+                beat?.kind == SurvivalBeatKind.BOSS_ARRIVAL -> "Fire Worm trồi lên từ cát"
+                bossDefeated && beat?.kind == SurvivalBeatKind.DEFEAT -> "Fire Worm gục xuống"
+                beat?.kind == SurvivalBeatKind.BOSS_SETTLE -> "Bụi đang lắng sau khi Fire Worm gục"
+                beat?.kind == SurvivalBeatKind.ULTIMATE -> "Pháp sư tung Bão Từ"
+                beat?.kind == SurvivalBeatKind.GUARD || (beat?.kind == SurvivalBeatKind.ENEMY_ATTACK && guarded) -> "Pháp sư đỡ đòn"
                 beat?.intent == "CHARGE" -> "Quái tích lực"
                 beat?.intent == "SHIELD" -> "Quái dựng khiên"
                 beat?.intent == "DRAIN" -> "Quái hút năng lượng"
@@ -326,7 +326,7 @@ internal fun SurvivalV4Arena(
     Box(
         modifier.fillMaxWidth().then(if (battleLayout) Modifier else Modifier.aspectRatio(16f / 9f))
             .clip(if (battleLayout) RectangleShape else MaterialTheme.shapes.medium)
-            .background(if (battleLayout) V4BattleColors.Sky else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (battleLayout) SurvivalBattleColors.Sky else MaterialTheme.colorScheme.surfaceVariant)
             .drawWithCache {
                 val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val backdrop = art?.background
@@ -339,7 +339,7 @@ internal fun SurvivalV4Arena(
                     when {
                         origin != null && originCrop != null && entering && backdrop != null && crop != null -> {
                             val progress = (time - stageTravel.startsAt) / stageTravel.duration
-                            drawV4PortalBackdrop(origin, originCrop, backdrop, crop, destination, progress)
+                            drawPortalBackdrop(origin, originCrop, backdrop, crop, destination, progress)
                         }
                         origin != null && originCrop != null && (waitingStageFrom != null || entering) ->
                             drawImage(origin, srcOffset = originCrop.topLeft, srcSize = originCrop.size,
@@ -350,7 +350,7 @@ internal fun SurvivalV4Arena(
                     }
                 }
             }
-            .testTag(if (art == null) "v4_arena_loading" else "v4_arena")
+            .testTag(if (art == null) "survival_arena_loading" else "survival_arena")
             .semantics {
                 if (art != null) {
                     description?.let { stateDescription = it }
@@ -363,7 +363,7 @@ internal fun SurvivalV4Arena(
             val idle = idleFrames?.value
             val time = elapsed?.value?.toInt() ?: 0
             val ground = size.height * .92f
-            val heroFeet = Offset(size.width * v4HeroPosition, ground)
+            val heroFeet = Offset(size.width * arenaHeroPosition, ground)
             val hero = art.wizard.actor
             val scaleLimit = size.height / size.width * 2.6f
             val heroScale = if (battleLayout) wizardBattleScale(size.width, size.height) else 1f
@@ -382,13 +382,13 @@ internal fun SurvivalV4Arena(
                 val portalFeet = Offset(size.width * if (arrived) .13f else .55f, ground)
                 val opening = if (arrived) (1f - progress) / .16f else progress / .12f
                 val portalHeight = minOf(size.height * .72f, size.width * .42f)
-                drawV4Portal(portalFeet, portalHeight, opening, time)
-                val walk = if (arrived) v4StageEase((progress - .58f) / .26f)
-                    else v4StageEase((progress - .12f) / .27f)
+                drawPortal(portalFeet, portalHeight, opening, time)
+                val walk = if (arrived) stageEase((progress - .58f) / .26f)
+                    else stageEase((progress - .12f) / .27f)
                 val feet = if (arrived) portalFeet + (heroFeet - portalFeet) * walk
                     else heroFeet + (portalFeet - heroFeet) * walk
-                val materialize = if (arrived) v4StageEase((progress - .55f) / .1f)
-                    else 1f - v4StageEase((progress - .31f) / .1f)
+                val materialize = if (arrived) stageEase((progress - .55f) / .1f)
+                    else 1f - stageEase((progress - .31f) / .1f)
                 val walking = if (arrived) progress < .84f else progress > .12f
                 val clip = if (walking) art.wizard.run else hero.idle
                 val frame = if (walking) (time / 105) % (clip.image.width / wizard.width) else 0
@@ -397,12 +397,12 @@ internal fun SurvivalV4Arena(
                         drawSprite(clip, wizard, feet, frame, actorScale = heroScale)
                     }
                 }
-                val arrival = v4StageEase((progress - .86f) / .14f)
+                val arrival = stageEase((progress - .86f) / .14f)
                 if (arrival > 0f) {
                     val position = enemyFeet + Offset(size.width * .38f * (1f - arrival), 0f)
                     drawSprite(art.enemy.idle, enemy, position, 0, enemyColor, enemyScale)
                 }
-                drawV4PortalFlash(progress)
+                drawPortalFlash(progress)
                 return@Canvas
             }
             if (travel != null && time >= travel.startsAt) {
@@ -414,20 +414,20 @@ internal fun SurvivalV4Arena(
             }
             val beat = playback?.beatAt(time)
             val celebrating = victoryScene || (victory != null && time >= victory.startsAt)
-            val settling = beat?.kind == V4BeatKind.BOSS_SETTLE
+            val settling = beat?.kind == SurvivalBeatKind.BOSS_SETTLE
             val progress = if (beat != null) (time - beat.startsAt).toFloat() / beat.duration else 0f
             val contact = if (beat != null) (time - beat.hitsAt).toFloat() / (beat.endsAt - beat.hitsAt).coerceAtLeast(1) else -1f
-            val death = beat?.kind == V4BeatKind.DEFEAT
-            val heroAttack = beat?.kind == V4BeatKind.HERO_ATTACK || beat?.kind == V4BeatKind.COUNTER
-            val enemyAttack = beat?.kind == V4BeatKind.ENEMY_ATTACK
+            val death = beat?.kind == SurvivalBeatKind.DEFEAT
+            val heroAttack = beat?.kind == SurvivalBeatKind.HERO_ATTACK || beat?.kind == SurvivalBeatKind.COUNTER
+            val enemyAttack = beat?.kind == SurvivalBeatKind.ENEMY_ATTACK
             val heroHit = beat != null && (beat.damageToHero > 0 || beat.heroShieldDamage > 0)
             val enemyHit = beat != null && (beat.damageToEnemy > 0 || beat.enemyShieldDamage > 0)
             val hitAge = beat?.let { time - it.hitsAt } ?: -1
             val recoil = if (effects && hitAge in 0 until 100) {
                 size.width * .022f * (1f - hitAge / 100f)
             } else 0f
-            val ultimateFrame = if (beat?.kind == V4BeatKind.ULTIMATE) {
-                V4UltimateAnimation.frameAt(time - beat.startsAt)
+            val ultimateFrame = if (beat?.kind == SurvivalBeatKind.ULTIMATE) {
+                SurvivalUltimateAnimation.frameAt(time - beat.startsAt)
             } else null
 
             val heroClip = when {
@@ -435,7 +435,7 @@ internal fun SurvivalV4Arena(
                 celebrating -> art.wizard.victory
                 ultimateFrame != null -> if (ultimateFrame in 1..8) art.wizard.ultimate else hero.idle
                 answerCast?.gatheringAt(time) == true -> hero.idle
-                beat?.kind == V4BeatKind.GUARD || (enemyAttack && guarded) -> art.wizard.guard
+                beat?.kind == SurvivalBeatKind.GUARD || (enemyAttack && guarded) -> art.wizard.guard
                 enemyAttack && contact >= 0 && heroHit -> hero.hit
                 heroAttack -> hero.attack
                 else -> hero.idle
@@ -451,12 +451,12 @@ internal fun SurvivalV4Arena(
                         drawSprite(fallen, enemy, enemyFeet, fallen.image.width / enemy.width - 1, actorScale = enemyScale)
                     }
                 }
-                if (effects && beat?.kind == V4BeatKind.VICTORY) {
-                    drawV4Celebration(heroFeet - Offset(0f, size.height * .39f), progress)
+                if (effects && beat?.kind == SurvivalBeatKind.VICTORY) {
+                    drawCelebration(heroFeet - Offset(0f, size.height * .39f), progress)
                 }
                 return@Canvas
             }
-            if (beat?.kind == V4BeatKind.BOSS_ARRIVAL) {
+            if (beat?.kind == SurvivalBeatKind.BOSS_ARRIVAL) {
                 val rise = ((progress - .1f) / .63f).coerceIn(0f, 1f)
                 val sink = (1f - rise) * (1f - rise) * size.height * .66f
                 val position = enemyFeet + Offset(0f, sink)
@@ -467,7 +467,7 @@ internal fun SurvivalV4Arena(
                         drawSprite(clip, enemy, position, enemyFrame, actorScale = enemyScale)
                     }
                 }
-                if (effects) drawV4BossDust(enemyFeet, progress)
+                if (effects) drawBossDust(enemyFeet, progress)
                 return@Canvas
             }
 
@@ -507,7 +507,7 @@ internal fun SurvivalV4Arena(
                     val dustEnd = victory?.startsAt ?: bossFall.endsAt
                     if (time >= dustStart) {
                         val dust = ((time - dustStart) / (dustEnd - dustStart)).coerceIn(0f, 1f)
-                        drawV4BossDust(enemyPosition, dust, 1f - dust * dust)
+                        drawBossDust(enemyPosition, dust, 1f - dust * dust)
                     }
                 }
                 if (beat != null) {
@@ -525,7 +525,7 @@ internal fun SurvivalV4Arena(
     }
 }
 
-private fun DrawScope.drawUltimateExplosion(clip: SurvivalV4Clip, feet: Offset, frame: Int) {
+private fun DrawScope.drawUltimateExplosion(clip: SurvivalClip, feet: Offset, frame: Int) {
     val tint = if (frame < 6) .19f + frame * .029f else .24f
     drawRect(Color(0xFF4B132D).copy(alpha = tint))
     val scale = minOf(1f, feet.y * 384f / (size.width * ultimateSprite.baseY))
@@ -557,14 +557,14 @@ private fun DrawScope.drawEliteMarker(feet: Offset) {
     drawOval(Color(0xFFFAA84A), position, marker, style = Stroke(size.height * .005f))
 }
 
-private fun wormAttackProgress(relative: Int, beat: V4Beat): Float {
+private fun wormAttackProgress(relative: Int, beat: SurvivalBeat): Float {
     val release = (beat.impact * .6f).toInt().coerceAtLeast(1)
     val releaseFrame = 11f / 16f
     if (relative < release) return releaseFrame * relative / release
     return releaseFrame + (1f - releaseFrame) * (relative - release) / (beat.duration - release).coerceAtLeast(1)
 }
 
-private fun frame(clip: SurvivalV4Clip, sprite: Sprite, actor: ActorArt, idleFrame: Int, progress: Float, contact: Float): Int {
+private fun frame(clip: SurvivalClip, sprite: Sprite, actor: ActorArt, idleFrame: Int, progress: Float, contact: Float): Int {
     val count = clip.image.width / sprite.width
     if (clip === actor.idle) return idleFrame % count
     val phase = if (clip === actor.hit) contact else progress
@@ -572,7 +572,7 @@ private fun frame(clip: SurvivalV4Clip, sprite: Sprite, actor: ActorArt, idleFra
 }
 
 private fun DrawScope.drawSprite(
-    clip: SurvivalV4Clip, sprite: Sprite, feet: Offset, frame: Int, color: ColorFilter? = null, actorScale: Float = 1f,
+    clip: SurvivalClip, sprite: Sprite, feet: Offset, frame: Int, color: ColorFilter? = null, actorScale: Float = 1f,
 ) {
     val factor = size.width / 384f * sprite.scale * actorScale
     val width = (sprite.width * factor).roundToInt()
@@ -594,18 +594,18 @@ private fun DrawScope.drawSprite(
 }
 
 private fun DrawScope.drawBeat(
-    beat: V4Beat,
+    beat: SurvivalBeat,
     time: Int,
     hero: Offset,
     enemy: Offset,
     fireBall: FireBallArt?,
     healingLabel: TextLayoutResult?,
-    answerCast: V4AnswerCast?,
+    answerCast: SurvivalAnswerCast?,
 ) {
     val heroCenter = hero - Offset(0f, size.height * .24f)
     val enemyCenter = enemy - Offset(0f, size.height * .13f)
     val relative = time - beat.startsAt
-    val answerGuard = answerCast?.action == V4Action.GUARD
+    val answerGuard = answerCast?.action == SurvivalAction.GUARD
     val shieldCenter = heroCenter + Offset(size.width * .072f, 0f)
     if (beat.guarded && !answerGuard) {
         val color = Color(0xFF9DE8FF)
@@ -614,13 +614,13 @@ private fun DrawScope.drawBeat(
         drawCircle(color.copy(alpha = .87f), radius, heroCenter, style = Stroke(size.height * .012f))
     }
     if (answerCast != null && time >= answerCast.releaseAt) {
-        drawV4AnswerSpell(answerCast, time, wizardBookOffset(size.width, size.height), enemyCenter, shieldCenter)
+        drawAnswerSpell(answerCast, time, wizardBookOffset(size.width, size.height), enemyCenter, shieldCenter)
     }
-    val flames = fireBall?.takeIf { beat.kind == V4BeatKind.ENEMY_ATTACK }
+    val flames = fireBall?.takeIf { beat.kind == SurvivalBeatKind.ENEMY_ATTACK }
     val projectile = when (beat.kind) {
-        V4BeatKind.HERO_ATTACK -> if (answerCast == null) Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD)) else null
-        V4BeatKind.COUNTER -> Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD))
-        V4BeatKind.ENEMY_ATTACK -> Triple(enemyCenter, if (answerGuard) shieldCenter else heroCenter, Color(0xFFFFC190))
+        SurvivalBeatKind.HERO_ATTACK -> if (answerCast == null) Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD)) else null
+        SurvivalBeatKind.COUNTER -> Triple(heroCenter, enemyCenter, Color(0xFFC4B5FD))
+        SurvivalBeatKind.ENEMY_ATTACK -> Triple(enemyCenter, if (answerGuard) shieldCenter else heroCenter, Color(0xFFFFC190))
         else -> null
     }
     if (projectile != null) {
@@ -646,9 +646,9 @@ private fun DrawScope.drawBeat(
             drawCircle(color.copy(alpha = fade), size.height * (.14f - fade * .06f), to, style = Stroke(size.height * .013f))
         }
     }
-    if (beat.kind == V4BeatKind.ENEMY_INTENT) {
-        drawV4EnemyIntent(beat.intent, heroCenter, enemyCenter, relative.toFloat() / beat.duration)
-    } else if (beat.kind == V4BeatKind.STATUS && time >= beat.hitsAt) {
+    if (beat.kind == SurvivalBeatKind.ENEMY_INTENT) {
+        drawEnemyIntent(beat.intent, heroCenter, enemyCenter, relative.toFloat() / beat.duration)
+    } else if (beat.kind == SurvivalBeatKind.STATUS && time >= beat.hitsAt) {
         val progress = (time - beat.hitsAt).toFloat() / (beat.endsAt - beat.hitsAt)
         drawCircle(Color(0xFFFFAB6D).copy(alpha = 1f - progress), size.height * (.14f + progress * .12f), enemyCenter,
             style = Stroke(size.height * .013f))
@@ -656,13 +656,13 @@ private fun DrawScope.drawBeat(
     if (time >= beat.hitsAt && healingLabel != null) {
         val rise = (time - beat.hitsAt).toFloat() / (beat.endsAt - beat.hitsAt)
         val healed = if (beat.enemyHealing > 0) enemyCenter else heroCenter
-        if (beat.heroHealing > 0) drawV4EnemyIntent("REST", heroCenter, heroCenter, rise)
+        if (beat.heroHealing > 0) drawEnemyIntent("REST", heroCenter, heroCenter, rise)
         drawImpactLabel(healingLabel, Color(0xFF96E1B2), healed - Offset(0f, size.height * (.20f + rise * .12f)))
     }
 }
 
-private fun DrawScope.drawDamageLabels(beat: V4Beat, time: Int, hero: Offset, enemy: Offset, labels: ImpactLabels) {
-    val toHero = beat.kind == V4BeatKind.ENEMY_ATTACK
+private fun DrawScope.drawDamageLabels(beat: SurvivalBeat, time: Int, hero: Offset, enemy: Offset, labels: ImpactLabels) {
+    val toHero = beat.kind == SurvivalBeatKind.ENEMY_ATTACK
     val feet = if (toHero) hero else enemy
     val headOffset = if (toHero) .24f else .13f
     val rise = (time - beat.hitsAt).toFloat() / (beat.damageLabelEndsAt - beat.hitsAt)
@@ -674,7 +674,7 @@ private fun DrawScope.drawDamageLabels(beat: V4Beat, time: Int, hero: Offset, en
     }
 }
 
-private fun DrawScope.drawFireBallFrame(clip: SurvivalV4Clip, center: Offset, progress: Float) {
+private fun DrawScope.drawFireBallFrame(clip: SurvivalClip, center: Offset, progress: Float) {
     val frames = clip.image.width / fireBallSprite.width
     val frame = (progress * frames).toInt().coerceIn(0, frames - 1)
     drawSprite(clip, fireBallSprite, center, frame)

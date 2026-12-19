@@ -22,11 +22,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.fallen.domain.model.V4RestChoice
-import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.SurvivalRestChoice
+import com.fallen.domain.model.SurvivalRun
 
 @Composable
-internal fun SurvivalV4Rest(run: V4Run, enabled: Boolean, pick: (V4RestChoice) -> Unit) {
+internal fun SurvivalRest(run: SurvivalRun, enabled: Boolean, pick: (SurvivalRestChoice) -> Unit) {
     val rewards = run.restRewards
     val maxTickets = rewards?.maxTickets ?: 2
     val canHeal = (rewards?.healedHp ?: run.heroMaxHp) > run.heroHp
@@ -34,7 +34,7 @@ internal fun SurvivalV4Rest(run: V4Run, enabled: Boolean, pick: (V4RestChoice) -
     val healing = when {
         !canHeal -> "HP đã đầy"
         rewards == null -> "Hồi một phần HP"
-        else -> "Sau khi hồi · ${survivalV4Points(run.heroHp)} → ${survivalV4Points(rewards.healedHp)} HP"
+        else -> "Sau khi hồi · ${survivalPoints(run.heroHp)} → ${survivalPoints(rewards.healedHp)} HP"
     }
     val ticket = when {
         !canTakeTicket -> "Đã mang tối đa $maxTickets vé"
@@ -49,23 +49,23 @@ internal fun SurvivalV4Rest(run: V4Run, enabled: Boolean, pick: (V4RestChoice) -
     ) {
         Text(
             stringResource(R.string.diem_nghi), Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall, color = V4BattleColors.Gold,
+            style = MaterialTheme.typography.headlineSmall, color = SurvivalBattleColors.Gold,
             fontWeight = FontWeight.ExtraBold,
         )
         Text("Vé Đổi ${run.tokens}/$maxTickets", style = MaterialTheme.typography.labelLarge)
-        RestReward("Hồi phục", healing, V4PixelIcon.Heart, V4BattleColors.Heart, enabled && canHeal) {
-            pick(V4RestChoice.HEAL)
+        RestReward("Hồi phục", healing, SurvivalPixelIcon.Heart, SurvivalBattleColors.Heart, enabled && canHeal) {
+            pick(SurvivalRestChoice.HEAL)
         }
-        RestReward("Nhận Vé Đổi", ticket, V4PixelIcon.Ticket, V4BattleColors.Gold, enabled && canTakeTicket) {
-            pick(V4RestChoice.TOKEN)
+        RestReward("Nhận Vé Đổi", ticket, SurvivalPixelIcon.Ticket, SurvivalBattleColors.Gold, enabled && canTakeTicket) {
+            pick(SurvivalRestChoice.TOKEN)
         }
         if (!canHeal && !canTakeTicket) {
             Button(
-                onClick = { pick(V4RestChoice.PASS) },
+                onClick = { pick(SurvivalRestChoice.PASS) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = enabled,
                 shape = CutCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = V4BattleColors.Gold),
+                colors = ButtonDefaults.buttonColors(containerColor = SurvivalBattleColors.Gold),
             ) {
                 Text(stringResource(R.string.tiep_tuc))
             }
@@ -77,25 +77,25 @@ internal fun SurvivalV4Rest(run: V4Run, enabled: Boolean, pick: (V4RestChoice) -
 private fun RestReward(
     title: String,
     detail: String,
-    icon: V4PixelIcon,
+    icon: SurvivalPixelIcon,
     color: Color,
     enabled: Boolean,
     choose: () -> Unit,
 ) {
-    val accent = if (enabled) color else V4BattleColors.Edge
+    val accent = if (enabled) color else SurvivalBattleColors.Edge
     Surface(
         onClick = choose, modifier = Modifier.fillMaxWidth(), enabled = enabled,
-        shape = CutCornerShape(18.dp), color = Color.Transparent, contentColor = V4BattleColors.Light,
+        shape = CutCornerShape(18.dp), color = Color.Transparent, contentColor = SurvivalBattleColors.Light,
     ) {
         Row(
-            Modifier.survivalV4RewardFrame(accent).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.survivalRewardFrame(accent).padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            V4PixelMark(icon, accent, Modifier.size(26.dp))
+            SurvivalPixelMark(icon, accent, Modifier.size(26.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = V4BattleColors.Quiet)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = SurvivalBattleColors.Quiet)
             }
         }
     }

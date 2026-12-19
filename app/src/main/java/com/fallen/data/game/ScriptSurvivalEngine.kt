@@ -22,10 +22,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import kotlin.coroutines.resume
-import com.fallen.domain.model.V4Mode
-import com.fallen.domain.model.V4Rewards
-import com.fallen.domain.model.V4Run
-import com.fallen.domain.model.V4VocabularyWord
+import com.fallen.domain.model.SurvivalMode
+import com.fallen.domain.model.SurvivalRewards
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalVocabularyWord
 
 /** Runs both Survival modes with the bundled rules (endless.js) and the words on the device. */
 internal class ScriptSurvivalEngine(
@@ -47,29 +47,29 @@ internal class ScriptSurvivalEngine(
         engine = null
     }
 
-    private fun runKey(mode: V4Mode) = if (mode == V4Mode.ENDLESS) SurvivalSaves.endlessKey(owner) else SurvivalSaves.journeyKey(owner)
+    private fun runKey(mode: SurvivalMode) = if (mode == SurvivalMode.ENDLESS) SurvivalSaves.endlessKey(owner) else SurvivalSaves.journeyKey(owner)
     private val bossKey get() = SurvivalSaves.bossKey(owner)
 
-    private fun saved(mode: V4Mode) = preferences.string(runKey(mode))?.let(::JSONObject)
+    private fun saved(mode: SurvivalMode) = preferences.string(runKey(mode))?.let(::JSONObject)
 
-    override suspend fun vocabulary(runId: String): List<V4VocabularyWord> = withContext(Dispatchers.IO) {
-        val run = saved(V4Mode.ENDLESS)?.takeIf { it.getString("id") == runId }
+    override suspend fun vocabulary(runId: String): List<SurvivalVocabularyWord> = withContext(Dispatchers.IO) {
+        val run = saved(SurvivalMode.ENDLESS)?.takeIf { it.getString("id") == runId }
         val words = run?.optJSONObject("lastVocabulary")?.optJSONArray("words") ?: return@withContext emptyList()
         List(words.length()) { index ->
             val item = words.getJSONObject(index)
             val word = dictionary.word(item.getString("wordId")) ?: return@List null
-            V4VocabularyWord(word, item.getString("senseId"), item.getBoolean("primary"), false)
+            SurvivalVocabularyWord(word, item.getString("senseId"), item.getBoolean("primary"), false)
         }.filterNotNull()
     }
 
-    private suspend fun vocabularyPool(state: JSONObject, mode: V4Mode): JSONArray {
+    private suspend fun vocabularyPool(state: JSONObject, mode: SurvivalMode): JSONArray {
         val key = state.getString("id") to state.getInt("answers") / 12
         if (key == batch) return pool
         val profile = LocalLearnerProfileStore(context).read(owner)
         val interests = profile.selectedTopicIds.ifEmpty { content.topics().map { it.id }.ifEmpty { throw LearningException("EMPTY_SOURCE") } }
         val topic = interests[(state.getInt("answers") / 12) % interests.size]
         // Journey practises the learner's own words; topic words fill up a small collection.
-        val own = if (mode == V4Mode.JOURNEY) topics?.savedWords(limit = 60).orEmpty() else emptyList()
+        val own = if (mode == SurvivalMode.JOURNEY) topics?.savedWords(limit = 60).orEmpty() else emptyList()
         val ranked = if (own.size >= journeyMinimumWords) own
         else (own + topics?.playWords(topic, profile.level?.code, studied = 5, fresh = 28).orEmpty()).distinctBy { it.id }
         val pool = JSONArray()
@@ -80,16 +80,16 @@ internal class ScriptSurvivalEngine(
         return pool
     }
 
-    override suspend fun rewards(runId: String): V4Rewards? = withContext(Dispatchers.IO) {
-        val run = saved(V4Mode.JOURNEY)?.takeIf { it.getString("id") == runId } ?: throw LearningException("SESSION_NOT_FOUND")
-        run.optJSONObject("rewards")?.let { V4Rewards(it.optBoolean("firstBossDefeated")) }
+    override suspend fun rewards(runId: String): SurvivalRewards? = withContext(Dispatchers.IO) {
+        val run = saved(SurvivalMode.JOURNEY)?.takeIf { it.getString("id") == runId } ?: throw LearningException("SESSION_NOT_FOUND")
+        run.optJSONObject("rewards")?.let { SurvivalRewards(it.optBoolean("firstBossDefeated")) }
     }
 
     override suspend fun execute(
         command: String,
-        prior: V4Run?,
+        prior: SurvivalRun?,
         input: Map<String, Any?>,
-        mode: V4Mode,
+        mode: SurvivalMode,
     ): Map<String, Any?>? = withContext(Dispatchers.IO) {
         lock.withLock {
             try {
@@ -98,12 +98,12 @@ internal class ScriptSurvivalEngine(
                 val data = JSONObject().put("command", command).put("input", JSONObject(input + ("mode" to mode.name)))
                     .put("run", state).put("record", record).put("version", prior?.version)
                     .put("bossDefeatedBefore", preferences.boolean(bossKey, false))
-                if (command == "startSurvivalV4") {
+                if (command == "startSurvival") {
                     data.put("id", "offline-" + UUID.randomUUID())
                 } else {
                     data.put("id", prior?.id)
                 }
-                if (command == "chooseSurvivalV4Action") {
+                if (command == "chooseSurvivalAction") {
                     data.put("words", vocabularyPool(checkNotNull(state), mode))
                 }
                 val js = script ?: context.assets.open("endless.js").bufferedReader().use { it.readText() }

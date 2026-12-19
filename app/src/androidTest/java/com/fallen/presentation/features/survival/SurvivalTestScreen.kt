@@ -7,16 +7,16 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.game.LocalSurvivalRepository
 import com.fallen.data.game.SurvivalEngine
 import com.fallen.data.remote.callable.asMap
-import com.fallen.domain.model.V4Mode
-import com.fallen.domain.model.V4Rewards
-import com.fallen.domain.model.V4Run
-import com.fallen.domain.model.V4VocabularyWord
+import com.fallen.domain.model.SurvivalMode
+import com.fallen.domain.model.SurvivalRewards
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalVocabularyWord
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.survival.SurvivalV4Screen
+import com.fallen.presentation.features.survival.SurvivalScreen
 
 /** Opens the Survival screen on [engine]; each [owner] keeps its own saved UI state. */
 @Composable
-internal fun SurvivalV4ForEngine(
+internal fun SurvivalForEngine(
     engine: SurvivalEngine,
     speech: SpeechPlayer,
     owner: String,
@@ -26,7 +26,7 @@ internal fun SurvivalV4ForEngine(
 ) {
     val survival = remember(engine) { LocalSurvivalRepository(engine) { _, _ -> } }
     DisposableEffect(survival) { onDispose { survival.close() } }
-    SurvivalV4Screen(
+    SurvivalScreen(
         survival, speech, owner, onSaveWord = {},
         onAnimationMeasured = onAnimationMeasured, showEntry = showEntry, back = back,
     )
@@ -40,7 +40,7 @@ internal class ScriptedEngine(private val script: RunScript) : SurvivalEngine {
     override var record = 0
         private set
 
-    override suspend fun execute(command: String, prior: V4Run?, input: Map<String, Any?>, mode: V4Mode): Map<String, Any?>? {
+    override suspend fun execute(command: String, prior: SurvivalRun?, input: Map<String, Any?>, mode: SurvivalMode): Map<String, Any?>? {
         if (command == "resume") {
             val saved = script.call("getRun", mapOf("mode" to mode.name))
             record = (saved["endlessRecord"] as? Int) ?: record
@@ -50,10 +50,10 @@ internal class ScriptedEngine(private val script: RunScript) : SurvivalEngine {
         return script.call(command, run + input + ("mode" to mode.name))
     }
 
-    override suspend fun rewards(runId: String): V4Rewards? =
-        script.call("getRewards", mapOf("runId" to runId))["rewards"]?.asMap()?.let { V4Rewards(it["firstBossDefeated"] == true) }
+    override suspend fun rewards(runId: String): SurvivalRewards? =
+        script.call("getRewards", mapOf("runId" to runId))["rewards"]?.asMap()?.let { SurvivalRewards(it["firstBossDefeated"] == true) }
 
-    override suspend fun vocabulary(runId: String): List<V4VocabularyWord> = throw LearningException("NOT_FOUND")
+    override suspend fun vocabulary(runId: String): List<SurvivalVocabularyWord> = throw LearningException("NOT_FOUND")
     override fun close() = Unit
 }
 

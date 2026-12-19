@@ -60,34 +60,34 @@ import com.fallen.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import com.fallen.domain.model.V4Status
-import com.fallen.domain.model.V4Run
-import com.fallen.domain.model.V4Mode
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalMode
 
 private data class EntryArt(val forest: ImageBitmap, val title: BitmapPainter, val wizard: ImageBitmap)
 private val EntryPixelFont = FontFamily(Font(R.font.vt323))
 
-private val V4Mode.title: String get() = if (this == V4Mode.ENDLESS) "Vô tận" else "Hành trình"
-private val V4Mode.symbol: V4PixelIcon get() = if (this == V4Mode.ENDLESS) V4PixelIcon.Infinity else V4PixelIcon.TrailMap
-private val V4Mode.accent: Color get() = if (this == V4Mode.ENDLESS) Color(0xFFBE8CFA) else Color(0xFFE3A77C)
+private val SurvivalMode.title: String get() = if (this == SurvivalMode.ENDLESS) "Vô tận" else "Hành trình"
+private val SurvivalMode.symbol: SurvivalPixelIcon get() = if (this == SurvivalMode.ENDLESS) SurvivalPixelIcon.Infinity else SurvivalPixelIcon.TrailMap
+private val SurvivalMode.accent: Color get() = if (this == SurvivalMode.ENDLESS) Color(0xFFBE8CFA) else Color(0xFFE3A77C)
 
 @Composable
-internal fun SurvivalV4Entry(
-    artwork: SurvivalV4Art,
-    run: V4Run?,
+internal fun SurvivalEntry(
+    artwork: SurvivalArt,
+    run: SurvivalRun?,
     busy: Boolean,
     enabled: Boolean,
     back: () -> Unit,
     failure: @Composable () -> Unit,
     resume: () -> Unit,
     start: () -> Unit,
-    mode: V4Mode,
+    mode: SurvivalMode,
     endlessRecord: Int?,
-    selectMode: (V4Mode) -> Unit,
+    selectMode: (SurvivalMode) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf<V4Mode?>(null) }
+    var selected by rememberSaveable { mutableStateOf<SurvivalMode?>(null) }
     val savedRun = run?.takeIf { it.mode == selected && mode == selected }
-    val ongoing = savedRun != null && (savedRun.status == V4Status.BATTLE || savedRun.status == V4Status.CHECKPOINT)
+    val ongoing = savedRun != null && (savedRun.status == SurvivalStatus.BATTLE || savedRun.status == SurvivalStatus.CHECKPOINT)
     var restart by rememberSaveable { mutableStateOf(false) }
     var guideOpen by rememberSaveable { mutableStateOf(false) }
     val art by produceState<EntryArt?>(null, artwork) {
@@ -99,9 +99,9 @@ internal fun SurvivalV4Entry(
             )
         }
     }
-    SurvivalV4Theme {
-        Box(Modifier.fillMaxSize().background(V4BattleColors.Night).testTag("v4_entry")) {
-            art?.let { SurvivalV4EntryScene(it) }
+    SurvivalTheme {
+        Box(Modifier.fillMaxSize().background(SurvivalBattleColors.Night).testTag("survival_entry")) {
+            art?.let { SurvivalEntryScene(it) }
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val titleWidth = minOf(maxWidth * .68f, maxHeight * .45f, 340.dp)
                 val viewport = maxHeight
@@ -113,7 +113,7 @@ internal fun SurvivalV4Entry(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        V4IconButton(AppIcon.Back, "Quay lại", back, modifier = Modifier.align(Alignment.Start))
+                        SurvivalIconButton(AppIcon.Back, "Quay lại", back, modifier = Modifier.align(Alignment.Start))
                         Box(
                             Modifier.padding(top = 18.dp, bottom = 24.dp)
                                 .width(titleWidth).height(titleWidth * .56f),
@@ -121,10 +121,10 @@ internal fun SurvivalV4Entry(
                         ) {
                             val title = art?.title
                             if (title != null) {
-                                Image(title, SurvivalV4Title, Modifier.fillMaxSize().semantics { heading() })
+                                Image(title, SurvivalTitle, Modifier.fillMaxSize().semantics { heading() })
                             } else {
                                 Text(
-                                    SurvivalV4Title, Modifier.semantics { heading() },
+                                    SurvivalTitle, Modifier.semantics { heading() },
                                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black,
                                     textAlign = TextAlign.Center,
                                 )
@@ -136,25 +136,25 @@ internal fun SurvivalV4Entry(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        for (option in listOf(V4Mode.ENDLESS, V4Mode.JOURNEY)) {
-                            SurvivalV4ModeCard(option, enabled = !busy) {
+                        for (option in listOf(SurvivalMode.ENDLESS, SurvivalMode.JOURNEY)) {
+                            SurvivalModeCard(option, enabled = !busy) {
                                 selected = option
                                 if (option != mode) selectMode(option)
                             }
                         }
                         Box(Modifier.widthIn(max = 220.dp)) {
-                            EntryButton("Hướng dẫn", "v4_entry_guide", icon = AppIcon.Library) { guideOpen = true }
+                            EntryButton("Hướng dẫn", "survival_entry_guide", icon = AppIcon.Library) { guideOpen = true }
                         }
                     }
                 }
             }
         }
         if (guideOpen) {
-            SurvivalV4Guide { guideOpen = false }
+            SurvivalGuide { guideOpen = false }
         }
         if (restart && ongoing) {
-            SurvivalV4RestartDialog(
-                title = if (selected == V4Mode.ENDLESS) "Chơi ván Vô tận mới?" else "Bắt đầu hành trình mới?",
+            SurvivalRestartDialog(
+                title = if (selected == SurvivalMode.ENDLESS) "Chơi ván Vô tận mới?" else "Bắt đầu hành trình mới?",
                 enabled = enabled,
                 cancel = { restart = false },
                 confirm = {
@@ -164,7 +164,7 @@ internal fun SurvivalV4Entry(
             )
         } else {
             selected?.let { option ->
-                SurvivalV4ModeDialog(
+                SurvivalModeDialog(
                     option, savedRun, ongoing, busy || option != mode, enabled && option == mode,
                     endlessRecord = endlessRecord,
                     failure = failure,
@@ -178,33 +178,33 @@ internal fun SurvivalV4Entry(
 }
 
 @Composable
-private fun SurvivalV4ModeCard(mode: V4Mode, enabled: Boolean, open: () -> Unit) {
-    SurvivalV4PixelKey(
-        Modifier.testTag("v4_mode_${mode.name.lowercase()}"),
-        V4KeyColors(mode.accent.copy(alpha = .6f), V4BattleColors.Night, mode.accent, V4BattleColors.Light),
+private fun SurvivalModeCard(mode: SurvivalMode, enabled: Boolean, open: () -> Unit) {
+    SurvivalPixelKey(
+        Modifier.testTag("survival_mode_${mode.name.lowercase()}"),
+        SurvivalKeyColors(mode.accent.copy(alpha = .6f), SurvivalBattleColors.Night, mode.accent, SurvivalBattleColors.Light),
         enabled, 76.dp, PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         Arrangement.spacedBy(14.dp), open,
     ) {
         Box(
-            Modifier.size(50.dp).background(mode.accent.copy(alpha = .08f), V4KeyFace)
-                .border(1.dp, mode.accent.copy(alpha = .35f), V4KeyFace),
+            Modifier.size(50.dp).background(mode.accent.copy(alpha = .08f), SurvivalKeyFace)
+                .border(1.dp, mode.accent.copy(alpha = .35f), SurvivalKeyFace),
             contentAlignment = Alignment.Center,
         ) {
-            V4PixelMark(mode.symbol, mode.accent, Modifier.size(38.dp))
+            SurvivalPixelMark(mode.symbol, mode.accent, Modifier.size(38.dp))
         }
         Text(
-            mode.title, Modifier.weight(1f), color = V4BattleColors.Light,
+            mode.title, Modifier.weight(1f), color = SurvivalBattleColors.Light,
             fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
             fontSize = 32.sp, lineHeight = 36.sp,
         )
-        V4PixelMark(V4PixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
+        SurvivalPixelMark(SurvivalPixelIcon.Chevron, mode.accent, Modifier.size(14.dp))
     }
 }
 
 @Composable
-private fun SurvivalV4ModeDialog(
-    mode: V4Mode,
-    run: V4Run?,
+private fun SurvivalModeDialog(
+    mode: SurvivalMode,
+    run: SurvivalRun?,
     ongoing: Boolean,
     loading: Boolean,
     enabled: Boolean,
@@ -216,8 +216,8 @@ private fun SurvivalV4ModeDialog(
 ) {
     Dialog(onDismissRequest = dismiss) {
         Column(
-            Modifier.widthIn(max = 380.dp).fillMaxWidth().testTag("v4_mode_dialog")
-                .survivalV4RewardFrame(mode.accent)
+            Modifier.widthIn(max = 380.dp).fillMaxWidth().testTag("survival_mode_dialog")
+                .survivalRewardFrame(mode.accent)
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -227,10 +227,10 @@ private fun SurvivalV4ModeDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                V4PixelMark(mode.symbol, mode.accent, Modifier.size(36.dp))
+                SurvivalPixelMark(mode.symbol, mode.accent, Modifier.size(36.dp))
                 Text(
                     mode.title, Modifier.weight(1f).semantics { heading() },
-                    color = V4BattleColors.Light, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
+                    color = SurvivalBattleColors.Light, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal,
                     fontSize = 32.sp, lineHeight = 36.sp,
                 )
             }
@@ -238,18 +238,18 @@ private fun SurvivalV4ModeDialog(
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
                 failure()
-                if (mode == V4Mode.ENDLESS && endlessRecord != null) {
-                    SurvivalV4RecordCard(endlessRecord)
+                if (mode == SurvivalMode.ENDLESS && endlessRecord != null) {
+                    SurvivalRecordCard(endlessRecord)
                 }
                 if (ongoing) {
-                    EntryButton("Tiếp tục", "v4_entry_resume", primary = true, enabled = enabled, onClick = resume)
+                    EntryButton("Tiếp tục", "survival_entry_resume", primary = true, enabled = enabled, onClick = resume)
                 }
-                EntryButton("Chơi mới", "v4_start", primary = !ongoing, enabled = enabled, onClick = start)
+                EntryButton("Chơi mới", "survival_start", primary = !ongoing, enabled = enabled, onClick = start)
                 if (run != null && !ongoing) {
-                    EntryButton("Xem kết quả", "v4_entry_resume", enabled = enabled, onClick = resume)
+                    EntryButton("Xem kết quả", "survival_entry_resume", enabled = enabled, onClick = resume)
                 }
             }
-            TextButton(onClick = dismiss, modifier = Modifier.testTag("v4_close_mode")) {
+            TextButton(onClick = dismiss, modifier = Modifier.testTag("survival_close_mode")) {
                 Text(stringResource(R.string.dong), fontFamily = EntryPixelFont, fontSize = 24.sp)
             }
         }
@@ -257,33 +257,33 @@ private fun SurvivalV4ModeDialog(
 }
 
 @Composable
-private fun SurvivalV4RecordCard(wins: Int) {
+private fun SurvivalRecordCard(wins: Int) {
     Row(
-        Modifier.fillMaxWidth().testTag("v4_endless_record")
-            .background(V4BattleColors.Night.copy(alpha = .62f), V4KeyRim)
-            .border(1.dp, V4BattleColors.Gold.copy(alpha = .5f), V4KeyRim).padding(12.dp),
+        Modifier.fillMaxWidth().testTag("survival_endless_record")
+            .background(SurvivalBattleColors.Night.copy(alpha = .62f), SurvivalKeyRim)
+            .border(1.dp, SurvivalBattleColors.Gold.copy(alpha = .5f), SurvivalKeyRim).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        V4PixelMark(V4PixelIcon.Laurel, V4BattleColors.Gold, Modifier.size(26.dp))
+        SurvivalPixelMark(SurvivalPixelIcon.Laurel, SurvivalBattleColors.Gold, Modifier.size(26.dp))
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.ky_luc_cao_nhat), color = V4BattleColors.Quiet, fontFamily = EntryPixelFont, fontSize = 24.sp, lineHeight = 28.sp)
+            Text(stringResource(R.string.ky_luc_cao_nhat), color = SurvivalBattleColors.Quiet, fontFamily = EntryPixelFont, fontSize = 24.sp, lineHeight = 28.sp)
             Text(
                 if (wins > 0) "$wins trận đã vượt" else "Chưa có kỷ lục",
-                color = V4BattleColors.Gold, fontFamily = EntryPixelFont, fontSize = 28.sp, lineHeight = 32.sp,
+                color = SurvivalBattleColors.Gold, fontFamily = EntryPixelFont, fontSize = 28.sp, lineHeight = 32.sp,
             )
         }
     }
 }
 
 @Composable
-private fun SurvivalV4RestartDialog(title: String, enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
-    val holdColors = V4KeyColors(V4BattleColors.Night, V4BattleColors.Sky, V4BattleColors.Edge, V4BattleColors.Light)
-    val newColors = if (enabled) V4AttackKeyColors else V4DisabledKeyColors
+private fun SurvivalRestartDialog(title: String, enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
+    val holdColors = SurvivalKeyColors(SurvivalBattleColors.Night, SurvivalBattleColors.Sky, SurvivalBattleColors.Edge, SurvivalBattleColors.Light)
+    val newColors = if (enabled) SurvivalAttackKeyColors else SurvivalDisabledKeyColors
     Dialog(onDismissRequest = cancel) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("v4_restart_dialog")
-                .survivalV4RewardFrame(V4BattleColors.Gold)
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("survival_restart_dialog")
+                .survivalRewardFrame(SurvivalBattleColors.Gold)
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -292,32 +292,32 @@ private fun SurvivalV4RestartDialog(title: String, enabled: Boolean, cancel: () 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(44.dp).background(V4BattleColors.Night, V4KeyRim)
-                        .border(1.dp, V4BattleColors.Gold, V4KeyRim),
+                    Modifier.size(44.dp).background(SurvivalBattleColors.Night, SurvivalKeyRim)
+                        .border(1.dp, SurvivalBattleColors.Gold, SurvivalKeyRim),
                     contentAlignment = Alignment.Center,
                 ) {
-                    V4PixelMark(V4PixelIcon.Restart, V4BattleColors.Gold, Modifier.size(22.dp))
+                    SurvivalPixelMark(SurvivalPixelIcon.Restart, SurvivalBattleColors.Gold, Modifier.size(22.dp))
                 }
                 Text(
                     title, Modifier.weight(1f).semantics { heading() },
-                    color = V4BattleColors.Light, style = MaterialTheme.typography.titleLarge,
+                    color = SurvivalBattleColors.Light, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                 )
             }
             Text(
-                stringResource(R.string.van_moi_se_thay_the_tien), color = V4BattleColors.Quiet,
+                stringResource(R.string.van_moi_se_thay_the_tien), color = SurvivalBattleColors.Quiet,
                 style = MaterialTheme.typography.bodyMedium,
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val buttons: @Composable (Modifier) -> Unit = { modifier ->
-                    SurvivalV4PixelKey(
-                        modifier.testTag("v4_cancel_restart"), holdColors, true,
+                    SurvivalPixelKey(
+                        modifier.testTag("survival_cancel_restart"), holdColors, true,
                         48.dp, PaddingValues(8.dp), Arrangement.Center, cancel,
                     ) {
                         Text(stringResource(R.string.huy), color = holdColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
-                    SurvivalV4PixelKey(
-                        modifier.testTag("v4_confirm_restart"), newColors, enabled,
+                    SurvivalPixelKey(
+                        modifier.testTag("survival_confirm_restart"), newColors, enabled,
                         48.dp, PaddingValues(8.dp), Arrangement.Center, confirm,
                     ) {
                         Text(stringResource(R.string.choi_moi), color = newColors.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -334,11 +334,11 @@ private fun SurvivalV4RestartDialog(title: String, enabled: Boolean, cancel: () 
 }
 
 @Composable
-private fun SurvivalV4EntryScene(art: EntryArt) {
+private fun SurvivalEntryScene(art: EntryArt) {
     val shade = Brush.verticalGradient(
-        0f to V4BattleColors.Night.copy(alpha = .08f),
-        .66f to V4BattleColors.Night.copy(alpha = 0f),
-        1f to V4BattleColors.Night.copy(alpha = .70f),
+        0f to SurvivalBattleColors.Night.copy(alpha = .08f),
+        .66f to SurvivalBattleColors.Night.copy(alpha = 0f),
+        1f to SurvivalBattleColors.Night.copy(alpha = .70f),
     )
     Canvas(Modifier.fillMaxSize()) {
         val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
@@ -368,29 +368,29 @@ private fun EntryButton(
     onClick: () -> Unit,
 ) {
     val colors = when {
-        !enabled -> V4DisabledKeyColors
-        primary -> V4AttackKeyColors
-        else -> V4KeyColors(Color(0xFF42354B), V4BattleColors.Night, V4BattleColors.Edge, V4BattleColors.Light)
+        !enabled -> SurvivalDisabledKeyColors
+        primary -> SurvivalAttackKeyColors
+        else -> SurvivalKeyColors(Color(0xFF42354B), SurvivalBattleColors.Night, SurvivalBattleColors.Edge, SurvivalBattleColors.Light)
     }
-    SurvivalV4PixelKey(
+    SurvivalPixelKey(
         Modifier.testTag(tag), colors, enabled, 54.dp,
         PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), onClick,
     ) {
         if (icon != null) {
-            V4PixelMark(V4PixelIcon.Book, colors.ink, Modifier.size(22.dp))
+            SurvivalPixelMark(SurvivalPixelIcon.Book, colors.ink, Modifier.size(22.dp))
         }
         Text(label, color = colors.ink, fontFamily = EntryPixelFont, fontWeight = FontWeight.Normal, fontSize = 32.sp, lineHeight = 36.sp)
     }
 }
 
 @Composable
-private fun SurvivalV4Guide(close: () -> Unit) {
+private fun SurvivalGuide(close: () -> Unit) {
     AlertDialog(
         onDismissRequest = close,
         shape = CutCornerShape(14.dp),
-        containerColor = V4BattleColors.Night,
-        icon = { FallenIcon(AppIcon.Library, tint = V4BattleColors.Gold) },
+        containerColor = SurvivalBattleColors.Night,
+        icon = { FallenIcon(AppIcon.Library, tint = SurvivalBattleColors.Gold) },
         title = { Text(stringResource(R.string.cach_choi), Modifier.semantics { heading() }) },
         text = {
             Column(
@@ -406,11 +406,11 @@ private fun SurvivalV4Guide(close: () -> Unit) {
                     Text(stringResource(R.string.tra_loi_dung_de_thi_trien))
                 }
                 GuideSection("Nhìn biểu tượng trên đầu quái") {
-                    GuideIntent(V4EnemyIntent.ATTACK, "Quái sẽ đánh trong lượt này. Chọn Đỡ Đòn và trả lời đúng để giảm sát thương.")
-                    GuideIntent(V4EnemyIntent.CHARGE, "Quái chuẩn bị đòn mạnh cho lượt sau. Bạn có thể tranh thủ tấn công trong lượt này.")
-                    GuideIntent(V4EnemyIntent.SHIELD, "Quái dựng khiên. Sát thương đánh vào khiên trước khi trừ HP.")
-                    GuideIntent(V4EnemyIntent.DRAIN, "Quái lấy bớt năng lượng đang tích trên thanh của bạn.")
-                    GuideIntent(V4EnemyIntent.REST, "Quái nghỉ một lượt để hồi một phần HP.")
+                    GuideIntent(SurvivalEnemyIntent.ATTACK, "Quái sẽ đánh trong lượt này. Chọn Đỡ Đòn và trả lời đúng để giảm sát thương.")
+                    GuideIntent(SurvivalEnemyIntent.CHARGE, "Quái chuẩn bị đòn mạnh cho lượt sau. Bạn có thể tranh thủ tấn công trong lượt này.")
+                    GuideIntent(SurvivalEnemyIntent.SHIELD, "Quái dựng khiên. Sát thương đánh vào khiên trước khi trừ HP.")
+                    GuideIntent(SurvivalEnemyIntent.DRAIN, "Quái lấy bớt năng lượng đang tích trên thanh của bạn.")
+                    GuideIntent(SurvivalEnemyIntent.REST, "Quái nghỉ một lượt để hồi một phần HP.")
                 }
                 GuideSection("Trả lời câu hỏi từ vựng") {
                     Text(stringResource(R.string.co_cau_chon_nghia_chon_tu))
@@ -435,16 +435,16 @@ private fun GuideSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(
             title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
-            color = V4BattleColors.Gold, fontWeight = FontWeight.Bold,
+            color = SurvivalBattleColors.Gold, fontWeight = FontWeight.Bold,
         )
         content()
     }
 }
 
 @Composable
-private fun GuideIntent(intent: V4EnemyIntent, explanation: String) {
+private fun GuideIntent(intent: SurvivalEnemyIntent, explanation: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        SurvivalV4IntentMarker(intent)
+        SurvivalIntentMarker(intent)
         Column(Modifier.weight(1f)) {
             Text(intent.label, fontWeight = FontWeight.Bold)
             Text(explanation)

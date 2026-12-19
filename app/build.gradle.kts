@@ -1,7 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val survivalBenchmark = providers.gradleProperty("survivalBenchmark").orNull == "true"
-val survivalAssets = layout.projectDirectory.dir("src/survivalV4/assets").asFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -46,7 +45,6 @@ android {
         }
     }
 
-    sourceSets.getByName("main").assets.directories.add(survivalAssets.path)
     sourceSets.getByName("debug").assets.directories.add(rootProject.file(".local/offline/assets").path)
 
     lint {

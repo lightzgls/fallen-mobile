@@ -31,13 +31,13 @@ import com.fallen.domain.model.SurvivalMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import com.fallen.domain.model.V4Status
-import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.model.SurvivalRun
 
-internal val V4Run.isRestCheckpoint: Boolean
-    get() = status == V4Status.CHECKPOINT && rest && draft == null
+internal val SurvivalRun.isRestCheckpoint: Boolean
+    get() = status == SurvivalStatus.CHECKPOINT && rest && draft == null
 
-internal object V4CampArrival {
+internal object SurvivalCampArrival {
     const val runDuration = 600
     const val duration = 1480
     private val starts = intArrayOf(0, runDuration, 730, 880, 1020, 1160, 1360)
@@ -58,8 +58,8 @@ private data class CampArt(
 )
 
 @Composable
-internal fun SurvivalV4CampBackdrop(
-    artwork: SurvivalV4Art,
+internal fun SurvivalCampBackdrop(
+    artwork: SurvivalArt,
     background: String,
     motion: SurvivalMotion,
     arriving: Boolean,
@@ -80,22 +80,22 @@ internal fun SurvivalV4CampBackdrop(
     LaunchedEffect(art, arriving, motion) {
         if (art == null || !arriving) return@LaunchedEffect
         elapsed.snapTo(0f)
-        val duration = V4CampArrival.duration
-        elapsed.animateTo(duration.toFloat(), tween(motion.survivalV4BattleDuration(duration), easing = LinearEasing))
+        val duration = SurvivalCampArrival.duration
+        elapsed.animateTo(duration.toFloat(), tween(motion.survivalBattleDuration(duration), easing = LinearEasing))
         finish()
     }
 
     val scene = art ?: return
     val phase by remember(elapsed, arriving) {
-        derivedStateOf { V4CampArrival.phaseAt(if (arriving) elapsed.value.toInt() else V4CampArrival.duration) }
+        derivedStateOf { SurvivalCampArrival.phaseAt(if (arriving) elapsed.value.toInt() else SurvivalCampArrival.duration) }
     }
-    Box(Modifier.fillMaxSize().testTag("v4_rest_backdrop_$background")) {
+    Box(Modifier.fillMaxSize().testTag("survival_rest_backdrop_$background")) {
         Canvas(
-            Modifier.fillMaxSize().testTag("v4_rest_arrival_$phase").drawWithCache {
+            Modifier.fillMaxSize().testTag("survival_rest_arrival_$phase").drawWithCache {
                 val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
                 val crop = arenaCrop(scene.background, destination, verticalBias = .43f)
                 val shade = Brush.verticalGradient(listOf(.88f, .18f, .04f, .32f, .92f).map {
-                    V4BattleColors.Night.copy(alpha = it)
+                    SurvivalBattleColors.Night.copy(alpha = it)
                 })
                 val stageWidth = minOf(size.width * .96f, size.height * .66f, 580.dp.toPx())
                 val stageLeft = (size.width - stageWidth) / 2f
@@ -111,8 +111,8 @@ internal fun SurvivalV4CampBackdrop(
                     radius = stageWidth * .26f,
                 )
                 onDrawBehind {
-                    val time = if (arriving) elapsed.value.toInt() else V4CampArrival.duration
-                    val pose = V4CampArrival.phaseAt(time)
+                    val time = if (arriving) elapsed.value.toInt() else SurvivalCampArrival.duration
+                    val pose = SurvivalCampArrival.phaseAt(time)
                     drawImage(scene.background, srcOffset = crop.topLeft, srcSize = crop.size,
                         dstSize = destination, filterQuality = FilterQuality.None)
                     drawRect(shade)
@@ -122,7 +122,7 @@ internal fun SurvivalV4CampBackdrop(
                     }
                     when (pose) {
                         0 -> {
-                            val progress = time.toFloat() / V4CampArrival.runDuration
+                            val progress = time.toFloat() / SurvivalCampArrival.runDuration
                             val slowing = 1f - (1f - progress) * (1f - progress)
                             val origin = wizardOrigin + Offset(-68f * (1f - slowing) * scale, 0f)
                             drawCampPart(scene.running, time / 75, wizardFrame, origin, scale)

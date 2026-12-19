@@ -76,7 +76,7 @@ import com.fallen.presentation.features.study.StudyPhase
 import com.fallen.presentation.features.study.StudyScreen
 import com.fallen.presentation.features.study.StudySessionViewModel
 import com.fallen.presentation.features.study.StudySessionViewModelFactory
-import com.fallen.presentation.features.survival.SurvivalV4Screen
+import com.fallen.presentation.features.survival.SurvivalScreen
 import com.fallen.presentation.features.topics.TopicDetailScreen
 import com.fallen.presentation.features.topics.TopicsScreen
 import com.fallen.presentation.features.vocabulary.SavedScreen
@@ -97,7 +97,7 @@ internal class NavigationHolder(start: Route) : ViewModel() {
 }
 
 private val dockRoutes = setOf(Route.Today, Route.Decks, Route.Deck, Route.Topics, Route.Search, Route.Detail, Route.Saved, Route.Due)
-private val survivalRoute = Route.Practice(PracticeFeature.SURVIVAL_V4)
+private val survivalRoute = Route.Practice(PracticeFeature.SURVIVAL_)
 
 @Composable
 internal fun LearningApp(
@@ -208,7 +208,7 @@ internal fun LearningApp(
     if (quick) {
         QuickLearningPopup(dictionaryState, dictionary, onClose)
     } else if (route is Route.Practice) {
-        val insets = if (route.feature == PracticeFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
+        val insets = if (route.feature == PracticeFeature.SURVIVAL_) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             val close: () -> Unit = { controller.back() }
             when {
@@ -216,10 +216,10 @@ internal fun LearningApp(
                 practice == null -> LaunchedEffect(route) { controller.back() }
                 route.feature == PracticeFeature.GAMES -> GameScreen(practice.games, speech, onBack = close)
                 route.feature == PracticeFeature.LISTEN -> GameScreen(practice.games, speech, GameMode.LISTEN_AND_TYPE, onBack = close)
-                else -> screens.SaveableStateProvider("survival-v4:$owner") {
+                else -> screens.SaveableStateProvider("survival:$owner") {
                     val survival = remember(practice, owner) { practice.survival() }
                     DisposableEffect(survival) { onDispose { survival.close() } }
-                    SurvivalV4Screen(
+                    SurvivalScreen(
                         survival, speech, owner,
                         onLookup = { controller.open(Route.Search) },
                         showEntry = true,
@@ -329,7 +329,7 @@ internal fun LearningApp(
                 Column(Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = Rule)
                     Box(Modifier.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                        OutlineButton("Tiếp tục hành trình", Modifier.testTag("v4_resume")) { controller.returnTo(survivalRoute) }
+                        OutlineButton("Tiếp tục hành trình", Modifier.testTag("survival_resume")) { controller.returnTo(survivalRoute) }
                     }
                 }
             } else if (route in dockRoutes) {

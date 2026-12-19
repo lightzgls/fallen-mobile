@@ -3,27 +3,27 @@ package com.fallen.presentation.features.survival
 import com.fallen.R
 import com.fallen.domain.model.SurvivalMotion
 import kotlin.math.roundToInt
-import com.fallen.domain.model.V4Status
-import com.fallen.domain.model.V4Action
-import com.fallen.domain.model.V4TurnEvent
-import com.fallen.domain.model.V4Run
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.model.SurvivalAction
+import com.fallen.domain.model.SurvivalTurnEvent
+import com.fallen.domain.model.SurvivalRun
 import com.fallen.domain.model.SurvivalChallenge
 
-internal enum class V4BeatKind {
+internal enum class SurvivalBeatKind {
     STAGE_TRAVEL, BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE,
     DEFEAT, BOSS_SETTLE, VICTORY, TRAVEL,
 }
 
 private const val damageLabelLinger = 120
-internal const val v4BossArrivalDuration = 920
-internal const val v4BossDefeatDuration = 960
-internal const val v4BossSettleDuration = 280
-internal const val v4StageTravelDuration = 1800
+internal const val bossArrivalDuration = 920
+internal const val bossDefeatDuration = 960
+internal const val bossSettleDuration = 280
+internal const val stageTravelDuration = 1800
 
-internal fun SurvivalMotion.survivalV4BattleDuration(timelineMs: Int): Int =
+internal fun SurvivalMotion.survivalBattleDuration(timelineMs: Int): Int =
     duration(if (this == SurvivalMotion.NORMAL) timelineMs * 1.25f else timelineMs.toFloat())
 
-internal object V4UltimateAnimation {
+internal object SurvivalUltimateAnimation {
     private val frameStarts = intArrayOf(0, 110, 220, 320, 420, 510, 570, 640, 710, 800, 890, 990, 1180)
     val impact get() = frameStarts[6]
     val duration get() = frameStarts.last()
@@ -35,8 +35,8 @@ internal object V4UltimateAnimation {
     }
 }
 
-internal data class V4Beat(
-    val kind: V4BeatKind,
+internal data class SurvivalBeat(
+    val kind: SurvivalBeatKind,
     val startsAt: Int,
     val duration: Int,
     val impact: Int,
@@ -57,7 +57,7 @@ internal data class V4Beat(
     val damageLabelEndsAt get() = endsAt + damageLabelLinger
 }
 
-internal data class V4Vitals(
+internal data class SurvivalVitals(
     val heroHp: Double,
     val enemyHp: Double,
     val heroShield: Double = 0.0,
@@ -65,22 +65,22 @@ internal data class V4Vitals(
     val energy: Int = 0,
 )
 
-internal data class V4AnswerCast(val word: String, val action: V4Action, val beat: V4Beat) {
-    val releaseAt = if (beat.kind == V4BeatKind.GUARD) beat.hitsAt else beat.startsAt + beat.impact * 3 / 5
+internal data class SurvivalAnswerCast(val word: String, val action: SurvivalAction, val beat: SurvivalBeat) {
+    val releaseAt = if (beat.kind == SurvivalBeatKind.GUARD) beat.hitsAt else beat.startsAt + beat.impact * 3 / 5
     fun gatheringAt(time: Int) = time in beat.startsAt until releaseAt
 }
 
-internal data class V4Playback(
-    val before: V4Run,
-    val after: V4Run,
-    val beats: List<V4Beat>,
-    val events: List<V4TurnEvent> = after.feedback?.events.orEmpty(),
+internal data class SurvivalPlayback(
+    val before: SurvivalRun,
+    val after: SurvivalRun,
+    val beats: List<SurvivalBeat>,
+    val events: List<SurvivalTurnEvent> = after.feedback?.events.orEmpty(),
     val selectedOption: Int? = null,
     val stageFrom: String? = null,
 ) {
     private val damageBeats = beats.filter { it.hasDamageLabel }
-    val stageTravel = beats.firstOrNull()?.takeIf { it.kind == V4BeatKind.STAGE_TRAVEL }
-    val victory = beats.lastOrNull()?.takeIf { it.kind == V4BeatKind.VICTORY }
+    val stageTravel = beats.firstOrNull()?.takeIf { it.kind == SurvivalBeatKind.STAGE_TRAVEL }
+    val victory = beats.lastOrNull()?.takeIf { it.kind == SurvivalBeatKind.VICTORY }
     val answerReveal = before.question?.let { question ->
         val miss = after.feedback?.takeUnless { it.correct || it.solution.isBlank() } ?: return@let null
         val correctOption = question.options.indexOf(miss.solution)
@@ -95,25 +95,25 @@ internal data class V4Playback(
     val duration get() = beats.lastOrNull()?.endsAt ?: 0
     val durationWithDamage get() = maxOf(duration, damageBeats.lastOrNull()?.damageLabelEndsAt ?: 0)
     val enemyDefeated get() = after.wins > before.wins
-    val heroDefeated get() = after.status == V4Status.LOST
+    val heroDefeated get() = after.status == SurvivalStatus.LOST
     val answerCast = before.question?.let { after.feedback?.takeIf { it.correct } }
         ?.solution?.trim()?.takeIf(String::isNotEmpty)?.let { word ->
-            val attack = beats.firstOrNull { it.kind == V4BeatKind.HERO_ATTACK }
-            if (attack != null) V4AnswerCast(word, V4Action.ATTACK, attack)
+            val attack = beats.firstOrNull { it.kind == SurvivalBeatKind.HERO_ATTACK }
+            if (attack != null) SurvivalAnswerCast(word, SurvivalAction.ATTACK, attack)
             else if (events.any { it.type == "GuardCastSuccess" }) {
-                beats.firstOrNull { it.kind == V4BeatKind.GUARD || it.kind == V4BeatKind.ENEMY_ATTACK }
-                    ?.let { V4AnswerCast(word, V4Action.GUARD, it) }
+                beats.firstOrNull { it.kind == SurvivalBeatKind.GUARD || it.kind == SurvivalBeatKind.ENEMY_ATTACK }
+                    ?.let { SurvivalAnswerCast(word, SurvivalAction.GUARD, it) }
             } else null
         }
     private val lastEnemyImpact = if (enemyDefeated) beats.lastOrNull { it.damageToEnemy > 0 }?.hitsAt else null
-    private val initialVitals = V4Vitals(
+    private val initialVitals = SurvivalVitals(
         before.heroHp,
         before.combat?.enemyHp ?: 0.0,
         before.combat?.heroShield ?: 0.0,
         before.combat?.shield ?: 0.0,
         before.energy,
     )
-    private val energyChanges = survivalV4EnergyChanges(
+    private val energyChanges = survivalEnergyChanges(
         events, beats, after.energy - before.energy,
     )
 
@@ -121,7 +121,7 @@ internal data class V4Playback(
 
     fun damageBeatAt(time: Int) = damageBeats.lastOrNull { time in it.hitsAt until it.damageLabelEndsAt }
 
-    fun vitalsAt(time: Int): V4Vitals {
+    fun vitalsAt(time: Int): SurvivalVitals {
         val vitals = beats.vitalsAt(time, initialVitals)
         val enemyHp = if (lastEnemyImpact != null && time >= lastEnemyImpact) 0.0 else vitals.enemyHp
         val energy = if (time >= duration) after.energy else {
@@ -132,17 +132,17 @@ internal data class V4Playback(
     }
 }
 
-internal data class V4EnergyChange(val at: Int, val amount: Int)
+internal data class SurvivalEnergyChange(val at: Int, val amount: Int)
 
-internal fun survivalV4EnergyChanges(
-    events: List<V4TurnEvent>,
-    beats: List<V4Beat>,
+internal fun survivalEnergyChanges(
+    events: List<SurvivalTurnEvent>,
+    beats: List<SurvivalBeat>,
     confirmedDelta: Int,
-): List<V4EnergyChange> {
-    val intentBeat = beats.firstOrNull { it.kind == V4BeatKind.ENEMY_ATTACK || it.kind == V4BeatKind.ENEMY_INTENT }
-    val cast = beats.firstOrNull { it.kind == V4BeatKind.HERO_ATTACK || it.kind == V4BeatKind.GUARD }
+): List<SurvivalEnergyChange> {
+    val intentBeat = beats.firstOrNull { it.kind == SurvivalBeatKind.ENEMY_ATTACK || it.kind == SurvivalBeatKind.ENEMY_INTENT }
+    val cast = beats.firstOrNull { it.kind == SurvivalBeatKind.HERO_ATTACK || it.kind == SurvivalBeatKind.GUARD }
     val castAt = cast?.hitsAt ?: intentBeat?.startsAt ?: 0
-    val ultimate = beats.firstOrNull { it.kind == V4BeatKind.ULTIMATE }
+    val ultimate = beats.firstOrNull { it.kind == SurvivalBeatKind.ULTIMATE }
     if (ultimate != null || events.any { it.type == "ActionEnergyGained" }) {
         var at = castAt
         return buildList {
@@ -150,12 +150,12 @@ internal fun survivalV4EnergyChanges(
                 when (event.type) {
                     "EnemyIntentResolve" -> {
                         at = intentBeat?.hitsAt ?: at
-                        if (event.kind == "DRAIN") add(V4EnergyChange(at, -event.amount.roundToInt()))
+                        if (event.kind == "DRAIN") add(SurvivalEnergyChange(at, -event.amount.roundToInt()))
                     }
-                    "ActionEnergyGained", "EnergyGained" -> add(V4EnergyChange(at, event.amount.roundToInt()))
+                    "ActionEnergyGained", "EnergyGained" -> add(SurvivalEnergyChange(at, event.amount.roundToInt()))
                     "UltimateCast" -> {
                         at = ultimate?.startsAt ?: at
-                        add(V4EnergyChange(at, -event.amount.roundToInt()))
+                        add(SurvivalEnergyChange(at, -event.amount.roundToInt()))
                     }
                 }
             }
@@ -176,41 +176,41 @@ internal fun survivalV4EnergyChanges(
     val atEnemyImpact = afterIntentGain - drained
     return buildList {
         val atCast = confirmedDelta - atEnemyImpact
-        if (atCast != 0) add(V4EnergyChange(castAt, atCast))
-        if (intentBeat != null && atEnemyImpact != 0) add(V4EnergyChange(intentBeat.hitsAt, atEnemyImpact))
+        if (atCast != 0) add(SurvivalEnergyChange(castAt, atCast))
+        if (intentBeat != null && atEnemyImpact != 0) add(SurvivalEnergyChange(intentBeat.hitsAt, atEnemyImpact))
     }
 }
 
-internal data class V4SoundCue(val at: Int, val resource: Int)
+internal data class SurvivalSoundCue(val at: Int, val resource: Int)
 
-internal fun survivalV4SoundCues(
-    beats: List<V4Beat>,
-    status: V4Status,
+internal fun survivalSoundCues(
+    beats: List<SurvivalBeat>,
+    status: SurvivalStatus,
     correct: Boolean,
     animate: Boolean,
-): List<V4SoundCue> {
+): List<SurvivalSoundCue> {
     val result = when (status) {
-        V4Status.WON -> R.raw.survival_victory
-        V4Status.LOST -> R.raw.survival_defeat
+        SurvivalStatus.WON -> R.raw.survival_victory
+        SurvivalStatus.LOST -> R.raw.survival_defeat
         else -> null
     }
     val answer = if (correct) R.raw.survival_correct else R.raw.survival_wrong
-    if (!animate || beats.isEmpty()) return listOf(V4SoundCue(0, result ?: answer))
+    if (!animate || beats.isEmpty()) return listOf(SurvivalSoundCue(0, result ?: answer))
 
     return buildList {
         for (beat in beats) {
             when (beat.kind) {
-                V4BeatKind.BOSS_ARRIVAL -> add(V4SoundCue(beat.hitsAt, R.raw.survival_counter))
-                V4BeatKind.HERO_ATTACK -> {
-                    add(V4SoundCue(beat.startsAt, R.raw.survival_cast))
-                    add(V4SoundCue(beat.hitsAt, R.raw.survival_strike))
+                SurvivalBeatKind.BOSS_ARRIVAL -> add(SurvivalSoundCue(beat.hitsAt, R.raw.survival_counter))
+                SurvivalBeatKind.HERO_ATTACK -> {
+                    add(SurvivalSoundCue(beat.startsAt, R.raw.survival_cast))
+                    add(SurvivalSoundCue(beat.hitsAt, R.raw.survival_strike))
                 }
-                V4BeatKind.ENEMY_ATTACK -> {
-                    add(V4SoundCue(beat.startsAt, R.raw.survival_projectile))
+                SurvivalBeatKind.ENEMY_ATTACK -> {
+                    add(SurvivalSoundCue(beat.startsAt, R.raw.survival_projectile))
                     val sound = if (beat.guarded) R.raw.survival_shield else R.raw.survival_counter
-                    add(V4SoundCue(beat.hitsAt, sound))
+                    add(SurvivalSoundCue(beat.hitsAt, sound))
                 }
-                V4BeatKind.ENEMY_INTENT -> {
+                SurvivalBeatKind.ENEMY_INTENT -> {
                     val sound = when (beat.intent) {
                         "CHARGE" -> R.raw.survival_cast
                         "SHIELD" -> R.raw.survival_shield
@@ -218,26 +218,26 @@ internal fun survivalV4SoundCues(
                         "REST" -> R.raw.survival_energy
                         else -> answer
                     }
-                    add(V4SoundCue(beat.hitsAt, sound))
+                    add(SurvivalSoundCue(beat.hitsAt, sound))
                 }
-                V4BeatKind.GUARD -> add(V4SoundCue(beat.hitsAt, R.raw.survival_shield))
-                V4BeatKind.COUNTER, V4BeatKind.STATUS -> add(V4SoundCue(beat.hitsAt, R.raw.survival_strike))
-                V4BeatKind.ULTIMATE -> {
-                    add(V4SoundCue(beat.startsAt, R.raw.survival_energy))
-                    add(V4SoundCue(beat.hitsAt, R.raw.survival_strike))
+                SurvivalBeatKind.GUARD -> add(SurvivalSoundCue(beat.hitsAt, R.raw.survival_shield))
+                SurvivalBeatKind.COUNTER, SurvivalBeatKind.STATUS -> add(SurvivalSoundCue(beat.hitsAt, R.raw.survival_strike))
+                SurvivalBeatKind.ULTIMATE -> {
+                    add(SurvivalSoundCue(beat.startsAt, R.raw.survival_energy))
+                    add(SurvivalSoundCue(beat.hitsAt, R.raw.survival_strike))
                 }
-                V4BeatKind.DEFEAT -> {
-                    val sound = if (status == V4Status.LOST) R.raw.survival_defeat else R.raw.survival_vanish
-                    add(V4SoundCue(beat.hitsAt, sound))
+                SurvivalBeatKind.DEFEAT -> {
+                    val sound = if (status == SurvivalStatus.LOST) R.raw.survival_defeat else R.raw.survival_vanish
+                    add(SurvivalSoundCue(beat.hitsAt, sound))
                 }
-                V4BeatKind.VICTORY -> add(V4SoundCue(beat.startsAt, R.raw.survival_victory))
-                V4BeatKind.STAGE_TRAVEL, V4BeatKind.BOSS_SETTLE, V4BeatKind.TRAVEL -> Unit
+                SurvivalBeatKind.VICTORY -> add(SurvivalSoundCue(beat.startsAt, R.raw.survival_victory))
+                SurvivalBeatKind.STAGE_TRAVEL, SurvivalBeatKind.BOSS_SETTLE, SurvivalBeatKind.TRAVEL -> Unit
             }
         }
     }
 }
 
-internal fun List<V4Beat>.vitalsAt(time: Int, before: V4Vitals): V4Vitals {
+internal fun List<SurvivalBeat>.vitalsAt(time: Int, before: SurvivalVitals): SurvivalVitals {
     var heroHp = before.heroHp
     var enemyHp = before.enemyHp
     var heroShield = before.heroShield
@@ -251,14 +251,14 @@ internal fun List<V4Beat>.vitalsAt(time: Int, before: V4Vitals): V4Vitals {
         heroShield -= beat.heroShieldDamage
         enemyShield += beat.enemyShieldDelta - beat.enemyShieldDamage
     }
-    return V4Vitals(
+    return SurvivalVitals(
         heroHp.coerceAtLeast(0.0), enemyHp.coerceAtLeast(0.0),
         heroShield.coerceAtLeast(0.0), enemyShield.coerceAtLeast(0.0), before.energy,
     )
 }
 
-internal fun survivalV4Beats(
-    events: List<V4TurnEvent>,
+internal fun survivalBeats(
+    events: List<SurvivalTurnEvent>,
     enemyDefeated: Boolean,
     heroDefeated: Boolean,
     journeyContinues: Boolean = false,
@@ -266,9 +266,9 @@ internal fun survivalV4Beats(
     bossArrival: Boolean = false,
     stageArrival: Boolean = false,
     bossDefeated: Boolean = journeyWon,
-): List<V4Beat> = buildList {
+): List<SurvivalBeat> = buildList {
     fun addBeat(
-        kind: V4BeatKind,
+        kind: SurvivalBeatKind,
         duration: Int,
         impact: Int,
         damageToEnemy: Double = 0.0,
@@ -282,7 +282,7 @@ internal fun survivalV4Beats(
         enemyShieldDelta: Double = 0.0,
         heroHealing: Double = 0.0,
     ) {
-        add(V4Beat(
+        add(SurvivalBeat(
             kind, lastOrNull()?.endsAt ?: 0, duration, impact,
             damageToEnemy, damageToHero, enemyHealing, intent, guarded,
             heroShieldGrant, heroShieldDamage, enemyShieldDamage, enemyShieldDelta, heroHealing,
@@ -295,27 +295,27 @@ internal fun survivalV4Beats(
     val shieldGrant = events.firstOrNull { it.type == "ShieldGranted" }?.amount
     val ultimate = events.firstOrNull { it.type == "UltimateCast" }
     val earlyUltimate = ultimate != null && (enemyIntent == null || events.indexOf(ultimate) < events.indexOf(enemyIntent))
-    fun addUltimate(event: V4TurnEvent) {
-        addBeat(V4BeatKind.ULTIMATE, V4UltimateAnimation.duration, V4UltimateAnimation.impact,
+    fun addUltimate(event: SurvivalTurnEvent) {
+        addBeat(SurvivalBeatKind.ULTIMATE, SurvivalUltimateAnimation.duration, SurvivalUltimateAnimation.impact,
             damageToEnemy = event.damage, enemyShieldDamage = event.shieldDamage,
             heroShieldGrant = shieldGrant.takeIf { enemyIntent == null })
     }
-    if (stageArrival) addBeat(V4BeatKind.STAGE_TRAVEL, v4StageTravelDuration, 0)
-    if (bossArrival) addBeat(V4BeatKind.BOSS_ARRIVAL, v4BossArrivalDuration, 440)
+    if (stageArrival) addBeat(SurvivalBeatKind.STAGE_TRAVEL, stageTravelDuration, 0)
+    if (bossArrival) addBeat(SurvivalBeatKind.BOSS_ARRIVAL, bossArrivalDuration, 440)
     if (primary != null) {
         val hits = events.filter { it.type == "BonusHit" || it.type == "BurnBurst" }
         addBeat(
-            V4BeatKind.HERO_ATTACK, 520, 330,
+            SurvivalBeatKind.HERO_ATTACK, 520, 330,
             damageToEnemy = primary.damage + hits.sumOf { it.damage },
             enemyShieldDamage = primary.shieldDamage + hits.sumOf { it.shieldDamage },
         )
     } else if (guard && enemyIntent?.kind != "ATTACK") {
-        addBeat(V4BeatKind.GUARD, 230, 130, guarded = true)
+        addBeat(SurvivalBeatKind.GUARD, 230, 130, guarded = true)
     }
     if (earlyUltimate) addUltimate(ultimate)
     if (enemyIntent?.kind == "ATTACK") {
         addBeat(
-            V4BeatKind.ENEMY_ATTACK, 480, 290,
+            SurvivalBeatKind.ENEMY_ATTACK, 480, 290,
             damageToHero = enemyIntent.amount,
             guarded = guard || events.any { it.type == "BlockSuccess" },
             heroShieldGrant = shieldGrant,
@@ -323,7 +323,7 @@ internal fun survivalV4Beats(
         )
     } else if (enemyIntent != null) {
         addBeat(
-            V4BeatKind.ENEMY_INTENT, 240, 150,
+            SurvivalBeatKind.ENEMY_INTENT, 240, 150,
             enemyHealing = if (enemyIntent.kind == "REST") enemyIntent.amount else 0.0,
             enemyShieldDelta = if (enemyIntent.kind == "SHIELD") enemyIntent.amount else 0.0,
             heroShieldGrant = shieldGrant,
@@ -333,7 +333,7 @@ internal fun survivalV4Beats(
 
     val secondary = events.filter { it.type == "CounterHit" || it.type == "StatusTick" }
     if (secondary.isNotEmpty()) {
-        val kind = if (secondary.any { it.type == "CounterHit" }) V4BeatKind.COUNTER else V4BeatKind.STATUS
+        val kind = if (secondary.any { it.type == "CounterHit" }) SurvivalBeatKind.COUNTER else SurvivalBeatKind.STATUS
         addBeat(
             kind, 240, 125,
             damageToEnemy = secondary.sumOf { it.damage },
@@ -345,12 +345,12 @@ internal fun survivalV4Beats(
         val heal = if (enemyDefeated && !heroDefeated) {
             events.filter { it.type == "HpRestored" }.sumOf { it.amount }
         } else 0.0
-        val duration = if (bossDefeated && enemyDefeated && !heroDefeated) v4BossDefeatDuration else 420
-        addBeat(V4BeatKind.DEFEAT, duration, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
+        val duration = if (bossDefeated && enemyDefeated && !heroDefeated) bossDefeatDuration else 420
+        addBeat(SurvivalBeatKind.DEFEAT, duration, 0, heroShieldGrant = shieldGrant.takeIf { enemyIntent == null }, heroHealing = heal)
     }
     if (bossDefeated && enemyDefeated && !heroDefeated) {
-        addBeat(V4BeatKind.BOSS_SETTLE, v4BossSettleDuration, 0)
-        if (journeyWon) addBeat(V4BeatKind.VICTORY, 680, 0)
+        addBeat(SurvivalBeatKind.BOSS_SETTLE, bossSettleDuration, 0)
+        if (journeyWon) addBeat(SurvivalBeatKind.VICTORY, 680, 0)
     }
-    if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(V4BeatKind.TRAVEL, 480, 0)
+    if (journeyContinues && enemyDefeated && !heroDefeated) addBeat(SurvivalBeatKind.TRAVEL, 480, 0)
 }

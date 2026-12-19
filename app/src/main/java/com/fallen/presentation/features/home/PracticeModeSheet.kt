@@ -18,8 +18,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.survival.V4PixelIcon
-import com.fallen.presentation.features.survival.V4PixelMark
+import com.fallen.presentation.features.survival.SurvivalPixelIcon
+import com.fallen.presentation.features.survival.SurvivalPixelMark
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
@@ -66,7 +66,7 @@ internal fun PracticeModeSection(
                         ) {
                             Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
                                 if (icon == AppIcon.Play) {
-                                    V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(36.dp))
+                                    SurvivalPixelMark(SurvivalPixelIcon.Book, Primary, Modifier.size(36.dp))
                                 } else {
                                     FallenIcon(icon, Modifier.size(34.dp), tint = Primary)
                                 }
@@ -175,7 +175,7 @@ internal fun PracticeModeSheet(
                     HomeShortcutCard(
                         title = "Sinh tồn từ vựng",
                         description = "Hành trình hoặc Vô tận",
-                        icon = { V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(28.dp)) },
+                        icon = { SurvivalPixelMark(SurvivalPixelIcon.Book, Primary, Modifier.size(28.dp)) },
                         modifier = Modifier.testTag("home_survival"),
                         onClick = {
                             onDismiss()

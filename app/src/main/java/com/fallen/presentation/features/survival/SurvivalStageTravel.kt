@@ -12,12 +12,12 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal fun v4StageEase(value: Float): Float {
+internal fun stageEase(value: Float): Float {
     val fraction = value.coerceIn(0f, 1f)
     return fraction * fraction * (3f - 2f * fraction)
 }
 
-internal fun DrawScope.drawV4PortalBackdrop(
+internal fun DrawScope.drawPortalBackdrop(
     from: ImageBitmap,
     fromCrop: IntRect,
     to: ImageBitmap,
@@ -31,9 +31,9 @@ internal fun DrawScope.drawV4PortalBackdrop(
     drawImage(image, crop.topLeft, crop.size, IntOffset.Zero, destination, filterQuality = FilterQuality.None)
 }
 
-internal fun DrawScope.drawV4Portal(feet: Offset, height: Float, opening: Float, time: Int) {
+internal fun DrawScope.drawPortal(feet: Offset, height: Float, opening: Float, time: Int) {
     val unit = (height / 30f).roundToInt().coerceAtLeast(1).toFloat()
-    val width = v4StageEase(opening)
+    val width = stageEase(opening)
     if (width <= 0f) return
     val origin = feet - Offset(0f, unit * 15f)
     for (y in -14..14) {
@@ -59,7 +59,7 @@ internal fun DrawScope.drawV4Portal(feet: Offset, height: Float, opening: Float,
     }
 }
 
-internal fun DrawScope.drawV4PortalFlash(progress: Float) {
+internal fun DrawScope.drawPortalFlash(progress: Float) {
     val strength = (1f - abs(progress - .5f) / .065f).coerceIn(0f, 1f)
     if (strength == 0f) return
     val unit = (size.width / 48f).roundToInt().coerceAtLeast(1).toFloat()

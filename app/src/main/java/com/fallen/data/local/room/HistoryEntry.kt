@@ -19,15 +19,10 @@ internal data class HistoryEntry(
     val recordedAt: Long,
 )
 
-internal data class HistoryCandidate(val canonicalWordId: String, val wordJson: String)
-
 @Dao
 internal interface HistoryDao {
     @Query("SELECT * FROM history_entries WHERE ownerId = :ownerId ORDER BY recordedAt DESC, canonicalWordId ASC LIMIT 30")
     suspend fun list(ownerId: String): List<HistoryEntry>
-
-    @Query("SELECT canonicalWordId, wordJson FROM history_entries WHERE ownerId = :ownerId ORDER BY recordedAt DESC, canonicalWordId ASC")
-    suspend fun vocabularyCandidates(ownerId: String): List<HistoryCandidate>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: HistoryEntry)

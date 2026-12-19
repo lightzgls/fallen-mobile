@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.animation.core.*
@@ -30,9 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fallen.presentation.components.*
 import com.fallen.domain.model.GameRound
 import com.fallen.presentation.theme.Paper
@@ -143,7 +140,6 @@ internal fun MatchGameRound(
             }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = WrongInk) }
-            model.retry?.let { OutlineButton("Thử lại", onClick = it) }
         }
         if (saved || matches == round.questions.size) {
             Column(Modifier.fillMaxWidth().background(White).padding(horizontal = 24.dp, vertical = 12.dp),

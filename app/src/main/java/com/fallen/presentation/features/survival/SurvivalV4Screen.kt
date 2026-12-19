@@ -2,12 +2,8 @@ package com.fallen.presentation.features.survival
 
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
-import com.fallen.domain.model.GUEST_OWNER
-import com.fallen.domain.port.VocabularyStore
 import com.fallen.domain.port.SurvivalV4Repository
-import com.fallen.domain.port.LearnerProfileStore
 import android.animation.ValueAnimator
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -77,21 +73,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.core.errors.LearningException
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.SurvivalMotion
-import com.fallen.core.network.offline
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.model.Word
-import java.util.UUID
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.Header
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -111,23 +102,18 @@ private const val staticAnswerRevealMs = 1200L
 
 @Composable
 internal fun SurvivalV4Screen(
-    survival: SurvivalV4Repository,
+    store: SurvivalV4Repository,
     speech: SpeechPlayer,
     owner: String,
-    profiles: LearnerProfileStore,
-    vocabulary: VocabularyStore? = null,
-    history: HistoryStore? = null,
     onLookup: (() -> Unit)? = null,
     onAnimationMeasured: ((startNanos: Long, endNanos: Long) -> Unit)? = null,
     showEntry: Boolean = false,
     savedWordIds: Set<String> = emptySet(),
-    onSaveWord: (suspend (Word) -> Unit)? = null,
+    onSaveWord: suspend (Word) -> Unit,
     back: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val artwork = remember(context) { SurvivalV4Art(context.assets) }
-    var localMode by rememberSaveable(owner) { mutableStateOf((owner == GUEST_OWNER || context.offline()) && survival.offlineAvailable) }
-    val store = survival
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val questionState = rememberSaveableStateHolder()
@@ -170,8 +156,6 @@ internal fun SurvivalV4Screen(
     var atEntry by rememberSaveable(owner) { mutableStateOf(showEntry) }
     var mode by rememberSaveable(owner) { mutableStateOf(V4Mode.JOURNEY) }
     var showingVocabulary by remember(owner) { mutableStateOf(false) }
-    var preparedVocabularyRun by remember(store) { mutableStateOf<String?>(null) }
-    val wordCommands = remember(owner) { mutableMapOf<String, String>() }
 
     suspend fun load(operation: suspend () -> V4Run?, turnFrom: V4Run? = null, selectedOption: Int? = null) {
         try {
@@ -238,42 +222,19 @@ internal fun SurvivalV4Screen(
         scope.launch { load(operation, turnFrom, selectedOption) }
     }
 
-    // Guests run both modes on the device; signed-in learners keep Journey on their account.
-    fun runsLocally(mode: V4Mode) = localMode && (mode == V4Mode.ENDLESS || owner == GUEST_OWNER)
-    fun journeyUnavailable() = mode == V4Mode.JOURNEY && !runsLocally(mode) && (owner == GUEST_OWNER || context.offline())
-
-    suspend fun refresh(recover: Boolean = true): V4Run? {
-        store.localMode = runsLocally(mode)
-        if (journeyUnavailable()) throw LearningException("UNAVAILABLE")
-        val saved = if (recover) store.recover(mode) else store.latestMode(mode)
-        if (mode == V4Mode.ENDLESS) endlessRecord = saved.endlessRecord ?: saved.run?.endlessResult?.record
+    suspend fun refresh(): V4Run? {
+        val saved = store.saved(mode)
+        endlessRecord = saved.endlessRecord
         return saved.run
     }
 
     LaunchedEffect(store) {
-        if (atEntry && journeyUnavailable()) busy = false
-        else load({ refresh() })
-    }
-    LaunchedEffect(store, run?.id, run?.answers?.div(5), foreground) {
-        val active = run ?: return@LaunchedEffect
-        if (active.mode != V4Mode.ENDLESS || !foreground || active.status == V4Status.LOST) return@LaunchedEffect
-        try {
-            val profile = profiles.read(owner)
-            store.prepareVocabulary(
-                active.id, profile.selectedTopicIds, profile.level?.code ?: "A1",
-                history?.recentQueries(owner).orEmpty(),
-            )
-        } catch (failure: CancellationException) {
-            throw failure
-        } catch (_: Exception) {
-            Unit
-        }
-        preparedVocabularyRun = active.id
+        load(::refresh)
     }
     LaunchedEffect(foreground, pauseCount, busy) {
         if (!foreground || pauseCount == refreshedPause || busy) return@LaunchedEffect
         refreshedPause = pauseCount
-        if (failureCode == null) submit { refresh(recover = false) }
+        if (failureCode == null) submit { refresh() }
     }
     LaunchedEffect(playback) {
         val turn = playback ?: return@LaunchedEffect
@@ -348,8 +309,7 @@ internal fun SurvivalV4Screen(
             savedQuestionKey = questionKey
         }
     }
-    val preparingVocabulary = run?.mode == V4Mode.ENDLESS && run?.status != V4Status.LOST && preparedVocabularyRun != run?.id
-    val enabled = !busy && !preparingVocabulary && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary
+    val enabled = !busy && pauseCount == refreshedPause && code == null && playback == null && !showingVocabulary
     val nextEncounter = run?.takeIf { it.status == V4Status.CHECKPOINT && it.draft == null && !it.rest }
     LaunchedEffect(nextEncounter, enabled, foreground, atEntry) {
         if (!atEntry && nextEncounter != null && enabled && foreground) {
@@ -364,52 +324,37 @@ internal fun SurvivalV4Screen(
         } else if (code != null) {
             val message = when (code) {
                 "EMPTY_SOURCE" -> "Chưa đủ từ để chơi."
-                "FEATURE_UNAVAILABLE" -> "$SurvivalV4Title tạm thời chưa khả dụng."
-                "CONFLICT", "COMMAND_REUSED" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
-                "COMMAND_PENDING" -> "Lượt trước đang chờ xác nhận. Hãy thử lại để khôi phục hành trình."
+                "CONFLICT" -> "Phiên đã thay đổi. Hãy tải lại để tiếp tục."
                 else -> "Chưa tải được hành trình. Hãy thử lại."
             }
             ErrorText(message, if (busy) null else ({ submit(nextEncounter) { refresh() } }))
         }
     }
     if (atEntry) {
-        SurvivalV4Entry(artwork, run, busy || preparingVocabulary, enabled, ::navigateBack, showFailure,
+        SurvivalV4Entry(artwork, run, busy, enabled, ::navigateBack, showFailure,
             resume = { atEntry = false },
-            start = { prior ->
+            start = {
                 submit {
-                    val next = if (prior == null) store.start(mode) else store.restart(prior)
+                    val next = store.start(mode)
                     atEntry = false
                     next
                 }
             },
             mode = mode,
             endlessRecord = endlessRecord,
-            localMode = runsLocally(mode),
-            journeyAvailable = owner != GUEST_OWNER || survival.offlineAvailable,
-            switchStorage = if (owner != GUEST_OWNER && survival.offlineAvailable) ({
-                localMode = !localMode
-                selectMode(V4Mode.ENDLESS)
-            }) else null,
             selectMode = ::selectMode,
         )
         return
     }
     val waitingStageFrom = nextEncounter?.takeIf { animate && current == it }?.stageDepartureBackground()
     if (showingVocabulary && current?.mode == V4Mode.ENDLESS) {
-        SurvivalV4VocabularySheet(current.id, store, speech, savedWordIds,
-            save = { word ->
-                if (onSaveWord != null) onSaveWord(word) else {
-                    val id = wordCommands.getOrPut(word.id) { UUID.randomUUID().toString() }
-                    checkNotNull(vocabulary) { "Survival needs onSaveWord or a vocabulary store" }.save(word, id)
-                    wordCommands.remove(word.id)
-                }
-            }, dismiss = { showingVocabulary = false })
+        SurvivalV4VocabularySheet(current.id, store, speech, savedWordIds, onSaveWord) { showingVocabulary = false }
     }
     if (current != null && (current.status == V4Status.BATTLE || current.status == V4Status.WON || waitingStageFrom != null)) {
         val winner = run?.takeIf { it.status == V4Status.WON }
         val award = winner?.let { rememberV4VictoryAward(it.id, store) }
         SurvivalV4BattlePage(
-            scrollState, busy || preparingVocabulary, ::navigateBack, combatMode = true,
+            scrollState, busy, ::navigateBack, combatMode = true,
         ) { arenaHeight, viewport ->
             SurvivalV4Battle(
                 current, artwork, enabled, speech, animate, replay, elapsed.asState(), arenaHeight, viewport,
@@ -426,13 +371,9 @@ internal fun SurvivalV4Screen(
                 vocabulary = if (current.mode == V4Mode.ENDLESS && current.answers > 0 && replay == null) {
                     { SurvivalV4VocabularyButton(enabled) { speech.stop(); showingVocabulary = true } }
                 } else null,
-                action = { action -> submit {
-                    val lookup = history?.vocabularyLookupIds(owner).orEmpty()
-                        .filter { it.matches(publishedWordId) }.distinct()
-                    store.action(current, action, voiceAvailable(speech), lookup)
-                } },
-                answer = { questionId, choice, responseMs ->
-                    submit(current, selectedOption = choice as? Int) { store.answer(current, questionId, choice, responseMs) }
+                action = { action -> submit { store.action(current, action, voiceAvailable(speech)) } },
+                answer = { questionId, choice ->
+                    submit(current, selectedOption = choice as? Int) { store.answer(current, questionId, choice) }
                 },
                 fallbackListening = { questionId -> submit { store.fallbackListening(current, questionId) } },
             )
@@ -465,7 +406,7 @@ internal fun SurvivalV4Screen(
         val arriving = resting && enteringRest && animate && foreground
         val background = if (resting) current.restBackground() else current.draftBackground()
         SurvivalV4BattlePage(
-            scrollState, busy || preparingVocabulary, ::navigateBack,
+            scrollState, busy, ::navigateBack,
             backdrop = {
                 if (resting) {
                     SurvivalV4CampBackdrop(artwork, background, motion, arriving) { enteringRest = false }
@@ -731,7 +672,7 @@ private fun SurvivalV4Battle(
     failure: @Composable () -> Unit,
     vocabulary: (@Composable () -> Unit)?,
     action: (V4Action) -> Unit,
-    answer: (String, Any, Int?) -> Unit,
+    answer: (String, Any) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
     val combat = run.combat
@@ -928,7 +869,7 @@ private fun SurvivalV4LockedQuestion(
     dense: Boolean,
     answerReveal: SurvivalAnswerReveal?,
     onCastOrigin: (Offset) -> Unit,
-    answer: (String, Any, Int?) -> Unit,
+    answer: (String, Any) -> Unit,
     fallbackListening: (String) -> Unit,
 ) {
     val listening = question.challenge == SurvivalChallenge.LISTEN
@@ -951,20 +892,13 @@ private fun SurvivalV4LockedQuestion(
             }
             V4ListeningFallback(enabled) { fallbackListening(question.id) }
         } else {
-            val timing = remember { SurvivalResponseTime(SystemClock::elapsedRealtime) }
-            if (enabled) {
-                LifecycleResumeEffect(timing) {
-                    timing.resume()
-                    onPauseOrDispose { timing.pause() }
-                }
-            }
             SurvivalQuestionInput(
                 question,
                 "${run.id}/${question.id}",
                 enabled = enabled,
                 speech = speech,
-                select = { answer(question.id, it, timing.elapsed()) },
-                spell = { answer(question.id, it, timing.elapsed()) },
+                select = { answer(question.id, it) },
+                spell = { answer(question.id, it) },
                 onCastOrigin = onCastOrigin,
                 onListeningUnavailable = { fallbackListening(question.id) },
                 battleStyle = true,
@@ -978,8 +912,6 @@ private fun SurvivalV4LockedQuestion(
 
 private fun voiceAvailable(speech: SpeechPlayer) =
     speech.configuration(false, false) != null || speech.configuration(true, false) != null
-
-private val publishedWordId = Regex("[A-Za-z0-9_-]{1,160}")
 
 internal fun survivalV4Points(value: Double): String {
     val hundredths = (value * 100).roundToLong()

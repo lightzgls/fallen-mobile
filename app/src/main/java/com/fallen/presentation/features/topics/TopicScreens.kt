@@ -542,7 +542,8 @@ private fun TopicPhoto(topic: LearningTopic, modifier: Modifier) {
     )
 }
 
-private fun topicImage(id: String): String = when (id) {
+/** The picture of a topic, or the everyday one for topics without their own. */
+internal fun topicImage(id: String): String = when (id) {
     "food", "daily", "travel", "camping", "work" -> "topic-$id.jpg"
     else -> "topic-daily.jpg"
 }

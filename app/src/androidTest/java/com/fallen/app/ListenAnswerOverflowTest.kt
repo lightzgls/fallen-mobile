@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.domain.model.GameAnswer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,16 +18,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
-import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.GameQuestion
-import com.fallen.domain.port.GameRepository
-import com.fallen.domain.model.GameResult
-import com.fallen.domain.model.GameRound
-import com.fallen.domain.model.GameSession
 import com.fallen.presentation.features.practice.GameViewModel
 import com.fallen.presentation.features.practice.ListenGameRound
 import com.fallen.presentation.theme.FallenTheme
@@ -38,33 +34,6 @@ import org.junit.Test
 class ListenAnswerOverflowTest {
     @get:Rule val compose = createComposeRule()
 
-    private class FakeListenRepository(
-        private val question: GameQuestion,
-        private val nextQuestion: GameQuestion? = null,
-    ) : GameRepository {
-        var savedFirst = emptyList<Map<String, Any?>>()
-            private set
-
-        override suspend fun decks() = listOf(Deck("d1", "r1", "Đi đây, đi đó"))
-        override suspend fun eligible(mode: GameMode, deck: Deck?) = 1
-        override suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?) =
-            GameSession("s1", 1, GameRound("r1", 1, listOf(question)))
-        override suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?) =
-            nextQuestion?.let { game.copy(round = GameRound("r2", 2, listOf(it))) } ?: game
-        override suspend fun save(
-            id: String,
-            game: GameSession,
-            reason: String,
-            first: List<Map<String, Any?>>,
-            completion: List<Map<String, Any?>>,
-        ): GameSession {
-            savedFirst = first
-            return game
-        }
-        override suspend fun end(id: String, game: GameSession, cancelRound: Boolean) =
-            GameResult(0, 0, 0, 0, null, 0)
-    }
-
     private val speech = object : SpeechPlayer {
         override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
         override fun stop() = Unit
@@ -73,8 +42,8 @@ class ListenAnswerOverflowTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun listenGameRoundBlocksOverflowHighlightsLastSlotRedAndClearsOnDelete() {
-        val question = GameQuestion("q1", "require", emptyList(), "m1", "yêu cầu", null, "verb")
-        val viewModel = GameViewModel(FakeListenRepository(question), GameMode.LISTEN_AND_TYPE)
+        val question = GameQuestion("q1", "require", "m1", "yêu cầu", "verb")
+        val viewModel = GameViewModel(TestGames(rounds = arrayOf(listOf(question))), GameMode.LISTEN_AND_TYPE)
         compose.waitUntil(5_000) { viewModel.ready }
         viewModel.start(SpeechConfiguration("en-US", "eng", "voice", 1.0f))
         compose.waitUntil(5_000) { viewModel.game != null }
@@ -124,9 +93,9 @@ class ListenAnswerOverflowTest {
         assertFalse(clearedLastSlot.contains(SemanticsProperties.StateDescription))
     }
 
-    @Test fun listenGameRoundRespectsLongestAlternativeAndClampsPasteInDarkMode() {
-        val question = GameQuestion("q2", "color", listOf("colour"), "m2", "màu sắc", null, "noun")
-        val viewModel = GameViewModel(FakeListenRepository(question), GameMode.LISTEN_AND_TYPE)
+    @Test fun listenGameRoundClampsPasteInDarkMode() {
+        val question = GameQuestion("q2", "colour", "m2", "màu sắc", "noun")
+        val viewModel = GameViewModel(TestGames(rounds = arrayOf(listOf(question))), GameMode.LISTEN_AND_TYPE)
         compose.waitUntil(5_000) { viewModel.ready }
         viewModel.start(SpeechConfiguration("en-US", "eng", "voice", 1.0f))
         compose.waitUntil(5_000) { viewModel.game != null }
@@ -144,7 +113,7 @@ class ListenAnswerOverflowTest {
         assertEquals("colour", viewModel.answer)
         compose.onNodeWithTag("listen_overflow_warning").assertDoesNotExist()
 
-        // Pasting longer text clamps to 6 chars (longest alternative) and shows warning
+        // Pasting longer text clamps to the 6 letters and shows the warning
         answerField.performTextReplacement("colours")
         compose.waitForIdle()
         assertEquals("colour", viewModel.answer)
@@ -153,9 +122,9 @@ class ListenAnswerOverflowTest {
     }
 
     @Test fun hintsStayInsideSlotsAndEmptyChecksDoNotCountAsAttempts() {
-        val short = GameQuestion("short", "go", emptyList(), "m1", "đi", null, "verb")
-        val long = GameQuestion("long", "journey", emptyList(), "m2", "hành trình", null, "noun")
-        val repository = FakeListenRepository(short, long)
+        val short = GameQuestion("short", "go", "m1", "đi", "verb")
+        val long = GameQuestion("long", "journey", "m2", "hành trình", "noun")
+        val repository = TestGames(rounds = arrayOf(listOf(short), listOf(long)))
         val viewModel = GameViewModel(repository, GameMode.LISTEN_AND_TYPE)
         compose.waitUntil(5_000) { viewModel.ready }
         viewModel.start(SpeechConfiguration("en-US", "eng", "voice", 1.0f))
@@ -167,7 +136,7 @@ class ListenAnswerOverflowTest {
                     viewModel,
                     viewModel.game!!.round,
                     speech,
-                    canAct = !viewModel.busy && viewModel.retry == null,
+                    canAct = !viewModel.busy,
                     onBack = {},
                     onStop = {},
                 )
@@ -207,9 +176,7 @@ class ListenAnswerOverflowTest {
         check.performClick()
         compose.waitUntil(5_000) { viewModel.roundSaved }
         compose.runOnIdle {
-            val first = repository.savedFirst.single()
-            assertEquals(2, first["hintLevel"])
-            assertEquals("go", (first["answer"] as Map<*, *>)["typedAnswer"])
+            assertEquals(listOf(GameAnswer("short", correct = true, hinted = true)), repository.answers)
         }
 
         compose.onNodeWithText("Tiếp tục").performClick()

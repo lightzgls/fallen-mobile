@@ -58,7 +58,7 @@ class RoomHistoryStoreTest {
     }
 
     @Test
-    fun showsThirtyRecentWordsAndKeepsOlderPublishedLookupsForPractice() = runBlocking {
+    fun showsThirtyRecentWordsOfOneOwner() = runBlocking {
         val store = RoomHistoryStore(ApplicationProvider.getApplicationContext())
         val ownerA = "history-test-a"
         val ownerB = "history-test-b"
@@ -85,11 +85,9 @@ class RoomHistoryStoreTest {
             assertTrue(historyA.none { it.id == "shared-id" })
             assertTrue(historyA.none { it.id == "word-0" || it.id == "word-1" || it.id == "word-2" || it.id == "word-3" })
             val reopened = RoomHistoryStore(ApplicationProvider.getApplicationContext())
-            assertEquals((34 downTo 0).map { "word-$it" } + "shared-id", reopened.vocabularyLookupIds(ownerA))
-            assertEquals(listOf("other-id"), reopened.vocabularyLookupIds(ownerB))
             reopened.clear(ownerA)
-            assertTrue(store.vocabularyLookupIds(ownerA).isEmpty())
-            assertEquals(listOf("other-id"), store.vocabularyLookupIds(ownerB))
+            assertTrue(store.list(ownerA).isEmpty())
+            assertEquals(listOf("other-id"), store.list(ownerB).map { it.id })
         } finally {
             store.clear(ownerA)
             store.clear(ownerB)

@@ -155,23 +155,16 @@ Release cần Android Firebase resources cho project đã đăng ký và khai b�
 hoặc project ID dạng `demo-*` sẽ dừng trước khi khởi tạo Firebase. App Check
 Play Integrity được bật cho release.
 
-## Thử Vocabulary Survival V4 trên staging
+## Sinh tồn từ vựng
 
-Bản debug kết nối Firebase Emulator đã có lối vào **Hôm nay → Nối nghĩa → Sinh tồn từ vựng V4**.
-Để chạy bộ kiểm thử Android với Firebase Emulator từ checkout backend `fallEN`, mở Android Emulator rồi chạy `npm run test:survival-v4 -- --android ../fallen-mobile emulator-5554`. Thay đường dẫn và serial theo hai checkout và emulator đang dùng.
-Để đo FPS của đòn phản công, dùng `npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL` từ cùng checkout backend và chọn máy đã mở khóa.
-Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) bên cạnh bản fallEN đang có.
-
-Bản staging cần cấu hình Firebase và App Check cho project staging, và đặt
-`SURVIVAL_V4_ENABLED=true` trong cấu hình Functions của project đó. Cờ
-Functions mở các Callable V4 sau bước xác thực và App Check. Mọi APK đều có
-lối vào V4 và bộ hình chiến đấu.
+Hành trình và Vô tận chạy trên máy bằng luật `endless.js` đóng gói từ backend; xem
+[docs/offline.md](docs/offline.md). Để đo FPS của đòn phản công trên máy thật:
 
 ```powershell
-.\gradlew.bat :app:assembleRelease -PfirebaseProjectId=staging-project-id
+.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.fallen.app.SurvivalV4CounterBenchmark" "-Pandroid.testInstrumentationRunnerArguments.survivalV4Benchmark=true"
 ```
 
-Bảng ghi nguồn và giấy phép ảnh của V4 nằm trong
+Bảng ghi nguồn và giấy phép ảnh nằm trong
 [CREDITS.txt](app/src/survivalV4/assets/licenses/survival-v4/CREDITS.txt)
 và được đóng gói trong APK.
 

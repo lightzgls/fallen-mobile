@@ -382,7 +382,6 @@ internal fun HomeShortcutCard(
     description: String,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    badge: String? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -404,16 +403,7 @@ internal fun HomeShortcutCard(
                 icon()
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
-                    if (badge != null) {
-                        StatusPill(label = badge, tone = StatusTone.INFO)
-                    }
-                }
+                Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
                 Text(description, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)

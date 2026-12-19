@@ -23,6 +23,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Kiểm tra
 
 - Bật chế độ máy bay. Tra một từ tiếng Anh, một từ tiếng Việt và một từ gõ sai, bấm vào từ liên quan, mở chủ đề, học và đánh giá thẻ, đóng hẳn app rồi mở lại. Kiểm tra lịch ôn và kết nối lại để đồng bộ các lượt học chủ đề của tài khoản.
-- Mở Sinh tồn từ vựng → Vô tận. Khi có mạng, chọn Chơi ngoại tuyến để vào Ván trên máy. Kiểm tra tiếp tục đúng câu sau khi mở lại và kỷ lục khi hết HP. Ván và kỷ lục lưu riêng theo người chơi trên thiết bị. Ván trực tuyến vẫn dùng Firebase.
-- Khi chưa đăng nhập, mở Sinh tồn từ vựng → Hành trình. Ván chạy trên máy, lấy từ trong kho của khách và bù bằng từ KALA theo chủ đề khi kho có dưới 12 từ. Kiểm tra tiếp tục đúng trận sau khi mở lại và phần thưởng khi hạ Fire Worm lần đầu. Người đã đăng nhập vẫn chơi Hành trình trực tuyến theo tài khoản; ván Hành trình của khách không được chuyển sang tài khoản.
+- Tắt backend, mở Nối nghĩa và Nghe điền từ. Chơi với từ đã lưu, một chủ đề và một bộ từ đã tải; nguồn thiếu từ phải nói rõ lý do.
+- Mở Sinh tồn từ vựng, chơi Hành trình và Vô tận, lúc chưa đăng nhập và lúc đã đăng nhập. Cả hai chạy trên máy với cùng luật: lấy từ đã lưu trước, bù bằng từ theo chủ đề và trình độ. Kiểm tra tiếp tục đúng câu sau khi mở lại, kỷ lục Vô tận khi hết HP và phần thưởng khi hạ Fire Worm lần đầu. Ván và kỷ lục lưu riêng theo người chơi.
 - Cài giọng Anh hoặc Mỹ của Android để có câu nghe ngoại tuyến. Khi thiếu giọng, game có thể thay câu nghe bằng câu chọn từ. Xếp hạng ngoại tuyến dùng dữ liệu chủ đề, lịch sử tra và phản hồi học trên máy. Dịch vụ E5 + FAISS vẫn ở phía máy chủ.

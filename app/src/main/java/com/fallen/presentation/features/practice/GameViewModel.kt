@@ -1,5 +1,8 @@
 package com.fallen.presentation.features.practice
 
+import com.fallen.domain.model.Word
+import com.fallen.domain.model.GameSource
+import com.fallen.domain.model.GameAnswer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -7,12 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fallen.core.errors.LearningException
-import com.fallen.domain.model.Deck
 import com.fallen.domain.port.SpeechConfiguration
 import java.text.Normalizer
 import java.util.Locale
-import java.util.UUID
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.GameQuestion
@@ -20,14 +20,11 @@ import com.fallen.domain.model.GameResult
 import com.fallen.domain.model.GameSession
 import com.fallen.domain.port.GameRepository
 
-internal class GameViewModel(private val store: GameRepository, initialMode: GameMode = GameMode.MATCH_MEANINGS) : ViewModel() {
-    var decks by mutableStateOf<List<Deck>>(emptyList())
+/** Setup, rounds and result of one practice game. */
+internal class GameViewModel(private val store: GameRepository, val mode: GameMode = GameMode.MATCH_MEANINGS) : ViewModel() {
+    var sources by mutableStateOf<List<GameSource>>(emptyList())
         private set
-    var mode by mutableStateOf(initialMode)
-        private set
-    var deck by mutableStateOf<Deck?>(null)
-        private set
-    var eligible by mutableStateOf<Int?>(null)
+    var source by mutableStateOf<GameSource?>(null)
         private set
     var game by mutableStateOf<GameSession?>(null)
         private set
@@ -40,10 +37,6 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
-        private set
-    var retry by mutableStateOf<(() -> Unit)?>(null)
-        private set
-    var waitingForWrite by mutableStateOf(false)
         private set
     var selected by mutableStateOf<GameQuestion?>(null)
         private set
@@ -59,51 +52,45 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         private set
     var wrongMeaningId by mutableStateOf<String?>(null)
         private set
-    private var voice: SpeechConfiguration? = null
-    val playback: SpeechConfiguration? get() = voice
-    private val firstAnswers = linkedMapOf<String, Map<String, Any?>>()
+    var playback: SpeechConfiguration? = null
+        private set
+    private val firstAnswers = linkedMapOf<String, GameAnswer>()
 
-    val ready: Boolean
-        get() = eligible?.let { it >= if (mode == GameMode.MATCH_MEANINGS) 5 else 1 } == true
+    val ready: Boolean get() = source?.isReady(mode) == true
 
     init {
-        load()
+        loadSources()
     }
 
-    private fun load() = launchRead({
-        decks = store.decks()
-        eligible = store.eligible(mode, deck)
-    }, ::load)
-
-    fun selectSource(mode: GameMode, deck: Deck?) {
-        if (busy || retry != null) return
-        this.mode = mode
-        this.deck = deck
-        eligible = null
-        checkSource()
+    /** Reads the sources again, since words may have been saved since; keeps the chosen one, or takes the first with enough words. */
+    private fun loadSources() = perform {
+        val chosen = source
+        sources = store.sources(mode)
+        source = sources.firstOrNull { it.kind == chosen?.kind && it.id == chosen.id }
+            ?: sources.firstOrNull { it.isReady(mode) } ?: sources.firstOrNull()
     }
 
-    private fun checkSource() = launchRead({ eligible = store.eligible(mode, deck) }, ::checkSource)
+    fun selectSource(source: GameSource) {
+        if (!busy) this.source = source
+    }
 
-    suspend fun preview() = store.preview(deck)
+    suspend fun preview(): List<Word> = source?.let { store.preview(mode, it) }.orEmpty()
 
     fun start(configuration: SpeechConfiguration?) {
-        if (!ready || busy || retry != null) return
+        val source = source?.takeIf { it.isReady(mode) } ?: return
+        if (busy) return
         if (mode == GameMode.LISTEN_AND_TYPE && configuration == null) {
             error = "Thiết bị chưa có giọng đọc phù hợp. Hãy cài giọng tiếng Anh hoặc chọn giọng khác."
             return
         }
-        val selectedMode = mode
-        val selectedDeck = deck
-        write { id ->
-            val session = store.start(id, selectedMode, selectedDeck, configuration)
-            voice = configuration
-            openRound(session)
+        perform {
+            playback = configuration
+            openRound(store.start(mode, source))
         }
     }
 
     fun selectWord(question: GameQuestion) {
-        if (!busy && retry == null && question.id !in matched) {
+        if (!busy && question.id !in matched) {
             selected = question
             wrong = false
             wrongMeaningId = null
@@ -112,10 +99,9 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
 
     fun selectMeaning(choice: GameQuestion) {
         val question = selected ?: return
-        if (busy || retry != null || choice.id in matched) return
-        val attempt = mapOf("questionId" to question.id, "selectedMeaningId" to choice.meaningId)
-        rememberFirst(question, attempt, 0)
+        if (busy || choice.id in matched) return
         wrong = choice.meaningId != question.meaningId
+        rememberFirst(question, correct = !wrong)
         wrongMeaningId = choice.id.takeIf { wrong }
         if (!wrong) {
             matched = matched + question.id
@@ -124,7 +110,7 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
     }
 
     fun type(value: String, maxLength: Int = 300) {
-        if (busy || retry != null) return
+        if (busy) return
         answer = clampListenAnswer(value, maxLength)
         wrong = false
     }
@@ -132,7 +118,7 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
     val canHint: Boolean
         get() {
             val question = game?.round?.questions?.singleOrNull() ?: return false
-            return !roundSaved && !busy && retry == null && hintLevel < minOf(3, question.spelling.length)
+            return !roundSaved && !busy && hintLevel < minOf(3, question.spelling.length)
         }
 
     fun hint() {
@@ -141,65 +127,49 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
 
     fun checkAnswer() {
         val question = game?.round?.questions?.singleOrNull() ?: return
-        if (answer.isBlank() || busy || retry != null) return
-        val attempt = mapOf("questionId" to question.id, "typedAnswer" to answer)
-        rememberFirst(question, attempt, hintLevel)
-        wrong = (listOf(question.spelling) + question.alternatives).none { normalizeGameAnswer(it) == normalizeGameAnswer(answer) }
-        if (!wrong) save("COMPLETED", listOf(attempt))
+        if (answer.isBlank() || busy) return
+        wrong = normalizeGameAnswer(question.spelling) != normalizeGameAnswer(answer)
+        rememberFirst(question, correct = !wrong, hinted = hintLevel > 0)
+        if (!wrong) save()
     }
 
     fun completeMatch() {
-        val questions = game?.round?.questions ?: return
-        if (matched.size != questions.size) return
-        val attempts = questions.map { mapOf("questionId" to it.id, "selectedMeaningId" to it.meaningId) }
-        save("COMPLETED", attempts)
+        if (matched.size == game?.round?.questions?.size) save()
     }
 
-    suspend fun examples(question: GameQuestion) = try {
-        store.examples(question)
-    } catch (_: LearningException) {
-        emptyList()
-    }
-
-    fun skip() = save("SKIPPED")
+    fun skip() = save(skipped = true)
 
     fun next() {
         val session = game ?: return
-        if (roundSaved) write { id -> openRound(store.next(id, session, voice)) }
+        if (roundSaved) perform { openRound(store.next(session)) }
     }
 
+    /** Ends the game. Pairs already matched in an open round still count; a word being typed does not. */
     fun end() {
         val session = game ?: return
-        val needsMatchSave = !roundSaved && mode == GameMode.MATCH_MEANINGS
-        if (needsMatchSave) {
-            save("STOP_AND_SAVE", finishSession = true)
-        } else {
-            write { id -> result = store.end(id, session, !roundSaved) }
+        perform {
+            if (!roundSaved && mode == GameMode.MATCH_MEANINGS) store.save(session, firstAnswers.values.toList())
+            result = store.end(session)
         }
     }
 
     fun playAgain() {
         game = null
         result = null
-        error = null
-        checkSource()
+        loadSources()
     }
 
-    private fun rememberFirst(question: GameQuestion, attempt: Map<String, Any?>, hint: Int) {
-        firstAnswers.putIfAbsent(question.id, mapOf("answer" to attempt, "firstOrder" to firstAnswers.size + 1, "hintLevel" to hint))
+    private fun rememberFirst(question: GameQuestion, correct: Boolean, hinted: Boolean = false) {
+        firstAnswers.putIfAbsent(question.id, GameAnswer(question.id, correct, hinted))
     }
 
-    private fun save(reason: String, completion: List<Map<String, Any?>> = emptyList(), finishSession: Boolean = false) {
+    private fun save(skipped: Boolean = false) {
         val session = game ?: return
         if (roundSaved) return
-        val first = firstAnswers.values.toList()
-        val endId = UUID.randomUUID().toString()
-        write { id ->
-            val saved = store.save(id, session, reason, first, completion)
-            game = saved
-            roundSkipped = reason == "SKIPPED"
+        perform {
+            game = store.save(session, firstAnswers.values.toList())
+            roundSkipped = skipped
             roundSaved = true
-            if (finishSession) result = store.end(endId, saved, false)
         }
     }
 
@@ -217,53 +187,23 @@ internal class GameViewModel(private val store: GameRepository, initialMode: Gam
         game = session
     }
 
-    private fun write(action: suspend (String) -> Unit) {
-        if (busy || retry != null) return
-        val id = UUID.randomUUID().toString()
-        launchWrite { action(id) }
-    }
-
-    private fun launchWrite(action: suspend () -> Unit): Unit = runAction({
-        waitingForWrite = true
-        action()
-        waitingForWrite = false
-    }) { failure ->
-        waitingForWrite = failure.code in uncertain
-        if (waitingForWrite) retry = { launchWrite(action) }
-    }
-
-    private fun launchRead(action: suspend () -> Unit, tryAgain: () -> Unit) = runAction(action) {
-        retry = tryAgain
-    }
-
-    private fun runAction(action: suspend () -> Unit, failed: (LearningException) -> Unit) {
+    private fun perform(action: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
-        retry = null
         viewModelScope.launch {
             try {
                 action()
-            } catch (failure: CancellationException) {
-                throw failure
             } catch (failure: LearningException) {
                 error = when (failure.code) {
                     "INSUFFICIENT_GAME_SOURCE", "EMPTY_SOURCE" -> "Nguồn này chưa đủ từ để chơi."
                     "SOURCE_EXHAUSTED" -> "Bạn đã chơi hết từ phù hợp. Hãy xem tổng kết."
-                    "TTS_UNAVAILABLE" -> "Chưa có giọng đọc phù hợp."
-                    "COMMAND_PENDING" -> "Máy chủ đang xử lý. Hãy kiểm tra lại."
-                    "CONFLICT" -> "Phiên đã thay đổi. Hãy mở lại trò chơi."
-                    else -> "Chưa thể kết nối hoặc hoàn tất thao tác."
+                    else -> "Chưa đọc được từ trên máy. Hãy mở lại trò chơi."
                 }
-                failed(failure)
             } finally {
                 busy = false
             }
         }
-    }
-
-    private companion object {
-        val uncertain = setOf("UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL", "UNKNOWN", "INVALID_RESPONSE", "COMMAND_PENDING")
     }
 }
 
@@ -271,7 +211,7 @@ internal fun normalizeGameAnswer(text: String) = Normalizer.normalize(text, Norm
     .trim().replace(Regex("[\\s\\p{Z}]+"), " ").lowercase(Locale.ENGLISH)
 
 internal fun listenAnswerMaxLength(question: GameQuestion): Int =
-    maxOf(question.spelling.length, question.alternatives.maxOfOrNull { it.length } ?: 0).coerceAtLeast(1)
+    question.spelling.length.coerceAtLeast(1)
 
 internal fun clampListenAnswer(value: String, maxLength: Int = 300): String =
     value.take(maxLength.coerceIn(1, 300))

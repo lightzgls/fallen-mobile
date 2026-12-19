@@ -46,17 +46,6 @@ class RoomHistoryStore internal constructor(private val database: AppDatabase) :
         return dao.list(normalizedOwner).mapNotNull { entry -> runCatching { decodeWord(entry.wordJson) }.getOrNull() }
     }
 
-    override suspend fun vocabularyLookupIds(owner: String): List<String> {
-        val normalizedOwner = owner.trim()
-        if (normalizedOwner.isEmpty()) return emptyList()
-        return dao.vocabularyCandidates(normalizedOwner).mapNotNull { entry ->
-            val word = runCatching { JSONObject(entry.wordJson) }.getOrNull() ?: return@mapNotNull null
-            entry.canonicalWordId.takeIf {
-                word.optInt("version") > 0 && !word.isNull("releaseId") && word.optString("releaseId").isNotBlank()
-            }
-        }
-    }
-
     override suspend fun record(owner: String, word: Word) {
         val normalizedOwner = owner.trim()
         if (normalizedOwner.isEmpty()) return

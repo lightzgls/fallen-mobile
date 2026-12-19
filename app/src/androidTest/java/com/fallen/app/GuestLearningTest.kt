@@ -15,7 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.util.UUID
-import com.fallen.data.game.LocalGameRepository
 
 @RunWith(AndroidJUnit4::class)
 class GuestLearningTest {
@@ -75,28 +74,6 @@ class GuestLearningTest {
         guest.rate(RatingRequest(session.id, words[0].id, RatingChoice.REMEMBERED, "rate", guest.ratingContext(session.id, words[0].id)))
         assertEquals(words[1].id, guest.source(source).nextWordId)
         assertEquals(1, guest.savedCount())
-        LocalLearningDatabase(context).removeOwner(owner)
-    }
-
-    @Test fun guestGameGradesFirstAnswersAndDoesNotDuplicateRetriedResults() = runBlocking {
-        val owner = "game-guest-${UUID.randomUUID()}"
-        val local = SQLiteLocalLearningStore(context, owner)
-        words.forEachIndexed { i, word -> local.save(word, "save-$i") }
-        val prefs = "game-test-${UUID.randomUUID()}"
-        val game = LocalGameRepository(context, local, prefs)
-        val session = game.start("start", GameMode.MATCH_MEANINGS, null, null)
-        val first = session.round.questions.take(4).mapIndexed { i, question -> mapOf<String, Any?>(
-            "firstOrder" to i + 1, "hintLevel" to 0,
-            "answer" to mapOf("questionId" to question.id, "selectedMeaningId" to if (i < 3) question.meaningId else "wrong")) }
-        val saved = game.save("save-round", session, "STOP_AND_SAVE", first, emptyList())
-        assertEquals(saved, game.save("save-round", session, "STOP_AND_SAVE", first, emptyList()))
-        val result = game.end("end", saved, false)
-        assertEquals(3, result.correct)
-        assertEquals(1, result.incorrect)
-        assertEquals(1, result.unanswered)
-        assertEquals(75, result.accuracy)
-        assertEquals(result, game.end("end", saved, false))
-        PreferencesFile.get(context, prefs).edit { clear() }
         LocalLearningDatabase(context).removeOwner(owner)
     }
 

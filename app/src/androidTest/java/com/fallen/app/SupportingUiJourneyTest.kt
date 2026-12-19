@@ -1,5 +1,8 @@
 package com.fallen.app
 
+import com.fallen.domain.model.GameQuestion
+import com.fallen.domain.model.GameSourceKind
+import com.fallen.domain.model.GameSource
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -10,8 +13,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.domain.model.Appearance
 import com.fallen.domain.model.StudyPreferences
-import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
@@ -23,7 +24,6 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.data.remote.FirebaseGameRepository
 
 class SupportingUiJourneyTest {
     @get:Rule val compose = createComposeRule()
@@ -85,25 +85,24 @@ class SupportingUiJourneyTest {
                 heard += british
             }
         }
-        var checks = 0
-        val store = FirebaseLearningStore(LearningCallable { name, _ ->
-            when (name) {
-                "getPublishedDecks" -> mapOf("items" to listOf(deck))
-                "getEligibleGameSource" -> mapOf("count" to if (checks++ == 0) 0 else 8)
-                "getStudySource" -> mapOf("words" to emptyList<Any>())
-                else -> error("Unexpected request: $name")
-            }
-        }, null)
+        val games = TestGames(listOf(
+            GameSource(GameSourceKind.SAVED, "saved", "Đã lưu", words = 0),
+            GameSource(GameSourceKind.TOPIC, "travel", "Du lịch", level = "A2"),
+            GameSource(GameSourceKind.DECK, "trip", "Đi đây, đi đó", words = 8),
+        ))
         compose.setContent {
             FallenTheme(darkTheme = true) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    GameScreen(FirebaseGameRepository(store), player, GameMode.LISTEN_AND_TYPE) {}
+                    GameScreen(games, player, GameMode.LISTEN_AND_TYPE) {}
                 }
             }
         }
         compose.onNodeWithText("Nối nghĩa").assertDoesNotExist()
-        compose.onNodeWithText("Chọn nguồn khác").performClick()
+        // With nothing saved yet, the first topic is ready to play.
+        compose.onNodeWithText("Từ trình độ A2").assertExists()
         compose.onNodeWithText("Du lịch").performClick()
+        compose.onNodeWithText("Chưa có từ đơn nào để nghe.", substring = true).assertExists()
+        compose.onNodeWithText("Đi đây, đi đó").performClick()
         compose.onNodeWithText("8 từ").assertExists()
         compose.onNodeWithText("Anh–Mỹ").performScrollTo().performClick()
         compose.onNodeWithText("Nghe thử").performScrollTo().performClick()
@@ -112,21 +111,9 @@ class SupportingUiJourneyTest {
     }
 
     @Test fun practiceSetupCanStartMatchingFromPersonalWords() {
-        val store = FirebaseLearningStore(LearningCallable { name, _ ->
-            when (name) {
-                "getPublishedDecks" -> mapOf("items" to listOf(deck))
-                "getEligibleGameSource" -> mapOf("count" to 5)
-                "getStudySource" -> mapOf("words" to emptyList<Any>())
-                "startGame" -> mapOf("game" to mapOf("id" to "game-1", "version" to 1),
-                    "firstRound" to mapOf("id" to "round-1", "order" to 1, "questions" to (1..5).map {
-                        mapOf("id" to "word-$it", "wordCopy" to mapOf("spelling" to "word $it",
-                            "meaningId" to "meaning-$it", "meaning" to "nghĩa $it"))
-                    }))
-                else -> error("Unexpected request: $name")
-            }
-        }, null)
+        val games = TestGames(rounds = arrayOf((1..5).map { GameQuestion("word-$it", "word $it", "meaning-$it", "nghĩa $it", "noun") }))
         compose.setContent { FallenTheme(darkTheme = false) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(FirebaseGameRepository(store), speech) {} }
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) { GameScreen(games, speech) {} }
         } }
         compose.onNodeWithText("Đã lưu").assertExists()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("5 từ").fetchSemanticsNodes().isNotEmpty() }

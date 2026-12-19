@@ -4,9 +4,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.fallen.core.errors.LearningException
-import com.fallen.data.game.SurvivalWrite
-import com.fallen.data.game.SurvivalWriteJournal
 import com.fallen.domain.model.PendingTopicStudyBatch
 import com.fallen.domain.model.TopicStudyAttempt
 import com.fallen.domain.model.TopicStudyOutcome
@@ -16,9 +13,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -56,13 +51,12 @@ class AppDatabaseTest {
         val name = "upgrade-" + UUID.randomUUID() + ".db"
         try {
             versionOneFile(name)
-            // Room upgrades the file and checks every table against version 2 before the first query returns.
+            // Room upgrades the file and checks every table against the current version before the first query returns.
             val database = AppDatabase.build(context, name, legacy = null).also { opened += it }
             val history = RoomHistoryStore(database)
             assertEquals(listOf("apple"), history.list("owner").map { it.spelling })
-            assertEquals(listOf("w1"), history.vocabularyLookupIds("owner"))
             assertTrue(RoomTopicStudyOutbox(database.topicStudyOutbox()).pending("owner").isEmpty())
-            assertEquals(2, database.openHelper.readableDatabase.version)
+            assertEquals(3, database.openHelper.readableDatabase.version)
         } finally {
             context.deleteDatabase(name)
         }
@@ -72,7 +66,6 @@ class AppDatabaseTest {
         val suffix = UUID.randomUUID().toString()
         val queries = "legacy-queries-$suffix"
         val outbox = "legacy-outbox-$suffix"
-        val writes = "legacy-writes-$suffix"
         context.getSharedPreferences(queries, Context.MODE_PRIVATE).edit().putString(
             "owner",
             JSONArray()
@@ -91,12 +84,7 @@ class AppDatabaseTest {
             )
             .putString("outbox:broken", "not json")
             .commit()
-        context.getSharedPreferences(writes, Context.MODE_PRIVATE).edit().putString(
-            "v4:owner",
-            JSONObject().put("name", "answerSurvivalV4").put("id", "cmd-9").put("request", JSONObject().put("answer", "cat")).toString(),
-        ).commit()
-
-        val database = memory(LegacyRecordImport(context, queries, outbox, writes))
+        val database = memory(LegacyRecordImport(context, queries, outbox))
         val history = RoomHistoryStore(database)
         assertEquals(listOf("apple", "banana"), history.recentQueries("owner"))
 
@@ -104,11 +92,7 @@ class AppDatabaseTest {
         assertEquals(listOf("c1"), batches.map(PendingTopicStudyBatch::commandId))
         assertEquals(TopicStudyOutcome.LEARNED, batches.single().attempts.single().outcome)
 
-        val pending = SurvivalWriteJournal(database, "v4:owner").pending()
-        assertEquals("cmd-9", pending?.id)
-        assertEquals("cat", pending?.request?.get("answer"))
-
-        listOf(queries, outbox, writes).forEach { name ->
+        listOf(queries, outbox).forEach { name ->
             assertFalse("$name should be gone", File(context.dataDir, "shared_prefs/$name.xml").exists())
         }
     }
@@ -151,24 +135,5 @@ class AppDatabaseTest {
         outbox.clear("u")
         assertTrue(outbox.pending("u").isEmpty())
         assertEquals(listOf("x"), outbox.pending("other").map(PendingTopicStudyBatch::commandId))
-    }
-
-    @Test fun survivalJournalHoldsOneCommandAndClearsOnlyItsOwn() = runBlocking {
-        val database = memory()
-        val journal = SurvivalWriteJournal(database, "v4:me")
-        journal.save(SurvivalWrite("startSurvivalV4", "one", mapOf("mode" to "ENDLESS", "words" to listOf("a", "b"))), requireEmpty = true)
-        try {
-            journal.save(SurvivalWrite("startSurvivalV4", "two", emptyMap()), requireEmpty = true)
-            fail("A second command must wait for the first")
-        } catch (expected: LearningException) {
-            assertEquals("COMMAND_PENDING", expected.code)
-        }
-        assertEquals(listOf("a", "b"), journal.pending()?.request?.get("words"))
-
-        journal.clear("someone-else")
-        assertEquals("one", journal.pending()?.id)
-        journal.clear("one")
-        assertNull(journal.pending())
-        assertNull(SurvivalWriteJournal(database, "v4:other").pending())
     }
 }

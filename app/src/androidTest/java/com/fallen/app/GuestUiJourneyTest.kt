@@ -1,7 +1,10 @@
 package com.fallen.app
 
-import com.fallen.data.local.PreferencesFile
-import com.fallen.app.di.AppConnectedFeatures
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onAllNodesWithText
+import com.fallen.data.store.TopicStore
+import com.fallen.data.UnreachableBackend
+import com.fallen.app.di.AppPracticeFeatures
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,7 +17,6 @@ import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.data.game.LocalGameRepository
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
 import kotlinx.coroutines.runBlocking
@@ -45,9 +47,9 @@ class GuestUiJourneyTest {
         compose.setContent {
             FallenTheme(darkTheme = false) {
                 LearningApp(store, graph.dictionary, graph.history, speech, "guest", localLearningStore = local,
-                    connected = AppConnectedFeatures(
-                        context, graph.firebase(), "guest", graph.learnerProfiles, graph.dictionary, graph.topicContent,
-                        guestGames = LocalGameRepository(context, store, "ui-$owner"),
+                    practice = AppPracticeFeatures(
+                        context, owner, store, TopicStore(UnreachableBackend(), owner, local, graph.topicContent),
+                        graph.learnerProfiles, graph.dictionary, graph.topicContent,
                     ),
                     onSignIn = { signIns.incrementAndGet() })
             }
@@ -71,13 +73,19 @@ class GuestUiJourneyTest {
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
         compose.onNodeWithTag("home_match").performScrollTo().performClick()
         compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
+        // One saved word is not enough, so a topic is ready instead.
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Từ trình độ A1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Bắt đầu").assertIsEnabled().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("0 / 5 cặp").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithText("Thoát và xem tổng kết").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Chơi lại").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
         compose.onNodeWithTag("practice_sheet_close").performClick()
         compose.onNodeWithTag("nav_home").assertIsDisplayed()
         assertEquals(0, signIns.get())
         runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
-        PreferencesFile.get(context, "ui-$owner").edit { clear() }
     }
 
     private class DemoDecks(private val demo: DemoLearningStore) : DeckDownloads {

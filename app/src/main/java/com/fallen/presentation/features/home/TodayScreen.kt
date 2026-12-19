@@ -48,7 +48,6 @@ internal fun ColumnScope.TodayScreen(
     onReports: (() -> Unit)?,
     dashboard: (@Composable (Int?, @Composable () -> Unit) -> Unit)?,
     recommended: (@Composable () -> Unit)? = null,
-    requiresSignInForConnected: Boolean = false,
     onReview: () -> Unit,
     onExplore: () -> Unit,
     onOpenDeck: (Deck) -> Unit,
@@ -95,7 +94,6 @@ internal fun ColumnScope.TodayScreen(
                 onMatch = onGames,
                 onListen = onListen,
                 onSurvival = onSurvival,
-                requiresSignInForConnected = requiresSignInForConnected,
             )
         }
         if (dashboard != null) {

@@ -1,137 +1,170 @@
 package com.fallen.data.game
 
-import com.fallen.data.local.PreferencesFile
-import android.content.Context
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.learning.LocalLearningCodec
-import com.fallen.domain.model.*
+import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.store.TopicStore
+import com.fallen.data.store.lookupKey
+import com.fallen.domain.model.GameAnswer
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameQuestion
+import com.fallen.domain.model.GameResult
+import com.fallen.domain.model.GameRound
+import com.fallen.domain.model.GameSession
+import com.fallen.domain.model.GameSource
+import com.fallen.domain.model.GameSourceKind
+import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.TopicLevel
+import com.fallen.domain.model.Word
+import com.fallen.domain.model.gameExamples
 import com.fallen.domain.port.GameRepository
-import com.fallen.domain.port.SpeechConfiguration
-import com.fallen.domain.port.LearningStore
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
-import java.text.Normalizer
-import java.util.Locale
+import com.fallen.domain.port.LearnerProfileStore
 import java.util.UUID
 
-/** Guest rounds are graded and committed on-device, without account or server requests. */
-internal class LocalGameRepository(context: Context, private val learning: LearningStore, preferenceName: String = "guest_games") : GameRepository {
-    private val prefs = PreferencesFile.get(context, preferenceName)
-    private val mutex = Mutex()
-    override suspend fun decks() = learning.decks()
-    private suspend fun words(deck: Deck?): List<Word> = learning.source(StudySource(deck?.id, deck?.revisionId)).words
-        .filter { it.spelling.isNotBlank() && it.meanings.firstOrNull()?.text?.isNotBlank() == true }
-        .distinctBy { normalize(it.meanings.first().text) }
-    override suspend fun preview(deck: Deck?) = words(deck).take(2)
-    override suspend fun eligible(mode: GameMode, deck: Deck?) = words(deck).size
+private const val MAX_LISTEN_LETTERS = 14
+private val listenSpelling = Regex("[A-Za-z]+(?:['-][A-Za-z]+)*")
 
-    override suspend fun start(id: String, mode: GameMode, deck: Deck?, voice: SpeechConfiguration?): GameSession = mutex.withLock {
-        val fingerprint = "$mode:${deck?.id}:${deck?.revisionId}"
-        replay(id, "start", fingerprint)?.let { return@withLock decode(it) }
-        if (mode == GameMode.LISTEN_AND_TYPE && voice == null) throw LearningException("TTS_UNAVAILABLE")
-        val pool = words(deck).shuffled()
-        if (pool.size < if (mode == GameMode.MATCH_MEANINGS) 5 else 1) throw LearningException("INSUFFICIENT_GAME_SOURCE")
-        val state = JSONObject().put("id", "guest-game-${UUID.randomUUID()}").put("mode", mode.name).put("version", 1)
-            .put("pool", JSONArray().apply { pool.forEach { put(LocalLearningCodec.word(it)) } }).put("offset", 0).put("order", 0)
-            .put("correct", 0).put("incorrect", 0).put("unanswered", 0).put("streak", 0).put("best", 0).put("saved", false).put("ended", false)
-        round(state)
-        commit(id, "start", fingerprint, state)
-        decode(state)
-    }
-
-    override suspend fun next(id: String, game: GameSession, voice: SpeechConfiguration?): GameSession = mutex.withLock {
-        replay(id, "next", "${game.id}:${game.version}")?.let { return@withLock decode(it) }
-        val state = read(game)
-        if (!state.getBoolean("saved")) throw LearningException("CONFLICT")
-        round(state)
-        state.put("version", game.version + 1)
-        commit(id, "next", "${game.id}:${game.version}", state)
-        decode(state)
-    }
-
-    override suspend fun save(id: String, game: GameSession, reason: String, first: List<Map<String, Any?>>, completion: List<Map<String, Any?>>): GameSession = mutex.withLock {
-        val fingerprint = JSONObject().put("session", game.id).put("version", game.version).put("reason", reason).put("first", JSONArray(first)).put("completion", JSONArray(completion)).toString()
-        replay(id, "save", fingerprint)?.let { return@withLock decode(it) }
-        val state = read(game)
-        if (state.getBoolean("saved")) throw LearningException("CONFLICT")
-        val questions = decode(state).round.questions.associateBy { it.id }
-        val seen = mutableSetOf<String>()
+/** Games over one learner's saved words, the bundled topics and the decks already on the device. */
+internal class LocalGameRepository(
+    private val owner: String,
+    private val learning: DeviceLearningStore,
+    private val topics: TopicStore?,
+    private val profiles: LearnerProfileStore,
+) : GameRepository {
+    private class Play(val mode: GameMode, val words: List<Word>) {
+        val id = UUID.randomUUID().toString()
+        var order = 0
+        var saved = true
+        var questions = emptyList<GameQuestion>()
         var correct = 0
         var incorrect = 0
-        var streak = state.getInt("streak")
-        var best = state.getInt("best")
-        for (row in first.sortedBy { (it["firstOrder"] as? Number)?.toInt() ?: Int.MAX_VALUE }) {
-            val answer = row["answer"] as? Map<*, *> ?: throw LearningException("VALIDATION_FAILED")
-            val questionId = answer["questionId"] as? String ?: throw LearningException("VALIDATION_FAILED")
-            val question = questions[questionId] ?: throw LearningException("VALIDATION_FAILED")
-            if (!seen.add(questionId)) throw LearningException("VALIDATION_FAILED")
-            val hit = if (state.getString("mode") == GameMode.MATCH_MEANINGS.name) answer["selectedMeaningId"] == question.meaningId
-                else normalize(answer["typedAnswer"] as? String ?: "") == normalize(question.spelling)
-            if (hit && (row["hintLevel"] as? Number)?.toInt() == 0) { correct++; streak++ } else { incorrect++; streak = 0 }
-            best = maxOf(best, streak)
+        var unanswered = 0
+        var streak = 0
+        var best = 0
+    }
+
+    private var play: Play? = null
+
+    override suspend fun sources(mode: GameMode): List<GameSource> {
+        val saved = GameSource(GameSourceKind.SAVED, "saved", "Đã lưu", words = playable(mode, savedWords()).size)
+        val profile = profiles.read(owner)
+        val level = profile.level?.code ?: TopicLevel.A1.name
+        val catalog = topics?.topics().orEmpty()
+            .sortedBy { topic -> profile.selectedTopicIds.indexOf(topic.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+            .map { GameSource(GameSourceKind.TOPIC, it.id, it.title, level = level) }
+        val decks = learning.downloadedDecks().map { deck ->
+            GameSource(
+                GameSourceKind.DECK, deck.id, deck.name, words = playable(mode, deckWords(deck.id, deck.revisionId)).size,
+                image = deck.image, revisionId = deck.revisionId,
+            )
         }
-        state.put("correct", state.getInt("correct") + correct).put("incorrect", state.getInt("incorrect") + incorrect)
-            .put("unanswered", state.getInt("unanswered") + questions.size - seen.size).put("streak", streak).put("best", best)
-            .put("saved", true).put("version", game.version + 1)
-        commit(id, "save", fingerprint, state)
-        decode(state)
+        return listOf(saved) + catalog + decks
     }
 
-    override suspend fun end(id: String, game: GameSession, cancelRound: Boolean): GameResult = mutex.withLock {
-        val fingerprint = "${game.id}:${game.version}:$cancelRound"
-        replay(id, "end", fingerprint)?.let { return@withLock result(it) }
-        val state = read(game)
-        if (!state.getBoolean("saved")) state.put("unanswered", state.getInt("unanswered") + state.getJSONArray("questions").length())
-        state.put("ended", true).put("version", game.version + 1)
-        commit(id, "end", fingerprint, state)
-        result(state)
+    override suspend fun preview(mode: GameMode, source: GameSource) = words(mode, source).take(2)
+
+    override suspend fun start(mode: GameMode, source: GameSource): GameSession {
+        val words = words(mode, source).shuffled()
+        if (words.size < mode.minimumWords) throw LearningException("INSUFFICIENT_GAME_SOURCE")
+        val started = Play(mode, if (mode == GameMode.MATCH_MEANINGS) withDistinctMeanings(words, mode.minimumWords) else words)
+        deal(started)
+        play = started
+        return started.view()
     }
 
-    private fun round(state: JSONObject) {
-        val pool = state.getJSONArray("pool")
-        val offset = state.getInt("offset")
-        val size = if (state.getString("mode") == GameMode.MATCH_MEANINGS.name) 5 else 1
-        if (pool.length() - offset < size) throw LearningException("SOURCE_EXHAUSTED")
-        val order = state.getInt("order") + 1
-        state.put("order", order).put("offset", offset + size).put("saved", false)
-        state.put("questions", JSONArray().apply { for (i in offset until offset + size) {
-            val word = LocalLearningCodec.readWord(pool.getJSONObject(i))
-            put(JSONObject().put("id", "q-$order-$i").put("word", LocalLearningCodec.word(word)))
-        } })
+    override suspend fun next(game: GameSession): GameSession {
+        val current = current(game)
+        if (!current.saved) throw LearningException("CONFLICT")
+        deal(current)
+        return current.view()
     }
-    private fun decode(state: JSONObject): GameSession {
-        val questions = state.getJSONArray("questions")
-        return GameSession(state.getString("id"), state.getInt("version"), GameRound("round-${state.getInt("order")}", state.getInt("order"),
-            (0 until questions.length()).map { i ->
-                val item = questions.getJSONObject(i)
-                val word = LocalLearningCodec.readWord(item.getJSONObject("word"))
-                val meaning = word.meanings.first()
-                GameQuestion(
-                    item.getString("id"), word.spelling, emptyList(), meaning.id, meaning.text, null,
-                    meaning.partOfSpeech, examples = meaning.gameExamples(),
-                )
-            }), state.getInt("best"))
+
+    override suspend fun save(game: GameSession, answers: List<GameAnswer>): GameSession {
+        val current = current(game)
+        if (current.saved) throw LearningException("CONFLICT")
+        val counted = answers.distinctBy { it.questionId }.filter { answer -> current.questions.any { it.id == answer.questionId } }
+        for (answer in counted) {
+            if (answer.correct && !answer.hinted) {
+                current.correct++
+                current.streak++
+            } else {
+                current.incorrect++
+                current.streak = 0
+            }
+            current.best = maxOf(current.best, current.streak)
+        }
+        current.unanswered += current.questions.size - counted.size
+        current.saved = true
+        return current.view()
     }
-    private fun result(state: JSONObject): GameResult {
-        val correct = state.getInt("correct")
-        val incorrect = state.getInt("incorrect")
-        return GameResult(correct, incorrect, state.getInt("unanswered"), state.getInt("best"), if (correct + incorrect == 0) null else correct * 100 / (correct + incorrect), correct + incorrect)
+
+    override suspend fun end(game: GameSession): GameResult {
+        val current = current(game)
+        if (!current.saved) current.unanswered += current.questions.size
+        play = null
+        val answered = current.correct + current.incorrect
+        return GameResult(
+            current.correct, current.incorrect, current.unanswered, current.best,
+            accuracy = if (answered == 0) null else current.correct * 100 / answered, practiced = answered,
+        )
     }
-    private fun read(game: GameSession): JSONObject {
-        val state = JSONObject(prefs.string(game.id) ?: throw LearningException("NOT_FOUND"))
-        if (state.getInt("version") != game.version || state.getBoolean("ended")) throw LearningException("CONFLICT")
-        return state
+
+    private fun current(game: GameSession) = play?.takeIf { it.id == game.id } ?: throw LearningException("NOT_FOUND")
+
+    private fun deal(play: Play) {
+        val size = play.mode.minimumWords
+        val words = play.words.drop(play.order * size).take(size)
+        if (words.size < size) throw LearningException("SOURCE_EXHAUSTED")
+        play.order++
+        play.saved = false
+        play.questions = words.mapIndexed { index, word ->
+            val meaning = word.meanings.first()
+            GameQuestion("${play.order}-$index", word.spelling, meaning.id, meaning.text, meaning.partOfSpeech, meaning.gameExamples())
+        }
     }
-    private fun replay(id: String, kind: String, fingerprint: String): JSONObject? {
-        val cached = prefs.string("command:$id")?.let(::JSONObject) ?: return null
-        if (cached.getString("kind") != kind || cached.getString("request") != fingerprint) throw LearningException("CONFLICT")
-        return cached.getJSONObject("state")
+
+    private fun Play.view() = GameSession(id, GameRound("$id-$order", order, questions), best)
+
+    private suspend fun words(mode: GameMode, source: GameSource): List<Word> = playable(
+        mode,
+        when (source.kind) {
+            GameSourceKind.SAVED -> savedWords()
+            GameSourceKind.DECK -> deckWords(source.id, source.revisionId)
+            GameSourceKind.TOPIC -> topics?.playWords(source.id, source.level, studied = 10, fresh = 40) { fits(mode, it) }.orEmpty()
+        },
+    )
+
+    private suspend fun savedWords() = learning.source(StudySource()).words
+
+    private suspend fun deckWords(id: String, revision: String?) = learning.source(StudySource(id, revision)).words
+
+    private fun playable(mode: GameMode, words: List<Word>) = words.filter { fits(mode, it) }
+        .distinctBy { lookupKey(it.spelling) }
+        .let { fitting -> if (mode == GameMode.MATCH_MEANINGS) fitting.distinctBy { lookupKey(it.meanings.first().text) } else fitting }
+
+    /** A listening word is a single English word: the voice spells out abbreviations, and a phrase does not fit the letter slots. */
+    private fun fits(mode: GameMode, word: Word): Boolean {
+        if (word.spelling.isBlank() || word.meanings.firstOrNull()?.text.isNullOrBlank()) return false
+        return mode == GameMode.MATCH_MEANINGS ||
+            word.spelling.length in 2..MAX_LISTEN_LETTERS && listenSpelling.matches(word.spelling) && word.spelling.any(Char::isLowerCase)
     }
-    private suspend fun commit(id: String, kind: String, fingerprint: String, state: JSONObject) = prefs.commit {
-        put(state.getString("id"), state.toString())
-        put("command:$id", JSONObject().put("kind", kind).put("request", fingerprint).put("state", state).toString())
+}
+
+/**
+ * Orders [words] so that each round of [roundSize] has no two words sharing a meaning, such as "nhà"
+ * and "nhà; mái ấm": the learner could not tell which pair is wanted. Falls back to any word when the source is too small.
+ */
+internal fun withDistinctMeanings(words: List<Word>, roundSize: Int): List<Word> {
+    fun parts(word: Word) = word.meanings.first().text.split(',', ';', '/').map(::lookupKey).filter(String::isNotEmpty)
+    val remaining = words.toMutableList()
+    val ordered = mutableListOf<Word>()
+    while (remaining.isNotEmpty()) {
+        val used = mutableSetOf<String>()
+        repeat(minOf(roundSize, remaining.size)) {
+            val next = remaining.firstOrNull { word -> parts(word).none { it in used } } ?: remaining.first()
+            remaining -= next
+            used += parts(next)
+            ordered += next
+        }
     }
-    private fun normalize(value: String) = Normalizer.normalize(value, Normalizer.Form.NFKC).trim().replace(Regex("[\\s\\p{Z}]+"), " ").lowercase(Locale.ENGLISH)
+    return ordered
 }

@@ -54,7 +54,7 @@ class AppNavigatorTest {
     }
 
     @Test fun popToReturnsToAScreenFurtherDown() {
-        val survival = Route.Connected(ConnectedFeature.SURVIVAL_V4)
+        val survival = Route.Practice(PracticeFeature.SURVIVAL_V4)
         val navigator = AppNavigator()
         navigator.push(survival)
         navigator.push(Route.Search)
@@ -73,6 +73,6 @@ class AppNavigatorTest {
         navigator.push(Route.Topic("food", "Đồ ăn"))
         assertEquals(3, navigator.routes.size)
         assertEquals("topic:food", navigator.current.key)
-        assertEquals("connected:GAMES", Route.Connected(ConnectedFeature.GAMES).key)
+        assertEquals("practice:GAMES", Route.Practice(PracticeFeature.GAMES).key)
     }
 }

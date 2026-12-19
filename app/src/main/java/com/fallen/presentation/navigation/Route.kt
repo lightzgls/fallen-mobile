@@ -1,7 +1,7 @@
 package com.fallen.presentation.navigation
 
-/** A feature that needs the backend, opened full screen over the learning app. */
-enum class ConnectedFeature { GAMES, LISTEN, SURVIVAL_V4 }
+/** A game, opened full screen over the learning app. */
+enum class PracticeFeature { GAMES, LISTEN, SURVIVAL_V4 }
 
 /** A screen of the learning app. */
 internal sealed interface Route {
@@ -16,12 +16,12 @@ internal sealed interface Route {
     data object Due : Route
     /** One study session, from its first flashcard to its result. */
     data object Study : Route
-    data class Connected(val feature: ConnectedFeature) : Route
+    data class Practice(val feature: PracticeFeature) : Route
 
     /** Identifies the screen's saved UI state (scroll position and the like) while it is off screen. */
     val key: String get() = when (this) {
         is Topic -> "topic:$id"
-        is Connected -> "connected:${feature.name}"
+        is Practice -> "practice:${feature.name}"
         else -> toString()
     }
 }

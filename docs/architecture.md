@@ -16,7 +16,7 @@ presentation |  platform
 | Package | Holds | May depend on |
 |---|---|---|
 | `domain` | Models and ports (interfaces) | Kotlin and coroutines only |
-| `data` | Port implementations: Firebase callables, local storage, offline game rules | `domain`, `core` |
+| `data` | Port implementations: Local storage, content and games on the device; Firebase callables for the account | `domain`, `core` |
 | `presentation` | Compose screens, ViewModels, navigation, theme | `domain`, `core`, `platform` ports |
 | `platform` | Device services: speech, Google credentials, reminders, widget, media | `domain`, `core` |
 | `app` | `FallenApplication`, activities, `LearningEntry`, `AppMode`, `di/LearningGraph` | everything |
@@ -46,7 +46,7 @@ them.
 
 ## Naming
 
-- `…Repository`: reads and writes one kind of data from one source, such as `FirebaseGameRepository` or
+- `…Repository`: reads and writes one kind of data from one source, such as `FirebaseAccountRepository` or
   `SampleRecommendationRepository`. The prefix names the source.
 - `…Store`: a domain port that combines several sources, such as `LearningStore`, or a local document.
 - `…Dao`: a Room data access object.
@@ -56,7 +56,7 @@ them.
 
 | Kind | Store | Why |
 |---|---|---|
-| Records that must not be lost: lookup history, recent queries, the topic study outbox, the Survival write journal | Room, one `AppDatabase` (`fallen-history.db`) through KSP, schemas in `app/schemas` | Migrations and transactions |
+| Records that must not be lost: lookup history, recent queries, the topic study outbox | Room, one `AppDatabase` (`fallen-history.db`) through KSP, schemas in `app/schemas` | Migrations and transactions |
 | Settings, drafts, small documents and caches | DataStore Preferences through `PreferencesFile` | Async writes, corruption handling |
 | Words, related words, topics, game synonyms | One read-only SQLite, `ContentDatabase`, shipped with the build | The same for every learner; a new build replaces it |
 | Learning state per owner (saved words, review plans, sessions, receipts) | Hand-written SQLite, `LocalLearningDatabase` | Row-level writes inside one transaction; moving it is its own project |

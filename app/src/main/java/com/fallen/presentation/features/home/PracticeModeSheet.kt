@@ -34,7 +34,6 @@ internal fun PracticeModeSection(
     onListen: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    requiresSignInForConnected: Boolean = false,
 ) {
     if (onMatch == null && onListen == null && onSurvival == null) return
     var showSheet by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +84,6 @@ internal fun PracticeModeSection(
             onMatch = onMatch,
             onListen = onListen,
             onSurvival = onSurvival,
-            requiresSignInForConnected = requiresSignInForConnected,
             onDismiss = { showSheet = false },
         )
     }
@@ -97,7 +95,6 @@ internal fun PracticeModeSheet(
     onMatch: (() -> Unit)?,
     onListen: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
-    requiresSignInForConnected: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -173,7 +170,6 @@ internal fun PracticeModeSheet(
             }
 
             if (onSurvival != null) {
-                val signInBadge = if (requiresSignInForConnected) "Cần đăng nhập" else null
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeading("Thực hành nâng cao")
                     HomeShortcutCard(
@@ -181,7 +177,6 @@ internal fun PracticeModeSheet(
                         description = "Hành trình hoặc Vô tận",
                         icon = { V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(28.dp)) },
                         modifier = Modifier.testTag("home_survival"),
-                        badge = signInBadge,
                         onClick = {
                             onDismiss()
                             onSurvival()

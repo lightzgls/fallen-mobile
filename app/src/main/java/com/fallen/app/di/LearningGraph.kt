@@ -23,7 +23,6 @@ import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.OfflineLearningSync
 import com.fallen.data.store.GuestProgressTransfer
-import com.fallen.data.game.LocalGameRepository
 import com.fallen.data.content.ContentDatabase
 import com.fallen.data.content.LocalDictionary
 import com.fallen.data.content.TopicContent
@@ -77,7 +76,6 @@ class LearningGraph(private val context: Context) {
     @Synchronized internal fun learningStore(owner: String): DeviceLearningStore = learningStores.getOrPut(owner) {
         DeviceLearningStore(context.applicationContext, firebase(), localLearning(owner))
     }
-    internal val guestGames by lazy { LocalGameRepository(context.applicationContext, learningStore(GUEST_OWNER)) }
     internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning(GUEST_OWNER), ::localLearning, callable()) }
     private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
     @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {

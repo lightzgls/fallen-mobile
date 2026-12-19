@@ -53,6 +53,9 @@ internal class DeviceLearningStore(
         }
     }
 
+    /** The decks whose words are here already, so they can be used without a download. */
+    suspend fun downloadedDecks(): List<Deck> = decks().filter { device.hasDeck(StudySource(it.id, it.revisionId)) }
+
     override suspend fun refreshDecks(): List<Deck> {
         val decks = downloads.decks()
         val rows = JSONArray()

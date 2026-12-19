@@ -7,7 +7,6 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.sqlite.db.SupportSQLiteDatabase
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 /**
@@ -19,12 +18,10 @@ internal class LegacyRecordImport(
     private val context: Context,
     private val recentQueriesFile: String = RECENT_QUERIES,
     private val topicStudyOutboxFile: String = TOPIC_STUDY_OUTBOX,
-    private val survivalWritesFile: String = SURVIVAL_WRITES,
 ) {
     fun run(db: SupportSQLiteDatabase) {
         importFile(db, recentQueriesFile) { key, value -> recentQueries(key, value) }
         importFile(db, topicStudyOutboxFile) { key, value -> topicStudyBatches(key, value) }
-        importFile(db, survivalWritesFile) { key, value -> listOfNotNull(survivalWrite(key, value)) }
     }
 
     private fun importFile(
@@ -87,21 +84,9 @@ internal class LegacyRecordImport(
         }
     }
 
-    private fun survivalWrite(owner: String, json: String): Pair<String, ContentValues>? {
-        val write = JSONObject(json)
-        val request = write.optJSONObject("request") ?: return null
-        return "survival_writes" to ContentValues().apply {
-            put("ownerId", owner)
-            put("name", write.getString("name"))
-            put("commandId", write.getString("id"))
-            put("requestJson", request.toString())
-        }
-    }
-
     companion object {
         const val RECENT_QUERIES = "recent_dictionary_queries"
         const val TOPIC_STUDY_OUTBOX = "topic_study_outbox"
-        const val SURVIVAL_WRITES = "survival_writes"
         private const val TAG = "LegacyRecordImport"
     }
 }

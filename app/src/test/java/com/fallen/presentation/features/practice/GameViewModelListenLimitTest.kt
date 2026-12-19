@@ -5,14 +5,11 @@ import org.junit.Test
 import com.fallen.domain.model.GameQuestion
 
 class GameViewModelListenLimitTest {
-    @Test fun maxLengthUsesSpellingLengthOrLongestAlternative() {
-        val single = GameQuestion("q1", "require", emptyList(), "m1", "yêu cầu", null, "verb")
+    @Test fun maxLengthIsTheSpellingLength() {
+        val single = GameQuestion("q1", "require", "m1", "yêu cầu", "verb")
         assertEquals(7, listenAnswerMaxLength(single))
 
-        val withAlternative = GameQuestion("q2", "color", listOf("colour"), "m2", "màu sắc", null, "noun")
-        assertEquals(6, listenAnswerMaxLength(withAlternative))
-
-        val blank = GameQuestion("q3", "", emptyList(), "m3", "", null, "")
+        val blank = GameQuestion("q3", "", "m3", "", "")
         assertEquals(1, listenAnswerMaxLength(blank))
     }
 

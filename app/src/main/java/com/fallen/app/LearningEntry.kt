@@ -1,5 +1,6 @@
 package com.fallen.app
 
+import com.fallen.app.di.AppPracticeFeatures
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import kotlinx.coroutines.launch
@@ -8,8 +9,6 @@ import com.fallen.domain.model.DEMO_OWNER
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.model.LevelSource
-import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.app.di.AppConnectedFeatures
 import com.fallen.BuildConfig
 import com.fallen.app.di.LearningGraph
 import androidx.compose.foundation.layout.*
@@ -19,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.navigation.ConnectedFeature
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.FallenCard
@@ -89,7 +87,6 @@ internal fun LearningEntry(
         BuildConfig.SHOW_ENVIRONMENT_PICKER && !quick -> AppMode.CHOOSE
         else -> AppMode.FIREBASE
     }) }
-    var pendingFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
     var showAuth by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -168,9 +165,6 @@ internal fun LearningEntry(
     }
     var editingInterests by rememberSaveable(mode, owner) { mutableStateOf(false) }
     var showLevelSettings by rememberSaveable(mode, owner) { mutableStateOf(false) }
-    LaunchedEffect(pendingFeature, owner) {
-        if (pendingFeature != null && owner == GUEST_OWNER) showAuth = true
-    }
     val preferences = LocalStudyPreferences.current
     LaunchedEffect(uid, preferences.appearance, preferences.widgetMinutes) {
         StudyReminders(context).update(if (mode == AppMode.FIREBASE) owner else uid)
@@ -220,7 +214,6 @@ internal fun LearningEntry(
             showAuth = false
         }) {
             if (auth.currentUser != null) auth.signOut()
-            pendingFeature = null
             showAuth = false
         }
         return
@@ -337,19 +330,11 @@ internal fun LearningEntry(
                 if (mode == AppMode.FIREBASE) graph.learningStore(owner) else store,
                 if (mode == AppMode.DEMO) graph.demoStore else graph.dictionary,
                 graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true },
-                onConnectForFeature = { target ->
-                    pendingFeature = target
-                    mode = AppMode.FIREBASE
-                },
-                pendingFeature = pendingFeature.takeUnless { showAuth },
-                onFeatureOpened = { pendingFeature = null },
-                connected = remember(store, owner, topics) {
-                    (store as? FirebaseLearningStore)?.takeIf { mode == AppMode.FIREBASE }?.let { learning ->
-                        AppConnectedFeatures(
-                            context, learning, owner, graph.learnerProfiles, graph.dictionary, graph.topicContent, graph.history, topics,
-                            guestGames = graph.guestGames.takeIf { owner == GUEST_OWNER },
-                        )
-                    }
+                practice = remember(mode, owner, topics) {
+                    if (mode == AppMode.DEMO) null
+                    else AppPracticeFeatures(
+                        context, owner, graph.learningStore(owner), topics, graph.learnerProfiles, graph.dictionary, graph.topicContent,
+                    )
                 },
                 localLearningStore = graph.localLearning(owner),
                 offlineSync = if (mode == AppMode.FIREBASE) graph.offlineSync(owner) else null,

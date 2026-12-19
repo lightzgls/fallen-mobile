@@ -15,7 +15,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -50,16 +48,14 @@ internal fun GameScreen(games: GameRepository, speech: SpeechPlayer, initialMode
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val session = model.game
     val result = model.result
-    val canAct = !model.busy && model.retry == null
+    val canAct = !model.busy
     val close = {
         speech.stop()
         if (result != null) model.playAgain()
         onBack()
     }
     val back: () -> Unit = {
-        if (!model.waitingForWrite) {
-            if (session == null || result != null) close() else confirmEnd = true
-        }
+        if (session == null || result != null) close() else confirmEnd = true
     }
     BackHandler(onBack = back)
     if (session != null && result == null && model.mode == GameMode.LISTEN_AND_TYPE) {
@@ -77,10 +73,6 @@ internal fun GameScreen(games: GameRepository, speech: SpeechPlayer, initialMode
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (model.error != null || model.retry != null) {
-                        ErrorText(model.error ?: "Chưa hoàn tất lượt chơi.", model.retry)
-                    }
                     GameSummary(result, model.mode, model::playAgain, close)
                 }
             }
@@ -166,7 +158,7 @@ internal fun RoundHeader(model: GameViewModel, round: GameRound, enabled: Boolea
         }
     })
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Text(model.deck?.name ?: "Đã lưu", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelLarge)
+        Text(model.source?.name.orEmpty(), Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelLarge)
         Text("Lượt ${round.order}", color = Primary, style = MaterialTheme.typography.labelLarge)
     }
 }

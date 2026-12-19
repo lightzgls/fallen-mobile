@@ -17,10 +17,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,9 +70,7 @@ internal fun ListenGameRound(
     onStop: () -> Unit,
 ) {
     val question = round.questions.single()
-    val maxLength = remember(question.id, question.spelling, question.alternatives) {
-        listenAnswerMaxLength(question)
-    }
+    val maxLength = remember(question.id) { listenAnswerMaxLength(question) }
     val voice = model.playback
     val focus = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
@@ -209,10 +205,7 @@ internal fun ListenGameRound(
                         }
                     }
                     if (saved) {
-                        val examples by produceState(question.examples, round.id) {
-                            value = model.examples(question)
-                        }
-                        examples.firstOrNull()?.let { ExamplePassage(it.text, it.translation) }
+                        question.examples.firstOrNull()?.let { ExamplePassage(it.text, it.translation) }
                     } else {
                         TextButton(
                             onClick = model::hint,
@@ -226,7 +219,6 @@ internal fun ListenGameRound(
             }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             model.error?.let { Text(it, color = colors.error, style = typography.bodyMedium) }
-            model.retry?.let { retry -> TextButton(retry) { Text(stringResource(R.string.thu_lai)) } }
         }
         Surface(
             Modifier.fillMaxWidth(), color = White, shadowElevation = 2.dp,

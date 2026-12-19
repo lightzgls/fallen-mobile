@@ -68,17 +68,7 @@ internal data class V4TurnEvent(
     val damage: Double,
     val shieldDamage: Double,
 )
-internal data class V4Practice(
-    val spelling: String,
-    val meaning: String,
-    val correct: Int,
-    val incorrect: Int,
-    val needsReview: Boolean,
-    val example: String?,
-)
-
 internal data class V4Rewards(val firstBossDefeated: Boolean)
-internal data class V4Summary(val words: List<V4Practice>, val bossDefeated: Boolean, val rewards: V4Rewards?)
 internal data class V4EndlessResult(val record: Int, val newRecord: Boolean)
 internal data class V4SavedMode(val run: V4Run?, val endlessRecord: Int?)
 

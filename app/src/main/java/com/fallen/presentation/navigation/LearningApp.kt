@@ -2,7 +2,6 @@ package com.fallen.presentation.navigation
 
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -90,7 +89,6 @@ import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Rule
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -103,7 +101,7 @@ internal class NavigationHolder(start: Route) : ViewModel() {
 }
 
 private val dockRoutes = setOf(Route.Today, Route.Decks, Route.Deck, Route.Topics, Route.Search, Route.Detail, Route.Saved, Route.Due)
-private val survivalRoute = Route.Connected(ConnectedFeature.SURVIVAL_V4)
+private val survivalRoute = Route.Practice(PracticeFeature.SURVIVAL_V4)
 
 @Composable
 internal fun LearningApp(
@@ -118,16 +116,13 @@ internal fun LearningApp(
     onSignIn: () -> Unit = {},
     localLearningStore: LocalLearningStore? = null,
     offlineSync: OfflineSync? = null,
-    onConnectForFeature: ((ConnectedFeature) -> Unit)? = null,
-    pendingFeature: ConnectedFeature? = null,
-    onFeatureOpened: () -> Unit = {},
     onProfile: (() -> Unit)? = null,
     profileAvatar: (@Composable () -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     todayContent: (@Composable (LearningController, Int?, @Composable () -> Unit) -> Unit)? = null,
     onLaunch: ((LearningController) -> Unit)? = null,
     reports: ReportRepository? = null,
-    connected: ConnectedFeatures? = null,
+    practice: PracticeFeatures? = null,
     topics: TopicRepository? = null,
     topicInterests: List<String> = emptyList(),
     topicLevel: String? = null,
@@ -238,27 +233,6 @@ internal fun LearningApp(
     }
 
     val screens = rememberSaveableStateHolder()
-    var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
-    val showConnectedFeatures = connected != null || (store.isDemo && onConnectForFeature != null)
-    LaunchedEffect(pendingFeature, connected, owner) {
-        if (!quick && pendingFeature != null && connected != null && owner != GUEST_OWNER) {
-            controller.openTab(Route.Today)
-            navigator.push(Route.Connected(pendingFeature))
-            onFeatureOpened()
-        }
-    }
-    val guestEndless = owner == GUEST_OWNER && connected?.offlineSurvival == true
-    fun openFeature(target: ConnectedFeature) {
-        when {
-            guestEndless && target == ConnectedFeature.SURVIVAL_V4 -> controller.open(Route.Connected(target))
-            owner == GUEST_OWNER && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && connected?.games != null ->
-                controller.open(Route.Connected(target))
-            connected == null -> demoFeature = target
-            owner != GUEST_OWNER -> controller.open(Route.Connected(target))
-            onConnectForFeature != null -> onConnectForFeature(target)
-            else -> onSignIn()
-        }
-    }
     BackHandler(enabled = quick || navigator.canGoBack) {
         if (quick) onClose() else controller.back()
     }
@@ -275,19 +249,20 @@ internal fun LearningApp(
 
     if (quick) {
         QuickLearningPopup(dictionaryState, dictionary, onClose)
-    } else if (route is Route.Connected) {
-        val insets = if (route.feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
+    } else if (route is Route.Practice) {
+        val insets = if (route.feature == PracticeFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
             val close: () -> Unit = { controller.back() }
-            val games = connected?.games
             when {
-                route.feature == ConnectedFeature.GAMES && games != null -> GameScreen(games, speech, onBack = close)
-                route.feature == ConnectedFeature.LISTEN && games != null -> GameScreen(games, speech, GameMode.LISTEN_AND_TYPE, onBack = close)
-                route.feature == ConnectedFeature.SURVIVAL_V4 && connected != null -> screens.SaveableStateProvider("survival-v4:$owner") {
-                    val survival = remember(connected, owner) { connected.survival() }
+                // The games are gone, for example after switching to sample data.
+                practice == null -> LaunchedEffect(route) { controller.back() }
+                route.feature == PracticeFeature.GAMES -> GameScreen(practice.games, speech, onBack = close)
+                route.feature == PracticeFeature.LISTEN -> GameScreen(practice.games, speech, GameMode.LISTEN_AND_TYPE, onBack = close)
+                else -> screens.SaveableStateProvider("survival-v4:$owner") {
+                    val survival = remember(practice, owner) { practice.survival() }
                     DisposableEffect(survival) { onDispose { survival.close() } }
                     SurvivalV4Screen(
-                        survival, speech, owner, connected.profiles, history = history,
+                        survival, speech, owner,
                         onLookup = { controller.open(Route.Search) },
                         showEntry = true,
                         savedWordIds = vocabularyState.savedWordIds,
@@ -295,8 +270,6 @@ internal fun LearningApp(
                         back = close,
                     )
                 }
-                // The feature is gone, for example after switching to sample data.
-                else -> LaunchedEffect(route) { controller.back() }
             }
         }
     } else {
@@ -330,10 +303,9 @@ internal fun LearningApp(
                         onReports = { showHistory = true }.takeIf { reports != null },
                         dashboard = todayContent?.let { content -> { localDue, practice -> content(controller, localDue, practice) } },
                         recommended = recommendedContent?.let { content -> { content(controller) } },
-                        onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
-                        onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
-                        onSurvival = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.SURVIVAL_V4) }) else null,
-                        requiresSignInForConnected = owner == GUEST_OWNER || connected == null,
+                        onGames = { controller.open(Route.Practice(PracticeFeature.GAMES)) }.takeIf { practice != null },
+                        onListen = { controller.open(Route.Practice(PracticeFeature.LISTEN)) }.takeIf { practice != null },
+                        onSurvival = { controller.open(survivalRoute) }.takeIf { practice != null },
                         onReview = controller::openDue,
                         onExplore = controller::openExplore,
                         onOpenDeck = controller::openDeck,
@@ -394,7 +366,7 @@ internal fun LearningApp(
                     )
                     StudyPhase.NONE -> LaunchedEffect(Unit) { controller.back() }
                 }
-                is Route.Connected -> Unit
+                is Route.Practice -> Unit
             }
             if (route != survivalRoute && survivalRoute in navigator) {
                 Column(Modifier.fillMaxWidth()) {
@@ -407,27 +379,6 @@ internal fun LearningApp(
                 LearningDock(route, explore, controller::openTab)
             }
         }
-    }
-    demoFeature?.let { feature ->
-        AlertDialog(
-            onDismissRequest = { demoFeature = null },
-            title = { Text("Kết nối để luyện tập", color = Ink) },
-            text = {
-                Text("Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.", color = Muted)
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        demoFeature = null
-                        if (onConnectForFeature != null) onConnectForFeature.invoke(feature) else onSignIn()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.dang_nhap)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { demoFeature = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.de_sau), color = Ink) }
-            },
-        )
     }
     if (showReport && reports != null && target != null) {
         ReportSheet(reports, target, onClose = { showReport = false }) {

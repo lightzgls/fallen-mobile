@@ -80,12 +80,9 @@ internal fun SurvivalV4Entry(
     back: () -> Unit,
     failure: @Composable () -> Unit,
     resume: () -> Unit,
-    start: (V4Run?) -> Unit,
+    start: () -> Unit,
     mode: V4Mode,
     endlessRecord: Int?,
-    localMode: Boolean = false,
-    journeyAvailable: Boolean = true,
-    switchStorage: (() -> Unit)? = null,
     selectMode: (V4Mode) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<V4Mode?>(null) }
@@ -139,7 +136,7 @@ internal fun SurvivalV4Entry(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        for (option in if (journeyAvailable) listOf(V4Mode.ENDLESS, V4Mode.JOURNEY) else listOf(V4Mode.ENDLESS)) {
+                        for (option in listOf(V4Mode.ENDLESS, V4Mode.JOURNEY)) {
                             SurvivalV4ModeCard(option, enabled = !busy) {
                                 selected = option
                                 if (option != mode) selectMode(option)
@@ -162,20 +159,18 @@ internal fun SurvivalV4Entry(
                 cancel = { restart = false },
                 confirm = {
                     restart = false
-                    start(savedRun)
+                    start()
                 },
             )
         } else {
             selected?.let { option ->
                 SurvivalV4ModeDialog(
                     option, savedRun, ongoing, busy || option != mode, enabled && option == mode,
-                    localMode = localMode,
-                    switchStorage = switchStorage,
                     endlessRecord = endlessRecord,
                     failure = failure,
                     dismiss = { selected = null; restart = false },
                     resume = resume,
-                    start = { if (ongoing) restart = true else start(null) },
+                    start = { if (ongoing) restart = true else start() },
                 )
             }
         }
@@ -213,8 +208,6 @@ private fun SurvivalV4ModeDialog(
     ongoing: Boolean,
     loading: Boolean,
     enabled: Boolean,
-    localMode: Boolean,
-    switchStorage: (() -> Unit)?,
     endlessRecord: Int?,
     failure: @Composable () -> Unit,
     dismiss: () -> Unit,
@@ -244,12 +237,6 @@ private fun SurvivalV4ModeDialog(
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
-                if (localMode || (mode == V4Mode.ENDLESS && switchStorage != null)) {
-                    Text(if (localMode) "Ván trên máy" else "Ván trực tuyến", color = V4BattleColors.Light)
-                    if (switchStorage != null) TextButton(onClick = switchStorage) {
-                        Text(if (localMode) "Chuyển sang trực tuyến" else "Chơi ngoại tuyến", color = mode.accent)
-                    }
-                }
                 failure()
                 if (mode == V4Mode.ENDLESS && endlessRecord != null) {
                     SurvivalV4RecordCard(endlessRecord)

@@ -19,25 +19,13 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.app.di.LearningGraph
-import com.fallen.BuildConfig
-import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.remote.awaitResult
-import com.fallen.data.game.SurvivalV4Store
-import com.fallen.data.game.SurvivalWriteJournal
 import com.fallen.presentation.theme.FallenTheme
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.functions.FirebaseFunctions
 import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -46,38 +34,13 @@ import kotlin.math.ceil
 class SurvivalV4CounterBenchmark {
     @Test fun measuresTheGuardCounterattackWithTheRealAndroidClock() {
         val args = InstrumentationRegistry.getArguments()
-        val email = args.getString("survivalV4CounterEmail")
-        val password = args.getString("survivalV4CounterPassword")
-        assumeTrue(email != null && password != null)
-        check(BuildConfig.USE_FIREBASE_EMULATORS && BuildConfig.FIREBASE_PROJECT_ID == "demo-fallen")
+        assumeTrue(args.getString("survivalV4Benchmark") == "true")
         check(ValueAnimator.areAnimatorsEnabled()) { "The benchmark needs Android animations enabled." }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val options = FirebaseOptions.Builder()
-            .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
-            .setApplicationId("1:1234567890:android:321abc456def7890")
-            .setApiKey("AIza" + "0".repeat(35))
-            .build()
-        val app = FirebaseApp.initializeApp(context, options, "survival-counter-${UUID.randomUUID()}")
-        val auth = FirebaseAuth.getInstance(app)
         val metricsThread = HandlerThread("survival-counter-frames").apply { start() }
         try {
-            val host = "127.0.0.1"
-            auth.useEmulator(host, 9099)
-            val functions = FirebaseFunctions.getInstance(app, "asia-southeast1").apply { useEmulator(host, 5001) }
-            val learning = FirebaseLearningStore(functions, host)
-            val owner = firebase {
-                val signedIn = auth.signInWithEmailAndPassword(checkNotNull(email), checkNotNull(password)).awaitResult()
-                checkNotNull(signedIn.user?.uid)
-            }
-            val journal = SurvivalWriteJournal(context, "v4:$owner")
-            val store = SurvivalV4Store(learning.callable, journal)
-            val pending = firebase { checkNotNull(store.latest()) }
-            val question = checkNotNull(pending.question)
-            val meaning = firebase {
-                LearningGraph.get(context).dictionary.search(question.prompt).first().meanings.first { it.text in question.options }.text
-            }
-            check(meaning in question.options)
+            val engine = ScriptedEngine(counterattack())
+            val meaning = "Chuyến đi"
             val frames = ConcurrentLinkedQueue<Frame>()
             val phases = listOf(
                 "UI wait" to FrameMetrics.UNKNOWN_DELAY_DURATION,
@@ -107,10 +70,10 @@ class SurvivalV4CounterBenchmark {
                     activity.setContent {
                         FallenTheme {
                             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                                SurvivalV4ForStore(
-                                    learning,
+                                SurvivalV4ForEngine(
+                                    engine,
                                     silentSpeech,
-                                    owner,
+                                    owner = "counter-benchmark",
                                     onAnimationMeasured = { start, end -> measuredInterval.complete(start..end) },
                                 ) {}
                             }
@@ -132,14 +95,6 @@ class SurvivalV4CounterBenchmark {
                     scenario.onActivity { it.window.removeOnFrameMetricsAvailableListener(listener) }
                 }
             }
-            val completed = firebase { checkNotNull(store.latest()) }
-            assertEquals(pending.answers + 1, completed.answers)
-            assertEquals(pending.version + 1, completed.version)
-            val feedback = checkNotNull(completed.feedback)
-            assertTrue(feedback.correct)
-            check(feedback.events.filter { it.type == "CounterHit" }.map { it.upgradeId } == listOf("R05", "E04"))
-            check(checkNotNull(completed.combat).enemyHp == 3.0)
-
             val reports = frames.filter { it.vsync in playbackInterval && it.duration > 0 }
             val observed = reports.groupBy { it.vsync }.values.map { group -> group.maxBy { it.duration } }.sortedBy { it.vsync }
             val times = observed.map { it.vsync }
@@ -167,8 +122,45 @@ class SurvivalV4CounterBenchmark {
             })
         } finally {
             metricsThread.quitSafely()
-            auth.signOut()
-            app.delete()
+        }
+    }
+
+    /** A guarded attack that R05 and E04 strike back at, the busiest turn on screen. */
+    private fun counterattack() = object : RunScript {
+        private val waiting = mapOf(
+            "id" to "counter", "version" to 1, "status" to "BATTLE",
+            "encounter" to mapOf("number" to 2, "stage" to 1, "enemy" to "GOBLIN", "background" to "FOREST"),
+            "heroHp" to 80, "heroMaxHp" to 100, "energy" to 1, "maxEnergy" to 5, "tokens" to 0, "wins" to 1,
+            "answers" to 4, "correct" to 4, "rest" to false,
+            "combat" to mapOf(
+                "enemyHp" to 20, "enemyMaxHp" to 32, "enemyShieldHp" to 0, "intent" to "ATTACK", "guardAvailable" to true, "action" to "GUARD",
+            ),
+            "question" to mapOf(
+                "id" to "q1", "kind" to "MEANING", "prompt" to "journey", "letters" to emptyList<String>(),
+                "options" to listOf("Sân ga", "Chuyến đi", "Hành khách", "Lịch trình"),
+            ),
+        )
+
+        override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> = when (name) {
+            "getRun" -> mapOf("run" to waiting)
+            "answerSurvivalV4" -> waiting - "question" + mapOf(
+                "version" to 2, "answers" to 5, "correct" to 5, "energy" to 2,
+                "combat" to mapOf(
+                    "enemyHp" to 3, "enemyMaxHp" to 32, "enemyShieldHp" to 0, "intent" to "REST", "guardAvailable" to true,
+                ),
+                "feedback" to mapOf(
+                    "correct" to true, "solution" to "Chuyến đi",
+                    "events" to listOf(
+                        mapOf("type" to "GuardCastSuccess"),
+                        mapOf("type" to "EnemyIntentResolve", "kind" to "ATTACK", "change" to 0),
+                        mapOf("type" to "BlockSuccess", "preventedDamage" to 6),
+                        mapOf("type" to "EnergyGained", "amount" to 1),
+                        mapOf("type" to "CounterHit", "upgradeId" to "R05", "damage" to 8, "shieldDamage" to 0),
+                        mapOf("type" to "CounterHit", "upgradeId" to "E04", "damage" to 9, "shieldDamage" to 0),
+                    ),
+                ),
+            )
+            else -> error("Unexpected command $name")
         }
     }
 

@@ -278,11 +278,10 @@ class TodayStatsUxTest {
         assertEquals(previous, selected)
     }
 
-    @Test fun practiceModeSectionOpensGroupedBottomSheetAndGuestBadges() {
+    @Test fun practiceModeSectionOpensGroupedBottomSheet() {
         var matches by mutableIntStateOf(0)
         var listens by mutableIntStateOf(0)
         var survivals by mutableIntStateOf(0)
-        var requiresSignIn by mutableStateOf(false)
         val densityDp = compose.density.density
 
         compose.setContent {
@@ -294,7 +293,6 @@ class TodayStatsUxTest {
                             onMatch = { matches++ },
                             onListen = { listens++ },
                             onSurvival = { survivals++ },
-                            requiresSignInForConnected = requiresSignIn,
                         )
                     }
                 }
@@ -316,17 +314,13 @@ class TodayStatsUxTest {
         compose.onNodeWithText("Nghe điền từ").assertIsDisplayed()
         compose.onNodeWithText("Sinh tồn từ vựng").assertIsDisplayed()
         compose.onNodeWithText("Sinh tồn từ vựng V4").assertDoesNotExist()
-        compose.onNodeWithText("Cần đăng nhập").assertDoesNotExist()
 
         val closeBtn = compose.onNodeWithTag("practice_sheet_close")
         assertTrue("Close button height >= 48dp", closeBtn.fetchSemanticsNode().boundsInRoot.height >= 47.5f * densityDp)
         closeBtn.performClick()
         compose.onNodeWithTag("practice_mode_sheet").assertDoesNotExist()
 
-        requiresSignIn = true
         trigger.performClick()
-        assertEquals(1, compose.onAllNodesWithText("Cần đăng nhập").fetchSemanticsNodes().size)
-
         compose.onNodeWithTag("home_survival").performScrollTo().performClick()
         assertEquals(1, survivals)
         compose.onNodeWithTag("practice_mode_sheet").assertDoesNotExist()

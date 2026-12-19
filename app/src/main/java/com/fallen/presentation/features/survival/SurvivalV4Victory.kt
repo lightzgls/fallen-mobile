@@ -54,7 +54,7 @@ internal fun rememberV4VictoryAward(runId: String, store: SurvivalV4Repository):
         loading = true
         failed = false
         try {
-            rewards = store.summary(runId).rewards
+            rewards = store.rewards(runId)
         } catch (_: LearningException) {
             failed = true
         } finally {

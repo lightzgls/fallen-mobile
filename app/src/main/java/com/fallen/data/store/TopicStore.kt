@@ -116,19 +116,23 @@ internal class TopicStore(
         return TopicLesson(pack.releaseId, current.name, selected)
     }
 
-    suspend fun battleWords(topic: String, level: String?, queries: List<String>): List<Word> {
+    /** Words for a game: up to [studied] from this topic's collection, then [fresh] more at the learner's level. */
+    suspend fun playWords(
+        topic: String, level: String?, studied: Int, fresh: Int, accept: (Word) -> Boolean = { true },
+    ): List<Word> {
+        val queries = lookupHistory?.recentQueries(owner).orEmpty()
         val current: OfflineTopic? = local.offlineTopic(topic)
         val recalls = current?.recalls.orEmpty()
         val difficulty = selectTopicDifficulty(initialLevel(level), recalls, topicToday())
         val pack = content.pack(topic, queries, emptySet()) ?: return emptyList()
         val ranked = selectTopicFlashcards(
-            pack.candidates, current?.learned.orEmpty(), queries, difficulty, recalls, topicToday(), 28,
+            pack.candidates.filter { accept(it.word) }, current?.learned.orEmpty(), queries, difficulty, recalls, topicToday(), fresh,
         )
-        return (current?.words.orEmpty().shuffled().take(5) + ranked).distinctBy { it.id }
+        return (current?.words.orEmpty().filter(accept).shuffled().take(studied) + ranked).distinctBy { it.id }
     }
 
-    /** Words saved on this device, newest first; Survival Journey draws from them when it runs locally. */
-    suspend fun savedBattleWords(limit: Int = 60): List<Word> {
+    /** The learner's saved words, newest first. */
+    suspend fun savedWords(limit: Int): List<Word> {
         val words = mutableListOf<Word>()
         var cursor: String? = null
         do {

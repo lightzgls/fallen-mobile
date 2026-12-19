@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -74,6 +73,7 @@ import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.components.topicCover
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
@@ -187,8 +187,6 @@ private fun ColumnScope.InterestSelectionScreen(
         )
     }
 
-    val assets = LocalContext.current.assets
-    val topicCovers = remember(assets) { assets.list("figma").orEmpty().toSet() }
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.4f) 200.dp else 134.dp),
         modifier = Modifier
@@ -256,7 +254,7 @@ private fun ColumnScope.InterestSelectionScreen(
             items(uiState.topics, key = { it.id }) { topic ->
                 InterestTopicCard(
                     topic = topic,
-                    coverAsset = topic.coverAsset ?: "topic-${topic.id}.jpg".takeIf(topicCovers::contains),
+                    coverAsset = topic.coverAsset ?: topicCover(topic.id),
                     selected = topic.id in uiState.selectedTopicIds,
                     onToggle = { onToggleTopic(topic.id) },
                 )

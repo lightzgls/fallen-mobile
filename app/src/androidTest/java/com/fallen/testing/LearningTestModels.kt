@@ -27,6 +27,7 @@ internal fun testSavedWords(store: LearningStore, owner: String, local: LocalLea
 internal class TestTopicSenses(
     ids: List<String>,
     private val topic: LearningTopic = LearningTopic("food", "Ăn uống"),
+    private val offTopic: Set<String> = emptySet(),
     private val level: (String) -> TopicLevel = { TopicLevel.A1 },
 ) : TopicSenses {
     private val candidates = ids.map { id -> candidate(id, level(id)) }
@@ -37,6 +38,8 @@ internal class TestTopicSenses(
         val own = if (topic == this.topic.id) candidates else candidates.map { candidate("$topic-${it.word.id}", it.level) }
         return OfflineTopicPack(RELEASE, own.filter { it.word.id !in excluded })
     }
+
+    override suspend fun offTopic(topic: String, ids: Collection<String>) = ids.filterTo(mutableSetOf()) { it in offTopic }
 
     override suspend fun senses(ids: Collection<String>) =
         candidates.filter { it.word.id in ids }.associate { it.word.id to it.word }

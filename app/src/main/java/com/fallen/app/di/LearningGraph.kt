@@ -11,6 +11,7 @@ import com.fallen.data.database.AppDatabase
 import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.game.SurvivalSaves
 import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.learner.InterestWords
 import com.fallen.data.learner.LearnerProgress
 import com.fallen.data.learner.LocalRecommendationRepository
 import com.fallen.data.learner.OwnerTransfer
@@ -187,6 +188,18 @@ class LearningGraph(private val context: Context) {
         override suspend fun lastTopic(owner: String) = localLearning(owner).lastStudyTopicId()
     }
     internal val localRecommendations by lazy { LocalRecommendationRepository(topicContent, history, learnerProgress) }
+    internal val interestWords by lazy {
+        InterestWords(
+            recentQueries = history::recentQueries,
+            savedWords = { owner -> localLearning(owner).saved(null).items.mapNotNull { it.word } },
+            learnedMeanings = { owner -> localLearning(owner).learnedTopicMeaningIds() },
+            similar = topicContent::similar,
+            topicWords = { owner ->
+                localRecommendations.fetchSession(owner, learnerProfiles.read(owner), adaptiveFeedback.snapshot(owner)).items.map { it.wordId to it.meaningId }
+            },
+            word = dictionary::word,
+        )
+    }
     internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
         if (mode == AppMode.DEMO) sampleRecommendationRepository else localRecommendations
     internal val deletion by lazy { FirebaseAccountDeletionRepository(callable()) }

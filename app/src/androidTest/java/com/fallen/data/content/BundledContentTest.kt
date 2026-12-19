@@ -1,9 +1,13 @@
 package com.fallen.data.content
 
+import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
+import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.ConnectionType
+import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.TopicLevel
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +50,45 @@ class BundledContentTest {
         for (term in terms.values.flatten()) {
             val entry = checkNotNull(dictionary.entry(term)) { "$term has no entry" }
             assertNotEquals(term, happy.id, entry.id)
+        }
+    }
+
+    @Test fun everyTopicOpensWithItsOwnBasicWords() = runBlocking {
+        val expected = mapOf(
+            "food" to "bread", "home" to "house", "people" to "mother", "money" to "price", "travel" to "bus",
+            "health" to "hand", "nature" to "tree", "leisure" to "music", "numbers" to "seven", "colors" to "red",
+            "technology" to "computer", "science" to "metal", "culture" to "church", "military" to "soldier",
+        )
+        for (topic in graph.topicContent.topics()) {
+            val words = checkNotNull(graph.topicContent.pack(topic.id, emptyList(), emptySet())).candidates
+            val first = words.filter { it.level == TopicLevel.A1 }.take(14).map { it.word.spelling }
+            assertTrue("${topic.id}: $first", expected.getValue(topic.id) in first)
+            assertFalse("${topic.id}: $first", first.any { it in setOf("able", "act", "about", "after", "all") })
+            assertTrue(graph.topicContent.offTopic(topic.id, words.map { it.word.meanings.single().id }).isEmpty())
+        }
+    }
+
+    @Test fun lookedUpWordsLeadToWordsCloseInMeaning() = runBlocking {
+        val close = graph.topicContent.similar(listOf("football", "guitar"), 10) { it.spelling != "soccer" }.map { it.spelling }
+        assertTrue(close.toString(), "basketball" in close && "violin" in close)
+        assertFalse(close.toString(), close.any { it in setOf("football", "guitar", "soccer") })
+        assertTrue(graph.topicContent.similar(listOf("zzqxv"), 10) { true }.isEmpty())
+    }
+
+    @Test fun theWidgetSuggestsFromLookupsAndTopicsWithoutRepeatingThem() = runBlocking {
+        val owner = "widget-" + UUID.randomUUID()
+        try {
+            assertTrue("a new learner gets topic words", graph.interestWords.words(owner).isNotEmpty())
+            graph.learnerProfiles.save(owner, LearnerProfile(listOf("travel"), CefrLevel.A1))
+            graph.history.recordQuery(owner, "football")
+            val words = graph.interestWords.words(owner)
+            Log.i("fallEN-widget", words.joinToString { "${it.spelling}=${it.meanings.first().text}" })
+            assertTrue(words.toString(), words.any { it.spelling == "stadium" } && words.any { it.spelling == "bus" })
+            assertFalse(words.any { it.spelling == "football" })
+            assertEquals(words.map { it.id }, graph.interestWords.words(owner).map { it.id })
+            for (word in words) assertEquals(word.spelling, dictionary.word(word.id)?.spelling)
+        } finally {
+            graph.clearDeletedAccount(owner)
         }
     }
 

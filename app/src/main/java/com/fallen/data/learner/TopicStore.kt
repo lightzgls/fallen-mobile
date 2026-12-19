@@ -44,13 +44,29 @@ internal class TopicStore(
     override suspend fun topics(): List<LearningTopic> = content.topics().also { knownTopics = it }
 
     override suspend fun collection(topicId: String, level: String?): TopicLesson {
-        saved(topicId, level)?.let { return it }
+        val renew = dropOffTopicWords(topicId)
+        if (!renew) saved(topicId, level)?.let { return it }
         val first = nextLesson(topicId, level, emptySet(), refill = false)
         return saved(topicId, level) ?: first
     }
 
     override suspend fun lesson(topicId: String, level: String?, excludeMeaningIds: Set<String>): TopicLesson =
         nextLesson(topicId, level, excludeMeaningIds, refill = true)
+
+    /**
+     * Removes collected words the bundled content no longer counts as words of the topic, for example after an update.
+     * Words already studied stay. True when that left too few words to study, so new ones have to open the topic.
+     */
+    private suspend fun dropOffTopicWords(topicId: String): Boolean {
+        val topic = local.offlineTopic(topicId) ?: return false
+        val studied = topic.learned + topic.recalls.map { it.meaningId }
+        val stale = content.offTopic(topicId, topic.words.map(Word::topicMeaningId).filter { it !in studied })
+        if (stale.isEmpty()) return false
+        val left = local.updateOfflineTopic(topicId) { current ->
+            current.copy(words = current.words.filter { it.topicMeaningId !in stale }, levels = current.levels - stale)
+        }
+        return left.words.count { it.topicMeaningId !in studied } < STUDY_BATCH_SIZE
+    }
 
     /** The words handed out for this topic so far, or null before the first lesson. */
     private suspend fun saved(topicId: String, level: String?): TopicLesson? =
@@ -93,7 +109,7 @@ internal class TopicStore(
             )
             val additions = selected.filter { collected.add(it.topicMeaningId) }
             topic.copy(
-                words = topic.words + additions,
+                words = if (refill) topic.words + additions else additions + topic.words,
                 levels = topic.levels + pack.candidates.filter { it.word.topicMeaningId in collected }
                     .associate { it.word.topicMeaningId to it.level },
             )

@@ -27,7 +27,7 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
 import com.fallen.presentation.components.lateLoading
-import com.fallen.presentation.features.topics.topicImage
+import com.fallen.presentation.components.topicCover
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
@@ -181,7 +181,7 @@ internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
 @Composable
 private fun SourceImage(source: GameSource, modifier: Modifier) {
     Box(modifier) {
-        val cover = source.image ?: topicImage(source.id)
+        val cover = source.image ?: topicCover(source.id)
         Asset(cover, Modifier.fillMaxSize(), scale = ContentScale.Crop, fallback = {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 FallenIcon(AppIcon.Decks, Modifier.size(32.dp), tint = Primary)

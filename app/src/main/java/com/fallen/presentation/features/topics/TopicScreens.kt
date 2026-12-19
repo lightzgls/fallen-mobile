@@ -368,7 +368,7 @@ internal fun ColumnScope.TopicDetailContent(
                     name = topic.title,
                     description = topicDescription(topic.id).orEmpty(),
                     topic = "Từ vựng",
-                    image = topicImage(topic.id),
+                    image = topicCover(topic.id),
                     count = words.size,
                 ),
             ) {
@@ -528,7 +528,7 @@ private fun TopicHeroFooter(level: String, learnedCount: Int, totalCount: Int, r
 @Composable
 private fun TopicPhoto(topic: LearningTopic, modifier: Modifier) {
     Asset(
-        filename = topicImage(topic.id),
+        filename = topicCover(topic.id),
         modifier = modifier.background(SurfaceLow),
         scale = ContentScale.Crop,
         fallback = {
@@ -542,17 +542,23 @@ private fun TopicPhoto(topic: LearningTopic, modifier: Modifier) {
     )
 }
 
-/** The picture of a topic, or the everyday one for topics without their own. */
-internal fun topicImage(id: String): String = when (id) {
-    "food", "daily", "travel", "camping", "work" -> "topic-$id.jpg"
-    else -> "topic-daily.jpg"
-}
-
 private fun topicDescription(id: String): String? = when (id) {
     "food" -> "Gọi món, hỏi giá và thanh toán"
     "daily" -> "Thói quen và việc nhà"
     "travel" -> "Mua vé và tìm đường"
     "camping" -> "Chuẩn bị đồ và dựng lều"
     "work" -> "Họp và lên lịch làm việc"
+    "home" -> "Phòng ốc, nội thất và đồ gia dụng"
+    "people" -> "Tả người, tính cách và cảm xúc"
+    "money" -> "Mua bán, ngân hàng và kinh doanh"
+    "health" -> "Cơ thể, triệu chứng và khám bệnh"
+    "nature" -> "Cây cối, động vật và thời tiết"
+    "leisure" -> "Âm nhạc, thể thao và trò chơi"
+    "numbers" -> "Đếm, đo lường và xem giờ"
+    "colors" -> "Gọi tên màu và tả ánh sáng"
+    "technology" -> "Máy tính, thiết bị và máy móc"
+    "science" -> "Thí nghiệm và khám phá"
+    "culture" -> "Đền chùa, nghi lễ và đức tin"
+    "military" -> "Quân nhân, cấp bậc và khí tài"
     else -> null
 }

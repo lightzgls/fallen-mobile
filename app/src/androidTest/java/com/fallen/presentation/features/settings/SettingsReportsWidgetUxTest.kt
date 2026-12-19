@@ -281,6 +281,12 @@ class SettingsReportsWidgetUxTest {
                     dueCount = if (dark) 3 else 0,
                 )
                 val host = FrameLayout(context)
+                if (layout != R.layout.study_widget_tiny) {
+                    val suggestion = StudyWidget.buildWidgetViews(
+                        context, dark, "demo", "Xem từ ↗", word, layout, height, dueCount = 3, suggested = true,
+                    ).apply(context, host)
+                    assertEquals("Gợi ý cho bạn", suggestion.findViewById<TextView>(R.id.widget_label).text.toString())
+                }
                 val view = remoteViews.apply(context, host)
                 if (layout == R.layout.study_widget) {
                     val density = context.resources.displayMetrics.density

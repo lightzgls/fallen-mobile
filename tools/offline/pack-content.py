@@ -4,7 +4,7 @@ Usage: python tools/offline/pack-content.py <published.sqlite> <backend checkout
 
 published.sqlite is the backend's own export of one complete KALA release (npm run kala:sqlite). This adds
 the topics with their word senses, the game synonyms, the related words and a Vietnamese index to it.
-The Kotlin reader is ContentDatabase; change SCHEMA there and here together.
+rank-topics.py then rewrites the sense table and adds the table near. The Kotlin reader is ContentDatabase; change SCHEMA there and here together.
 """
 
 from collections import Counter, defaultdict

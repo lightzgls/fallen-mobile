@@ -2,21 +2,22 @@ package com.fallen.data.content
 
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
-import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.database.LocalLearningDatabase
-import com.fallen.data.remote.FirebaseDeckDownloads
-import com.fallen.data.remote.PublicImages
+import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.SourceContent
 import com.fallen.domain.model.StudySource
 import com.fallen.presentation.features.dictionary.DictionaryLookup
-import com.fallen.app.di.LearningGraph
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
@@ -25,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
-import java.util.UUID
 
 /**
  * What a learner can do while the phone has Wi-Fi but the backend is down. Every case runs for a

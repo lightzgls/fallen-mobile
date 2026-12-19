@@ -1,8 +1,9 @@
 package com.fallen.data.learner
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fallen.core.errors.LearningException
+import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.StudySource
@@ -19,7 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.data.learner.SQLiteLocalLearningStore
 
 @RunWith(AndroidJUnit4::class)
 class SQLiteLocalLearningStoreTest {

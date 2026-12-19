@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.stats
 
-import com.fallen.presentation.components.lateLoading
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -42,31 +39,34 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.port.StatsRepository
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.ReviewCards
+import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.lateLoading
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.components.SectionHeading
 import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import com.fallen.domain.model.ChartDay
-import com.fallen.domain.port.StatsRepository
 
 @Composable
 internal fun StatsScreen(

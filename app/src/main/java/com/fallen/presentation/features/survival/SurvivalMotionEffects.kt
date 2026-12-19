@@ -21,13 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fallen.domain.model.SurvivalAction
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.fallen.domain.model.SurvivalAction
 
 private val gold = Color(0xFFFFCF79)
 private val paleGold = Color(0xFFFFEDB0)

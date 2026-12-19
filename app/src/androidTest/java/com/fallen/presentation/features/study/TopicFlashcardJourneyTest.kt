@@ -5,19 +5,19 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.sample.DemoLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
+import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.TestTopicSenses
+import com.fallen.testing.testDictionary
 import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.testing.TestTopicSenses
-import com.fallen.testing.testDictionary
 
 class TopicFlashcardJourneyTest {
     @get:Rule val compose = createComposeRule()

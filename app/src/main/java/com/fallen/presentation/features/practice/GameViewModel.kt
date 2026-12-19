@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.practice
 
-import com.fallen.domain.model.Word
-import com.fallen.domain.model.GameSource
-import com.fallen.domain.model.GameAnswer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -10,15 +7,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fallen.core.errors.LearningException
-import com.fallen.domain.port.SpeechConfiguration
-import java.text.Normalizer
-import java.util.Locale
-import kotlinx.coroutines.launch
+import com.fallen.domain.model.GameAnswer
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.GameQuestion
 import com.fallen.domain.model.GameResult
 import com.fallen.domain.model.GameSession
+import com.fallen.domain.model.GameSource
+import com.fallen.domain.model.Word
 import com.fallen.domain.port.GameRepository
+import com.fallen.domain.port.SpeechConfiguration
+import java.text.Normalizer
+import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** Setup, rounds and result of one practice game. */
 internal class GameViewModel(private val store: GameRepository, val mode: GameMode = GameMode.MATCH_MEANINGS) : ViewModel() {

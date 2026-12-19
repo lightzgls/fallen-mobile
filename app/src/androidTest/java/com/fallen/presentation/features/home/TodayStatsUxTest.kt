@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.home
 
-import com.fallen.domain.model.DayActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -11,11 +10,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +29,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.AdaptationSummary
 import com.fallen.domain.model.CefrLevel
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.model.DayActivity
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedWordItem
 import com.fallen.presentation.features.home.PracticeModeSection
@@ -37,16 +38,15 @@ import com.fallen.presentation.features.home.RecommendedSessionCard
 import com.fallen.presentation.features.home.RecommendedSessionUiState
 import com.fallen.presentation.features.home.TodayPrioritizedActions
 import com.fallen.presentation.features.home.VocabularyGrowth
-import com.fallen.domain.model.ChartDay
 import com.fallen.presentation.features.stats.StatsScreen
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.TestStats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.testing.TestStats
 
 class TodayStatsUxTest {
     @get:Rule val compose = createComposeRule()

@@ -1,14 +1,9 @@
 package com.fallen.presentation.features.home
 
-import org.junit.After
-import java.util.UUID
-import com.fallen.data.learner.SQLiteLocalLearningStore
-import com.fallen.data.database.LocalLearningDatabase
-import androidx.test.core.app.ApplicationProvider
 import android.content.Context
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,7 +15,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.sample.DemoLearningStore
 import com.fallen.data.sample.SampleRecommendationRepository
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
@@ -36,12 +34,14 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.testDictionary
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.testing.testDictionary
 
 @RunWith(AndroidJUnit4::class)
 class RecommendedSessionJourneyTest {

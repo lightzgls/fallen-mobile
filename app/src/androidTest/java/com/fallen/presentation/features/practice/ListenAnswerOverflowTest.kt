@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.practice
 
-import com.fallen.domain.model.GameAnswer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,19 +17,20 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import com.fallen.domain.model.GameAnswer
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameQuestion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.model.GameMode
-import com.fallen.domain.model.GameQuestion
 import com.fallen.presentation.features.practice.GameViewModel
 import com.fallen.presentation.features.practice.ListenGameRound
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.TestGames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.testing.TestGames
 
 class ListenAnswerOverflowTest {
     @get:Rule val compose = createComposeRule()

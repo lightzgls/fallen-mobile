@@ -1,16 +1,12 @@
 package com.fallen.presentation.features.practice
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -19,19 +15,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
-import kotlin.math.PI
-import kotlin.math.sin
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private val honey = Color(0xFFFFBE38)
 

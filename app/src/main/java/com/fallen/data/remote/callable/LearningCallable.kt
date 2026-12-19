@@ -1,14 +1,14 @@
 package com.fallen.data.remote.callable
 
 import com.fallen.core.asMap
+import com.fallen.core.errors.LearningException
+import com.fallen.core.errors.uncertainCallableWrites
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.TimeUnit
-import com.fallen.core.errors.LearningException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import com.fallen.core.errors.uncertainCallableWrites
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Transport only. Domain request and receipt mapping belong to the store. */
 internal fun interface LearningCallable {

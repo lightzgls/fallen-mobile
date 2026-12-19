@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.onboarding
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -56,16 +54,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fallen.domain.port.InterestDraftStore
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
@@ -73,14 +72,15 @@ import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.OnPrimary
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.components.StatusBanner
-import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.theme.White
 
 @Composable

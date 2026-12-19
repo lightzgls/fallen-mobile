@@ -38,14 +38,6 @@ data class AdaptiveFeedbackSnapshot(
                 .filter { (wordId, _) -> wordId in outcome.rememberedWordIds }
                 .map { (_, meaningId) -> meaningId }
         }.toSet()
-
-    internal val encounteredMeaningIds: Set<String>
-        get() = recentOutcomes.flatMap { outcome ->
-            val rated = (outcome.rememberedWordIds + outcome.forgottenWordIds).toSet()
-            outcome.deliveredWordIds.zip(outcome.deliveredMeaningIds)
-                .filter { (wordId, _) -> wordId in rated }
-                .map { (_, meaningId) -> meaningId }
-        }.toSet()
 }
 
 data class AdaptationSummary(

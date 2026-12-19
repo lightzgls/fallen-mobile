@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,26 +42,27 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.fallen.R
+import com.fallen.domain.model.SurvivalMode
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.R
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
-import com.fallen.domain.model.SurvivalStatus
-import com.fallen.domain.model.SurvivalRun
-import com.fallen.domain.model.SurvivalMode
 
 private data class EntryArt(val forest: ImageBitmap, val title: BitmapPainter, val wizard: ImageBitmap)
 private val EntryPixelFont = FontFamily(Font(R.font.vt323))

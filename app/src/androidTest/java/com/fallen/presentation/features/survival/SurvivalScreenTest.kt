@@ -17,6 +17,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -37,40 +38,39 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.core.errors.LearningException
-import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.SurvivalMotion
+import com.fallen.domain.model.SurvivalStatus
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechConfiguration
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.model.SurvivalStatus
+import com.fallen.platform.tts.TtsSpeechPlayer
 import com.fallen.presentation.features.survival.SurvivalUltimateAnimation
 import com.fallen.presentation.features.survival.survivalBattleDuration
 import com.fallen.presentation.theme.FallenTheme
-import com.fallen.platform.tts.TtsSpeechPlayer
+import com.fallen.presentation.theme.LocalStudyPreferences
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class SurvivalScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

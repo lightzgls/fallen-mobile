@@ -1,9 +1,9 @@
 package com.fallen.data.remote
 
 import com.fallen.core.errors.LearningException
+import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.domain.model.DeletionReceipt
 import com.fallen.domain.port.AccountDeletionRepository
-import com.fallen.data.remote.callable.LearningCallable
 import java.security.MessageDigest
 
 /** Account deletion requests and their status, through the backend callables. */

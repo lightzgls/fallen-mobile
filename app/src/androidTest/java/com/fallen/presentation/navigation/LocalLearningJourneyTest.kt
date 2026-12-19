@@ -4,24 +4,24 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.sample.DemoLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.domain.port.LearningStore
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.testDictionary
+import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
-import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.testing.testDictionary
 
 @RunWith(AndroidJUnit4::class)
 class LocalLearningJourneyTest {

@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -46,6 +44,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -55,14 +54,15 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import com.fallen.presentation.components.AppIcon
-import com.fallen.domain.model.SurvivalMode
+import com.fallen.R
 import com.fallen.domain.model.SurvivalFight
+import com.fallen.domain.model.SurvivalMode
 import com.fallen.domain.model.SurvivalRun
+import com.fallen.presentation.components.AppIcon
 
 internal const val SurvivalTitle = "Sinh tồn từ vựng"
 

@@ -9,14 +9,14 @@ import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.HistoryStore
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.LearningStore
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.testDictionary
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.testing.testDictionary
 
 class DeckCatalogLoadingTest {
     @get:Rule val compose = createComposeRule()

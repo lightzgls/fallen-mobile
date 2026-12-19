@@ -1,11 +1,8 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
-import com.fallen.domain.port.SurvivalRepository
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,18 +32,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.fallen.R
+import com.fallen.domain.model.SurvivalVocabularyWord
 import com.fallen.domain.model.Word
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.model.partOfSpeechLabel
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.SurvivalRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.fallen.domain.model.SurvivalVocabularyWord
 
 @Composable
 internal fun SurvivalVocabularyButton(enabled: Boolean, open: () -> Unit) {

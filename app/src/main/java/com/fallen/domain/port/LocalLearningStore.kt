@@ -1,9 +1,9 @@
 package com.fallen.domain.port
 
 import com.fallen.domain.model.RecommendedSession
-import com.fallen.domain.model.Word
-import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.SavedWord
+import com.fallen.domain.model.StudySession
+import com.fallen.domain.model.Word
 
 /** Persistent vocabulary and learning data for the active owner. */
 interface LocalLearningStore : LearningStore {

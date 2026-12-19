@@ -1,11 +1,7 @@
 package com.fallen.presentation.features.home
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -14,18 +10,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.survival.SurvivalPixelIcon
 import com.fallen.presentation.features.survival.SurvivalPixelMark
-import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Warning
 
 @Composable

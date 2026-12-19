@@ -2,19 +2,19 @@ package com.fallen.data.learner
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.fallen.data.database.AppDatabase
+import com.fallen.data.database.HistoryEntry
 import com.fallen.data.database.LearnerDataChanges
+import com.fallen.data.database.RecentQuery
+import com.fallen.domain.model.Meaning
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.HistoryStore
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
-import com.fallen.domain.port.HistoryStore
-import com.fallen.domain.model.Meaning
-import com.fallen.domain.model.Word
-import com.fallen.data.database.AppDatabase
-import com.fallen.data.database.HistoryEntry
-import com.fallen.data.database.RecentQuery
 
 class RoomHistoryStore internal constructor(private val database: AppDatabase) : HistoryStore {
     constructor(context: Context) : this(AppDatabase.get(context))

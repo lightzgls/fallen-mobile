@@ -1,5 +1,6 @@
 package com.fallen.data.sample
 
+import com.fallen.data.sample.SampleRecommendationRepository
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import kotlinx.coroutines.runBlocking
@@ -7,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.fallen.data.sample.SampleRecommendationRepository
 
 class SampleRecommendationRepositoryTest {
     private val repo = SampleRecommendationRepository(clock = { 12345L })

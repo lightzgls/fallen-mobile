@@ -1,12 +1,12 @@
 package com.fallen.presentation.features.onboarding
 
-import com.fallen.domain.port.InterestDraftStore
-import com.fallen.domain.model.normalizeLegacyTopicIds
-import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.asInterest
+import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.InterestDraftStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

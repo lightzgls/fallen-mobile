@@ -6,8 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.core.content.edit
 import androidx.sqlite.db.SupportSQLiteDatabase
-import org.json.JSONArray
 import java.io.File
+import org.json.JSONArray
 
 /**
  * Moves records that older versions kept as JSON in SharedPreferences into [AppDatabase], once.

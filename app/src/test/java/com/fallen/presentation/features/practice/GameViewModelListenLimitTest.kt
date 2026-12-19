@@ -1,8 +1,8 @@
 package com.fallen.presentation.features.practice
 
+import com.fallen.domain.model.GameQuestion
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import com.fallen.domain.model.GameQuestion
 
 class GameViewModelListenLimitTest {
     @Test fun maxLengthIsTheSpellingLength() {

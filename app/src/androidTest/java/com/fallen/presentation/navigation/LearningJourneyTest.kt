@@ -1,22 +1,21 @@
 package com.fallen.presentation.navigation
 
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.graphics.asAndroidBitmap
-import android.graphics.Bitmap
+import com.fallen.data.sample.DemoLearningStore
+import com.fallen.domain.model.*
+import com.fallen.domain.port.*
+import com.fallen.presentation.navigation.LearningApp
+import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.testDictionary
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.domain.model.*
-import com.fallen.domain.port.*
-import com.fallen.core.errors.LearningException
-import com.fallen.data.sample.DemoLearningStore
-import com.fallen.presentation.navigation.LearningApp
-import com.fallen.presentation.theme.FallenTheme
-import com.fallen.testing.testDictionary
 
 @RunWith(AndroidJUnit4::class)
 class LearningJourneyTest {

@@ -1,16 +1,22 @@
 package com.fallen.data.game
 
-import com.fallen.data.preferences.PreferencesFile
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import android.webkit.WebView
 import com.fallen.core.errors.LearningException
-import com.fallen.data.preferences.LocalLearnerProfileStore
 import com.fallen.data.content.TopicContent
-import com.fallen.domain.port.DictionaryReader
 import com.fallen.data.database.LocalLearningCodec
 import com.fallen.data.learner.TopicStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.domain.model.SurvivalMode
+import com.fallen.domain.model.SurvivalRewards
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalVocabularyWord
+import com.fallen.domain.port.DictionaryReader
+import java.util.UUID
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -20,12 +26,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
-import kotlin.coroutines.resume
-import com.fallen.domain.model.SurvivalMode
-import com.fallen.domain.model.SurvivalRewards
-import com.fallen.domain.model.SurvivalRun
-import com.fallen.domain.model.SurvivalVocabularyWord
 
 /** Runs both Survival modes with the bundled rules (endless.js) and the words on the device. */
 internal class ScriptSurvivalEngine(

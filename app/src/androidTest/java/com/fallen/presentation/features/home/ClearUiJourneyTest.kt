@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.home
 
-import com.fallen.domain.model.ChartDay
-import com.fallen.domain.model.Dashboard
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,17 +11,19 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.model.Dashboard
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.features.home.PracticeModeSection
 import com.fallen.presentation.features.home.TodayDashboard
 import com.fallen.presentation.features.stats.StatsScreen
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.TestToday
 import java.io.File
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.testing.TestToday
 
 class ClearUiJourneyTest {
     @get:Rule val compose = createComposeRule()

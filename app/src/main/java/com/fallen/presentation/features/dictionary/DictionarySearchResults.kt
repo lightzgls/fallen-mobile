@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.dictionary
 
-import com.fallen.presentation.components.lateLoading
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,17 +30,18 @@ import androidx.compose.ui.unit.dp
 import com.fallen.R
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.presentation.components.*
-import java.text.Normalizer
-import java.util.Locale
-import com.fallen.domain.model.partOfSpeechLabel
+import com.fallen.presentation.components.lateLoading
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
-import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import java.text.Normalizer
+import java.util.Locale
 
 private data class SearchResult(
     val tag: String,

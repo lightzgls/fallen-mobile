@@ -13,15 +13,15 @@ import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.RecommendedSession
 import com.fallen.domain.model.RecommendedWordItem
 import com.fallen.domain.model.StudySession
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.time.LocalDate
-import java.util.UUID
 
 class LocalStatsRepositoryTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

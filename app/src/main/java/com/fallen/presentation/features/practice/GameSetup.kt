@@ -1,13 +1,5 @@
 package com.fallen.presentation.features.practice
 
-import com.fallen.presentation.components.lateLoading
-import com.fallen.presentation.features.topics.topicImage
-import androidx.compose.ui.platform.testTag
-import com.fallen.domain.model.GameSourceKind
-import com.fallen.domain.model.GameSource
-import com.fallen.core.errors.LearningException
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,18 +14,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.core.errors.LearningException
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameSource
+import com.fallen.domain.model.GameSourceKind
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
-import com.fallen.domain.model.GameMode
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.features.topics.topicImage
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White
 
 private const val missingVoice = "Thiết bị chưa có giọng này. Hãy thử giọng khác."

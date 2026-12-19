@@ -1,8 +1,5 @@
 package com.fallen.presentation.navigation
 
-import com.fallen.domain.model.GameQuestion
-import com.fallen.domain.model.GameSourceKind
-import com.fallen.domain.model.GameSource
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -12,19 +9,22 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.GameQuestion
+import com.fallen.domain.model.GameSource
+import com.fallen.domain.model.GameSourceKind
 import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.Word
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.SpeechConfiguration
-import com.fallen.domain.model.GameMode
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.presentation.features.settings.SettingsScreen
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.TestGames
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.testing.TestGames
 
 class SupportingUiJourneyTest {
     @get:Rule val compose = createComposeRule()

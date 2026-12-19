@@ -4,13 +4,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
-import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.preferences.LocalLearnerProfileStore
 import com.fallen.data.database.LocalLearningDatabase
-import com.fallen.data.remote.FirebaseDeckDownloads
-import com.fallen.data.remote.PublicImages
+import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.GameAnswer
 import com.fallen.domain.model.GameMode
@@ -18,6 +18,7 @@ import com.fallen.domain.model.GameSourceKind
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +26,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.util.UUID
 
 /** Games for a learner whose backend is down. */
 class LocalGameRepositoryTest {

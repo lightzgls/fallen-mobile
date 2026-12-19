@@ -1,24 +1,19 @@
 package com.fallen.presentation.features.practice
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,9 +26,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -42,23 +39,26 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.GameRound
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.*
-import com.fallen.domain.model.GameRound
-import com.fallen.domain.model.partOfSpeechLabel
-import com.fallen.presentation.theme.Paper
-import com.fallen.presentation.theme.Ink
-import com.fallen.presentation.theme.Muted
-import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
-import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.Green
-import com.fallen.presentation.theme.SuccessSurface
-import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun ListenGameRound(

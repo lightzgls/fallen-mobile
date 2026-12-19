@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.home
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -13,20 +11,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.presentation.components.*
-import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
+import com.fallen.R
 import com.fallen.domain.port.TodayRepository
+import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.White
 import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun TodayDashboard(

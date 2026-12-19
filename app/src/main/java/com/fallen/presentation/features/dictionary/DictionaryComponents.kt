@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.dictionary
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,14 +18,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import com.fallen.domain.model.partOfSpeechLabel
-import com.fallen.presentation.theme.LocalStudyPreferences
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -34,15 +32,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.WordForm
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.FallenFont
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.White
 import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 
 internal val DictionaryFont = FallenFont
 

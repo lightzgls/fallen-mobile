@@ -27,15 +27,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.domain.model.StudyPreferences
-import com.fallen.domain.model.LearningTopic
-import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.DeckProgress
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.SourceContent
+import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.model.Word
 import com.fallen.presentation.features.decks.DeckContent
 import com.fallen.presentation.features.decks.DecksContent
@@ -43,6 +42,7 @@ import com.fallen.presentation.features.decks.DecksUiState
 import com.fallen.presentation.features.topics.TopicDetailContent
 import com.fallen.presentation.features.topics.TopicsContent
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.presentation.theme.LocalStudyPreferences
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

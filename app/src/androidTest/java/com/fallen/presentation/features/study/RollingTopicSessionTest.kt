@@ -1,17 +1,19 @@
 package com.fallen.presentation.features.study
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.sample.DemoLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
-import com.fallen.domain.model.topicMeaningId
+import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.study.StudyPhase
-import com.fallen.presentation.features.study.StudyUiState
 import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.presentation.features.study.StudyUiState
+import com.fallen.testing.TestTopicSenses
+import com.fallen.testing.testSavedWords
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -24,8 +26,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.fallen.testing.TestTopicSenses
-import com.fallen.testing.testSavedWords
 
 class RollingTopicSessionTest {
     private val speech = object : SpeechPlayer {

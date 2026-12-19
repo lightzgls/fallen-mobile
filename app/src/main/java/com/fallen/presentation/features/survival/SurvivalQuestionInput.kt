@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
-import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -19,13 +16,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,6 +51,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -60,16 +59,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.SurvivalChallenge
 import com.fallen.domain.model.SurvivalMotion
+import com.fallen.domain.model.SurvivalQuestion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.domain.model.SurvivalChallenge
-import com.fallen.domain.model.SurvivalQuestion
+import com.fallen.presentation.theme.LocalStudyPreferences
 
 internal sealed interface SurvivalAnswerReveal {
     data class Choices(val correctIndex: Int, val wrongIndex: Int? = null) : SurvivalAnswerReveal

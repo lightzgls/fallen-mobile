@@ -1,13 +1,13 @@
 package com.fallen.data.learner
 
-import com.fallen.domain.model.*
-import com.fallen.domain.port.RemoteMembership
 import com.fallen.data.database.LocalLearningState
 import com.fallen.data.database.Membership
 import com.fallen.data.database.OfflineTopic
 import com.fallen.data.database.ReviewPlan
 import com.fallen.data.database.TopicMemory
 import com.fallen.data.database.activityKey
+import com.fallen.domain.model.*
+import com.fallen.domain.port.RemoteMembership
 
 internal const val placeKey = "vocabulary"
 /** Stands for everything an older account studied before its devices counted for themselves. */

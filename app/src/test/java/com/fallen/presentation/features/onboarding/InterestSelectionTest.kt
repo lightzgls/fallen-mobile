@@ -1,10 +1,10 @@
 package com.fallen.presentation.features.onboarding
 
-import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.InterestDraftStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

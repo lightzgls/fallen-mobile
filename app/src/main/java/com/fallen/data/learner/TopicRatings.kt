@@ -1,13 +1,13 @@
 package com.fallen.data.learner
 
-import com.fallen.domain.model.*
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 import com.fallen.data.database.LocalLearningState
 import com.fallen.data.database.LocalSession
 import com.fallen.data.database.SessionItem
 import com.fallen.data.database.TopicMemory
+import com.fallen.domain.model.*
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 
 /** Keeps what a rating says about one meaning, and the topic lists that contain it. */
 internal fun recordTopicRating(

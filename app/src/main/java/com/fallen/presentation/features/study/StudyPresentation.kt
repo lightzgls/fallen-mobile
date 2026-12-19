@@ -32,14 +32,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.MeaningExample
 import com.fallen.domain.model.Word
-import com.fallen.presentation.components.*
-import kotlinx.coroutines.CancellationException
 import com.fallen.domain.model.partOfSpeechLabel
+import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun FlashcardFace(word: Word, state: StudyUiState, model: StudySessionViewModel, back: Boolean, modifier: Modifier) {

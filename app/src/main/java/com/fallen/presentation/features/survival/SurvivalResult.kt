@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -32,17 +30,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.presentation.components.ErrorText
-import kotlin.math.roundToInt
-import com.fallen.domain.model.SurvivalStatus
+import com.fallen.R
 import com.fallen.domain.model.SurvivalMode
 import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.presentation.components.ErrorText
+import com.fallen.presentation.theme.LocalStudyPreferences
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SurvivalJourneyProgress(run: SurvivalRun) {

@@ -13,16 +13,16 @@ import com.fallen.app.di.LearningGraph
 import com.fallen.data.database.LocalLearningCodec
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.study.StudyUiState
-import com.fallen.presentation.features.study.StudySessionViewModel
 import com.fallen.presentation.features.study.FlashcardFace
+import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.presentation.features.study.StudyUiState
 import com.fallen.presentation.theme.StudyTheme
+import com.fallen.testing.testSavedWords
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.testing.testSavedWords
 
 @RunWith(AndroidJUnit4::class)
 class SampleFlashcardImageTest {

@@ -2,8 +2,13 @@ package com.fallen.data.database
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fallen.data.database.AppDatabase
+import com.fallen.data.database.LegacyRecordImport
+import com.fallen.data.learner.RoomHistoryStore
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,11 +18,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.UUID
-import com.fallen.data.learner.RoomHistoryStore
-import com.fallen.data.database.AppDatabase
-import com.fallen.data.database.LegacyRecordImport
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {

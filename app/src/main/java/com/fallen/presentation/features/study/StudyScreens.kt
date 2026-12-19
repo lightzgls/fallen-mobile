@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.study
 
-import com.fallen.presentation.components.lateLoading
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,6 +37,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,16 +45,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
-import kotlinx.coroutines.launch
+import com.fallen.presentation.components.lateLoading
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.White
 import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ColumnScope.StudyScreen(uiState: StudyUiState, viewModel: StudySessionViewModel, onBack: () -> Unit) {

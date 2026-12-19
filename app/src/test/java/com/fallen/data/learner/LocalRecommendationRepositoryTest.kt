@@ -14,12 +14,12 @@ import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.HistoryStore
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.time.LocalDate
 
 class LocalRecommendationRepositoryTest {
     private val today = LocalDate.of(2026, 12, 19)

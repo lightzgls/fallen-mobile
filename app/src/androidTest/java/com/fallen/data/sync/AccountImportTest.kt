@@ -1,21 +1,21 @@
 package com.fallen.data.sync
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.testing.TestTopicSenses
-import com.fallen.data.preferences.LocalLearnerProfileStore
-import com.fallen.data.preferences.OnboardingDraftStore
 import com.fallen.data.database.LocalLearningDatabase
-import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.stats.LocalStatsRepository
-import com.fallen.data.remote.PublicImages
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.OnboardingDraftStore
+import com.fallen.data.remote.PublicImages
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.stats.LocalStatsRepository
 import com.fallen.domain.model.AccountProfile
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.studyDay
+import com.fallen.testing.TestTopicSenses
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After

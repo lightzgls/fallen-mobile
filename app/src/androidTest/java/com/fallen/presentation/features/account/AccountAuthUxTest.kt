@@ -25,7 +25,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.testing.studyPreview
+import androidx.test.espresso.Espresso
 import com.fallen.domain.model.AccountProfile
 import com.fallen.presentation.features.account.AuthBusyAction
 import com.fallen.presentation.features.account.AuthPage
@@ -37,6 +37,7 @@ import com.fallen.presentation.features.account.EditProfileCardContent
 import com.fallen.presentation.features.account.ProfileContent
 import com.fallen.presentation.features.account.SignInContent
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.studyPreview
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -383,6 +384,8 @@ class AccountAuthUxTest {
         assertTrue(confirmed)
 
         compose.onNodeWithTag("delete_pw_input").performScrollTo().performTextInput("Local-demo-2026!")
+        // The keyboard resizes the page while it slides in, so a tap aimed before that would miss the button.
+        Espresso.closeSoftKeyboard()
         compose.onNodeWithTag("delete_submit_button").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
 
         compose.onNodeWithContentDescription("Quay lại").assertDoesNotExist()

@@ -4,9 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.Word
 import kotlin.random.Random
-import com.fallen.domain.model.GameMode
 
 internal class ReviewPractice(
     reviewedWords: List<Word>,

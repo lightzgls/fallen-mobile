@@ -5,21 +5,21 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.data.sample.DemoLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.*
 import com.fallen.presentation.features.dictionary.presentLocalEntry
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
-import org.junit.Assert.*
-import org.junit.Rule
-import org.junit.Test
+import com.fallen.testing.testDictionary
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
-import com.fallen.testing.testDictionary
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
 
 class DictionaryDetailTest {
     @get:Rule val compose = createComposeRule()

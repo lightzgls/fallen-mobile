@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.settings
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -48,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fallen.R
 import com.fallen.domain.model.Appearance
 import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.SurvivalMotion
@@ -64,17 +64,17 @@ import com.fallen.platform.reminders.StudyReminders
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.SectionHeading
+import com.fallen.presentation.components.SettingsNavRow
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.features.account.AccountPage
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Radius
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.components.SectionHeading
-import com.fallen.presentation.components.SettingsNavRow
-import com.fallen.presentation.components.StatusBanner
-import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.theme.White
-import com.fallen.presentation.features.account.AccountPage
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 

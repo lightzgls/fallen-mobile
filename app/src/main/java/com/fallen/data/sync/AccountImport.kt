@@ -1,12 +1,15 @@
 package com.fallen.data.sync
 
+import com.fallen.core.asMap
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
+import com.fallen.data.learner.AccountDay
+import com.fallen.data.learner.AccountRecords
+import com.fallen.data.learner.AccountTopic
+import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.remote.LearningResponseMapper
 import com.fallen.data.remote.PublicImages
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.core.asMap
-import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.domain.model.AccountProfile
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.CefrLevel
@@ -24,9 +27,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import com.fallen.data.learner.AccountDay
-import com.fallen.data.learner.AccountRecords
-import com.fallen.data.learner.AccountTopic
 
 /**
  * Reads an older account once through the Callables that used to run its studying. Only the first

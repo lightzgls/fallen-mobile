@@ -3,9 +3,9 @@ package com.fallen.domain.port
 import com.fallen.domain.model.SurvivalAction
 import com.fallen.domain.model.SurvivalMode
 import com.fallen.domain.model.SurvivalRestChoice
+import com.fallen.domain.model.SurvivalRewards
 import com.fallen.domain.model.SurvivalRun
 import com.fallen.domain.model.SurvivalSavedMode
-import com.fallen.domain.model.SurvivalRewards
 import com.fallen.domain.model.SurvivalVocabularyWord
 
 /** Survival runs (Journey and Endless), one saved run per mode. Close it when the screen leaves. */

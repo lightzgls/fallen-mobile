@@ -24,12 +24,12 @@ import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import kotlin.math.ceil
 
 class SurvivalCounterBenchmark {
     @Test fun measuresTheGuardCounterattackWithTheRealAndroidClock() {

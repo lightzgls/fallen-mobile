@@ -19,8 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.domain.port.LearnerProfileStore
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Paper
 
 @Composable

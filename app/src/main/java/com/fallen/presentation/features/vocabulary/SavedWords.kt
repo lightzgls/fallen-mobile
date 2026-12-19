@@ -1,15 +1,16 @@
 package com.fallen.presentation.features.vocabulary
 
 import com.fallen.domain.model.DEMO_OWNER
-import com.fallen.domain.port.DictionaryReader
-import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.RemoteMembership
-import com.fallen.domain.port.RemoteReviewPlan
 import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.Word
+import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.LearningStore
+import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.domain.port.LocalLearningStore
+import com.fallen.domain.port.RemoteMembership
+import com.fallen.domain.port.RemoteReviewPlan
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * The learner's saved words as the dictionary, vocabulary and study screens see them.

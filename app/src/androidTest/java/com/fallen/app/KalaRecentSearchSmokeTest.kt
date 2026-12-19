@@ -10,6 +10,8 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.dictionary.DictionaryViewModel
 import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.testing.testSavedWords
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -19,8 +21,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.UUID
-import com.fallen.testing.testSavedWords
 
 class KalaRecentSearchSmokeTest {
     @Test fun recommendationsUseLookupHistoryStudyTopicAndSeenMeanings() = runBlocking {

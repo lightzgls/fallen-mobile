@@ -1,37 +1,37 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.BuildConfig
+import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.domain.model.GUEST_OWNER
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import com.fallen.data.preferences.PreferencesFile
-import com.fallen.domain.model.GUEST_OWNER
-import org.json.JSONObject
-import org.junit.Assert.assertNotEquals
-import com.fallen.app.MainActivity
 
 /** A guest's Journey through the real app: leaving, coming back and a recreated activity keep the same question. */
 class SurvivalNavigationTest {

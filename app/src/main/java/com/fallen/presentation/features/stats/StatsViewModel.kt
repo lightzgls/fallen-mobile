@@ -5,15 +5,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.model.DayActivity
+import com.fallen.domain.model.HeatmapDay
+import com.fallen.domain.model.Overview
+import com.fallen.domain.port.StatsRepository
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import com.fallen.domain.model.Overview
-import com.fallen.domain.model.ChartDay
-import com.fallen.domain.model.HeatmapDay
-import com.fallen.domain.model.DayActivity
-import com.fallen.domain.port.StatsRepository
 
 internal sealed interface StatsLoad<out T> {
     data object Loading : StatsLoad<Nothing>

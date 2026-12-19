@@ -8,8 +8,8 @@ import com.fallen.domain.model.Deck
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.RecommendedSession
-import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.SAMPLE_RELEASE_ID
+import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.SessionOutcomeRecord
 import com.fallen.domain.model.StudyResult
 import com.fallen.domain.model.StudySession
@@ -20,11 +20,12 @@ import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ConfirmAction
+import com.fallen.presentation.features.practice.ReviewPractice
 import com.fallen.presentation.features.vocabulary.SavedWords
 import com.fallen.presentation.isAuthRequired
 import com.fallen.presentation.isConflict
 import com.fallen.presentation.userMessage
-import com.fallen.presentation.features.practice.ReviewPractice
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /** Where a study session is: rating flashcards, the practice games after a review, or the result. */
 enum class StudyPhase { NONE, STUDYING, PRACTICE, RESULT }

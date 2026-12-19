@@ -1,19 +1,20 @@
 package com.fallen.data.game
 
-import com.fallen.domain.model.studyDay
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
-import com.fallen.data.preferences.PreferencesFile
 import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
+import com.fallen.data.preferences.PreferencesFile
 import com.fallen.domain.model.SurvivalAction
 import com.fallen.domain.model.SurvivalMode
 import com.fallen.domain.model.SurvivalRestChoice
 import com.fallen.domain.model.SurvivalRun
 import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.model.studyDay
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -23,7 +24,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.util.UUID
 
 /** Plays whole Survival runs with the rules that ship in the app, while the backend is down. */
 class LocalSurvivalRepositoryTest {

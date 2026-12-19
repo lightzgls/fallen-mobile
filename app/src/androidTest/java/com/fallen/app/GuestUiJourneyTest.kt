@@ -1,29 +1,29 @@
 package com.fallen.app
 
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.onAllNodesWithText
-import com.fallen.data.learner.TopicStore
-import com.fallen.app.di.AppPracticeFeatures
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.AppPracticeFeatures
 import com.fallen.app.di.LearningGraph
 import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.learner.DeckDownloads
 import com.fallen.data.learner.DeviceLearningStore
-import com.fallen.data.sample.DemoLearningStore
 import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
+import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
 /** A guest's path through decks and games. The decks come from the sample data, as if downloaded earlier. */
 class GuestUiJourneyTest {

@@ -1,9 +1,5 @@
 package com.fallen.presentation.navigation
 
-import kotlinx.coroutines.flow.Flow
-import com.fallen.domain.model.STUDY_ZONE
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +28,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -40,19 +37,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fallen.R
 import com.fallen.domain.model.GUEST_OWNER
 import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.STUDY_ZONE
 import com.fallen.domain.model.reportTarget
 import com.fallen.domain.port.AdaptiveFeedbackStore
-import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.DictionaryReader
+import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.LearningStore
 import com.fallen.domain.port.LocalLearningStore
 import com.fallen.domain.port.ReportRepository
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.TopicRepository
 import com.fallen.platform.widget.StudyWidget
+import com.fallen.presentation.components.ConfirmDialog
 import com.fallen.presentation.components.DemoBanner
 import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.features.decks.DeckScreen
@@ -65,7 +65,6 @@ import com.fallen.presentation.features.dictionary.DictionaryViewModelFactory
 import com.fallen.presentation.features.dictionary.QuickLearningPopup
 import com.fallen.presentation.features.dictionary.SearchScreen
 import com.fallen.presentation.features.home.TodayScreen
-import com.fallen.presentation.components.ConfirmDialog
 import com.fallen.presentation.features.practice.GameScreen
 import com.fallen.presentation.features.practice.ReviewPracticeScreen
 import com.fallen.presentation.features.reports.ReportHistory
@@ -87,9 +86,10 @@ import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Rule
-import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 /** Keeps the back stack for as long as the learner's view models. */
 internal class NavigationHolder(start: Route) : ViewModel() {

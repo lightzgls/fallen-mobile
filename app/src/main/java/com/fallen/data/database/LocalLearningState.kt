@@ -3,9 +3,9 @@ package com.fallen.data.database
 import com.fallen.domain.model.*
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDate
 
 /** JSON encoding for individual SQLite records and command results. */
 internal object LocalLearningCodec {

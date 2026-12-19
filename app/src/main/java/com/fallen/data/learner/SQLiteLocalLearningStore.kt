@@ -3,15 +3,6 @@ package com.fallen.data.learner
 import android.content.Context
 import android.text.Html
 import com.fallen.core.errors.LearningException
-import com.fallen.domain.model.*
-import com.fallen.domain.port.LocalDictionaryEntry
-import com.fallen.domain.port.LocalLearningStore
-import com.fallen.domain.port.RemoteMembership
-import java.security.MessageDigest
-import java.time.Instant
-import java.time.LocalDate
-import java.util.Locale
-import org.json.JSONObject
 import com.fallen.data.database.CommandReceipt
 import com.fallen.data.database.LocalLearningCodec
 import com.fallen.data.database.LocalLearningDatabase
@@ -22,6 +13,15 @@ import com.fallen.data.database.OfflineTopic
 import com.fallen.data.database.ReviewPlan
 import com.fallen.data.database.SessionItem
 import com.fallen.data.database.activityKey
+import com.fallen.domain.model.*
+import com.fallen.domain.port.LocalDictionaryEntry
+import com.fallen.domain.port.LocalLearningStore
+import com.fallen.domain.port.RemoteMembership
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDate
+import java.util.Locale
+import org.json.JSONObject
 
 /** Persistent, offline learning for bundled dictionary entries. */
 class SQLiteLocalLearningStore(

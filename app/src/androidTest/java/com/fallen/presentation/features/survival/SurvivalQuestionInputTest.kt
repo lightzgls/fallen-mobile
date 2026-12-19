@@ -30,10 +30,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.domain.model.Word
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.model.SurvivalChallenge
 import com.fallen.domain.model.SurvivalQuestion
+import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.survival.SurvivalQuestionInput
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals

@@ -1,16 +1,16 @@
 package com.fallen.data.learner
 
 import com.fallen.data.database.OfflineTopicCandidate
+import com.fallen.data.learner.selectTopicFlashcards
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.TopicDifficulty
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.topicMeaningId
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import com.fallen.domain.model.topicMeaningId
-import com.fallen.data.learner.selectTopicFlashcards
 
 class TopicFlashcardRankingTest {
     private val today = LocalDate.of(2026, 12, 17)

@@ -1,26 +1,26 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fallen.data.sample.DemoLearningStore
 import com.fallen.domain.model.*
 import com.fallen.domain.port.HistoryStore
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.domain.port.LearningStore
-import com.fallen.data.sample.DemoLearningStore
+import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
-import kotlinx.coroutines.CompletableDeferred
+import com.fallen.testing.testDictionary
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.testing.testDictionary
 
 private val flashcardTestCards = listOf(
     Word("first", 1, "first", meanings = listOf(Meaning("m1", "noun", "one"))),

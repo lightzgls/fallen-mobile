@@ -15,19 +15,19 @@ import androidx.lifecycle.lifecycleScope
 import com.fallen.BuildConfig
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.preferences.PreferencesFile
-import com.fallen.domain.model.Appearance
-import com.fallen.data.remote.LearningResponseMapper
-import com.fallen.presentation.theme.StudyTheme
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
-import org.json.JSONArray
-import org.json.JSONObject
-import java.time.LocalDate
-import java.time.ZoneId
 import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.database.Membership
 import com.fallen.data.database.ReviewPlan
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.data.remote.LearningResponseMapper
+import com.fallen.domain.model.Appearance
+import com.fallen.presentation.theme.StudyTheme
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Emulator-only fixture loader. This activity and its assets do not exist in release builds. */
 class SampleDataActivity : ComponentActivity() {

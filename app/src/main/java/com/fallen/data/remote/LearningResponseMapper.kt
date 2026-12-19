@@ -2,14 +2,14 @@ package com.fallen.data.remote
 
 import com.fallen.core.asMap
 import com.fallen.core.errors.LearningException
+import com.fallen.domain.model.ConnectionType
+import com.fallen.domain.model.DictionarySection
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.MeaningExample
-import com.fallen.domain.model.DictionarySection
-import com.fallen.domain.model.WordForm
-import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.RelatedWordGroup
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.WordForm
 
 /** Pure callable DTO mapping. No Firebase types or side effects are allowed here. */
 internal object LearningResponseMapper {

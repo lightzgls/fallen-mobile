@@ -1,6 +1,7 @@
 package com.fallen.presentation.features.practice
 
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,39 +9,38 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import com.fallen.presentation.theme.LocalStudyPreferences
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.components.*
 import com.fallen.domain.model.GameRound
-import com.fallen.presentation.theme.Paper
-import com.fallen.presentation.theme.Ink
-import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
-import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.Green
-import com.fallen.presentation.theme.SuccessSurface
-import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
+import kotlinx.coroutines.delay
 
 private val WrongInk: Color @Composable get() = MaterialTheme.colorScheme.error
 private val WrongTint: Color @Composable get() = MaterialTheme.colorScheme.errorContainer

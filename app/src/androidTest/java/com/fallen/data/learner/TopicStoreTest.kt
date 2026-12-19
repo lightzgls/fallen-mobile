@@ -1,13 +1,16 @@
 package com.fallen.data.learner
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.testing.TestTopicSenses
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingRequest
-import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.HistoryStore
+import com.fallen.testing.TestTopicSenses
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -16,9 +19,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.fallen.domain.model.topicMeaningId
-import com.fallen.data.learner.SQLiteLocalLearningStore
-import com.fallen.data.learner.TopicStore
 
 class TopicStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

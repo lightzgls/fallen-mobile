@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.reports
 
-import com.fallen.domain.model.STUDY_ZONE
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,31 +31,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.R
+import com.fallen.domain.model.Report
+import com.fallen.domain.model.STUDY_ZONE
+import com.fallen.domain.port.ReportRepository
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.CenterLoading
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.theme.Green
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.theme.Ink
-import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.theme.Paper
-import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.components.StatusPill
 import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.SuccessSurface
 import com.fallen.presentation.theme.SurfaceLow
 import com.fallen.presentation.theme.Tint
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
-import com.fallen.domain.model.Report
-import com.fallen.domain.port.ReportRepository
 
 @Composable
 internal fun ReportHistory(store: ReportRepository, onBack: () -> Unit) {

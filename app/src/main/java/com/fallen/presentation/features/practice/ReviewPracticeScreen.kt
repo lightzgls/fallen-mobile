@@ -1,9 +1,5 @@
 package com.fallen.presentation.features.practice
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
-import com.fallen.presentation.features.study.StudySessionViewModel
-import com.fallen.presentation.features.study.StudyUiState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,17 +11,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.fallen.R
+import com.fallen.domain.model.GameMode
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
-import com.fallen.domain.model.GameMode
+import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.presentation.features.study.StudyUiState
+import com.fallen.presentation.theme.Green
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Tint
-import com.fallen.presentation.theme.Green
 
 @Composable
 internal fun ColumnScope.ReviewPracticeScreen(

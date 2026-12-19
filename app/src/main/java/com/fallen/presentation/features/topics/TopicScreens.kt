@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.topics
 
-import com.fallen.presentation.components.lateLoading
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -25,26 +24,27 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.core.errors.LearningException
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.domain.model.Deck
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.TopicLesson
-import com.fallen.domain.model.topicMeaningId
-import com.fallen.domain.model.Deck
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.topicMeaningId
+import com.fallen.domain.port.TopicRepository
 import com.fallen.presentation.components.*
+import com.fallen.presentation.components.lateLoading
 import com.fallen.presentation.features.decks.DeckDetailHero
 import com.fallen.presentation.features.decks.DeckWordRow
 import com.fallen.presentation.features.decks.DeckWordsHeading
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import com.fallen.domain.port.TopicRepository
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.White
-import com.fallen.presentation.theme.SurfaceLow
 import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ColumnScope.TopicsScreen(

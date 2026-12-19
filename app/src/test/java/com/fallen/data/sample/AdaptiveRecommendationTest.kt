@@ -1,7 +1,7 @@
 package com.fallen.data.sample
 
 import com.fallen.data.preferences.buildAdaptiveFeedbackSnapshot
-import com.fallen.domain.model.AdaptiveFeedbackSnapshot
+import com.fallen.data.sample.SampleRecommendationRepository
 import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
@@ -17,7 +17,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.fallen.data.sample.SampleRecommendationRepository
 
 class AdaptiveRecommendationTest {
     private class FakeFeedbackStore : AdaptiveFeedbackStore {

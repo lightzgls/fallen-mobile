@@ -1,14 +1,14 @@
 package com.fallen.presentation.features.survival
 
 import com.fallen.R
+import com.fallen.domain.model.SurvivalEncounter
 import com.fallen.domain.model.SurvivalMotion
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.model.SurvivalTurnEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.fallen.domain.model.SurvivalStatus
-import com.fallen.domain.model.SurvivalEncounter
-import com.fallen.domain.model.SurvivalTurnEvent
-import com.fallen.domain.model.SurvivalRun
 
 class SurvivalTimelineTest {
     @Test fun normalPacingLeavesMoreTimeForCombatAndTravel() {

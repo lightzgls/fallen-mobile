@@ -4,8 +4,8 @@ import com.fallen.data.database.OfflineTopicCandidate
 import com.fallen.domain.model.TopicDifficulty
 import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.model.Word
-import java.time.LocalDate
 import com.fallen.domain.model.topicMeaningId
+import java.time.LocalDate
 
 internal fun selectTopicFlashcards(
     candidates: List<OfflineTopicCandidate>,

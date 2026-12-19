@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.home
 
-import com.fallen.presentation.components.lateLoading
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -28,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -38,19 +36,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.presentation.components.*
+import com.fallen.R
 import com.fallen.domain.model.ChartDay
+import com.fallen.presentation.components.*
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.*
-import com.fallen.presentation.theme.Ink
-import com.fallen.presentation.theme.Muted
-import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.White
-import com.fallen.presentation.theme.SurfaceLow
 
 internal fun weeklyVocabularyIncrease(history: List<ChartDay>, today: LocalDate): Int? {
     val now = history.find { it.date == today } ?: return null

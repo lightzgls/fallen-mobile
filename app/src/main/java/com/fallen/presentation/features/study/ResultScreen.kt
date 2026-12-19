@@ -24,14 +24,14 @@ import com.fallen.domain.model.isRecommended
 import com.fallen.domain.model.isTopic
 import com.fallen.presentation.components.*
 import com.fallen.presentation.features.practice.ReviewPracticeResult
+import com.fallen.presentation.theme.Green
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.Green
-import com.fallen.presentation.theme.White
+import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Warning
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun ColumnScope.ResultScreen(

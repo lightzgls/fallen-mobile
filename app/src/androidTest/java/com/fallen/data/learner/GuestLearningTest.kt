@@ -5,12 +5,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.domain.model.*
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class GuestLearningTest {

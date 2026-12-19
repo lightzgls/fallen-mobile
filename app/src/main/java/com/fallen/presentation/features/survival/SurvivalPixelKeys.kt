@@ -1,6 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -40,12 +39,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.domain.model.SurvivalAction
 import com.fallen.domain.model.SurvivalMotion
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.domain.model.SurvivalAction
+import com.fallen.presentation.theme.LocalStudyPreferences
 
 @Composable
 internal fun SurvivalIconButton(

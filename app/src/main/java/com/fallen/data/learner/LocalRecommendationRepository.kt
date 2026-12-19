@@ -1,6 +1,5 @@
 package com.fallen.data.learner
 
-import com.fallen.domain.model.studyDay
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
 import com.fallen.domain.model.AdaptationSummary
@@ -14,6 +13,7 @@ import com.fallen.domain.model.TopicRecall
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.normalizeLegacyTopicIds
 import com.fallen.domain.model.selectTopicDifficulty
+import com.fallen.domain.model.studyDay
 import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.RecommendationRepository

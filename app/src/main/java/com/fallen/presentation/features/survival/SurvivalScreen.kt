@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
-import com.fallen.domain.port.SurvivalRepository
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -44,25 +41,28 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fallen.R
 import com.fallen.core.errors.LearningException
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.domain.model.SurvivalMode
 import com.fallen.domain.model.SurvivalMotion
-import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
 import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.SurvivalRepository
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.Header
+import com.fallen.presentation.theme.LocalStudyPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.fallen.domain.model.SurvivalStatus
-import com.fallen.domain.model.SurvivalMode
-import com.fallen.domain.model.SurvivalRun
 
 private const val answerRevealLingerMs = 650L
 private const val staticAnswerRevealMs = 1200L

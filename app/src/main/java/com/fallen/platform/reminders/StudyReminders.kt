@@ -1,6 +1,5 @@
 package com.fallen.platform.reminders
 
-import com.fallen.domain.model.GUEST_OWNER
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -15,6 +14,7 @@ import android.os.Build
 import com.fallen.R
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
+import com.fallen.domain.model.GUEST_OWNER
 import java.time.ZonedDateTime
 
 internal class StudyReminders(private val context: Context) {

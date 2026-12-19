@@ -1,11 +1,11 @@
 package com.fallen.data.database
 
 import com.fallen.domain.model.ActivityKind
+import com.fallen.domain.model.SourceContent
 import com.fallen.domain.model.StudySource
-import com.fallen.domain.model.Word
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.TopicRecall
-import com.fallen.domain.model.SourceContent
+import com.fallen.domain.model.Word
 import com.fallen.domain.model.mergeTopicRecalls
 import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.LocalDictionaryEntry

@@ -4,6 +4,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.database.OfflineTopicCandidate
 import com.fallen.data.database.OfflineTopicPack
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.RatingChoice
@@ -15,8 +17,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.fallen.data.learner.SQLiteLocalLearningStore
-import com.fallen.data.learner.TopicStore
 
 class TopicStudyStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

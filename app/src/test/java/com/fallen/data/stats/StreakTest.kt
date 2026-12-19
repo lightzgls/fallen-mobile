@@ -1,8 +1,8 @@
 package com.fallen.data.stats
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
 
 class StreakTest {
     private val today = LocalDate.of(2026, 12, 19)

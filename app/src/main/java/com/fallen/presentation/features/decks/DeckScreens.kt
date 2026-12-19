@@ -1,8 +1,5 @@
 package com.fallen.presentation.features.decks
 
-import com.fallen.presentation.components.lateLoading
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -29,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,17 +35,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
-import com.fallen.presentation.theme.LocalFallenBrandColors
+import com.fallen.presentation.components.lateLoading
 import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalFallenBrandColors
+import com.fallen.presentation.theme.LocalStudyPreferences
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.White
 import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun ColumnScope.DecksScreen(

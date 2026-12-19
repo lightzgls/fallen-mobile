@@ -1,15 +1,14 @@
 package com.fallen.data.learner
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.fallen.testing.TestTopicSenses
+import com.fallen.data.database.AppDatabase
+import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.game.SurvivalSaves
 import com.fallen.data.preferences.LocalAdaptiveFeedbackStore
 import com.fallen.data.preferences.LocalLearnerProfileStore
 import com.fallen.data.preferences.LocalRecommendedSessionCache
 import com.fallen.data.preferences.OnboardingDraftStore
 import com.fallen.data.preferences.PreferencesFile
-import com.fallen.data.database.LocalLearningDatabase
-import com.fallen.data.database.AppDatabase
 import com.fallen.data.stats.LocalStatsRepository
 import com.fallen.domain.model.ActivityKind
 import com.fallen.domain.model.AdaptiveSessionSourceType
@@ -20,6 +19,7 @@ import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.SessionOutcomeRecord
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.studyDay
+import com.fallen.testing.TestTopicSenses
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After

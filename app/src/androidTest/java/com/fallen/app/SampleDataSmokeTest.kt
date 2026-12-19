@@ -1,18 +1,18 @@
 package com.fallen.app
 
-import com.fallen.data.preferences.PreferencesFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
 import com.fallen.core.errors.LearningException
+import com.fallen.data.preferences.PreferencesFile
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.debug.SampleScenarioCallable
 import com.fallen.domain.model.StudySource
+import java.net.URL
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.net.URL
 
 /** Run after load-sample-data.ps1 -Profile active. Does not mutate the learning fixture. */
 @RunWith(AndroidJUnit4::class)

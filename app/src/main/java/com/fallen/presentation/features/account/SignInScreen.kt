@@ -1,9 +1,7 @@
 package com.fallen.presentation.features.account
 
-import com.fallen.platform.auth.GoogleCredentials
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,19 +46,20 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.fallen.R
 import com.fallen.domain.port.AccountRepository
+import com.fallen.platform.auth.GoogleCredentials
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
+import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.StatusBanner
+import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.theme.Green
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
-import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.components.StatusBanner
-import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.theme.SuccessSurface
 import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White

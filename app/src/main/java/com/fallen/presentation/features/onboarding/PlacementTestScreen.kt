@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.onboarding
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -44,24 +42,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.DONT_KNOW_OPTION_INDEX
 import com.fallen.domain.model.PlacementResult
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
-import com.fallen.presentation.theme.Danger
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.theme.Ink
-import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.components.StatusPill
+import com.fallen.presentation.components.StatusTone
+import com.fallen.presentation.theme.Danger
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Paper
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.components.StatusPill
-import com.fallen.presentation.components.StatusTone
 import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White
 

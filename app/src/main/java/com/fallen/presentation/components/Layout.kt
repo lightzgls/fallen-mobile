@@ -37,10 +37,9 @@ import com.fallen.domain.port.*
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Radius
 import com.fallen.presentation.theme.Rule
 import com.fallen.presentation.theme.White
-import com.fallen.presentation.theme.Radius
 
 @Composable internal fun Header(
     title: String,

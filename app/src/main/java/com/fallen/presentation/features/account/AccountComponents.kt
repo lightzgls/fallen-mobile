@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.account
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -38,20 +36,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.core.errors.LearningException
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
-import com.fallen.presentation.theme.Danger
-import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.theme.Green
 import com.fallen.presentation.components.Header
+import com.fallen.presentation.theme.Danger
+import com.fallen.presentation.theme.Green
 import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.Paper

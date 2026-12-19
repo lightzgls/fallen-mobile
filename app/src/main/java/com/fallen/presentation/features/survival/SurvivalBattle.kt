@@ -1,7 +1,5 @@
 package com.fallen.presentation.features.survival
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +34,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -45,16 +44,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.domain.port.SpeechPlayer
-import kotlin.math.roundToLong
-import com.fallen.domain.model.SurvivalStatus
+import com.fallen.R
 import com.fallen.domain.model.SurvivalAction
-import com.fallen.domain.model.SurvivalFight
-import com.fallen.domain.model.SurvivalRun
 import com.fallen.domain.model.SurvivalChallenge
-import com.fallen.domain.model.SurvivalQuestion
 import com.fallen.domain.model.SurvivalEncounter
+import com.fallen.domain.model.SurvivalFight
+import com.fallen.domain.model.SurvivalQuestion
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.presentation.theme.LocalStudyPreferences
+import kotlin.math.roundToLong
 
 @Composable
 internal fun SurvivalBattle(

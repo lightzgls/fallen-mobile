@@ -1,8 +1,8 @@
 package com.fallen.data.sample
 
+import com.fallen.core.errors.LearningException
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
-import com.fallen.core.errors.LearningException
 import java.time.LocalDate
 
 /** Explicit, deterministic local learning fixture. It is never selected implicitly by FirebaseLearningStore. */

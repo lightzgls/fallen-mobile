@@ -1,6 +1,5 @@
 package com.fallen.presentation.components
 
-import androidx.core.graphics.createBitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
 import android.util.LruCache
@@ -18,16 +17,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import com.caverock.androidsvg.SVG
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
-import java.net.URL
-import kotlin.math.roundToInt
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Tint
+import java.net.URL
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Decoded pictures, so a tab that is opened again draws them in its first frame. */
 private val pictures = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {

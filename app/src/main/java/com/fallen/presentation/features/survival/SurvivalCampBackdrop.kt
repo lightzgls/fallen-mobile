@@ -28,11 +28,11 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.SurvivalMotion
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
-import com.fallen.domain.model.SurvivalStatus
-import com.fallen.domain.model.SurvivalRun
 
 internal val SurvivalRun.isRestCheckpoint: Boolean
     get() = status == SurvivalStatus.CHECKPOINT && rest && draft == null

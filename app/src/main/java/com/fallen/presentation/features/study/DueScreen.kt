@@ -1,9 +1,5 @@
 package com.fallen.presentation.features.study
 
-import androidx.compose.ui.res.stringResource
-import com.fallen.R
-import com.fallen.presentation.features.vocabulary.VocabularyUiState
-import com.fallen.presentation.features.vocabulary.VocabularyViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,12 +11,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.*
+import com.fallen.presentation.features.vocabulary.VocabularyUiState
+import com.fallen.presentation.features.vocabulary.VocabularyViewModel
 import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
 import com.fallen.presentation.theme.White
 
 @Composable

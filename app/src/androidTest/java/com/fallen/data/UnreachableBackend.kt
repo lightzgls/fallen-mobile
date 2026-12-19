@@ -2,8 +2,8 @@ package com.fallen.data
 
 import com.fallen.core.errors.LearningException
 import com.fallen.data.remote.callable.LearningCallable
-import kotlinx.coroutines.awaitCancellation
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.awaitCancellation
 
 /** The phone has Wi-Fi but the backend does not answer: every call fails at once, or never returns. */
 internal class UnreachableBackend(private val hangs: Boolean = false) : LearningCallable {

@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.study
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.foundation.background
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -31,8 +31,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.fallen.presentation.theme.LocalStudyPreferences
-import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.DuePage
 import com.fallen.domain.model.DueWord
 import com.fallen.domain.model.Meaning
@@ -40,19 +38,21 @@ import com.fallen.domain.model.RatingChoice
 import com.fallen.domain.model.RatingContext
 import com.fallen.domain.model.RatingRequest
 import com.fallen.domain.model.SavedWord
+import com.fallen.domain.model.StudyPreferences
 import com.fallen.domain.model.StudyResult
 import com.fallen.domain.model.StudySession
 import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.presentation.components.RatingButton
-import com.fallen.presentation.features.study.StudyUiState
-import com.fallen.presentation.features.vocabulary.VocabularyUiState
 import com.fallen.presentation.features.study.DueContent
 import com.fallen.presentation.features.study.FlashcardMotionController
 import com.fallen.presentation.features.study.ResultContent
 import com.fallen.presentation.features.study.StudyContent
+import com.fallen.presentation.features.study.StudyUiState
 import com.fallen.presentation.features.vocabulary.SavedContent
+import com.fallen.presentation.features.vocabulary.VocabularyUiState
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.presentation.theme.LocalStudyPreferences
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

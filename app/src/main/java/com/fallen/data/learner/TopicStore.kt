@@ -1,6 +1,5 @@
 package com.fallen.data.learner
 
-import com.fallen.domain.model.studyDay
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.database.OfflineTopic
@@ -9,16 +8,17 @@ import com.fallen.domain.model.TopicLesson
 import com.fallen.domain.model.TopicLevel
 import com.fallen.domain.model.Word
 import com.fallen.domain.model.selectTopicDifficulty
+import com.fallen.domain.model.studyDay
 import com.fallen.domain.model.topicMeaningId
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.TopicRepository
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.text.Normalizer
-import java.util.Locale
 
 internal fun lookupKey(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
 

@@ -1,13 +1,13 @@
 package com.fallen.presentation.features.survival
 
 import com.fallen.R
-import com.fallen.domain.model.SurvivalMotion
-import kotlin.math.roundToInt
-import com.fallen.domain.model.SurvivalStatus
 import com.fallen.domain.model.SurvivalAction
-import com.fallen.domain.model.SurvivalTurnEvent
-import com.fallen.domain.model.SurvivalRun
 import com.fallen.domain.model.SurvivalChallenge
+import com.fallen.domain.model.SurvivalMotion
+import com.fallen.domain.model.SurvivalRun
+import com.fallen.domain.model.SurvivalStatus
+import com.fallen.domain.model.SurvivalTurnEvent
+import kotlin.math.roundToInt
 
 internal enum class SurvivalBeatKind {
     STAGE_TRAVEL, BOSS_ARRIVAL, HERO_ATTACK, GUARD, ENEMY_ATTACK, ENEMY_INTENT, COUNTER, STATUS, ULTIMATE,

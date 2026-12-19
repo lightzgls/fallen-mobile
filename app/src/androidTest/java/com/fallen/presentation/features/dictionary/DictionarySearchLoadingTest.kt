@@ -6,6 +6,7 @@ import com.fallen.domain.port.DictionaryReader
 import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.dictionary.DictionaryViewModel
+import com.fallen.testing.testSavedWords
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -14,7 +15,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import com.fallen.testing.testSavedWords
 
 class DictionarySearchLoadingTest {
     @Test fun supersededQuickLookupDoesNotReplaceTheWordOrWriteHistory() = runBlocking {

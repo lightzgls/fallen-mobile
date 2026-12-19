@@ -15,8 +15,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import com.fallen.domain.model.SurvivalAction
+import kotlin.math.roundToInt
 
 internal data class ImpactLabels(
     val damage: TextLayoutResult?,

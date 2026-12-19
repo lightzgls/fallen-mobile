@@ -28,10 +28,10 @@ import com.fallen.domain.model.Word
 import com.fallen.domain.port.DictionaryDirection
 import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.presentation.features.dictionary.DetailContent
+import com.fallen.presentation.features.dictionary.DictionaryUiState
 import com.fallen.presentation.features.dictionary.LocalDetailContent
 import com.fallen.presentation.features.dictionary.QuickLearningContent
 import com.fallen.presentation.features.dictionary.SearchContent
-import com.fallen.presentation.features.dictionary.DictionaryUiState
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -1,9 +1,9 @@
 package com.fallen.data.remote
 
+import com.fallen.core.asMap
 import com.fallen.core.errors.LearningException
 import com.fallen.data.learner.DeckDownloads
 import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.core.asMap
 import com.fallen.domain.model.Deck
 import com.fallen.domain.model.SourceContent
 import com.fallen.domain.model.StudySource

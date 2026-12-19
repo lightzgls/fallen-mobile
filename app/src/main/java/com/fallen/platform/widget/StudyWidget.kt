@@ -1,6 +1,5 @@
 package com.fallen.platform.widget
 
-import com.fallen.domain.model.GUEST_OWNER
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -16,13 +15,11 @@ import com.fallen.R
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
 import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.GUEST_OWNER
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal data class WidgetPalette(
     val foreground: Int,

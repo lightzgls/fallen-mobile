@@ -5,8 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.fallen.presentation.navigation.Route
 import com.fallen.presentation.navigation.LearningDock
+import com.fallen.presentation.navigation.Route
 import com.fallen.presentation.theme.FallenTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule

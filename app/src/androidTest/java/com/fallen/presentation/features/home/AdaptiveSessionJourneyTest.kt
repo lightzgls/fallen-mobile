@@ -1,10 +1,5 @@
 package com.fallen.presentation.features.home
 
-import kotlinx.coroutines.runBlocking
-import org.junit.After
-import java.util.UUID
-import com.fallen.data.learner.SQLiteLocalLearningStore
-import com.fallen.data.database.LocalLearningDatabase
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +13,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.preferences.LocalAdaptiveFeedbackStore
 import com.fallen.data.preferences.LocalLearnerProfileStore
 import com.fallen.data.preferences.LocalRecommendedSessionCache
@@ -31,12 +28,15 @@ import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.features.home.RecommendedSessionSection
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import com.fallen.testing.testDictionary
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.fallen.testing.testDictionary
 
 @RunWith(AndroidJUnit4::class)
 class AdaptiveSessionJourneyTest {

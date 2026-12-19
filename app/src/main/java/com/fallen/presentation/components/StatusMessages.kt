@@ -1,6 +1,5 @@
 package com.fallen.presentation.components
 
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -25,19 +25,19 @@ import androidx.compose.ui.unit.dp
 import com.fallen.R
 import com.fallen.domain.model.*
 import com.fallen.domain.port.*
-import com.fallen.presentation.theme.Ink
-import com.fallen.presentation.theme.Muted
-import com.fallen.presentation.theme.Primary
-import com.fallen.presentation.theme.Tint
-import com.fallen.presentation.theme.Rule
-import com.fallen.presentation.theme.Green
-import com.fallen.presentation.theme.SuccessSurface
-import com.fallen.presentation.theme.SurfaceLow
-import com.fallen.presentation.theme.Warning
-import com.fallen.presentation.theme.WarningSurface
 import com.fallen.presentation.theme.Danger
 import com.fallen.presentation.theme.DangerSurface
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
 import com.fallen.presentation.theme.OnDangerSurface
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Warning
+import com.fallen.presentation.theme.WarningSurface
 
 internal enum class StatusTone { INFO, SUCCESS, WARNING, ERROR, NEUTRAL }
 

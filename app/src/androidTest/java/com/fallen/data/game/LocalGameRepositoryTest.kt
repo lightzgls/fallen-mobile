@@ -7,7 +7,8 @@ import com.fallen.data.UnreachableBackend
 import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.CefrLevel
@@ -35,7 +36,7 @@ class LocalGameRepositoryTest {
     private val local = SQLiteLocalLearningStore(context, owner)
     private val profiles = LocalLearnerProfileStore(context)
     private val games = LocalGameRepository(
-        owner, DeviceLearningStore(context, FirebaseLearningStore(backend, null), local),
+        owner, DeviceLearningStore(context, FirebaseDeckDownloads(backend, PublicImages(backend, null)), local),
         TopicStore(owner, local, graph.topicContent), profiles, graph.stats(owner),
     )
 

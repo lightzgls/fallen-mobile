@@ -45,7 +45,7 @@ class SampleFlashcardImageTest {
         }
         lateinit var model: StudySessionViewModel
         compose.runOnUiThread {
-            model = StudySessionViewModel(testSavedWords(graph.firebase(), "demo-learner", graph.localLearning("demo-learner")), speech, "demo-learner")
+            model = StudySessionViewModel(testSavedWords(graph.demoStore, "demo-learner", graph.localLearning("demo-learner")), speech, "demo-learner")
         }
         compose.setContent { StudyTheme { FlashcardFace(word, StudyUiState(), model, back.value, Modifier.fillMaxSize()) } }
         compose.onNodeWithText(word.phonetic).assertIsDisplayed()

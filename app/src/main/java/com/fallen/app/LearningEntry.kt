@@ -131,14 +131,14 @@ internal fun LearningEntry(
         }
         return
     }
-    val storeResult = remember(mode) { runCatching { if (mode == AppMode.DEMO) graph.demoStore else graph.firebase() } }
-    val store = storeResult.getOrNull()
-    if (store == null) {
+    val authResult = remember(mode) { runCatching { if (mode == AppMode.FIREBASE) graph.auth() else null } }
+    val auth = authResult.getOrNull()
+    authResult.onFailure { error ->
         Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.chua_the_ket_noi), color = Ink, style = MaterialTheme.typography.titleLarge)
                 StatusBanner(
-                    message = storeResult.exceptionOrNull()?.message ?: "Hãy kiểm tra cấu hình ứng dụng.",
+                    message = error.message ?: "Hãy kiểm tra cấu hình ứng dụng.",
                     tone = StatusTone.ERROR,
                 )
                 if (BuildConfig.SHOW_ENVIRONMENT_PICKER) ActionButton("Chọn môi trường") { mode = AppMode.CHOOSE }
@@ -149,7 +149,6 @@ internal fun LearningEntry(
         }
         return
     }
-    val auth = remember(mode) { if (mode == AppMode.FIREBASE) graph.auth() else null }
     DisposableEffect(auth) {
         val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { authRevision++ }
         auth?.addAuthStateListener(listener)
@@ -351,7 +350,7 @@ internal fun LearningEntry(
         }
         CompositionLocalProvider(LocalViewModelStoreOwner provides featureOwner) {
             LearningApp(
-                if (mode == AppMode.FIREBASE) graph.learningStore(owner) else store,
+                if (mode == AppMode.FIREBASE) graph.learningStore(owner) else graph.demoStore,
                 if (mode == AppMode.DEMO) graph.demoStore else graph.dictionary,
                 graph.history, speech, owner, initialQuery, quick, onClose, { showAuth = true }.takeIf { mode == AppMode.FIREBASE },
                 practice = remember(mode, owner, topics) {

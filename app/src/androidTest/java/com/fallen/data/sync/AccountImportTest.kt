@@ -7,7 +7,7 @@ import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.stats.LocalStatsRepository
-import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.remote.PublicImages
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.AccountProfile
@@ -53,7 +53,7 @@ class AccountImportTest {
         }
     }
     private val import = AccountImport(
-        backend, FirebaseLearningStore(backend, null), { learning }, senses,
+        backend, PublicImages(backend, null), { learning }, senses,
         { AccountProfile("Learner", 1, "INITIALS", null, null, englishLevel = "B1") }, profiles, interests,
     )
 

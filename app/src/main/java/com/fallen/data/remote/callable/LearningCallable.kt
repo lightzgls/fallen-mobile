@@ -12,27 +12,18 @@ import com.fallen.core.errors.uncertainCallableWrites
 /** Transport only. Domain request and receipt mapping belong to the store. */
 internal fun interface LearningCallable {
     suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?>
-
-    suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? = call(name, payload)
 }
 
 internal class FirebaseLearningCallable(private val functions: FirebaseFunctions) : LearningCallable {
     override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> =
-        callNullable(name, payload) ?: throw invalidResponse(name)
-
-    override suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? =
         suspendCancellableCoroutine { continuation ->
             functions.getHttpsCallable(name).apply { setTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS) }
                 .call(payload).addOnCompleteListener { task ->
                 if (!continuation.isActive) return@addOnCompleteListener
                 if (task.isSuccessful) {
-                    val data = task.result.data
-                    val result = data.asMap()
-                    when {
-                        data == null -> continuation.resume(null)
-                        result.isNotEmpty() -> continuation.resume(result)
-                        else -> continuation.resumeWithException(invalidResponse(name))
-                    }
+                    val result = task.result.data.asMap()
+                    if (result.isNotEmpty()) continuation.resume(result)
+                    else continuation.resumeWithException(LearningException("INVALID_RESPONSE", "$name callable returned an empty response"))
                 } else {
                     val cause = task.exception ?: IllegalStateException("Firebase callable failed without an exception")
                     val error = cause as? FirebaseFunctionsException
@@ -45,16 +36,13 @@ internal class FirebaseLearningCallable(private val functions: FirebaseFunctions
             }
         }
 
-    /**
-     * Firebase waits 70 seconds by default, long enough that a screen looks frozen. Reads give up sooner and
-     * fail with DEADLINE_EXCEEDED, which callers already treat as an uncertain result.
-     */
     private companion object {
+        /**
+         * Firebase waits 70 seconds by default, long enough that a screen looks frozen. Giving up sooner fails
+         * with DEADLINE_EXCEEDED, which callers already treat as an uncertain result.
+         */
         const val TIMEOUT_SECONDS = 20L
     }
-
-    private fun invalidResponse(name: String) =
-        LearningException("INVALID_RESPONSE", "$name callable returned an empty response")
 }
 
 /** Server stores receipts by command ID. Reconcile before replaying an uncertain write. */

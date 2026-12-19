@@ -25,4 +25,3 @@ interface LocalLearningStore : LearningStore {
 
 data class RemoteMembership(val id: String, val version: Int, val active: Boolean, val word: Word?, val plan: RemoteReviewPlan?)
 data class RemoteReviewPlan(val level: Int, val due: String, val version: Int, val cycle: String)
-data class RemoteVocabularyPage(val items: List<RemoteMembership>, val cursor: String?)

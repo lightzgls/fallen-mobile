@@ -27,9 +27,7 @@ class SampleDataSmokeTest {
         val due = local.due().items
         assertEquals(24, due.size)
         assertEquals(setOf(1, 2, 3, 4, 5), due.map { it.level }.toSet())
-        val dashboard = graph.callable().call("getDashboard", emptyMap())
-        assertEquals(120, (dashboard["learnedCount"] as Number).toInt())
-        assertEquals(24, (dashboard["dueCount"] as Number).toInt())
+        assertTrue(graph.account.profile().displayName.isNotBlank())
         val words = local.source(StudySource()).words
         assertEquals(80, words.size)
         assertTrue(words.all { it.meanings.first().image?.startsWith("http://") == true })
@@ -46,9 +44,9 @@ class SampleDataSmokeTest {
         try {
             prefs.edit { put("mode", "retry") }
             val callable = SampleScenarioCallable(context, LearningCallable { _, _ -> mapOf("ok" to true) })
-            try { callable.call("getDashboard", emptyMap()); fail("Expected first attempt failure") }
+            try { callable.call("getProfile", emptyMap()); fail("Expected first attempt failure") }
             catch (failure: LearningException) { assertEquals("UNAVAILABLE", failure.code) }
-            assertEquals(true, callable.call("getDashboard", emptyMap())["ok"])
+            assertEquals(true, callable.call("getProfile", emptyMap())["ok"])
         } finally { prefs.edit { put("mode", previous) } }
     }
 }

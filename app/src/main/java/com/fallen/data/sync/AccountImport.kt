@@ -3,9 +3,9 @@ package com.fallen.data.sync
 import com.fallen.core.errors.LearningException
 import com.fallen.data.content.TopicSenses
 import com.fallen.data.mapper.LearningResponseMapper
+import com.fallen.data.remote.PublicImages
 import com.fallen.data.remote.callable.LearningCallable
 import com.fallen.data.remote.callable.asMap
-import com.fallen.data.store.FirebaseLearningStore
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.domain.model.AccountProfile
 import com.fallen.domain.model.ActivityKind
@@ -19,6 +19,7 @@ import com.fallen.domain.model.studyDay
 import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RemoteMembership
+import com.fallen.domain.port.RemoteReviewPlan
 import java.time.LocalDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -49,7 +50,7 @@ internal data class AccountRecords(
  */
 internal class AccountImport(
     private val callable: LearningCallable,
-    private val words: FirebaseLearningStore,
+    private val images: PublicImages,
     private val learning: (String) -> SQLiteLocalLearningStore,
     private val content: TopicSenses,
     private val profile: suspend () -> AccountProfile,
@@ -72,9 +73,9 @@ internal class AccountImport(
     private suspend fun saved(owner: String): List<RemoteMembership> = buildList {
         var cursor: String? = null
         do {
-            val page = words.syncSaved(owner, cursor)
-            addAll(page.items)
-            cursor = page.cursor
+            val page = callable.call("syncVocabulary", listOfNotNull("action" to "list", "owner" to owner, cursor?.let { "cursor" to it }).toMap())
+            (page["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")).mapTo(this) { it.asMap().savedWord() }
+            cursor = (page["cursor"] as? String)?.ifBlank { null }
         } while (cursor != null)
     }
 
@@ -109,15 +110,14 @@ internal class AccountImport(
         val today = studyDay()
         val page = callable.call("getLearningDays", mapOf("from" to today.minusDays(364).toString(), "to" to today.toString()))
         return rows(page, "items").map { row ->
-            fun count(name: String) = (row[name] as? Number)?.toInt() ?: 0
             AccountDay(
                 row["dayKey"] as? String ?: throw LearningException("INVALID_RESPONSE"),
-                count("totalCount"),
+                row.number("totalCount"),
                 mapOf(
-                    ActivityKind.REVIEW to count("srsCount"),
-                    ActivityKind.MATCH to count("matchCount"),
-                    ActivityKind.LISTEN to count("listenCount"),
-                    ActivityKind.SURVIVAL to count("survivalCount"),
+                    ActivityKind.REVIEW to row.number("srsCount"),
+                    ActivityKind.MATCH to row.number("matchCount"),
+                    ActivityKind.LISTEN to row.number("listenCount"),
+                    ActivityKind.SURVIVAL to row.number("survivalCount"),
                 ).filterValues { it > 0 },
             )
         }
@@ -142,6 +142,21 @@ internal class AccountImport(
 
     private fun rows(page: Map<String, Any?>, name: String): List<Map<String, Any?>> =
         (page[name] as? List<*>).orEmpty().map { it.asMap() }
+
+    private suspend fun Map<String, Any?>.savedWord(): RemoteMembership {
+        val plan = this["plan"].asMap().takeIf { it.isNotEmpty() }?.let {
+            RemoteReviewPlan(it.number("level"), it["dueDate"] as? String ?: "", it.number("version"), it["cycleId"] as? String ?: "")
+        }
+        return RemoteMembership(
+            id = this["wordId"] as? String ?: throw LearningException("INVALID_RESPONSE"),
+            version = number("membershipVersion"),
+            active = this["active"] as? Boolean ?: throw LearningException("INVALID_RESPONSE"),
+            word = this["word"].asMap().takeIf { it.isNotEmpty() }?.let { images.resolve(LearningResponseMapper.word(it)) },
+            plan = plan,
+        )
+    }
+
+    private fun Map<String, Any?>.number(name: String): Int = (this[name] as? Number)?.toInt() ?: 0
 
     private fun Map<String, Any?>.topicWord(): Word {
         val meaning = this["meaning"].asMap()

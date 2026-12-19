@@ -21,13 +21,13 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
-import com.fallen.domain.port.WidgetWordCache
 import com.fallen.domain.port.DictionaryReader
 import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.learner.LearnerProgress
 import com.fallen.data.learner.LocalRecommendationRepository
 import com.fallen.data.store.DemoLearningStore
-import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.content.ContentDatabase
 import com.fallen.data.content.LocalDictionary
@@ -45,7 +45,6 @@ import com.fallen.data.local.LocalLearnerProfileStore
 import com.fallen.data.local.LocalRecommendedSessionCache
 import com.fallen.data.local.OnboardingDraftStore
 import com.fallen.data.local.PreferencesFile
-import com.fallen.data.local.PreferencesWidgetWordCache
 import com.fallen.data.local.learning.LocalLearningDatabase
 import com.fallen.data.local.StudyPreferencesStore
 import com.fallen.data.store.SampleRecommendationRepository
@@ -82,13 +81,13 @@ class LearningGraph(private val context: Context) {
     internal val topicContent by lazy { TopicContent(content) }
     private val learningStores = mutableMapOf<String, DeviceLearningStore>()
     @Synchronized internal fun learningStore(owner: String): DeviceLearningStore = learningStores.getOrPut(owner) {
-        DeviceLearningStore(context.applicationContext, firebase(), localLearning(owner))
+        DeviceLearningStore(context.applicationContext, FirebaseDeckDownloads(callable(), images), localLearning(owner))
     }
     private val ownerTransfer by lazy {
         OwnerTransfer(::localLearning, history, learnerProfiles, onboardingDrafts, adaptiveFeedback, recommendedSessionCache, SurvivalSaves(context))
     }
     internal val learnerSync by lazy {
-        val import = AccountImport(callable(), firebase(), ::localLearning, topicContent, account::profile, learnerProfiles, onboardingDrafts)
+        val import = AccountImport(callable(), images, ::localLearning, topicContent, account::profile, learnerProfiles, onboardingDrafts)
         LearnerDataSync(
             callable = callable(),
             dao = database.sync(),
@@ -106,13 +105,15 @@ class LearningGraph(private val context: Context) {
         for ((id, entry) in store.legacySavedEntries()) dictionary.resolveLegacy(entry)?.let { store.migrateLegacy(id, it) }
     }
 
-    private var firebaseStore: FirebaseLearningStore? = null
-    private var firebaseAuth: FirebaseAuth? = null
-    private var firebaseCallable: LearningCallable? = null
+    private class Firebase(val auth: FirebaseAuth, val callable: LearningCallable)
 
+    private var firebase: Firebase? = null
+    private val images by lazy { PublicImages(callable(), BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }) }
+
+    /** Connects on first use; fails when this build has no valid Firebase configuration. */
     @Synchronized
-    fun firebase(): FirebaseLearningStore {
-        firebaseStore?.let { return it }
+    private fun firebase(): Firebase {
+        firebase?.let { return it }
         val app = firebaseApp()
         if (!BuildConfig.USE_FIREBASE_EMULATORS) {
             FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
@@ -125,13 +126,10 @@ class LearningGraph(private val context: Context) {
             auth.useEmulator(BuildConfig.EMULATOR_HOST, 9099)
             functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
         }
-        firebaseAuth = auth
         val transport: LearningCallable = FirebaseLearningCallable(functions)
         // Debug builds can replay sample scenarios; the release DebugHooks returns the transport unchanged.
         val callable = if (BuildConfig.USE_FIREBASE_EMULATORS) DebugHooks.wrapCallable(context.applicationContext, transport) else transport
-        firebaseCallable = callable
-        val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
-        return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }
+        return Firebase(auth, callable).also { firebase = it }
     }
 
     private fun firebaseApp(): FirebaseApp {
@@ -169,15 +167,9 @@ class LearningGraph(private val context: Context) {
         .setStorageBucket("${BuildConfig.FIREBASE_PROJECT_ID}.firebasestorage.app")
         .build()
 
-    fun auth(): FirebaseAuth {
-        firebase()
-        return checkNotNull(firebaseAuth)
-    }
+    fun auth(): FirebaseAuth = firebase().auth
 
-    internal fun callable(): LearningCallable {
-        firebase()
-        return checkNotNull(firebaseCallable)
-    }
+    internal fun callable(): LearningCallable = firebase().callable
 
     internal val account by lazy { FirebaseAccountRepository(auth(), callable()) }
     internal val preferences by lazy { StudyPreferencesStore(context) }
@@ -197,7 +189,6 @@ class LearningGraph(private val context: Context) {
         if (mode == AppMode.DEMO) sampleRecommendationRepository else localRecommendations
     internal val deletion by lazy { FirebaseAccountDeletionRepository(callable()) }
     internal val deletionReceipts by lazy { KeystoreDeletionReceiptStore(context) }
-    internal val widgetWordCache: WidgetWordCache by lazy { PreferencesWidgetWordCache(context) }
     internal val avatars by lazy {
         val transport = callable()
         val storage = FirebaseStorage.getInstance(firebaseApp())

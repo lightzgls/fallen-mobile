@@ -6,7 +6,8 @@ import com.fallen.core.errors.LearningException
 import com.fallen.data.UnreachableBackend
 import com.fallen.data.learner.DeviceLearningStore
 import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.store.FirebaseLearningStore
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
 import com.fallen.data.store.SQLiteLocalLearningStore
 import com.fallen.data.store.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
@@ -78,7 +79,7 @@ class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Bo
     }
 
     @Test fun studyingADeckNeedsNoBackend() {
-        val store = DeviceLearningStore(context, FirebaseLearningStore(backend, null), local)
+        val store = DeviceLearningStore(context, FirebaseDeckDownloads(backend, PublicImages(backend, null)), local)
         val source = StudySource("deck", "r1")
         runBlocking { local.cacheDeck(SourceContent(source, listOf(checkNotNull(graph.dictionary.entry("happy"))))) }
         answers("decks") { store.decks() }

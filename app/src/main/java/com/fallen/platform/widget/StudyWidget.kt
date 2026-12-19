@@ -74,72 +74,28 @@ class StudyWidget : AppWidgetProvider() {
         val graph = LearningGraph.get(context)
         val prefs = graph.preferences.state.value
         val owner = runCatching { graph.auth().currentUser?.uid }.getOrNull() ?: GUEST_OWNER
-        val cache = graph.widgetWordCache
         val dark = when (prefs.appearance) {
             Appearance.DARK -> true
             Appearance.LIGHT -> false
             Appearance.SYSTEM ->
                 context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
-        val dueCount = try {
-            graph.localLearning(owner).due().items.size
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-        if ((graph.auth().currentUser?.uid ?: GUEST_OWNER) != owner) return
-        val cached = cache.read()?.let { decode(it, owner) }
-        if (cached == null) updateWidgets(context, manager, ids, dark, owner, dueCount, "Đang tải từ…")
-        else updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", cached)
         val slot = System.currentTimeMillis() / (prefs.widgetMinutes.coerceAtLeast(30) * 60_000L)
-        val result = try {
-            withTimeoutOrNull(7_000) {
-                val local = graph.localLearning(owner).widgetWord(slot)
-                if (local != null) {
-                    listOf(local)
-                } else if (owner != GUEST_OWNER) {
-                    graph.firebase().saved().items.mapNotNull { it.word }
-                } else emptyList()
-            }
+        var dueCount: Int? = null
+        var word: WidgetWord? = null
+        val status = try {
+            val saved = graph.localLearning(owner)
+            dueCount = saved.due().items.size
+            word = saved.widgetWord(slot)?.toWidgetWord()
+            if (word == null) "Kho từ còn trống" else "Xem từ ↗"
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
+            "Chưa tải được từ"
         }
         if ((graph.auth().currentUser?.uid ?: GUEST_OWNER) != owner) return
-        val next = result?.takeIf { it.isNotEmpty() }?.let { words -> words[(slot % words.size).toInt()] }
-        val word = next?.toWidgetWord()
-        when {
-            result == null && cached != null ->
-                updateWidgets(context, manager, ids, dark, owner, dueCount, "Dữ liệu gần nhất", cached)
-            result == null ->
-                updateWidgets(context, manager, ids, dark, owner, dueCount, "Chưa tải được từ")
-            word == null -> {
-                cache.clear()
-                updateWidgets(context, manager, ids, dark, owner, dueCount, "Kho từ còn trống")
-            }
-            else -> {
-                val data = JSONObject().put("owner", owner).put("id", word.id)
-                    .put("word", word.word)
-                    .put("meanings", JSONArray().apply { word.meanings.forEach { put(JSONObject().put("part", it.part).put("text", it.text)) } })
-                    .put("example", word.example).put("translation", word.translation)
-                cache.write(data.toString())
-                updateWidgets(context, manager, ids, dark, owner, dueCount, "Xem từ ↗", word)
-            }
-        }
+        updateWidgets(context, manager, ids, dark, owner, dueCount, status, word)
     }
-
-    private fun decode(value: String, owner: String): WidgetWord? = runCatching {
-        val json = JSONObject(value)
-        if (json.getString("owner") != owner) return null
-        val stored = json.optJSONArray("meanings")
-        val meanings = if (stored != null) (0 until stored.length()).map { i ->
-            val item = stored.getJSONObject(i)
-            WidgetMeaning(item.optString("part"), item.optString("text"))
-        } else listOf(WidgetMeaning(json.optString("part"), json.optString("meaning")))
-        WidgetWord(json.getString("id"), json.getString("word"), meanings, json.optString("example"), json.optString("translation"))
-    }.getOrNull()
 
     private fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, dark: Boolean, owner: String?, dueCount: Int?, status: String, word: WidgetWord? = null) {
         ids.forEach { id ->

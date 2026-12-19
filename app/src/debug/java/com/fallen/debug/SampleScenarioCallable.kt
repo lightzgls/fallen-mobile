@@ -10,23 +10,21 @@ import kotlinx.coroutines.delay
 internal class SampleScenarioCallable(context: Context, private val delegate: LearningCallable) : LearningCallable {
     private val prefs = PreferencesFile.get(context, "sample_scenarios")
     private var failedMode: String? = null
-    override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> =
-        callNullable(name, payload) ?: throw LearningException("INVALID_RESPONSE")
 
-    override suspend fun callNullable(name: String, payload: Map<String, Any?>): Map<String, Any?>? {
+    override suspend fun call(name: String, payload: Map<String, Any?>): Map<String, Any?> {
         val mode = prefs.string("mode") ?: "live"
         when {
             mode == "offline" -> throw LearningException("UNAVAILABLE")
             mode == "slow" -> delay(1800)
-            mode == "retry" && failedMode != mode && name in setOf("getDashboard", "getPublishedDecks") -> {
+            mode == "retry" && failedMode != mode && name in setOf("getProfile", "getPublishedDecks") -> {
                 failedMode = mode
                 throw LearningException("UNAVAILABLE")
             }
-            mode == "image-error" && name == "getImageAsset" -> throw LearningException("UNAVAILABLE")
+            mode == "image-error" && name == "getPublicImageAsset" -> throw LearningException("UNAVAILABLE")
             mode == "empty-decks" && name == "getPublishedDecks" -> return mapOf("items" to emptyList<Any>())
-            mode == "conflict" && name in setOf("startStudy", "saveRating", "startGame", "saveRound", "saveProfile") -> throw LearningException("CONFLICT")
+            mode == "conflict" && name == "saveProfile" -> throw LearningException("CONFLICT")
         }
-        return delegate.callNullable(name, payload)
+        return delegate.call(name, payload)
     }
 
     companion object {

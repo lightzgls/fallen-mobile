@@ -231,8 +231,10 @@ internal fun SurvivalScreen(
             playThrough(0f)
             val startNanos = onAnimationMeasured?.let { System.nanoTime() }
             val duration = if (preferences.survivalEffects) turn.durationWithDamage else turn.duration
-            elapsed.animateTo(duration.toFloat(), tween(motion.survivalBattleDuration(duration), easing = LinearEasing)) {
-                playThrough(value)
+            withContext(BattlePace) {
+                elapsed.animateTo(duration.toFloat(), tween(motion.survivalBattleDuration(duration), easing = LinearEasing)) {
+                    playThrough(value)
+                }
             }
             if (startNanos != null) onAnimationMeasured?.invoke(startNanos, System.nanoTime())
             if (turn.after.status == SurvivalStatus.LOST) {

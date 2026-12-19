@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.ui.MotionDurationScale
 import com.fallen.R
 import com.fallen.domain.model.SurvivalAction
 import com.fallen.domain.model.SurvivalChallenge
@@ -20,8 +21,15 @@ internal const val bossDefeatDuration = 960
 internal const val bossSettleDuration = 280
 internal const val stageTravelDuration = 1800
 
-internal fun SurvivalMotion.survivalBattleDuration(timelineMs: Int): Int =
-    duration(if (this == SurvivalMotion.NORMAL) timelineMs * 1.25f else timelineMs.toFloat())
+internal fun SurvivalMotion.survivalBattleDuration(timelineMs: Int): Int = duration(timelineMs * 1.25f)
+
+/**
+ * Plays battle animations at their authored speed. Phones set to a 0.5x system animator scale would
+ * otherwise run them twice as fast. Turning system animations off still skips them, see `animate`.
+ */
+internal object BattlePace : MotionDurationScale {
+    override val scaleFactor = 1f
+}
 
 internal object SurvivalUltimateAnimation {
     private val frameStarts = intArrayOf(0, 110, 220, 320, 420, 510, 570, 640, 710, 800, 890, 990, 1180)

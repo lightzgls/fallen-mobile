@@ -57,7 +57,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fallen.R
 import com.fallen.domain.model.Appearance
 import com.fallen.domain.model.StudyPreferences
-import com.fallen.domain.model.SurvivalMotion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.platform.reminders.StudyReminders
@@ -135,25 +134,6 @@ internal fun SettingsScreen(
             SettingsSwitch("Rung phản hồi trong trận", prefs.survivalHaptics) { value -> update { it.copy(survivalHaptics = value) } }
             HorizontalDivider(color = Rule)
             SettingsSwitch("Chớp sáng và rung màn hình", prefs.survivalEffects) { value -> update { it.copy(survivalEffects = value) } }
-            HorizontalDivider(color = Rule)
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.chuyen_dong_trong_tran), color = Ink, style = MaterialTheme.typography.bodyLarge)
-                FlowRow(
-                    Modifier.fillMaxWidth().selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SurvivalMotion.entries.forEach { motion ->
-                        FilterChip(
-                            selected = prefs.survivalMotion == motion,
-                            onClick = { update { it.copy(survivalMotion = motion) } },
-                            label = { Text(motion.title) },
-                        )
-                    }
-                }
-            }
         }
         SettingsSection("Nhắc học và widget") {
             ReminderSetting(prefs, update, owner, reminders) {

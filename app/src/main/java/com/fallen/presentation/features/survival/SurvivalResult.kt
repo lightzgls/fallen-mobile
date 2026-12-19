@@ -43,6 +43,7 @@ import com.fallen.domain.model.SurvivalStatus
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.theme.LocalStudyPreferences
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun SurvivalJourneyProgress(run: SurvivalRun) {
@@ -130,7 +131,7 @@ internal fun SurvivalResult(
 
     LaunchedEffect(entrance) {
         if (entrance.value < 1f) {
-            entrance.animateTo(1f, tween(entranceMs, easing = FastOutSlowInEasing))
+            withContext(BattlePace) { entrance.animateTo(1f, tween(entranceMs, easing = FastOutSlowInEasing)) }
         }
     }
     Column(

@@ -1,9 +1,8 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -106,8 +106,10 @@ internal fun SurvivalArena(
         }
     }
     val idleFrames = if (motion && playback == null && !victoryScene) {
-        val tick = rememberInfiniteTransition(label = "Battle idle")
-        val idleTime = tick.animateFloat(0f, 20160f, infiniteRepeatable(tween(20160, easing = LinearEasing)), label = "Idle time")
+        val idleTime = remember { Animatable(0f) }
+        LaunchedEffect(idleTime) {
+            withContext(BattlePace) { idleTime.animateTo(20160f, infiniteRepeatable(tween(20160, easing = LinearEasing))) }
+        }
         remember(idleTime, enemy) {
             derivedStateOf(structuralEqualityPolicy()) {
                 val time = idleTime.value.toInt()

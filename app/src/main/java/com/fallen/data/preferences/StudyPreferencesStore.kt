@@ -3,7 +3,6 @@ package com.fallen.data.preferences
 import android.content.Context
 import com.fallen.domain.model.Appearance
 import com.fallen.domain.model.StudyPreferences
-import com.fallen.domain.model.SurvivalMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -23,7 +22,6 @@ internal class StudyPreferencesStore(context: Context) {
             put("survival_sounds", value.survivalSounds)
             put("survival_haptics", value.survivalHaptics)
             put("survival_effects", value.survivalEffects)
-            put("survival_motion", value.survivalMotion.name)
             put("widget_minutes", value.widgetMinutes)
             put("reminder_minutes", value.reminderMinutes)
             put("reminder_owner", value.reminderOwner)
@@ -43,8 +41,6 @@ internal class StudyPreferencesStore(context: Context) {
         widgetMinutes = prefs.int("widget_minutes", 60),
         reminderMinutes = prefs.int("reminder_minutes", 19 * 60),
         reminderOwner = prefs.string("reminder_owner"),
-        survivalMotion = SurvivalMotion.entries.firstOrNull { it.name == prefs.string("survival_motion") }
-            ?: SurvivalMotion.NORMAL,
     )
 
     companion object {

@@ -81,7 +81,9 @@ internal fun SurvivalCampBackdrop(
         if (art == null || !arriving) return@LaunchedEffect
         elapsed.snapTo(0f)
         val duration = SurvivalCampArrival.duration
-        elapsed.animateTo(duration.toFloat(), tween(motion.survivalBattleDuration(duration), easing = LinearEasing))
+        withContext(BattlePace) {
+            elapsed.animateTo(duration.toFloat(), tween(motion.survivalBattleDuration(duration), easing = LinearEasing))
+        }
         finish()
     }
 

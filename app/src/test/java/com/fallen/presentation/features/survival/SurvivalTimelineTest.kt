@@ -1,16 +1,46 @@
 package com.fallen.presentation.features.survival
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.ui.MotionDurationScale
 import com.fallen.R
 import com.fallen.domain.model.SurvivalEncounter
 import com.fallen.domain.model.SurvivalMotion
 import com.fallen.domain.model.SurvivalRun
 import com.fallen.domain.model.SurvivalStatus
 import com.fallen.domain.model.SurvivalTurnEvent
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Hands out a frame every 10 ms of simulated time. */
+private class FrameClock : MonotonicFrameClock {
+    private var frames = 0L
+    val elapsedMs get() = (frames - 1) * 10
+
+    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(frames++ * 10_000_000)
+}
+
 class SurvivalTimelineTest {
+    @Test fun battlePaceIgnoresAFasterSystemAnimatorScale() {
+        val halfScale = object : MotionDurationScale { override val scaleFactor = .5f }
+        fun playedMs(pace: CoroutineContext): Long = runBlocking {
+            val clock = FrameClock()
+            withContext(clock + halfScale) {
+                withContext(pace) { Animatable(0f).animateTo(1f, tween(1000, easing = LinearEasing)) }
+            }
+            clock.elapsedMs
+        }
+        assertEquals(500L, playedMs(EmptyCoroutineContext))
+        assertEquals(1000L, playedMs(BattlePace))
+    }
+
     @Test fun normalPacingLeavesMoreTimeForCombatAndTravel() {
         assertEquals(1475, SurvivalMotion.NORMAL.survivalBattleDuration(SurvivalUltimateAnimation.duration))
     }
@@ -98,7 +128,6 @@ class SurvivalTimelineTest {
         assertEquals(attack.endsAt, defeat.startsAt)
         assertEquals(defeat.endsAt, travel.startsAt)
         assertEquals(600, SurvivalMotion.NORMAL.survivalBattleDuration(travel.duration))
-        assertEquals(312, SurvivalMotion.FAST.survivalBattleDuration(travel.duration))
         assertEquals(0, SurvivalMotion.REDUCED.survivalBattleDuration(travel.duration))
         val before = SurvivalVitals(11.0, 20.0)
         assertEquals(timeline.vitalsAt(defeat.startsAt, before), timeline.vitalsAt(travel.endsAt, before))

@@ -163,7 +163,7 @@ internal fun FallenSearchField(
                 )
             }
             if (loading) {
-                CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(18.dp), color = Primary, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.lateLoading().padding(horizontal = 10.dp).size(18.dp), color = Primary, strokeWidth = 2.dp)
             }
             if (value.isEmpty() && onSort != null) {
                 IconButton(onClick = onSort, modifier = Modifier.size(48.dp)) {

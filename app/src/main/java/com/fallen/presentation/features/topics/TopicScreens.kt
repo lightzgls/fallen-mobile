@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.topics
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -52,13 +53,13 @@ internal fun ColumnScope.TopicsScreen(
     onLegacyDecks: () -> Unit,
     open: (LearningTopic) -> Unit,
 ) {
-    var topics by remember(store) { mutableStateOf<List<LearningTopic>?>(null) }
-    var loading by remember(store) { mutableStateOf(true) }
+    var topics by remember(store) { mutableStateOf(store.knownTopics) }
+    var loading by remember(store) { mutableStateOf(topics == null) }
     var failed by remember(store) { mutableStateOf(false) }
     var retry by remember(store) { mutableIntStateOf(0) }
     LaunchedEffect(store, retry) {
         failed = false
-        loading = true
+        loading = topics == null
         try {
             topics = store.topics()
         } catch (e: CancellationException) {
@@ -135,7 +136,7 @@ internal fun ColumnScope.TopicsContent(
                 if (loading) {
                     item {
                         LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                            modifier = Modifier.lateLoading().fillMaxWidth().height(3.dp).clip(CircleShape),
                             color = Primary,
                             trackColor = Rule,
                         )

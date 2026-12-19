@@ -38,7 +38,10 @@ internal class TopicStore(
     /** Open screens read the collection again, for example after a sync. */
     fun reload() = changes.update { it + 1 }
 
-    override suspend fun topics(): List<LearningTopic> = content.topics()
+    override var knownTopics: List<LearningTopic>? = null
+        private set
+
+    override suspend fun topics(): List<LearningTopic> = content.topics().also { knownTopics = it }
 
     override suspend fun collection(topicId: String, level: String?): TopicLesson {
         saved(topicId, level)?.let { return it }

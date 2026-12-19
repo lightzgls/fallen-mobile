@@ -15,7 +15,7 @@ import com.fallen.presentation.theme.SurfaceLow
 
 @Composable
 internal fun LearningListLoading(label: String) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.lateLoading().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         LinearProgressIndicator(
             Modifier.fillMaxWidth().semantics { contentDescription = label },
             color = Primary,

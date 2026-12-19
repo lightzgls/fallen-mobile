@@ -64,8 +64,9 @@ class LearningGraph(private val context: Context) {
         // Read the settings the first screen needs off the main thread; a read before this finishes waits for it.
         listOf(StudyPreferencesStore.FILE, LocalLearnerProfileStore.FILE, OnboardingDraftStore.FILE, KeystoreDeletionReceiptStore.FILE)
             .forEach { PreferencesFile.get(context, it).preload() }
-        // A new build copies its content in once; start before the first screen asks for it.
+        // A new build copies its content in once; open it and the records before the first screen asks for them.
         CoroutineScope(Dispatchers.IO).launch { content.prepare() }
+        CoroutineScope(Dispatchers.IO).launch { database.openHelper.writableDatabase }
     }
 
     internal val database by lazy { AppDatabase.get(context) }

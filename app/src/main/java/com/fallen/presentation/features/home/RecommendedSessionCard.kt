@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.home
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -216,7 +217,7 @@ internal fun RecommendedSessionCard(
                 if (uiState.loading) {
                     val refreshing = stringResource(R.string.dang_lam_moi)
                     CircularProgressIndicator(
-                        Modifier.size(20.dp).semantics { contentDescription = refreshing },
+                        Modifier.lateLoading().size(20.dp).semantics { contentDescription = refreshing },
                         color = Primary, strokeWidth = 2.dp,
                     )
                 } else {
@@ -343,7 +344,7 @@ private fun RecommendedSessionCompactStatus(
                 overflow = TextOverflow.Ellipsis,
             )
             if (uiState.loading) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.lateLoading().size(18.dp), color = Primary, strokeWidth = 2.dp)
             } else {
                 TextButton(
                     onClick = onRefresh,

@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.dictionary
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,7 +104,7 @@ internal fun ColumnScope.DictionarySearchResultsContent(
         if (uiState.searching && totalCount > 0) {
             item {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).height(3.dp).clip(CircleShape),
+                    modifier = Modifier.lateLoading().fillMaxWidth().padding(bottom = 10.dp).height(3.dp).clip(CircleShape),
                     color = Primary,
                     trackColor = Rule,
                 )

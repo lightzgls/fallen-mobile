@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.stats
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import androidx.compose.animation.core.animateDpAsState
@@ -260,7 +261,7 @@ private fun ActivityBar(label: String, count: Int, max: Int) {
 private fun <T> StatsSection(state: StatsLoad<T>, label: String, retry: () -> Unit, content: @Composable (T) -> Unit) {
     when (state) {
         StatsLoad.Loading -> LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth().clip(CircleShape),
+            modifier = Modifier.lateLoading().fillMaxWidth().clip(CircleShape),
             color = Primary,
             trackColor = Rule,
         )

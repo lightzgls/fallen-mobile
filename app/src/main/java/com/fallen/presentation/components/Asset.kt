@@ -3,6 +3,7 @@ package com.fallen.presentation.components
 import androidx.core.graphics.createBitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -27,6 +28,11 @@ import com.fallen.domain.model.*
 import com.fallen.domain.port.*
 import com.fallen.presentation.theme.Primary
 import com.fallen.presentation.theme.Tint
+
+/** Decoded pictures, so a tab that is opened again draws them in its first frame. */
+private val pictures = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+    override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+}
 
 @Composable internal fun Asset(
     filename: String?,
@@ -54,8 +60,8 @@ import com.fallen.presentation.theme.Tint
     if (symbol != null) { FallenIcon(symbol, modifier, description, tint ?: Primary); return }
     val context = LocalContext.current
     val displayDensity = LocalDensity.current.density
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = filename, key2 = context) {
-        value = withContext(Dispatchers.IO) {
+    val bitmap by produceState(initialValue = filename?.let(pictures::get), key1 = filename, key2 = context) {
+        value = filename?.let(pictures::get) ?: withContext(Dispatchers.IO) {
             if (filename.isNullOrBlank()) null else try {
                 val remote = filename.startsWith("https://") || filename.startsWith("http://")
                 val name = filename.substringAfterLast('/')
@@ -72,7 +78,7 @@ import com.fallen.presentation.theme.Tint
                     } else BitmapFactory.decodeStream(stream)?.asImageBitmap()
                 }
             } catch (error: Exception) { if (error is CancellationException) throw error; null }
-        }
+        }?.also { if (filename != null) pictures.put(filename, it) }
     }
     val image = bitmap
     if (image != null) Image(image, description, modifier, contentScale = scale, colorFilter = tint?.let { ColorFilter.tint(it) })

@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.home
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import androidx.compose.animation.animateContentSize
@@ -183,7 +184,7 @@ internal fun VocabularyGrowth(
                         onAction = onRetry,
                     )
                     days == null -> Box(Modifier.fillMaxWidth().height(196.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = Primary, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.lateLoading().size(24.dp), color = Primary, strokeWidth = 2.dp)
                     }
                     days.isEmpty() -> EmptyState(
                         title = "Chưa có dữ liệu tháng này",

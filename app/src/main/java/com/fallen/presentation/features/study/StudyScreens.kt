@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.study
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import androidx.compose.animation.core.Animatable
@@ -208,7 +209,7 @@ internal fun ColumnScope.StudyContent(
     }
 
     if (word == null) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.lateLoading().weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             FallenCard(color = SurfaceLow) {
                 Column(
                     Modifier.fillMaxWidth(),

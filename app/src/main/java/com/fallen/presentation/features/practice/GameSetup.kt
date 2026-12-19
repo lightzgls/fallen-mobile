@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.practice
 
+import com.fallen.presentation.components.lateLoading
 import com.fallen.presentation.features.topics.topicImage
 import androidx.compose.ui.platform.testTag
 import com.fallen.domain.model.GameSourceKind
@@ -131,7 +132,7 @@ internal fun GameSetup(model: GameViewModel, speech: SpeechPlayer, canAct: Boole
                             Text(source?.name ?: "Đang đọc từ", style = MaterialTheme.typography.titleMedium)
                             if (source != null) Text(source.detail(), color = Muted, style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (model.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        if (model.busy) CircularProgressIndicator(Modifier.lateLoading().size(20.dp), strokeWidth = 2.dp)
                         else FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Muted)
                     }
                 }

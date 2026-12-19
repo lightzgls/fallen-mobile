@@ -28,9 +28,15 @@ internal interface TopicSenses {
 
 /** The topics of the bundled content and the word senses filed under them. */
 internal class TopicContent(private val content: ContentDatabase) : TopicSenses {
-    override suspend fun topics(): List<LearningTopic> = content.read {
-        rows("SELECT id, title FROM topic ORDER BY rowid") { LearningTopic(it.getString(0), it.getString(1)) }
-    }.orEmpty()
+    /** The catalog never changes while the app runs. */
+    @Volatile
+    private var catalog = emptyList<LearningTopic>()
+
+    override suspend fun topics(): List<LearningTopic> = catalog.ifEmpty {
+        content.read {
+            rows("SELECT id, title FROM topic ORDER BY rowid") { LearningTopic(it.getString(0), it.getString(1)) }
+        }.orEmpty().also { catalog = it }
+    }
 
     override suspend fun pack(topic: String, queries: List<String>, excluded: Set<String>): OfflineTopicPack? = content.read {
         val candidates = linkedMapOf<String, OfflineTopicCandidate>()

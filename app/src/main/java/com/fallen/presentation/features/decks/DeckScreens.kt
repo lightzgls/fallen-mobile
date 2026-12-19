@@ -1,5 +1,6 @@
 package com.fallen.presentation.features.decks
 
+import com.fallen.presentation.components.lateLoading
 import androidx.compose.ui.res.stringResource
 import com.fallen.R
 import androidx.compose.animation.core.animateFloatAsState
@@ -87,7 +88,7 @@ internal fun ColumnScope.DecksContent(
         if (uiState.decksLoading && uiState.decks.isNotEmpty()) {
             item {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    modifier = Modifier.lateLoading().fillMaxWidth().height(3.dp).clip(CircleShape),
                     color = Primary,
                     trackColor = Rule,
                 )

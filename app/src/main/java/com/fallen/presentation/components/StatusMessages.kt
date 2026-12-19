@@ -162,7 +162,7 @@ internal fun StatusBanner(
         }
     }
 }
-@Composable internal fun CenterLoading() { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Primary, modifier = Modifier.size(26.dp)) } }
+@Composable internal fun CenterLoading() { Box(Modifier.lateLoading().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Primary, modifier = Modifier.size(26.dp)) } }
 @Composable internal fun ErrorText(message: String, retry: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     FallenCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.errorContainer) {

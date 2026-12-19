@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 internal interface TopicRepository {
     /** Bumps whenever a topic collection changes on the device. */
     val collectionRevision: StateFlow<Int>
+    /** The topics already read, so a screen opened again shows them in its first frame. */
+    val knownTopics: List<LearningTopic>? get() = null
     suspend fun topics(): List<LearningTopic>
     /** The words collected in a topic; picks the first ones when it is new. */
     suspend fun collection(topicId: String, level: String?): TopicLesson

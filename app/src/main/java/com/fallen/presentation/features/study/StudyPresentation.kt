@@ -32,13 +32,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.MeaningExample
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningViewModel, back: Boolean, modifier: Modifier) {
+internal fun FlashcardFace(word: Word, state: StudyUiState, model: StudySessionViewModel, back: Boolean, modifier: Modifier) {
     val review = state.session?.srs == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         var expanded by remember(word.id, back) { mutableStateOf(false) }
@@ -77,7 +81,7 @@ internal fun FlashcardFace(word: Word, state: LearningUiState, model: LearningVi
 }
 
 @Composable
-private fun AudioButton(word: Word, state: LearningUiState, model: LearningViewModel) {
+private fun AudioButton(word: Word, state: StudyUiState, model: StudySessionViewModel) {
     Box(
         Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .background(Tint).testTag("study_pronunciation")
@@ -98,8 +102,8 @@ private fun AudioButton(word: Word, state: LearningUiState, model: LearningViewM
 private fun FlashcardBookmark(
     word: Word,
     sessionId: String,
-    state: LearningUiState,
-    model: LearningViewModel,
+    state: StudyUiState,
+    model: StudySessionViewModel,
 ) {
     val motion = LocalFlashcardMotionController.current
     val savedInCollection = word.id in state.savedWordIds
@@ -147,7 +151,7 @@ private fun ColumnScope.FlashcardPrompt(
     withContext: Boolean,
     viewportHeight: Dp,
 ) {
-    val image = (word.image ?: word.meanings.firstOrNull()?.image)?.takeIf { withContext && it.isNotBlank() }
+    val image = flashcardImage(word)?.takeIf { withContext }
     val sentence = if (withContext) {
         word.meanings.firstOrNull()?.let { it.examples.firstOrNull()?.text ?: it.example }.orEmpty()
     } else ""
@@ -203,8 +207,8 @@ private fun FlashcardCaption(sentence: String) {
 private fun ColumnScope.FlashcardAnswer(
     word: Word,
     review: Boolean,
-    state: LearningUiState,
-    model: LearningViewModel,
+    state: StudyUiState,
+    model: StudySessionViewModel,
     expanded: Boolean,
     height: Dp,
 ) {
@@ -225,7 +229,7 @@ private fun ColumnScope.FlashcardAnswer(
     if (metadata.isNotBlank()) {
         Text(metadata, Modifier.fillMaxWidth(), color = Muted, textAlign = TextAlign.Center)
     }
-    (main?.image?.takeIf(String::isNotBlank) ?: word.image)?.takeIf(String::isNotBlank)?.let {
+    flashcardImage(word)?.let {
         FlashcardImage(it, (height * 0.38f).coerceIn(96.dp, 210.dp), word.spelling, review, wide = true)
     }
     if (main == null) return
@@ -248,6 +252,10 @@ private fun ColumnScope.FlashcardAnswer(
         }
     }
 }
+
+/** Both faces show the same picture: the word's own image first, then its first meaning's. */
+private fun flashcardImage(word: Word): String? =
+    word.image?.takeIf(String::isNotBlank) ?: word.meanings.firstOrNull()?.image?.takeIf(String::isNotBlank)
 
 @Composable
 private fun ColumnScope.FlashcardImage(image: String, height: Dp, spelling: String, review: Boolean, wide: Boolean = false) {

@@ -1,9 +1,11 @@
 package com.fallen.presentation.features.onboarding
 
-import com.fallen.data.local.InterestDraftStore
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
+import com.fallen.domain.model.LearningTopic
 import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.InterestDraftStore
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,6 +91,25 @@ class InterestSelectionTest {
         controller.replaceTopics(topics)
 
         assertEquals(setOf("nature", "food"), controller.state.value.selectedTopicIds)
+    }
+
+    @Test fun loadsTheTopicsAndKeepsTheSelectionWhenLoadedAgain() = runBlocking {
+        val controller = InterestSelectionController("guest", FakeDraftStore(), loadingTopics = true)
+        val load: suspend () -> List<LearningTopic> = { topics.map { LearningTopic(it.id, it.titleVi) } }
+        controller.loadTopics(load)
+        assertEquals(topics.map(InterestTopic::id), controller.state.value.topics.map(InterestTopic::id))
+        assertFalse(controller.state.value.loadingTopics)
+        controller.toggleTopic("food")
+        controller.loadTopics(load)
+        assertEquals(setOf("food"), controller.state.value.selectedTopicIds)
+    }
+
+    @Test fun reportsTheErrorWhenTheContentCannotBeRead() = runBlocking {
+        val controller = InterestSelectionController("guest", FakeDraftStore(), loadingTopics = true)
+        controller.loadTopics { error("unreadable") }
+        assertTrue(controller.state.value.topics.isEmpty())
+        assertFalse(controller.state.value.loadingTopics)
+        assertEquals("Hãy thử lại.", controller.state.value.topicsError)
     }
 
     @Test fun skipPersistsSkippedDecisionPerOwner() {

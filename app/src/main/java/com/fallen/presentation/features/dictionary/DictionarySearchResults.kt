@@ -20,18 +20,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.domain.model.Meaning
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.domain.port.DictionaryDirection
-import com.fallen.domain.port.LocalDictionaryEntry
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.LearningUiState
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
 import java.text.Normalizer
 import java.util.Locale
 
@@ -41,7 +49,6 @@ private data class SearchResult(
     val phonetic: String,
     val partOfSpeech: String,
     val meaning: String,
-    val direction: DictionaryDirection?,
     val onOpen: () -> Unit,
     val onAudio: (() -> Unit)?,
 )
@@ -56,48 +63,19 @@ internal fun searchPartsOfSpeech(meanings: List<Meaning>): String = meanings
 
 @Composable
 internal fun ColumnScope.DictionarySearchResultsContent(
-    uiState: LearningUiState,
-    onOpenLocal: (LocalDictionaryEntry) -> Unit,
+    uiState: DictionaryUiState,
     onOpenWord: (Word) -> Unit,
     onSpeak: (Word) -> Unit,
-    onMoreSearch: () -> Unit,
     onRetry: () -> Unit,
     onClearQuery: () -> Unit,
 ) {
-    val mixedDirections = remember(uiState.localSearchItems) {
-        uiState.localSearchItems.map { it.direction }.distinct().size > 1
-    }
     val (exact, others) = remember(
         uiState.query,
-        uiState.localSearchItems,
         uiState.searchItems,
-        onOpenLocal,
         onOpenWord,
         onSpeak,
     ) {
         val query = exactSpelling(uiState.query)
-        val local = uiState.localSearchItems.map { entry ->
-            val word = entry.formattedWord
-            val meaningText = word?.meanings.orEmpty()
-                .map { it.text }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .take(2)
-                .joinToString("; ")
-                .ifBlank { entry.shortMeaning }
-            SearchResult(
-                tag = "local_${entry.key}",
-                spelling = entry.headword,
-                phonetic = entry.phonetic,
-                partOfSpeech = searchPartsOfSpeech(word?.meanings.orEmpty()),
-                meaning = meaningText,
-                direction = entry.direction,
-                onOpen = { onOpenLocal(entry) },
-                onAudio = if (entry.direction == DictionaryDirection.ENGLISH_VIETNAMESE) {
-                    { onSpeak(word ?: Word(entry.key, 1, entry.headword)) }
-                } else null,
-            )
-        }
         val words = uiState.searchItems.map { word ->
             val meaningText = word.meanings
                 .map { it.text }
@@ -111,12 +89,11 @@ internal fun ColumnScope.DictionarySearchResultsContent(
                 phonetic = word.phonetic,
                 partOfSpeech = searchPartsOfSpeech(word.meanings),
                 meaning = meaningText,
-                direction = null,
                 onOpen = { onOpenWord(word) },
                 onAudio = { onSpeak(word) },
             )
         }
-        (local + words).partition { exactSpelling(it.spelling) == query }
+        words.partition { exactSpelling(it.spelling) == query }
     }
     val totalCount = exact.size + others.size
 
@@ -127,7 +104,7 @@ internal fun ColumnScope.DictionarySearchResultsContent(
         if (uiState.searching && totalCount > 0) {
             item {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).height(3.dp).clip(CircleShape),
+                    modifier = Modifier.lateLoading().fillMaxWidth().padding(bottom = 10.dp).height(3.dp).clip(CircleShape),
                     color = Primary,
                     trackColor = Rule,
                 )
@@ -157,7 +134,7 @@ internal fun ColumnScope.DictionarySearchResultsContent(
             } else if (uiState.error == null) {
                 item {
                     EmptyState(
-                        title = "Không tìm thấy từ",
+                        title = "Không tìm thấy từ này",
                         subtitle = "Bạn thử kiểm tra lại cách viết hoặc nhập từ khóa khác.",
                         icon = AppIcon.Search,
                         actionLabel = "Xóa từ khóa",
@@ -175,7 +152,11 @@ internal fun ColumnScope.DictionarySearchResultsContent(
             if (others.isNotEmpty()) {
                 item {
                     SearchResultHeading(
-                        label = if (exact.isEmpty()) "${others.size} mục từ" else "Kết quả khác",
+                        label = when {
+                            uiState.suggested -> stringResource(R.string.co_phai_ban_muon_tim)
+                            exact.isEmpty() -> "${others.size} mục từ"
+                            else -> "Kết quả khác"
+                        },
                         modifier = Modifier.padding(top = if (exact.isEmpty()) 0.dp else 8.dp),
                     )
                 }
@@ -186,22 +167,10 @@ internal fun ColumnScope.DictionarySearchResultsContent(
                         partOfSpeech = result.partOfSpeech,
                         meaning = result.meaning,
                         modifier = Modifier.testTag(result.tag),
-                        direction = if (mixedDirections) result.direction?.directionLabel() else null,
                         onClick = result.onOpen,
                         onAudio = result.onAudio,
                         audioTag = "audio_${result.tag}",
                         showDivider = index < others.lastIndex,
-                    )
-                }
-            }
-            if (uiState.searchCursor != null) {
-                item {
-                    OutlineButton(
-                        label = if (uiState.searching) "Đang tải..." else "Xem thêm",
-                        modifier = Modifier.padding(top = 12.dp),
-                        enabled = !uiState.searching,
-                        loading = uiState.searching,
-                        onClick = onMoreSearch,
                     )
                 }
             }
@@ -247,14 +216,11 @@ private fun ExactSearchCard(result: SearchResult) {
                     .padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = if (result.onAudio != null) 4.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                result.direction?.let {
-                    StatusPill(it.directionLabel(), tone = StatusTone.INFO)
-                }
                 Text(
                     result.spelling,
                     color = colors.onPrimaryContainer,
                     style = typography.headlineMedium,
-                    fontFamily = if (result.direction == DictionaryDirection.VIETNAMESE_ENGLISH) DictionaryFont else FontFamily.Serif,
+                    fontFamily = FontFamily.Serif,
                 )
                 if (phonetic.any(Char::isLetter)) {
                     Text(phonetic, color = colors.onSurfaceVariant, style = typography.bodyMedium)
@@ -295,7 +261,6 @@ internal fun SearchResultRow(
     partOfSpeech: String,
     meaning: String,
     modifier: Modifier = Modifier,
-    direction: String? = null,
     onClick: () -> Unit,
     onAudio: (() -> Unit)? = null,
     audioTag: String? = null,
@@ -321,7 +286,6 @@ internal fun SearchResultRow(
                 val metadata = listOfNotNull(
                     phonetic.takeIf { it.any(Char::isLetter) },
                     partOfSpeech.takeIf { it.isNotBlank() },
-                    direction,
                 ).joinToString(" · ")
                 if (metadata.isNotBlank()) {
                     Text(metadata, color = Muted, style = MaterialTheme.typography.bodySmall)

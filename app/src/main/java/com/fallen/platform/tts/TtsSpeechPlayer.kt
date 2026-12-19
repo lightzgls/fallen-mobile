@@ -1,19 +1,19 @@
 package com.fallen.platform.tts
 
 import android.content.Context
-import com.fallen.data.local.dictionary.offline
 import android.content.Intent
 import android.media.AudioAttributes
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.speech.tts.TextToSpeech.Engine
 import android.speech.tts.TextToSpeech
+import android.speech.tts.TextToSpeech.Engine
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import com.fallen.domain.port.SpeechPlayer
-import com.fallen.domain.port.SpeechConfiguration
+import com.fallen.core.network.offline
 import com.fallen.domain.model.Word
+import com.fallen.domain.port.SpeechConfiguration
+import com.fallen.domain.port.SpeechPlayer
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow

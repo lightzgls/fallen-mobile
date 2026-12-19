@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -46,29 +45,32 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.core.errors.LearningException
-import com.fallen.data.remote.callable.uncertainCallableWrites
-import com.fallen.data.store.AccountProfile
-import com.fallen.data.store.AccountStore
-import com.fallen.data.store.AvatarDraft
-import com.fallen.data.store.AvatarStore
+import com.fallen.core.errors.uncertainCallableWrites
+import com.fallen.domain.model.AccountProfile
+import com.fallen.domain.model.AvatarDraft
+import com.fallen.domain.port.AccountRepository
+import com.fallen.domain.port.AvatarRepository
+import com.fallen.platform.media.readAvatar
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.OnPrimary
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.OnPrimary
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +81,7 @@ import kotlinx.coroutines.withContext
 internal fun ProfileAvatar(
     displayName: String,
     avatarUrl: String?,
-    modifier: Modifier = Modifier.size(48.dp),
+    modifier: Modifier = Modifier,
     preview: ImageBitmap? = null,
     description: String? = "Ảnh đại diện",
     onClick: (() -> Unit)? = null,
@@ -105,7 +107,7 @@ internal fun ProfileAvatar(
         Modifier
     }
     Box(
-        modifier = modifier.then(clickModifier),
+        modifier = modifier.size(48.dp).then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -144,8 +146,8 @@ internal fun ProfileAvatar(
 @Composable
 internal fun EditProfileCard(
     initial: AccountProfile,
-    account: AccountStore,
-    avatars: AvatarStore,
+    account: AccountRepository,
+    avatars: AvatarRepository,
     cancelRequest: Int,
     onCancel: () -> Unit,
     onSaved: () -> Unit,
@@ -188,7 +190,7 @@ internal fun EditProfileCard(
             error = null
             scope.launch {
                 try {
-                    val draft = avatars.read(context.contentResolver, uri)
+                    val draft = readAvatar(context.contentResolver, uri)
                     preview = decodeAvatarPreview(draft)
                     selected = draft
                     useDefault = false
@@ -266,19 +268,19 @@ internal fun EditProfileCard(
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
-            title = { Text("Bỏ thay đổi?") },
-            text = { Text("Các thay đổi hồ sơ chưa được lưu.") },
+            title = { Text(stringResource(R.string.bo_thay_doi_question)) },
+            text = { Text(stringResource(R.string.cac_thay_doi_ho_so_chua)) },
             confirmButton = {
                 TextButton(
                     onClick = onCancel,
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Bỏ thay đổi") }
+                ) { Text(stringResource(R.string.bo_thay_doi)) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { discard = false },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Tiếp tục chỉnh sửa") }
+                ) { Text(stringResource(R.string.tiep_tuc_chinh_sua)) }
             },
         )
     }
@@ -330,14 +332,14 @@ internal fun EditProfileCardContent(
                 ) {
                     FallenIcon(AppIcon.Camera, Modifier.size(16.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Chọn ảnh")
+                    Text(stringResource(R.string.chon_anh))
                 }
                 if (canResetAvatar) {
                     TextButton(
                         onClick = onUseDefaultAvatar,
                         enabled = canEdit,
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("Dùng ảnh mặc định") }
+                    ) { Text(stringResource(R.string.dung_anh_mac_dinh)) }
                 }
             }
         }

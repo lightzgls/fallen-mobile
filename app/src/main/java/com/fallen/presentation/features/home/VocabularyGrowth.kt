@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -35,9 +36,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.ChartDay
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.stats.ChartDay
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -85,7 +94,7 @@ internal fun VocabularyGrowth(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Vốn từ tích lũy",
+                        stringResource(R.string.von_tu_tich_luy),
                         color = Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -99,7 +108,7 @@ internal fun VocabularyGrowth(
                             ),
                         )
                         Text(
-                            "từ đã học",
+                            stringResource(R.string.tu_da_hoc_unit),
                             Modifier.padding(bottom = 6.dp),
                             color = Ink,
                             style = MaterialTheme.typography.bodyMedium,
@@ -150,13 +159,13 @@ internal fun VocabularyGrowth(
                     )
                     if (failed && !expanded) {
                         TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Tải lại biểu đồ", color = Primary, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.tai_lai_bieu_do), color = Primary, style = MaterialTheme.typography.labelLarge)
                         }
                     } else if (onStatistics != null) {
                         TextButton(onClick = onStatistics, modifier = Modifier.heightIn(min = 48.dp)) {
                             FallenIcon(AppIcon.Stats, Modifier.size(16.dp), tint = Primary)
                             Spacer(Modifier.width(6.dp))
-                            Text("Thống kê", color = Primary, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.thong_ke), color = Primary, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -175,7 +184,7 @@ internal fun VocabularyGrowth(
                         onAction = onRetry,
                     )
                     days == null -> Box(Modifier.fillMaxWidth().height(196.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = Primary, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.lateLoading().size(24.dp), color = Primary, strokeWidth = 2.dp)
                     }
                     days.isEmpty() -> EmptyState(
                         title = "Chưa có dữ liệu tháng này",

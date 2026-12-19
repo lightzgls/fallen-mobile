@@ -1,36 +1,42 @@
 package com.fallen.app
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.AppPracticeFeatures
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.store.GuestLearningStore
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.learner.DeckDownloads
+import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
+import com.fallen.data.sample.DemoLearningStore
+import com.fallen.domain.model.StudySource
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.games.LocalGameRepository
 import com.fallen.presentation.navigation.LearningApp
 import com.fallen.presentation.theme.FallenTheme
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
-/** Exercises real public emulator APIs with no Firebase user. Storage is isolated from the demo learner. */
+/** A guest's path through decks and games. The decks come from the sample data, as if downloaded earlier. */
 class GuestUiJourneyTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun guestCanStudyAndOpenGamesWithoutChatShortcut() {
+    @Test fun guestCanStudyAndOpenGames() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val graph = LearningGraph.get(context)
         graph.auth().signOut()
         val owner = "ui-guest-${UUID.randomUUID()}"
         val local = SQLiteLocalLearningStore(context, owner)
-        val store = GuestLearningStore(context, graph.firebase(), local)
-        val deck = runBlocking { store.decks().first() }
+        val store = DeviceLearningStore(context, DemoDecks(DemoLearningStore()), local)
+        val deck = runBlocking { store.refreshDecks().first() }
         val signIns = AtomicInteger()
         val speech = object : SpeechPlayer {
             override fun speak(word: Word, british: Boolean, slow: Boolean, onError: (String) -> Unit) = Unit
@@ -39,8 +45,11 @@ class GuestUiJourneyTest {
         }
         compose.setContent {
             FallenTheme(darkTheme = false) {
-                LearningApp(store, graph.history, speech, "guest", localLearningStore = local,
-                    guestGames = LocalGameRepository(context, store, "ui-$owner"),
+                LearningApp(store, graph.dictionary, graph.history, speech, "guest", localLearningStore = local,
+                    practice = AppPracticeFeatures(
+                        context, owner, store, TopicStore(owner, local, graph.topicContent),
+                        graph.learnerProfiles, graph.dictionary, graph.topicContent, graph.stats(owner),
+                    ),
                     onSignIn = { signIns.incrementAndGet() })
             }
         }
@@ -63,15 +72,24 @@ class GuestUiJourneyTest {
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
         compose.onNodeWithTag("home_match").performScrollTo().performClick()
         compose.onNodeWithText("Nối nghĩa").assertIsDisplayed()
+        // One saved word is not enough, so a topic is ready instead.
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Từ trình độ A1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Bắt đầu").assertIsEnabled().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("0 / 5 cặp").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithText("Thoát và xem tổng kết").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Chơi lại").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.onNodeWithTag("home_choose_practice").performScrollTo().performClick()
-        compose.onNodeWithTag("home_chat").assertDoesNotExist()
         compose.onNodeWithTag("practice_sheet_close").performClick()
-        compose.onNodeWithText("Hội thoại").assertDoesNotExist()
         compose.onNodeWithTag("nav_home").assertIsDisplayed()
         assertEquals(0, signIns.get())
         runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
-        context.getSharedPreferences("ui-$owner", 0).edit().clear().commit()
+    }
+
+    private class DemoDecks(private val demo: DemoLearningStore) : DeckDownloads {
+        override suspend fun decks() = demo.decks()
+        override suspend fun publicSource(source: StudySource) = demo.source(source)
     }
 
     private fun awaitTag(tag: String) {

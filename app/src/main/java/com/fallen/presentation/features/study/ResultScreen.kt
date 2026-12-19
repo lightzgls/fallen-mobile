@@ -20,31 +20,43 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.isRecommended
 import com.fallen.domain.model.isTopic
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.games.ReviewPracticeResult
-import com.fallen.presentation.features.learning.LearningPage
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.features.practice.ReviewPracticeResult
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Warning
+import com.fallen.presentation.theme.White
 
 @Composable
-internal fun ColumnScope.ResultScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.ResultScreen(
+    uiState: StudyUiState,
+    viewModel: StudySessionViewModel,
+    onBack: () -> Unit,
+    onDone: (topicStudy: Boolean) -> Unit,
+    onOpenWord: (Word) -> Unit,
+) {
     val topicStudy = uiState.session?.source?.isTopic == true
-    val recommended = uiState.session?.id?.let(viewModel::isRecommendedSession) == true
+    val recommended = uiState.session?.source?.isRecommended == true
     ResultContent(
         uiState = uiState,
         topicStudy = topicStudy,
         recommended = recommended,
         practiceResult = viewModel.reviewPractice?.result(),
-        onBack = viewModel::back,
-        onDone = { if (topicStudy) viewModel.back() else viewModel.navigate(LearningPage.TODAY) },
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.RESULT) },
+        onBack = onBack,
+        onDone = { onDone(topicStudy) },
+        onOpenWord = onOpenWord,
     )
 }
 
 @Composable
 internal fun ColumnScope.ResultContent(
-    uiState: LearningUiState,
+    uiState: StudyUiState,
     topicStudy: Boolean,
     recommended: Boolean,
     practiceResult: ReviewPracticeResult?,

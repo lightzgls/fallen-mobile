@@ -1,14 +1,10 @@
 package com.fallen.presentation.features.home
 
-import com.fallen.data.store.SampleRecommendationRepository
+import com.fallen.data.sample.SampleRecommendationRepository
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
-import com.fallen.domain.model.AdaptiveSessionSourceType
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.RecommendedSession
-import com.fallen.domain.model.RecommendedSessionSource
-import com.fallen.domain.model.SessionOutcomeRecord
-import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.RecommendedSessionCache
@@ -37,16 +33,14 @@ class RecommendedSessionControllerTest {
     private val profile = LearnerProfile(selectedTopicIds = listOf("travel"), level = CefrLevel.A2)
     private val sampleRepo = SampleRecommendationRepository(clock = { 5000L })
 
-    @Test fun refreshSavesLiveSessionToCache() = runBlocking {
+    @Test fun refreshSavesTheSession() = runBlocking {
         val cache = FakeSessionCache()
         val controller = RecommendedSessionController("u1", FakeProfileStore(profile), sampleRepo, cache)
 
         controller.refresh()
 
         val state = controller.state.value
-        assertEquals(RecommendedSessionSource.LIVE, state.source)
         assertFalse(state.loading)
-        assertFalse(state.offlineFallback)
         assertNull(state.error)
         assertEquals(8, state.session?.wordCount)
         assertEquals(state.session, cache.read("u1"))
@@ -64,7 +58,7 @@ class RecommendedSessionControllerTest {
         assertEquals(original, cache.read("u1"))
     }
 
-    @Test fun offlineFailureFallsBackToCachedSession() = runBlocking {
+    @Test fun aFailedRefreshKeepsTheLastSession() = runBlocking {
         val cache = FakeSessionCache()
         val cached = sampleRepo.fetchSession("u1", profile)
         cache.save("u1", cached)
@@ -74,7 +68,7 @@ class RecommendedSessionControllerTest {
                 profile: LearnerProfile,
                 feedback: AdaptiveFeedbackSnapshot,
             ): RecommendedSession {
-                error("offline")
+                error("unreadable")
             }
         }
         val controller = RecommendedSessionController("u1", FakeProfileStore(profile), failingRepo, cache)
@@ -83,13 +77,12 @@ class RecommendedSessionControllerTest {
 
         val state = controller.state.value
         assertEquals(cached, state.session)
-        assertEquals(RecommendedSessionSource.CACHED, state.source)
-        assertTrue(state.offlineFallback)
+        assertTrue(state.unchanged)
         assertFalse(state.loading)
         assertNull(state.error)
     }
 
-    @Test fun offlineFailureWithoutCacheShowsNonBlockingError() = runBlocking {
+    @Test fun aFailureWithoutAnEarlierSessionShowsTheError() = runBlocking {
         val cache = FakeSessionCache()
         val failingRepo = object : RecommendationRepository {
             override suspend fun fetchSession(
@@ -97,7 +90,7 @@ class RecommendedSessionControllerTest {
                 profile: LearnerProfile,
                 feedback: AdaptiveFeedbackSnapshot,
             ): RecommendedSession {
-                error("offline")
+                error("unreadable")
             }
         }
         val controller = RecommendedSessionController("u1", FakeProfileStore(profile), failingRepo, cache)

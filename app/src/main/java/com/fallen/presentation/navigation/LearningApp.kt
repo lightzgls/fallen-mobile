@@ -1,370 +1,341 @@
 package com.fallen.presentation.navigation
 
-import com.fallen.data.store.LearningTopic
-import com.fallen.data.store.TopicStore
-import com.fallen.presentation.features.topics.TopicDetailScreen
-import com.fallen.presentation.features.topics.TopicsScreen
-
-import com.fallen.presentation.features.learning.*
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.domain.model.*
-import com.fallen.domain.store.*
-import com.fallen.domain.port.*
-import com.fallen.BuildConfig
-import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.store.TopicStudySync
-import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.store.GuestLearningStore
-import com.fallen.presentation.features.games.GameRepository
-import com.fallen.presentation.features.chat.ChatScreen
-import com.fallen.presentation.features.games.GameScreen
-import com.fallen.presentation.features.games.GameMode
-import com.fallen.presentation.features.games.ReviewPracticeScreen
-import com.fallen.presentation.features.games.SurvivalScreen
-import com.fallen.presentation.features.games.SurvivalV4Screen
-import com.fallen.presentation.theme.FallenTheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.GUEST_OWNER
+import com.fallen.domain.model.GameMode
+import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.STUDY_ZONE
+import com.fallen.domain.model.reportTarget
+import com.fallen.domain.port.AdaptiveFeedbackStore
+import com.fallen.domain.port.DictionaryReader
+import com.fallen.domain.port.HistoryStore
+import com.fallen.domain.port.LearningStore
+import com.fallen.domain.port.LocalLearningStore
+import com.fallen.domain.port.ReportRepository
+import com.fallen.domain.port.SpeechPlayer
+import com.fallen.domain.port.TopicRepository
 import com.fallen.platform.widget.StudyWidget
-import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
-import com.fallen.presentation.features.dictionary.*
-import com.fallen.presentation.features.decks.*
-import com.fallen.presentation.features.vocabulary.*
-import com.fallen.presentation.features.study.*
-import com.fallen.presentation.features.srs.*
-import com.fallen.presentation.features.home.PracticeModeSection
+import com.fallen.presentation.components.ConfirmDialog
+import com.fallen.presentation.components.DemoBanner
+import com.fallen.presentation.components.OutlineButton
+import com.fallen.presentation.features.decks.DeckScreen
+import com.fallen.presentation.features.decks.DecksScreen
+import com.fallen.presentation.features.decks.DecksViewModel
+import com.fallen.presentation.features.decks.DecksViewModelFactory
+import com.fallen.presentation.features.dictionary.DetailScreen
+import com.fallen.presentation.features.dictionary.DictionaryViewModel
+import com.fallen.presentation.features.dictionary.DictionaryViewModelFactory
+import com.fallen.presentation.features.dictionary.QuickLearningPopup
+import com.fallen.presentation.features.dictionary.SearchScreen
+import com.fallen.presentation.features.home.TodayScreen
+import com.fallen.presentation.features.practice.GameScreen
+import com.fallen.presentation.features.practice.ReviewPracticeScreen
 import com.fallen.presentation.features.reports.ReportHistory
 import com.fallen.presentation.features.reports.ReportSheet
-import com.fallen.presentation.features.reports.ReportStore
-import com.fallen.presentation.features.reports.reportTarget
-import kotlinx.coroutines.CancellationException
+import com.fallen.presentation.features.study.DueScreen
+import com.fallen.presentation.features.study.ResultScreen
+import com.fallen.presentation.features.study.StudyPhase
+import com.fallen.presentation.features.study.StudyScreen
+import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.presentation.features.study.StudySessionViewModelFactory
+import com.fallen.presentation.features.survival.SurvivalScreen
+import com.fallen.presentation.features.topics.TopicDetailScreen
+import com.fallen.presentation.features.topics.TopicsScreen
+import com.fallen.presentation.features.vocabulary.SavedScreen
+import com.fallen.presentation.features.vocabulary.VocabularyViewModel
+import com.fallen.presentation.features.vocabulary.VocabularyViewModelFactory
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Rule
+import java.time.Duration
+import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 
-enum class ConnectedFeature { GAMES, LISTEN, CHAT, SURVIVAL, SURVIVAL_V4 }
+/** Keeps the back stack for as long as the learner's view models. */
+internal class NavigationHolder(start: Route) : ViewModel() {
+    val navigator = AppNavigator(start)
+}
+
+private val dockRoutes = setOf(Route.Today, Route.Decks, Route.Deck, Route.Topics, Route.Search, Route.Detail, Route.Saved, Route.Due)
+private val survivalRoute = Route.Practice(PracticeFeature.SURVIVAL_)
 
 @Composable
 internal fun LearningApp(
     store: LearningStore,
+    words: DictionaryReader,
     history: HistoryStore,
     speech: SpeechPlayer,
     owner: String,
     initialQuery: String? = null,
     quick: Boolean = false,
     onClose: () -> Unit = {},
-    onSignIn: () -> Unit = {},
-    localDictionary: LocalDictionaryReader? = null,
+    onSignIn: (() -> Unit)? = null,
     localLearningStore: LocalLearningStore? = null,
-    offlineSync: OfflineLearningSync? = null,
-    onConnectForFeature: ((ConnectedFeature) -> Unit)? = null,
-    pendingFeature: ConnectedFeature? = null,
-    onFeatureOpened: () -> Unit = {},
+    /** Emits after a sync wrote records from another device. */
+    synced: Flow<*>? = null,
     onProfile: (() -> Unit)? = null,
     profileAvatar: (@Composable () -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
-    todayContent: (@Composable (LearningViewModel, Int?, @Composable () -> Unit) -> Unit)? = null,
-    onLaunch: ((LearningViewModel) -> Unit)? = null,
-    reports: ReportStore? = null,
-    guestGames: GameRepository? = null,
-    topics: TopicStore? = null,
+    todayContent: (@Composable (LearningController, Int?, @Composable () -> Unit) -> Unit)? = null,
+    onLaunch: ((LearningController) -> Unit)? = null,
+    reports: ReportRepository? = null,
+    practice: PracticeFeatures? = null,
+    topics: TopicRepository? = null,
     topicInterests: List<String> = emptyList(),
     topicLevel: String? = null,
-    recommendedContent: (@Composable (LearningViewModel) -> Unit)? = null,
+    recommendedContent: (@Composable (LearningController) -> Unit)? = null,
     adaptiveFeedback: AdaptiveFeedbackStore? = null,
-    topicStudyOutbox: TopicStudyOutbox? = null,
-    topicStudySync: TopicStudySync? = null,
 ) {
-    val viewModel: LearningViewModel = viewModel(
-        key = "learning:$owner:$quick",
-        factory = remember(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync) {
-            LearningViewModelFactory(store, history, speech, owner, initialQuery, quick, localDictionary, localLearningStore, offlineSync, adaptiveFeedback, topicStudyOutbox, topicStudySync)
+    val key = "$owner:$quick"
+    val vocabulary: VocabularyViewModel = viewModel(
+        key = "vocabulary:$key",
+        factory = remember(store, words, speech, owner, initialQuery, quick, localLearningStore, synced) {
+            VocabularyViewModelFactory(store, words, speech, owner, initialQuery, quick, localLearningStore, synced)
         },
     )
-    val uiState by viewModel.state.collectAsStateWithLifecycle()
-    var topicId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
-    var topicTitle by rememberSaveable(owner) { mutableStateOf<String?>(null) }
-    val explorePage = if (topics != null) LearningPage.TOPICS else LearningPage.DECKS
+    val dictionary: DictionaryViewModel = viewModel(
+        key = "dictionary:$key",
+        factory = remember(words, history, speech, owner, initialQuery, quick, vocabulary) {
+            DictionaryViewModelFactory(words, history, speech, owner, initialQuery, quick, vocabulary.savedWords)
+        },
+    )
+    val decks: DecksViewModel = viewModel(key = "decks:$key", factory = remember(store, speech) { DecksViewModelFactory(store, speech) })
+    val study: StudySessionViewModel = viewModel(
+        key = "study:$key",
+        factory = remember(vocabulary, speech, owner, adaptiveFeedback) {
+            StudySessionViewModelFactory(vocabulary.savedWords, speech, owner, adaptiveFeedback)
+        },
+    )
+    val start = if (initialQuery.isNullOrBlank() && !quick) Route.Today else Route.Search
+    val navigator = viewModel(key = "navigation:$key") { NavigationHolder(start) }.navigator
+    val explore = if (topics != null) Route.Topics else Route.Decks
+    val controller = remember(navigator, dictionary, vocabulary, decks, study, speech, explore) {
+        LearningController(navigator, dictionary, vocabulary, decks, study, speech, explore)
+    }
+    val dictionaryState by dictionary.state.collectAsStateWithLifecycle()
+    val vocabularyState by vocabulary.state.collectAsStateWithLifecycle()
+    val decksState by decks.state.collectAsStateWithLifecycle()
+    val studyState by study.state.collectAsStateWithLifecycle()
+    val route = navigator.current
+
     val prefs = LocalStudyPreferences.current
     val feedback = LocalHapticFeedback.current
     val context = LocalContext.current
-    var lastRating by remember(viewModel) { mutableIntStateOf(uiState.ratingFeedbackVersion) }
-    LaunchedEffect(viewModel, prefs.autoRead) { viewModel.setAutoRead(prefs.autoRead) }
-    LaunchedEffect(viewModel, prefs.britishAccent) { viewModel.setDefaultAccent(prefs.britishAccent) }
-    LaunchedEffect(uiState.ratingFeedbackVersion) {
-        if (prefs.haptics && lastRating != uiState.ratingFeedbackVersion) {
-            feedback.performHapticFeedback(HapticFeedbackType.Confirm)
-        }
-        lastRating = uiState.ratingFeedbackVersion
+    var lastRating by remember(study) { mutableIntStateOf(studyState.ratingFeedbackVersion) }
+    LaunchedEffect(study, prefs.autoRead) { study.setAutoRead(prefs.autoRead) }
+    LaunchedEffect(controller, prefs.britishAccent) {
+        dictionary.setDefaultAccent(prefs.britishAccent)
+        vocabulary.setDefaultAccent(prefs.britishAccent)
+        decks.setDefaultAccent(prefs.britishAccent)
+        study.setDefaultAccent(prefs.britishAccent)
     }
-    LaunchedEffect(uiState.savedCount, uiState.due?.items?.size, uiState.result) {
+    LaunchedEffect(studyState.ratingFeedbackVersion) {
+        if (prefs.haptics && lastRating != studyState.ratingFeedbackVersion) feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+        lastRating = studyState.ratingFeedbackVersion
+    }
+    LaunchedEffect(vocabularyState.savedCount, vocabularyState.due?.items?.size, studyState.result) {
         if (!quick) StudyWidget.refresh(context)
     }
-    LaunchedEffect(onLaunch) { onLaunch?.invoke(viewModel) }
-    LaunchedEffect(topics, uiState.page, owner) {
-        if (topics != null && owner != "guest" && uiState.page == LearningPage.RESULT &&
-            uiState.session?.source?.isTopic == true
-        ) {
-            topics.offlineSync.syncPendingTopics(topicId, signedIn = true)
-        }
-    }
+    LaunchedEffect(onLaunch) { onLaunch?.invoke(controller) }
+
+    var lastTopicId by rememberSaveable(owner) { mutableStateOf<String?>(null) }
+    LaunchedEffect(route) { (route as? Route.Topic)?.let { lastTopicId = it.id } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, topics, owner, topicId) {
-        if (topics == null) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(30_000)
-                topics.offlineSync.syncPendingTopics(topicId, signedIn = owner != "guest")
-            }
-        }
-    }
-    LaunchedEffect(lifecycle, offlineSync, topicStudySync, viewModel) {
-        if (offlineSync == null && topicStudySync == null) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (offlineSync != null) {
-                launch {
-                    while (true) {
-                        viewModel.syncVocabulary()
-                        delay(30_000)
-                    }
-                }
-                launch {
-                    while (true) {
-                        try {
-                            if (offlineSync.updateDictionary()) viewModel.dictionaryUpdated()
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { /* Keep serving the last complete release. */ }
-                        delay(60_000)
-                    }
-                }
-            }
-            if (topicStudySync != null) {
-                launch {
-                    while (true) {
-                        viewModel.flushTopicStudy()
-                        delay(30_000)
-                    }
-                }
-            }
-        }
-    }
-    DisposableEffect(lifecycle, viewModel) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) viewModel.stopSpeech() }
+    DisposableEffect(lifecycle, speech) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) speech.stop() }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); viewModel.stopSpeech() }
-    }
-    var feature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
-    var survivalLookup by rememberSaveable { mutableStateOf(false) }
-    val entryScreenState = rememberSaveableStateHolder()
-    val firebaseStore = (store as? FirebaseLearningStore) ?: (store as? GuestLearningStore)?.catalog
-    var demoFeature by rememberSaveable { mutableStateOf<ConnectedFeature?>(null) }
-    val showConnectedFeatures = firebaseStore != null || (store.isDemo && onConnectForFeature != null)
-    LaunchedEffect(pendingFeature, firebaseStore, owner) {
-        if (!quick && pendingFeature != null && firebaseStore != null && owner != "guest") {
-            viewModel.navigate(if (pendingFeature == ConnectedFeature.CHAT) LearningPage.DECKS else LearningPage.TODAY)
-            feature = pendingFeature
-            onFeatureOpened()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            speech.stop()
         }
     }
-    val guestEndless = owner == "guest" && firebaseStore != null &&
-        remember(context) { "endless.js" in context.assets.list("").orEmpty() && "kala.sha256" in context.assets.list("").orEmpty() }
-    fun openFeature(target: ConnectedFeature) {
-        when {
-            guestEndless && target == ConnectedFeature.SURVIVAL_V4 -> feature = target
-            owner == "guest" && target in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN) && guestGames != null -> feature = target
-            owner == "guest" && target == ConnectedFeature.CHAT -> demoFeature = target
-            firebaseStore == null -> demoFeature = target
-            owner != "guest" -> feature = target
-            onConnectForFeature != null -> onConnectForFeature(target)
-            else -> onSignIn()
-        }
+
+    val screens = rememberSaveableStateHolder()
+    BackHandler(enabled = quick || navigator.canGoBack) {
+        if (quick) onClose() else controller.back()
     }
-    fun resumeSurvival() {
-        survivalLookup = false
-        viewModel.navigate(LearningPage.TODAY)
-        feature = ConnectedFeature.SURVIVAL_V4
-    }
-    BackHandler {
-        when {
-            quick -> onClose()
-            survivalLookup && uiState.page == LearningPage.SEARCH -> resumeSurvival()
-            else -> viewModel.back()
-        }
-    }
+
     var showReport by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
-    val target = uiState.word?.takeIf {
-        uiState.page == LearningPage.DETAIL && uiState.localEntry == null && !uiState.wordUnavailable
-    }?.let { word -> reportTarget(word, uiState.deck.takeIf { uiState.previousPage == LearningPage.DECK }) }
+    val target = dictionaryState.word?.takeIf {
+        route == Route.Detail && dictionaryState.localEntry == null && !dictionaryState.wordUnavailable
+    }?.let { word -> reportTarget(word, decksState.deck.takeIf { navigator.previous == Route.Deck }) }
     if (showHistory && reports != null) {
         ReportHistory(reports) { showHistory = false }
         return
     }
 
     if (quick) {
-        QuickLearningPopup(uiState, viewModel, onClose)
-    } else if (feature != null && firebaseStore != null && (owner != "guest" || (guestEndless && feature == ConnectedFeature.SURVIVAL_V4) || (guestGames != null && feature in setOf(ConnectedFeature.GAMES, ConnectedFeature.LISTEN)))) {
-        val insets = if (feature == ConnectedFeature.SURVIVAL_V4) Modifier else Modifier.safeDrawingPadding()
+        QuickLearningPopup(dictionaryState, dictionary, onClose)
+    } else if (route is Route.Practice) {
+        val insets = if (route.feature == PracticeFeature.SURVIVAL_) Modifier else Modifier.safeDrawingPadding()
         Column(Modifier.fillMaxSize().background(Paper).then(insets)) {
-            when (feature) {
-                ConnectedFeature.GAMES -> GameScreen(firebaseStore, speech, guest = guestGames) { feature = null }
-                ConnectedFeature.CHAT -> ChatScreen(firebaseStore) { feature = null }
-                ConnectedFeature.LISTEN -> GameScreen(firebaseStore, speech, GameMode.LISTEN_AND_TYPE, guest = guestGames) { feature = null }
-                ConnectedFeature.SURVIVAL -> SurvivalScreen(firebaseStore, speech, owner) { feature = null }
-                ConnectedFeature.SURVIVAL_V4 -> if (BuildConfig.SURVIVAL_V4_ENABLED) {
-                    entryScreenState.SaveableStateProvider("survival-v4:$owner") {
-                        SurvivalV4Screen(firebaseStore, speech, owner, history, topics = topics, onLookup = {
-                            viewModel.navigate(LearningPage.SEARCH)
-                            survivalLookup = true
-                            feature = null
-                        }, showEntry = true, savedWordIds = uiState.savedWordIds, onSaveWord = viewModel::saveEncounteredWord) { feature = null }
-                    }
+            val close: () -> Unit = { controller.back() }
+            when {
+                // The games are gone, for example after switching to sample data.
+                practice == null -> LaunchedEffect(route) { controller.back() }
+                route.feature == PracticeFeature.GAMES -> GameScreen(practice.games, speech, onBack = close)
+                route.feature == PracticeFeature.LISTEN -> GameScreen(practice.games, speech, GameMode.LISTEN_AND_TYPE, onBack = close)
+                else -> screens.SaveableStateProvider("survival:$owner") {
+                    val survival = remember(practice, owner) { practice.survival() }
+                    DisposableEffect(survival) { onDispose { survival.close() } }
+                    SurvivalScreen(
+                        survival, speech, owner,
+                        onLookup = { controller.open(Route.Search) },
+                        showEntry = true,
+                        savedWordIds = vocabularyState.savedWordIds,
+                        onSaveWord = { word -> vocabulary.savedWords.save(word) },
+                        back = close,
+                    )
                 }
-                null -> Unit
             }
         }
     } else {
         Column(Modifier.fillMaxSize().background(Paper).safeDrawingPadding()) {
-            if (store.isDemo && uiState.page !in setOf(LearningPage.STUDY, LearningPage.REVIEW_PRACTICE, LearningPage.SEARCH, LearningPage.DETAIL)) DemoBanner()
-            when (uiState.page) {
-                LearningPage.TODAY -> entryScreenState.SaveableStateProvider(LearningPage.TODAY.name) {
+            val inSession = route == Route.Study && studyState.phase != StudyPhase.RESULT
+            if (store.isDemo && !inSession && route != Route.Search && route != Route.Detail) DemoBanner()
+            when (route) {
+                Route.Today -> screens.SaveableStateProvider("TODAY") {
                     if (localLearningStore != null) {
-                        LaunchedEffect(viewModel, lifecycle) {
+                        LaunchedEffect(vocabulary, lifecycle) {
                             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                                val zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh")
+                                // Reviews fall due when the study day changes.
                                 while (true) {
-                                    viewModel.loadDue(quiet = true)
-                                    val now = java.time.ZonedDateTime.now(zone)
-                                    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
-                                    kotlinx.coroutines.delay(java.time.Duration.between(now, midnight).toMillis() + 1)
+                                    vocabulary.loadDue(quiet = true)
+                                    val now = ZonedDateTime.now(STUDY_ZONE)
+                                    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(STUDY_ZONE)
+                                    delay(Duration.between(now, midnight).toMillis() + 1)
                                 }
                             }
                         }
                     }
                     TodayScreen(
-                        viewModel, uiState.due?.items?.size.takeIf { localLearningStore != null },
-                        recentDeck = uiState.deck?.takeIf { it.id == uiState.session?.source?.deckId },
-                        onSignIn = onSignIn.takeIf { owner == "guest" && offlineSync != null },
+                        localDue = vocabularyState.due?.items?.size.takeIf { localLearningStore != null },
+                        recentDeck = decksState.deck?.takeIf { it.id == studyState.session?.source?.deckId },
+                        onSignIn = onSignIn.takeIf { owner == GUEST_OWNER },
                         onProfile = onProfile,
                         profileAvatar = profileAvatar,
-                        explorePage = explorePage,
+                        exploreTopics = explore == Route.Topics,
                         onSettings = onSettings,
                         onReports = { showHistory = true }.takeIf { reports != null },
-                        dashboard = todayContent,
-                        recommended = recommendedContent?.let { content -> { content(viewModel) } },
-                        onGames = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.GAMES) }) else null,
-                        onListen = if (showConnectedFeatures) ({ openFeature(ConnectedFeature.LISTEN) }) else null,
-                        onSurvival = if (BuildConfig.SURVIVAL_V4_ENABLED && showConnectedFeatures) {
-                            { openFeature(ConnectedFeature.SURVIVAL_V4) }
-                        } else null,
-                        requiresSignInForConnected = owner == "guest" || firebaseStore == null,
+                        dashboard = todayContent?.let { content -> { localDue, practice -> content(controller, localDue, practice) } },
+                        recommended = recommendedContent?.let { content -> { content(controller) } },
+                        onGames = { controller.open(Route.Practice(PracticeFeature.GAMES)) }.takeIf { practice != null },
+                        onListen = { controller.open(Route.Practice(PracticeFeature.LISTEN)) }.takeIf { practice != null },
+                        onSurvival = { controller.open(survivalRoute) }.takeIf { practice != null },
+                        onReview = controller::openDue,
+                        onExplore = controller::openExplore,
+                        onOpenDeck = controller::openDeck,
                     )
                 }
-                LearningPage.DECKS -> entryScreenState.SaveableStateProvider(LearningPage.DECKS.name) {
-                    DecksScreen(uiState, viewModel)
+                Route.Decks -> screens.SaveableStateProvider("DECKS") {
+                    DecksScreen(decksState, decks, onOpenDeck = controller::openDeck)
                 }
-                LearningPage.DECK -> DeckScreen(uiState, viewModel)
-                LearningPage.TOPICS -> if (topics != null) TopicsScreen(
-                    topics, topicInterests, owner != "guest", { viewModel.navigate(LearningPage.DECKS) },
-                ) { topic ->
-                    topicId = topic.id
-                    topicTitle = topic.title
-                    viewModel.navigate(LearningPage.TOPIC)
-                }
-                LearningPage.TOPIC -> if (topics != null) {
-                    val id = topicId
-                    val title = topicTitle
-                    if (id != null && title != null) {
-                        TopicDetailScreen(topics, LearningTopic(id, title), topicLevel, topicInterests, owner != "guest",
-                            uiState.busy, uiState.error, uiState.audioError,
-                            onBack = viewModel::back,
-                            onWord = { viewModel.openWord(it, LearningPage.TOPIC) },
-                            onPlay = { viewModel.speak(it, uiState.britishAccent) },
-                        ) { lesson, index ->
-                            viewModel.startTopic(id, lesson.releaseId, lesson.words.drop(index), reviewOnly = lesson.reviewOnly) { seen ->
-                                topics.lesson(
-                                    id, topicLevel, topicInterests, owner != "guest", seen, refreshPackIfEmpty = true,
-                                ).words
-                            }
-                        }
-                    } else LaunchedEffect(Unit) { viewModel.navigate(LearningPage.TOPICS) }
-                }
-                LearningPage.SEARCH -> SearchScreen(uiState, viewModel)
-                LearningPage.DETAIL -> DetailScreen(
-                    uiState, viewModel, onReport = { showReport = true }.takeIf { target != null && reports != null },
+                Route.Deck -> DeckScreen(
+                    decksState, decks,
+                    onBack = { controller.back() },
+                    onStartDeck = controller::startDeck,
+                    onOpenWord = controller::openWord,
                 )
-                LearningPage.SAVED -> SavedScreen(uiState, viewModel)
-                LearningPage.DUE -> DueScreen(uiState, viewModel)
-                LearningPage.STUDY -> StudyScreen(uiState, viewModel)
-                LearningPage.REVIEW_PRACTICE -> viewModel.reviewPractice?.let { ReviewPracticeScreen(it, uiState, viewModel) }
-                LearningPage.RESULT -> ResultScreen(uiState, viewModel)
+                Route.Topics -> if (topics != null) TopicsScreen(
+                    topics, topicInterests, { controller.open(Route.Decks) },
+                ) { topic -> controller.openTopic(topic) }
+                is Route.Topic -> if (topics != null) TopicDetailScreen(
+                    topics, LearningTopic(route.id, route.title), topicLevel,
+                    studyState.busy, studyState.error, studyState.audioError,
+                    onBack = { controller.back() },
+                    onWord = controller::openWord,
+                    onPlay = { study.speak(it, studyState.britishAccent) },
+                ) { lesson, index ->
+                    controller.startTopic(route, lesson.releaseId, lesson.words.drop(index), lesson.reviewOnly) { seen ->
+                        topics.lesson(route.id, topicLevel, seen).words
+                    }
+                }
+                Route.Search -> SearchScreen(dictionaryState, dictionary, onOpenWord = controller::openWord)
+                Route.Detail -> DetailScreen(
+                    dictionaryState, dictionary,
+                    onBack = { controller.back() },
+                    onRetryWord = dictionary::openWord,
+                    onLookUp = controller::openTerm,
+                    onReport = { showReport = true }.takeIf { target != null && reports != null },
+                )
+                Route.Saved -> SavedScreen(
+                    vocabularyState, vocabulary,
+                    onGoToSearch = { controller.openTab(Route.Search) },
+                    onOpenDue = controller::openDue,
+                    onStudySaved = { controller.startSaved() },
+                    onOpenWord = controller::openWord,
+                )
+                Route.Due -> DueScreen(
+                    vocabularyState, vocabulary,
+                    onBack = { controller.back() },
+                    onOpenWord = controller::openWord,
+                    onStartReview = { controller.startReview() },
+                )
+                Route.Study -> when (studyState.phase) {
+                    StudyPhase.STUDYING -> StudyScreen(studyState, study, onBack = { controller.back() })
+                    StudyPhase.PRACTICE -> study.reviewPractice?.let { ReviewPracticeScreen(it, studyState, study, onBack = { controller.back() }) }
+                    StudyPhase.RESULT -> ResultScreen(
+                        studyState, study,
+                        onBack = { controller.back() },
+                        onDone = controller::finishSession,
+                        onOpenWord = controller::openWord,
+                    )
+                    StudyPhase.NONE -> LaunchedEffect(Unit) { controller.back() }
+                }
+                is Route.Practice -> Unit
             }
-            if (survivalLookup) {
+            if (route != survivalRoute && survivalRoute in navigator) {
                 Column(Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = Rule)
                     Box(Modifier.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                        OutlineButton("Tiếp tục hành trình", Modifier.testTag("v4_resume"), onClick = ::resumeSurvival)
+                        OutlineButton("Tiếp tục hành trình", Modifier.testTag("survival_resume")) { controller.returnTo(survivalRoute) }
                     }
                 }
-            } else if (uiState.page in listOf(LearningPage.TODAY, LearningPage.DECKS, LearningPage.DECK, LearningPage.TOPICS, LearningPage.SEARCH, LearningPage.DETAIL, LearningPage.SAVED, LearningPage.DUE)) {
-                LearningDock(uiState.page, explorePage, viewModel::navigate)
+            } else if (route in dockRoutes) {
+                LearningDock(route, explore, controller::openTab)
             }
         }
-    }
-    demoFeature?.let { target ->
-        AlertDialog(
-            onDismissRequest = { demoFeature = null },
-            title = { Text(if (owner == "guest") "Luyện hội thoại cùng AI" else "Kết nối để luyện tập", color = Ink) },
-            text = { Text(if (owner == "guest") "Đăng nhập để bắt đầu hội thoại AI và giữ lại tổng kết của bạn. Bạn vẫn có thể học từ và chơi các trò luyện tập khi chưa đăng nhập." else "Đăng nhập để tiếp tục luyện tập với dữ liệu tài khoản.", color = Muted) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        demoFeature = null
-                        if (onConnectForFeature != null) onConnectForFeature.invoke(target) else onSignIn()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Đăng nhập") }
-            },
-            dismissButton = {
-                TextButton(onClick = { demoFeature = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Để sau", color = Ink) }
-            },
-        )
     }
     if (showReport && reports != null && target != null) {
         ReportSheet(reports, target, onClose = { showReport = false }) {
@@ -372,189 +343,26 @@ internal fun LearningApp(
             showHistory = true
         }
     }
-    if (uiState.confirm != null) ConfirmDialog(uiState.confirm!!, viewModel, uiState.studyRemovalName)
-    if (uiState.authRequired) AlertDialog(
-        onDismissRequest = viewModel::dismissAuth,
-        title = { Text("Cần đăng nhập", color = Ink) },
-        text = { Text("Đăng nhập để tiếp tục.", color = Muted) },
-        confirmButton = {
-            TextButton(onClick = { viewModel.dismissAuth(); onSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Đăng nhập") }
-        },
-        dismissButton = {
-            TextButton(onClick = viewModel::dismissAuth, modifier = Modifier.heightIn(min = 48.dp)) { Text("Để sau", color = Ink) }
-        },
-    )
-}
-
-@Composable private fun DemoBanner() {
-    Row(
-        Modifier.fillMaxWidth().background(Tint).padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FallenIcon(AppIcon.Info, Modifier.size(16.dp), tint = Primary)
-        Text("Đang xem dữ liệu mẫu", color = Ink, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable private fun ColumnScope.TodayScreen(
-    viewModel: LearningViewModel,
-    localDue: Int?,
-    recentDeck: Deck?,
-    onSignIn: (() -> Unit)?,
-    onGames: (() -> Unit)?,
-    onListen: (() -> Unit)?,
-    onSurvival: (() -> Unit)?,
-    onProfile: (() -> Unit)?,
-    profileAvatar: (@Composable () -> Unit)?,
-    explorePage: LearningPage,
-    onSettings: (() -> Unit)?,
-    onReports: (() -> Unit)?,
-    dashboard: (@Composable (LearningViewModel, Int?, @Composable () -> Unit) -> Unit)?,
-    recommended: (@Composable () -> Unit)? = null,
-    requiresSignInForConnected: Boolean = false,
-) {
-    var menu by remember { mutableStateOf(false) }
-    Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            onSignIn?.let {
-                TextButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Đăng nhập", color = Primary, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            onProfile?.let {
-                androidx.compose.material3.IconButton(
-                    onClick = it,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Tint, CircleShape)
-                        .border(1.dp, Rule, CircleShape)
-                        .semantics { contentDescription = "Hồ sơ" },
-                ) {
-                    if (profileAvatar != null) profileAvatar() else FallenIcon(AppIcon.User, tint = Primary)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (onSettings != null || onReports != null) {
-                Box {
-                    androidx.compose.material3.IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                        FallenIcon(AppIcon.More, description = "Tùy chọn", tint = Primary)
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        onSettings?.let { DropdownMenuItem(text = { Text("Cài đặt học tập") }, onClick = { menu = false; it() }) }
-                        onReports?.let { DropdownMenuItem(text = { Text("Báo lỗi của tôi") }, onClick = { menu = false; it() }) }
-                    }
-                }
-            }
+    dictionaryState.confirm?.let { ConfirmDialog(it, null, dictionary::confirm, dictionary::dismissConfirm) }
+    vocabularyState.confirm?.let { ConfirmDialog(it, null, vocabulary::confirm, vocabulary::dismissConfirm) }
+    studyState.confirm?.let { ConfirmDialog(it, studyState.studyRemovalName, study::confirm, study::dismissConfirm) }
+    if (dictionaryState.authRequired || vocabularyState.authRequired || decksState.authRequired || studyState.authRequired) {
+        val dismissAuth = {
+            dictionary.dismissAuth()
+            vocabulary.dismissAuth()
+            decks.dismissAuth()
+            study.dismissAuth()
         }
-        val practiceSlot: @Composable () -> Unit = {
-            PracticeModeSection(
-                onMatch = onGames,
-                onListen = onListen,
-                onSurvival = onSurvival,
-                requiresSignInForConnected = requiresSignInForConnected,
-            )
-        }
-        if (dashboard != null) {
-            dashboard(viewModel, localDue, practiceSlot)
-        } else {
-            recommended?.invoke()
-            val due = localDue ?: 0
-            val cardColor = if (recommended == null) Tint else White
-            if (due > 0) {
-                ActionButton("Ôn $due từ", onClick = { viewModel.navigate(LearningPage.DUE) })
-            } else {
-                androidx.compose.material3.Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = cardColor,
-                    border = if (cardColor == White) BorderStroke(1.dp, Rule) else null,
-                ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(
-                            Modifier.size(44.dp).background(if (cardColor == White) Tint else White, MaterialTheme.shapes.small),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            FallenIcon(AppIcon.Decks, Modifier.size(24.dp), tint = Primary)
-                        }
-                        Text("Hôm nay, học một ít từ mới", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                        Text("Chọn một bộ từ để bắt đầu. Tiến độ sẽ được lưu sau mỗi lượt học.", color = Muted, style = MaterialTheme.typography.bodyLarge)
-                        ActionButton(
-                            if (explorePage == LearningPage.TOPICS) "Khám phá chủ đề" else "Khám phá bộ từ",
-                            onClick = { viewModel.navigate(explorePage) },
-                        )
-                    }
-                }
-            }
-            if (due > 0 && recentDeck != null) {
-                OutlineButton(recentDeck.name, onClick = { viewModel.openDeck(recentDeck) })
-            }
-            practiceSlot()
-        }
-        onSignIn?.let { signIn ->
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = SurfaceLow,
-                border = BorderStroke(1.dp, Rule),
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(36.dp).background(Tint, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                            FallenIcon(AppIcon.User, Modifier.size(18.dp), tint = Primary)
-                        }
-                        Text("Giữ lại những gì bạn đã học", color = Ink, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        "Từ đã lưu và tiến độ đang được giữ trên thiết bị này. Đăng nhập để gắn dữ liệu đã học với tài khoản của bạn.",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    OutlineButton("Đăng nhập để đồng bộ", modifier = Modifier.testTag("guest_sign_in"), onClick = signIn)
-                }
-            }
-        }
-    }
-}
-
-@Composable private fun ConfirmDialog(action: ConfirmAction, viewModel: LearningViewModel, studyRemovalName: String?) {
-    val endingStudy = action == ConfirmAction.END_SESSION || action == ConfirmAction.END_REVIEW_PRACTICE
-    val removingStudyWord = action == ConfirmAction.REMOVE_STUDY_WORD
-    val (title, body, button) = when (action) {
-        ConfirmAction.CLEAR_HISTORY -> Triple("Xóa lịch sử tra cứu?", "Những từ đã tra gần đây sẽ bị xóa khỏi thiết bị này.", "Xóa lịch sử")
-        ConfirmAction.REMOVE_SAVED -> Triple("Xóa từ khỏi kho?", "Từ sẽ không còn trong kho từ của bạn.", "Xóa từ")
-        ConfirmAction.REMOVE_STUDY_WORD -> Triple(
-            "Bỏ lưu “$studyRemovalName”?", "Từ này sẽ được xóa khỏi Kho từ cùng lịch ôn của từ.", "Bỏ lưu",
+        AlertDialog(
+            onDismissRequest = dismissAuth,
+            title = { Text(stringResource(R.string.can_dang_nhap), color = Ink) },
+            text = { Text(stringResource(R.string.dang_nhap_de_tiep_tuc), color = Muted) },
+            confirmButton = {
+                TextButton(onClick = { dismissAuth(); onSignIn?.invoke() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dang_nhap)) }
+            },
+            dismissButton = {
+                TextButton(onClick = dismissAuth, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.de_sau), color = Ink) }
+            },
         )
-        ConfirmAction.END_SESSION -> Triple("Dừng buổi học?", "Kết quả của những từ đã đánh giá sẽ được lưu.", "Dừng học")
-        ConfirmAction.END_REVIEW_PRACTICE -> Triple("Dừng luyện tập?", "Lịch ôn của các từ đã được lưu.", "Xem kết quả")
     }
-    AlertDialog(
-        onDismissRequest = viewModel::dismissConfirm,
-        title = { Text(title, color = Ink) }, text = { Text(body, color = Muted) },
-        confirmButton = {
-            TextButton(
-                onClick = viewModel::confirm,
-                modifier = Modifier.heightIn(min = 48.dp).testTag(if (removingStudyWord) "confirm_unsave_study_word" else "confirm_stop"),
-            ) {
-                Text(button, color = if (endingStudy) Primary else MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = viewModel::dismissConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(
-                    when {
-                        removingStudyWord -> "Tiếp tục học"
-                        endingStudy -> "Tiếp tục"
-                        else -> "Hủy"
-                    },
-                    color = Ink,
-                )
-            }
-        },
-    )
 }

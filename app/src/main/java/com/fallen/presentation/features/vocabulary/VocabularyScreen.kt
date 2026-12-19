@@ -1,38 +1,53 @@
 package com.fallen.presentation.features.vocabulary
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.domain.model.SavedWord
 import com.fallen.domain.model.Word
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
 
 @Composable
-internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.SavedScreen(
+    uiState: VocabularyUiState,
+    viewModel: VocabularyViewModel,
+    onGoToSearch: () -> Unit,
+    onOpenDue: () -> Unit,
+    onStudySaved: () -> Unit,
+    onOpenWord: (Word) -> Unit,
+) {
     SavedContent(
         uiState = uiState,
-        onGoToSearch = { viewModel.navigate(LearningPage.SEARCH) },
-        onOpenDue = { viewModel.navigate(LearningPage.DUE) },
-        onStudySaved = { viewModel.startSaved("CONTINUE") },
+        onGoToSearch = onGoToSearch,
+        onOpenDue = onOpenDue,
+        onStudySaved = onStudySaved,
         onMoreSaved = viewModel::moreSaved,
         onRefreshSaved = { viewModel.refreshSaved() },
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.SAVED) },
+        onOpenWord = onOpenWord,
         onSpeak = { word, british -> viewModel.speak(word, british) },
         onAskRemove = viewModel::askRemove,
     )
@@ -40,7 +55,7 @@ internal fun ColumnScope.SavedScreen(uiState: LearningUiState, viewModel: Learni
 
 @Composable
 internal fun ColumnScope.SavedContent(
-    uiState: LearningUiState,
+    uiState: VocabularyUiState,
     onGoToSearch: () -> Unit,
     onOpenDue: () -> Unit,
     onStudySaved: () -> Unit,
@@ -109,8 +124,8 @@ internal fun ColumnScope.SavedContent(
         } else if (empty) {
             item {
                 FallenCard(color = Tint) {
-                    Text("Bắt đầu kho từ của bạn", color = Ink, style = MaterialTheme.typography.titleLarge)
-                    Text("Lưu từ khi tra cứu để học lại tại đây.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.bat_dau_kho_tu_cua_ban), color = Ink, style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.luu_tu_khi_tra_cuu_de), color = Muted, style = MaterialTheme.typography.bodyMedium)
                     ActionButton("Tra cứu từ", onClick = onGoToSearch)
                 }
             }
@@ -177,7 +192,7 @@ internal fun ColumnScope.SavedContent(
                         onClick = onStudySaved,
                         modifier = Modifier.testTag("study_saved"),
                         enabled = canStudy,
-                    ) { Text("Học tất cả") }
+                    ) { Text(stringResource(R.string.hoc_tat_ca)) }
                 }
                 HorizontalDivider(color = Rule)
             }

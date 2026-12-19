@@ -6,6 +6,4 @@
 
 **Nhánh để kiểm tra.** Mỗi hạng mục triển khai phải có nhánh riêng và được push theo mục **Tạo nhánh và push để kiểm tra** trong `PLAN.md`. Trước khi bàn giao hoặc chuyển sang `VERIFY`, xác nhận commit cần kiểm tra có trên remote và ghi nhánh cùng mã commit vào bảng chung.
 
-## Tài khoản người dùng cho đăng nhập
-email: learner@fallen.local
-password: Local-demo-2026!
+**Tài khoản đăng nhập.** Tài khoản learner của Firebase Emulator nằm trong README, mục **Chạy app với Firebase Emulator**. Tài khoản đó chỉ dùng cho emulator.

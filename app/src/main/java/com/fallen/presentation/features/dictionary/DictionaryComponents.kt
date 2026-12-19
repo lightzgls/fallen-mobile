@@ -1,5 +1,7 @@
 package com.fallen.presentation.features.dictionary
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,13 +18,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import com.fallen.data.local.LocalStudyPreferences
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,8 +32,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fallen.domain.model.ConnectionType
 import com.fallen.domain.model.WordForm
+import com.fallen.domain.model.partOfSpeechLabel
 import com.fallen.presentation.components.*
 import com.fallen.presentation.theme.FallenFont
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 
 internal val DictionaryFont = FallenFont
 
@@ -155,7 +163,7 @@ internal fun DictionaryMeanings(
 @Composable
 internal fun DictionaryRelatedTabs(
     selected: ConnectionType,
-    available: Set<ConnectionType> = ConnectionType.entries.toSet(),
+    available: Set<ConnectionType>,
     onSelect: (ConnectionType) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,6 +209,10 @@ internal fun DictionaryRelatedTabs(
     }
 }
 
+/** Related terms shown before "Xem thêm". */
+private const val COLLAPSED_TERMS = 8
+
+/** Synonyms, antonyms and word family; a kind without terms has no tab, and without any kind nothing shows. */
 @Composable
 internal fun LocalDictionaryRelated(
     related: Map<ConnectionType, List<DictionaryRelatedGroup>>,
@@ -211,13 +223,14 @@ internal fun LocalDictionaryRelated(
     if (available.isEmpty()) return
     var selected by rememberSaveable(entryKey) { mutableStateOf(available.first()) }
     val active = selected.takeIf { it in available } ?: available.first()
-    var expanded by rememberSaveable(entryKey, active) { mutableStateOf(false) }
     val groups = related[active].orEmpty().filter { it.text.isNotBlank() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DictionaryRelatedTabs(active, available) { selected = it }
-        groups.forEach { group ->
-            if (group.label.isNotBlank()) {
-                Text(group.label, color = Muted, style = MaterialTheme.typography.labelMedium)
+        groups.forEachIndexed { index, group ->
+            var expanded by rememberSaveable(entryKey, active, index) { mutableStateOf(false) }
+            val label = partOfSpeechLabel(group.label)
+            if (label.isNotBlank()) {
+                Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
             }
             // Only split plain comma-separated lists; preserve structured text as supplied.
             val entries = remember(group.text) {
@@ -227,7 +240,7 @@ internal fun LocalDictionaryRelated(
                     listOf(group.text)
                 }
             }
-            val visible = if (expanded) entries else entries.take(3)
+            val visible = if (expanded) entries else entries.take(COLLAPSED_TERMS)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -275,7 +288,7 @@ internal fun LocalDictionaryRelated(
                     }
                 }
             }
-            if (entries.size > 3 || entries.any { it.length > 100 || '\n' in it }) {
+            if (entries.size > COLLAPSED_TERMS || entries.any { it.length > 100 || '\n' in it }) {
                 TextButton(
                     onClick = { expanded = !expanded },
                     modifier = Modifier.heightIn(min = 48.dp),

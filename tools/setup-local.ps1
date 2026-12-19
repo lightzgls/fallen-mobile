@@ -3,7 +3,9 @@ param(
   [string]$Serial,
   [string]$KalaVenv,
   [ValidateRange(1, 3600)]
-  [int]$StartupTimeoutSeconds = 180
+  [int]$StartupTimeoutSeconds = 180,
+  # Skip building the offline dictionary, topic pack and Survival rules for the debug APK.
+  [switch]$SkipOffline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,4 +35,8 @@ try {
 }
 finally {
   Pop-Location
+}
+
+if (-not $SkipOffline) {
+  & (Join-Path $PSScriptRoot 'build-offline.ps1')
 }

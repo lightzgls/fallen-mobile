@@ -2,22 +2,6 @@ package com.fallen.domain.model
 
 enum class AdaptiveSessionSourceType { RECOMMENDED, SRS_REVIEW, DECK_OR_SAVED }
 
-enum class TopicStudyOutcome { LEARNED, REMEMBERED, NOT_REMEMBERED }
-
-data class TopicStudyAttempt(
-    val meaningId: String,
-    val outcome: TopicStudyOutcome,
-    val occurredAtIso: String,
-)
-
-data class PendingTopicStudyBatch(
-    val commandId: String,
-    val releaseId: String,
-    val topicId: String,
-    val attempts: List<TopicStudyAttempt>,
-    val createdAtMillis: Long,
-)
-
 /**
  * Persisted record of a delivered session and its outcome, used both for immediate
  * next-session adaptation (ADP-01) and future 7-day retention comparison (ADP-02).
@@ -36,8 +20,6 @@ data class SessionOutcomeRecord(
     val completedAtMillis: Long,
 ) {
     val totalRated: Int get() = rememberedWordIds.size + forgottenWordIds.size
-    val accuracyPercent: Int?
-        get() = if (totalRated == 0) null else (rememberedWordIds.size * 100) / totalRated
 }
 
 data class AdaptiveFeedbackSnapshot(
@@ -54,14 +36,6 @@ data class AdaptiveFeedbackSnapshot(
         get() = recentOutcomes.flatMap { outcome ->
             outcome.deliveredWordIds.zip(outcome.deliveredMeaningIds)
                 .filter { (wordId, _) -> wordId in outcome.rememberedWordIds }
-                .map { (_, meaningId) -> meaningId }
-        }.toSet()
-
-    internal val encounteredMeaningIds: Set<String>
-        get() = recentOutcomes.flatMap { outcome ->
-            val rated = (outcome.rememberedWordIds + outcome.forgottenWordIds).toSet()
-            outcome.deliveredWordIds.zip(outcome.deliveredMeaningIds)
-                .filter { (wordId, _) -> wordId in rated }
                 .map { (_, meaningId) -> meaningId }
         }.toSet()
 }

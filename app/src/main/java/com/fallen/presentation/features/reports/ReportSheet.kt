@@ -31,33 +31,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.core.errors.LearningException
-import com.fallen.data.remote.callable.uncertainCallableWrites
+import com.fallen.core.errors.uncertainCallableWrites
+import com.fallen.domain.model.ReportCategory
+import com.fallen.domain.model.ReportTarget
+import com.fallen.domain.port.ReportRepository
 import com.fallen.presentation.components.CenterLoading
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.OutlineButton
 import com.fallen.presentation.components.SectionHeading
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.Tint
 import com.fallen.presentation.features.account.AccountButton
 import com.fallen.presentation.features.account.accountFieldColors
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReportSheet(store: ReportStore, target: ReportTarget, onClose: () -> Unit, onHistory: () -> Unit) {
+internal fun ReportSheet(store: ReportRepository, target: ReportTarget, onClose: () -> Unit, onHistory: () -> Unit) {
     val scope = rememberCoroutineScope()
     var title by remember(target) { mutableStateOf<String?>(null) }
     var error by remember(target) { mutableStateOf<String?>(null) }
@@ -144,7 +149,7 @@ internal fun ReportSheetContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            "Báo lỗi học liệu",
+            stringResource(R.string.bao_loi_hoc_lieu),
             Modifier.semantics { heading() },
             color = Ink,
             style = MaterialTheme.typography.titleLarge,
@@ -205,8 +210,8 @@ internal fun ReportSheetContent(
                     onValueChange = { onDescriptionChange(it.take(1000)) },
                     modifier = Modifier.fillMaxWidth().testTag("report_description_input"),
                     enabled = editable,
-                    label = { Text("Mô tả vấn đề") },
-                    placeholder = { Text("Mô tả ngắn nội dung cần chỉnh sửa…", color = Muted) },
+                    label = { Text(stringResource(R.string.mo_ta_van_de)) },
+                    placeholder = { Text(stringResource(R.string.mo_ta_ngan_noi_dung_can), color = Muted) },
                     supportingText = {
                         Text(
                             "${description.length} / 1000 ký tự",

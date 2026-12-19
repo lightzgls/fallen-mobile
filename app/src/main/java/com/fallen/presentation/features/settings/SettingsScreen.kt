@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -53,26 +54,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.fallen.data.local.Appearance
-import com.fallen.data.local.StudyPreferences
-import com.fallen.data.local.SurvivalMotion
+import com.fallen.R
+import com.fallen.domain.model.Appearance
+import com.fallen.domain.model.StudyPreferences
+import com.fallen.domain.model.SurvivalMotion
 import com.fallen.domain.model.Word
 import com.fallen.domain.port.SpeechPlayer
 import com.fallen.platform.reminders.StudyReminders
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Radius
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.SectionHeading
 import com.fallen.presentation.components.SettingsNavRow
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.White
 import com.fallen.presentation.features.account.AccountPage
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -138,7 +140,7 @@ internal fun SettingsScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Chuyển động trong trận", color = Ink, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.chuyen_dong_trong_tran), color = Ink, style = MaterialTheme.typography.bodyLarge)
                 FlowRow(
                     Modifier.fillMaxWidth().selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -152,8 +154,6 @@ internal fun SettingsScreen(
                     }
                 }
             }
-            HorizontalDivider(color = Rule)
-            SettingsSwitch("Chơi thư giãn trong ải mới", prefs.survivalRelaxed) { value -> update { it.copy(survivalRelaxed = value) } }
         }
         SettingsSection("Nhắc học và widget") {
             ReminderSetting(prefs, update, owner, reminders) {
@@ -186,7 +186,7 @@ internal fun SettingsScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Chế độ màu", color = Ink, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.che_do_mau), color = Ink, style = MaterialTheme.typography.bodyLarge)
                 FlowRow(
                     Modifier.fillMaxWidth().selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -221,15 +221,15 @@ private fun VoiceSetting(british: Boolean, onAccent: (Boolean) -> Unit, speech: 
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Giọng đọc mặc định", color = Ink, style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.giong_doc_mac_dinh), color = Ink, style = MaterialTheme.typography.bodyLarge)
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(british, { speech.stop(); onAccent(true) }, { Text("Anh–Anh") })
-                FilterChip(!british, { speech.stop(); onAccent(false) }, { Text("Anh–Mỹ") })
+                FilterChip(british, { speech.stop(); onAccent(true) }, { Text(stringResource(R.string.anh_anh)) })
+                FilterChip(!british, { speech.stop(); onAccent(false) }, { Text(stringResource(R.string.anh_my)) })
             }
             TextButton(
                 onClick = {
@@ -245,7 +245,7 @@ private fun VoiceSetting(british: Boolean, onAccent: (Boolean) -> Unit, speech: 
             ) {
                 FallenIcon(AppIcon.Audio, Modifier.size(18.dp), tint = Primary)
                 Spacer(Modifier.size(6.dp))
-                Text("Nghe thử")
+                Text(stringResource(R.string.nghe_thu))
             }
         }
         error?.let { ErrorText(it) }
@@ -324,7 +324,7 @@ private fun ReminderSetting(
         }
         if (owner == null) {
             Text(
-                "Đăng nhập để bật nhắc học.",
+                stringResource(R.string.dang_nhap_de_bat_nhac_hoc),
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 color = Muted,
                 style = MaterialTheme.typography.bodySmall,
@@ -349,7 +349,7 @@ private fun ReminderSetting(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Giờ nhắc",
+                stringResource(R.string.gio_nhac),
                 Modifier.weight(1f),
                 color = if (enabled) Ink else Muted,
                 style = MaterialTheme.typography.bodyLarge,
@@ -413,7 +413,7 @@ internal fun SettingsTimePickerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Chọn giờ nhắc", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.chon_gio_nhac), style = MaterialTheme.typography.titleLarge)
                 TextButton(
                     onClick = { useKeyboardInput = !useKeyboardInput },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("settings_time_mode_toggle"),
@@ -438,13 +438,13 @@ internal fun SettingsTimePickerDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("settings_time_cancel"),
-            ) { Text("Hủy") }
+            ) { Text(stringResource(R.string.huy)) }
         },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(pickerState.hour, pickerState.minute) },
                 modifier = Modifier.heightIn(min = 48.dp).testTag("settings_time_confirm"),
-            ) { Text("Đặt giờ") }
+            ) { Text(stringResource(R.string.dat_gio)) }
         },
     )
 }

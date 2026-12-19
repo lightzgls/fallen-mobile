@@ -1,12 +1,12 @@
 package com.fallen.presentation.features.onboarding
 
-import com.fallen.data.local.InterestDraftStore
-import com.fallen.domain.model.normalizeLegacyTopicIds
-import com.fallen.domain.port.LearningTopicsRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import com.fallen.domain.model.InterestDraft
 import com.fallen.domain.model.InterestTopic
+import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.model.asInterest
+import com.fallen.domain.model.normalizeLegacyTopicIds
+import com.fallen.domain.port.InterestDraftStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,20 +73,17 @@ internal class InterestSelectionController(
         }
     }
 
-    suspend fun loadTopicsAsync(repository: LearningTopicsRepository) {
+    suspend fun loadTopics(load: suspend () -> List<LearningTopic>) {
         mutable.update { it.copy(loadingTopics = true, topicsError = null) }
         try {
-            val topics = withTimeoutOrNull(12_000) { repository.listTopics() }
-                ?: error("Topic request timed out")
-            replaceTopics(topics)
+            replaceTopics(load().mapIndexed { index, topic -> topic.asInterest(index) })
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            mutable.update {
-                it.copy(loadingTopics = false, topicsError = "Kiểm tra kết nối rồi thử lại.")
-            }
+            mutable.update { it.copy(loadingTopics = false, topicsError = "Hãy thử lại.") }
         }
     }
+
     fun proceedToLevel() {
         if (!mutable.value.canContinue) return
         persistDraft(skipped = false, completed = false)

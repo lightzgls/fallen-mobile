@@ -54,57 +54,52 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fallen.data.local.InterestDraftStore
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.InterestTopic
+import com.fallen.domain.model.LearningTopic
+import com.fallen.domain.port.InterestDraftStore
 import com.fallen.domain.port.LearnerProfileStore
-import com.fallen.domain.port.LearningTopicsRepository
-import com.fallen.domain.port.PlacementRepository
-import com.fallen.domain.port.SpeechPlayer
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.FallenIcon
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.OnPrimary
-import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.OnPrimary
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun InterestSelectionFlow(
     owner: String,
     store: InterestDraftStore,
-    speech: SpeechPlayer,
     profileStore: LearnerProfileStore,
-    placementRepository: PlacementRepository,
     editingExisting: Boolean = false,
-    topicsRepository: LearningTopicsRepository? = null,
+    /** Reads the topics to choose from. */
+    topics: suspend () -> List<LearningTopic>,
     onFinished: () -> Unit,
 ) {
-    val controller = remember(owner, store, editingExisting, topicsRepository) {
-        InterestSelectionController(owner, store, editingExisting, loadingTopics = topicsRepository != null)
+    val controller = remember(owner, store, editingExisting) {
+        InterestSelectionController(owner, store, editingExisting, loadingTopics = true)
     }
     val uiState by controller.state.collectAsStateWithLifecycle()
-    var topicsRetryNonce by remember(owner, topicsRepository) { mutableIntStateOf(0) }
+    var topicsRetryNonce by remember(owner) { mutableIntStateOf(0) }
 
-    LaunchedEffect(controller, topicsRepository, topicsRetryNonce) {
-        if (topicsRepository != null) {
-            controller.loadTopicsAsync(topicsRepository)
-        }
-    }
+    LaunchedEffect(controller, topicsRetryNonce) { controller.loadTopics(topics) }
 
     when (uiState.step) {
         OnboardingStep.INTERESTS -> {
@@ -132,11 +127,7 @@ internal fun InterestSelectionFlow(
                             controller.proceedToLevel()
                         }
                     },
-                    onRetryTopics = if (topicsRepository != null) {
-                        { topicsRetryNonce++ }
-                    } else {
-                        null
-                    },
+                    onRetryTopics = { topicsRetryNonce++ },
                     onBack = if (uiState.editingExisting) onFinished else null,
                 )
             }
@@ -145,9 +136,7 @@ internal fun InterestSelectionFlow(
             owner = owner,
             selectedTopicIds = uiState.topics.map(InterestTopic::id).filter { it in uiState.selectedTopicIds },
             selectedTopicLabels = uiState.selectedLabels(),
-            speech = speech,
             profileStore = profileStore,
-            placementRepository = placementRepository,
             standalone = false,
             onBack = controller::backFromLevel,
             onFinished = {
@@ -164,7 +153,7 @@ private fun ColumnScope.InterestSelectionScreen(
     onToggleTopic: (String) -> Unit,
     onSkip: () -> Unit,
     onPrimaryAction: () -> Unit,
-    onRetryTopics: (() -> Unit)?,
+    onRetryTopics: () -> Unit,
     onBack: (() -> Unit)?,
 ) {
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
@@ -180,7 +169,7 @@ private fun ColumnScope.InterestSelectionScreen(
                         .heightIn(min = 48.dp)
                         .testTag("onboarding_skip"),
                 ) {
-                    Text("Bỏ qua", color = Primary)
+                    Text(stringResource(R.string.bo_qua), color = Primary)
                 }
             }
         },
@@ -245,7 +234,7 @@ private fun ColumnScope.InterestSelectionScreen(
                         modifier = Modifier.testTag("topics_load_error"),
                         tone = StatusTone.WARNING,
                         title = "Chưa tải được chủ đề",
-                        actionLabel = if (onRetryTopics != null) "Thử lại" else null,
+                        actionLabel = "Thử lại",
                         onAction = onRetryTopics,
                     )
                 }
@@ -259,7 +248,7 @@ private fun ColumnScope.InterestSelectionScreen(
                     title = "Chưa có chủ đề học tập",
                     subtitle = "Bạn có thể bỏ qua bước này.",
                     icon = AppIcon.Decks,
-                    actionLabel = if (onRetryTopics != null) "Thử lại" else null,
+                    actionLabel = "Thử lại",
                     onAction = onRetryTopics,
                 )
             }

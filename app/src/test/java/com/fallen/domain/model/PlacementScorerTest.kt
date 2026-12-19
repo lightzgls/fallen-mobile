@@ -1,21 +1,18 @@
 package com.fallen.domain.model
 
-import com.fallen.data.store.SamplePlacementRepository
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PlacementScorerTest {
-    private val samplePack = SamplePlacementRepository().loadTest()
+    private val samplePack = PlacementBank.test
 
     private fun packWithQuestions(count: Int) = PlacementTestPack(
         version = "test-v1",
-        estimatedMinutes = 5,
-        thresholds = PlacementThresholds(),
         questions = (1..count).map { index ->
             PlacementQuestion(
                 id = "q$index",
-                skill = PlacementSkill.VOCABULARY_IN_CONTEXT,
                 prompt = "Question $index",
+                targetWord = "word",
                 options = listOf("A", "B", "C", "D"),
                 correctIndex = 0,
                 targetLevel = CefrLevel.A2,
@@ -71,8 +68,9 @@ class PlacementScorerTest {
         val result = PlacementScorer.grade(samplePack, answers)
 
         assertEquals(CefrLevel.B1, result.level)
-        assertEquals(9, result.totalCorrect)
-        assertEquals(9, result.totalQuestions)
+        assertEquals(12, result.totalCorrect)
+        assertEquals(12, result.totalQuestions)
+        assertEquals(CefrLevel.entries.associateWith { 4 }, result.levelCorrectCounts)
         assertEquals(100, result.scorePercent)
     }
 
@@ -85,7 +83,7 @@ class PlacementScorerTest {
 
         assertEquals(CefrLevel.A1, result.level)
         assertEquals(0, result.totalCorrect)
-        assertEquals(9, result.totalQuestions)
+        assertEquals(12, result.totalQuestions)
         assertEquals(0, result.scorePercent)
     }
 
@@ -94,7 +92,7 @@ class PlacementScorerTest {
 
         assertEquals(CefrLevel.A1, result.level)
         assertEquals(0, result.totalCorrect)
-        assertEquals(9, result.totalQuestions)
+        assertEquals(12, result.totalQuestions)
         assertEquals(0, result.scorePercent)
     }
 
@@ -107,5 +105,19 @@ class PlacementScorerTest {
         assertEquals(0, result.totalCorrect)
         assertEquals(0, result.totalQuestions)
         assertEquals(0, result.scorePercent)
+    }
+
+    /** The same thresholds the backend graded with: 45% for A2 and 75% for B1. */
+    @Test fun levelChangesAtTheThresholds() {
+        fun level(correct: Int) = PlacementScorer.grade(
+            samplePack,
+            samplePack.questions.mapIndexed { index, q -> q.id to if (index < correct) q.correctIndex else DONT_KNOW_OPTION_INDEX }.toMap(),
+        ).level
+        assertEquals(listOf(CefrLevel.A1, CefrLevel.A2, CefrLevel.A2, CefrLevel.B1), listOf(5, 6, 8, 9).map(::level))
+    }
+
+    @Test fun everyQuestionHasFourDifferentOptions() {
+        assertEquals(12, samplePack.questions.distinctBy { it.id }.size)
+        samplePack.questions.forEach { assertEquals(it.id, 4, it.options.distinct().size) }
     }
 }

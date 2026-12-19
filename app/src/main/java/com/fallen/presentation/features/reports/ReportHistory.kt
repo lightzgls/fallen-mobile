@@ -31,33 +31,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.R
+import com.fallen.domain.model.Report
+import com.fallen.domain.model.STUDY_ZONE
+import com.fallen.domain.port.ReportRepository
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.CenterLoading
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Green
 import com.fallen.presentation.components.Header
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.StatusPill
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.SuccessSurface
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.Tint
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun ReportHistory(store: ReportStore, onBack: () -> Unit) {
+internal fun ReportHistory(store: ReportRepository, onBack: () -> Unit) {
     var reports by remember { mutableStateOf<List<Report>?>(null) }
     var cursor by remember { mutableStateOf<String?>(null) }
     var loadCursor by remember { mutableStateOf<String?>(null) }
@@ -228,7 +232,7 @@ internal fun ReportHistoryContent(
                             report.category?.let { ReportMetaRow("Loại vấn đề", it.title) }
                             HorizontalDivider(color = Rule)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Mô tả", color = Muted, style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.mo_ta), color = Muted, style = MaterialTheme.typography.labelLarge)
                                 Text(report.description, color = Ink, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
@@ -245,7 +249,7 @@ internal fun ReportHistoryContent(
                                         Modifier.size(18.dp),
                                         tint = textColor,
                                     )
-                                    Text("Kết luận", color = textColor, style = MaterialTheme.typography.titleSmall)
+                                    Text(stringResource(R.string.ket_luan), color = textColor, style = MaterialTheme.typography.titleSmall)
                                 }
                                 Text(resolution, color = textColor, style = MaterialTheme.typography.bodyMedium)
                             }
@@ -287,5 +291,5 @@ private fun statusTone(status: String): StatusTone = when (status) {
 }
 
 private fun reportDay(value: String): String = runCatching {
-    Instant.parse(value).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    Instant.parse(value).atZone(STUDY_ZONE).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
 }.getOrDefault(value)

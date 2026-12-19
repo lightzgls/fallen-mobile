@@ -1,20 +1,10 @@
 package com.fallen.presentation.features.home
 
-import androidx.compose.material3.IconButton
-import com.fallen.domain.model.AdaptiveFeedbackSnapshot
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.ContentScale
-import com.fallen.presentation.components.Asset
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,40 +27,52 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.RecommendedSession
-import com.fallen.domain.model.RecommendedSessionSource
 import com.fallen.domain.port.AdaptiveFeedbackStore
 import com.fallen.domain.port.LearnerProfileStore
 import com.fallen.domain.port.RecommendationRepository
 import com.fallen.domain.port.RecommendedSessionCache
 import com.fallen.presentation.components.AppIcon
+import com.fallen.presentation.components.Asset
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.White
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal data class RecommendedSessionUiState(
     val session: RecommendedSession? = null,
-    val source: RecommendedSessionSource? = null,
     val loading: Boolean = false,
-    val offlineFallback: Boolean = false,
     val unchanged: Boolean = false,
     val preview: Boolean = false,
     val error: String? = null,
@@ -83,22 +85,12 @@ internal class RecommendedSessionController(
     private val cache: RecommendedSessionCache,
     private val feedbackStore: AdaptiveFeedbackStore? = null,
 ) {
-    private val mutable: MutableStateFlow<RecommendedSessionUiState>
-
-    init {
-        val cached = available(cache.read(owner))
-        mutable = MutableStateFlow(
-            RecommendedSessionUiState(
-                session = cached,
-                source = cached?.let { RecommendedSessionSource.CACHED },
-            ),
-        )
-    }
-
+    private val mutable = MutableStateFlow(RecommendedSessionUiState(session = available(cache.read(owner))))
     val state: StateFlow<RecommendedSessionUiState> = mutable.asStateFlow()
 
+    /** The session without the words studied since it was made, or null when none are left. */
     private fun available(session: RecommendedSession?): RecommendedSession? {
-        if (session == null || !session.releaseId.startsWith("kala-local-")) return session
+        if (session == null) return null
         val seen = feedbackStore?.encountered(owner).orEmpty()
         val remaining = session.items.filterNot { it.meaningId in seen }
         return session.copy(items = remaining).takeIf { remaining.isNotEmpty() }
@@ -118,42 +110,20 @@ internal class RecommendedSessionController(
             }
             val ready = available(fresh)?.takeIf { it.items.isNotEmpty() }
             if (manual && current != null && ready?.items.orEmpty().none { it.meaningId !in excluded }) {
-                mutable.update { it.copy(loading = false, offlineFallback = false, unchanged = true) }
+                mutable.update { it.copy(loading = false, unchanged = true) }
                 return
             }
             if (ready != null) cache.save(owner, fresh)
-            mutable.update {
-                it.copy(
-                    session = ready,
-                    preview = manual,
-                    source = ready?.let { RecommendedSessionSource.LIVE },
-                    loading = false,
-                    offlineFallback = false,
-                    error = null,
-                )
-            }
+            mutable.update { it.copy(session = ready, preview = manual, loading = false) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            mutable.update { current ->
-                val cached = available(current.session)
-                if (cached != null) {
-                    current.copy(
-                        session = cached,
-                        source = RecommendedSessionSource.CACHED,
-                        loading = false,
-                        offlineFallback = true,
-                        error = null,
-                    )
-                } else {
-                    current.copy(
-                        session = null,
-                        source = null,
-                        loading = false,
-                        offlineFallback = false,
-                        error = "Chưa tải được buổi học gợi ý. Bạn vẫn có thể học các phần khác.",
-                    )
-                }
+            mutable.update {
+                it.copy(
+                    loading = false,
+                    unchanged = it.session != null,
+                    error = if (it.session == null) "Chưa tạo được buổi học gợi ý. Bạn vẫn có thể học các phần khác." else null,
+                )
             }
         }
     }
@@ -226,7 +196,7 @@ internal fun RecommendedSessionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Gợi ý hôm nay",
+                stringResource(R.string.goi_y_hom_nay),
                 modifier = Modifier.weight(1f),
                 color = Ink,
                 style = MaterialTheme.typography.titleLarge,
@@ -245,7 +215,11 @@ internal fun RecommendedSessionCard(
                 modifier = Modifier.size(48.dp).testTag("recommended_refresh"),
             ) {
                 if (uiState.loading) {
-                    CircularProgressIndicator(Modifier.size(20.dp), color = Primary, strokeWidth = 2.dp)
+                    val refreshing = stringResource(R.string.dang_lam_moi)
+                    CircularProgressIndicator(
+                        Modifier.lateLoading().size(20.dp).semantics { contentDescription = refreshing },
+                        color = Primary, strokeWidth = 2.dp,
+                    )
                 } else {
                     FallenIcon(AppIcon.Refresh, Modifier.size(22.dp), "Làm mới", tint = Primary)
                 }
@@ -271,14 +245,7 @@ internal fun RecommendedSessionCard(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (uiState.unchanged) {
-                            Text("Chưa có gợi ý khác", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        } else if (uiState.offlineFallback || uiState.source == RecommendedSessionSource.CACHED) {
-                            Text(
-                                if (uiState.offlineFallback) "Không thể làm mới. Đang dùng bản đã lưu." else "Có thể học ngoại tuyến",
-                                Modifier.testTag("recommended_offline_badge"),
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            Text(stringResource(R.string.chua_co_goi_y_khac), color = Muted, style = MaterialTheme.typography.bodySmall)
                         } else if (uiState.preview) {
                             Text(
                                 session.items.take(3).joinToString(" · ") { it.spelling },
@@ -367,7 +334,7 @@ private fun RecommendedSessionCompactStatus(
             Text(
                 text = when {
                     uiState.loading -> "Đang chuẩn bị buổi học gợi ý..."
-                    uiState.error != null -> "Chưa tải được buổi học gợi ý"
+                    uiState.error != null -> "Chưa tạo được buổi học gợi ý"
                     else -> "Chưa có buổi học gợi ý"
                 },
                 modifier = Modifier.weight(1f),
@@ -377,7 +344,7 @@ private fun RecommendedSessionCompactStatus(
                 overflow = TextOverflow.Ellipsis,
             )
             if (uiState.loading) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.lateLoading().size(18.dp), color = Primary, strokeWidth = 2.dp)
             } else {
                 TextButton(
                     onClick = onRefresh,

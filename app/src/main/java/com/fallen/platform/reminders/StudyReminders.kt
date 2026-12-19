@@ -14,6 +14,7 @@ import android.os.Build
 import com.fallen.R
 import com.fallen.app.MainActivity
 import com.fallen.app.di.LearningGraph
+import com.fallen.domain.model.GUEST_OWNER
 import java.time.ZonedDateTime
 
 internal class StudyReminders(private val context: Context) {
@@ -72,7 +73,7 @@ internal class StudyReminders(private val context: Context) {
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val graph = LearningGraph.get(context)
-        val owner = runCatching { graph.auth().currentUser?.uid ?: "guest" }.getOrNull()
+        val owner = runCatching { graph.auth().currentUser?.uid ?: GUEST_OWNER }.getOrNull()
         val reminders = StudyReminders(context)
         if (intent.action == StudyReminders.fire) reminders.deliver(owner)
         reminders.update(owner)

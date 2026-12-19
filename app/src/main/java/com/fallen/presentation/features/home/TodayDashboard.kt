@@ -5,105 +5,32 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.core.errors.LearningException
-import com.fallen.data.local.LocalStudyPreferences
-import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.store.SQLiteLocalLearningStore
+import com.fallen.R
+import com.fallen.domain.port.TodayRepository
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.stats.ChartDay
-import com.fallen.presentation.features.stats.StatsStore
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun GuestTodayDashboard(
-    store: SQLiteLocalLearningStore,
-    onReview: () -> Unit,
-    onExplore: () -> Unit,
-    exploreLabel: String = "Chủ đề",
-    practiceSlot: (@Composable () -> Unit)? = null,
-    recommendedSlot: (@Composable (hasDueReviews: Boolean, compactUnavailable: Boolean) -> Unit)? = null,
-    hasRecommendedSession: Boolean = false,
-) {
-    var remembered by remember(store) { mutableStateOf<Map<String, String>?>(null) }
-    var due by remember(store) { mutableIntStateOf(0) }
-    var failed by remember(store) { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    val today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
-    LaunchedEffect(store, retry) {
-        try {
-            remembered = store.rememberedHistory()
-            due = store.due().items.size
-            failed = false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            failed = true
-        }
-    }
-    val history = remembered?.let { words ->
-        generateSequence(minOf(today.withDayOfMonth(1), today.minusDays(7))) { it.plusDays(1) }
-            .takeWhile { it <= today }
-            .map { date -> ChartDay(date, words.values.count { it <= date.toString() }) }
-            .toList()
-    }
-    if (failed) {
-        StatusBanner(
-            message = "Chưa đọc được dữ liệu học trên thiết bị.",
-            tone = StatusTone.ERROR,
-            actionLabel = "Thử lại",
-            onAction = { retry++ },
-        )
-    }
-    VocabularyGrowth(today, remembered?.size ?: 0, history, failed, { retry++ }, null)
-    TodayPrioritizedActions(
-        due = due,
-        learned = remembered?.size ?: 0,
-        exploreLabel = exploreLabel,
-        onReview = onReview,
-        onExplore = onExplore,
-        hasRecommendedSession = hasRecommendedSession,
-        recommendedSlot = recommendedSlot,
-        practiceSlot = practiceSlot,
-    )
-}
-
-internal data class Dashboard(val date: LocalDate, val due: Int, val remembered: Int)
-
-internal class TodayStore(private val callable: LearningCallable) {
-    val stats = StatsStore(callable)
-
-    suspend fun load(): Dashboard {
-        val response = callable.call("getDashboard", emptyMap())
-        return Dashboard(
-            date = LocalDate.parse(response["asOfDay"] as? String ?: throw LearningException("INVALID_RESPONSE")),
-            due = response.number("dueCount"),
-            remembered = response.number("learnedCount"),
-        )
-    }
-
-    suspend fun growth(date: LocalDate): List<ChartDay> =
-        stats.chart(date, minOf(date.withDayOfMonth(1), date.minusDays(7)))
-
-    private fun Map<String, Any?>.number(field: String) =
-        (get(field) as? Number)?.toInt() ?: throw LearningException("INVALID_RESPONSE")
-}
-
-@Composable
 internal fun TodayDashboard(
-    store: TodayStore,
+    store: TodayRepository,
     onReview: () -> Unit,
     onExplore: () -> Unit,
     onStatistics: (LocalDate) -> Unit,
@@ -113,10 +40,10 @@ internal fun TodayDashboard(
     recommendedSlot: (@Composable (hasDueReviews: Boolean, compactUnavailable: Boolean) -> Unit)? = null,
     hasRecommendedSession: Boolean = false,
 ) {
-    var data by remember(store) { mutableStateOf<Dashboard?>(null) }
+    var data by remember(store) { mutableStateOf(store.latest) }
     var error by remember(store) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(store, retry) {
+    LaunchedEffect(store, retry, localDue) {
         error = false
         try {
             data = store.load()
@@ -145,22 +72,19 @@ internal fun TodayDashboard(
                     recommendedSlot = recommendedSlot,
                     practiceSlot = practiceSlot,
                 )
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        .clickable(role = Role.Button) { onStatistics(dashboard.date) }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    FallenIcon(AppIcon.Stats, Modifier.size(22.dp), tint = Primary)
-                    Text("Thống kê", Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.titleMedium)
-                    FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
-                }
+                VocabularyGrowth(
+                    today = dashboard.date,
+                    total = dashboard.remembered,
+                    history = dashboard.history,
+                    failed = error,
+                    onRetry = { retry++ },
+                    onStatistics = { onStatistics(dashboard.date) },
+                )
             }
             error -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chưa thể cập nhật tiến độ", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { retry++ }) { Text("Thử lại") }
+                    Text(stringResource(R.string.chua_the_cap_nhat_tien_do), Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { retry++ }) { Text(stringResource(R.string.thu_lai)) }
                 }
                 if (localDue != null && localDue > 0) {
                     TodayPrioritizedActions(
@@ -179,37 +103,10 @@ internal fun TodayDashboard(
                 }
             }
             else -> {
-                DashboardLoadingPlaceholder()
                 practiceSlot?.invoke()
                 recommendedSlot?.invoke(false, true)
             }
         }
-    }
-}
-
-@Composable
-private fun DashboardLoadingPlaceholder() {
-    FallenCard(color = SurfaceLow) {
-        Text("Đang tải tiến độ hôm nay...", color = Ink, style = MaterialTheme.typography.titleMedium)
-        Box(
-            Modifier
-                .fillMaxWidth(0.55f)
-                .height(36.dp)
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        )
-        LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth().clip(CircleShape),
-            color = Primary,
-            trackColor = Rule,
-        )
     }
 }
 
@@ -395,7 +292,6 @@ internal fun HomeShortcutCard(
     description: String,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    badge: String? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -417,16 +313,7 @@ internal fun HomeShortcutCard(
                 icon()
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
-                    if (badge != null) {
-                        StatusPill(label = badge, tone = StatusTone.INFO)
-                    }
-                }
+                Text(title, color = Ink, style = MaterialTheme.typography.titleSmall)
                 Text(description, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             FallenIcon(AppIcon.Next, Modifier.size(20.dp), tint = Primary)

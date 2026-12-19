@@ -1,7 +1,7 @@
 package com.fallen.presentation.features.study
 
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.fallen.domain.model.RatingChoice
 

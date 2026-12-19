@@ -3,14 +3,10 @@ package com.fallen.presentation.navigation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -22,9 +18,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -37,36 +36,36 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.LocalStudyPreferences
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.White
-import com.fallen.presentation.features.learning.LearningPage
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 
 private const val traceDuration = 536
 private val traceEase = CubicBezierEasing(.22f, .65f, .28f, 1f)
 
 private enum class DockIcon { HOME, TOPICS, SEARCH, SAVED }
-private data class DockTab(val page: LearningPage, val label: String, val testTag: String, val icon: DockIcon)
+private data class DockTab(val page: Route, val label: String, val testTag: String, val icon: DockIcon)
 
 @Composable
-internal fun LearningDock(page: LearningPage, explorePage: LearningPage, onSelect: (LearningPage) -> Unit) {
+internal fun LearningDock(page: Route, explorePage: Route, onSelect: (Route) -> Unit) {
     val active = when (page) {
-        LearningPage.DECKS, LearningPage.DECK -> explorePage
-        LearningPage.DETAIL, LearningPage.SEARCH -> LearningPage.SEARCH
-        LearningPage.SAVED, LearningPage.DUE -> LearningPage.SAVED
-        else -> if (page == explorePage) explorePage else LearningPage.TODAY
+        Route.Decks, Route.Deck -> explorePage
+        Route.Detail, Route.Search -> Route.Search
+        Route.Saved, Route.Due -> Route.Saved
+        else -> if (page == explorePage) explorePage else Route.Today
     }
     val tabs = remember(explorePage) {
-        val topics = explorePage != LearningPage.DECKS
+        val topics = explorePage != Route.Decks
         listOf(
-            DockTab(LearningPage.TODAY, "Hôm nay", "nav_home", DockIcon.HOME),
+            DockTab(Route.Today, "Hôm nay", "nav_home", DockIcon.HOME),
             DockTab(explorePage, if (topics) "Chủ đề" else "Bộ từ", if (topics) "nav_topics" else "nav_decks", DockIcon.TOPICS),
-            DockTab(LearningPage.SEARCH, "Tra cứu", "nav_dictionary", DockIcon.SEARCH),
-            DockTab(LearningPage.SAVED, "Đã lưu", "nav_vocabulary", DockIcon.SAVED),
+            DockTab(Route.Search, "Tra cứu", "nav_dictionary", DockIcon.SEARCH),
+            DockTab(Route.Saved, "Đã lưu", "nav_vocabulary", DockIcon.SAVED),
         )
     }
     val reduceMotion = LocalStudyPreferences.current.reduceMotion

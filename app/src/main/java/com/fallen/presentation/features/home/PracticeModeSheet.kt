@@ -1,9 +1,7 @@
 package com.fallen.presentation.features.home
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -12,12 +10,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.games.V4PixelIcon
-import com.fallen.presentation.features.games.V4PixelMark
+import com.fallen.presentation.features.survival.SurvivalPixelIcon
+import com.fallen.presentation.features.survival.SurvivalPixelMark
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.Warning
 
 @Composable
 internal fun PracticeModeSection(
@@ -25,7 +34,6 @@ internal fun PracticeModeSection(
     onListen: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    requiresSignInForConnected: Boolean = false,
 ) {
     if (onMatch == null && onListen == null && onSurvival == null) return
     var showSheet by rememberSaveable { mutableStateOf(false) }
@@ -36,7 +44,7 @@ internal fun PracticeModeSection(
                 .clickable(role = Role.Button) { showSheet = true },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Luyện tập", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Ink)
+            Text(stringResource(R.string.luyen_tap), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Ink)
             FallenIcon(AppIcon.Next, Modifier.size(18.dp), tint = Muted)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -58,7 +66,7 @@ internal fun PracticeModeSection(
                         ) {
                             Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
                                 if (icon == AppIcon.Play) {
-                                    V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(36.dp))
+                                    SurvivalPixelMark(SurvivalPixelIcon.Book, Primary, Modifier.size(36.dp))
                                 } else {
                                     FallenIcon(icon, Modifier.size(34.dp), tint = Primary)
                                 }
@@ -76,7 +84,6 @@ internal fun PracticeModeSection(
             onMatch = onMatch,
             onListen = onListen,
             onSurvival = onSurvival,
-            requiresSignInForConnected = requiresSignInForConnected,
             onDismiss = { showSheet = false },
         )
     }
@@ -88,7 +95,6 @@ internal fun PracticeModeSheet(
     onMatch: (() -> Unit)?,
     onListen: (() -> Unit)?,
     onSurvival: (() -> Unit)?,
-    requiresSignInForConnected: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -113,7 +119,7 @@ internal fun PracticeModeSheet(
                 verticalAlignment = Alignment.Top,
             ) {
                 Text(
-                    "Chọn cách luyện tập",
+                    stringResource(R.string.chon_cach_luyen_tap),
                     modifier = Modifier.weight(1f).align(Alignment.CenterVertically).semantics { heading() },
                     color = Ink,
                     style = MaterialTheme.typography.titleLarge,
@@ -164,15 +170,13 @@ internal fun PracticeModeSheet(
             }
 
             if (onSurvival != null) {
-                val signInBadge = if (requiresSignInForConnected) "Cần đăng nhập" else null
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeading("Thực hành nâng cao")
                     HomeShortcutCard(
                         title = "Sinh tồn từ vựng",
                         description = "Hành trình hoặc Vô tận",
-                        icon = { V4PixelMark(V4PixelIcon.Book, Primary, Modifier.size(28.dp)) },
+                        icon = { SurvivalPixelMark(SurvivalPixelIcon.Book, Primary, Modifier.size(28.dp)) },
                         modifier = Modifier.testTag("home_survival"),
-                        badge = signInBadge,
                         onClick = {
                             onDismiss()
                             onSurvival()

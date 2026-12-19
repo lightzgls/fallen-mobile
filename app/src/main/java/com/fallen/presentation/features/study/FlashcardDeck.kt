@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -21,16 +20,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.LocalStudyPreferences
-import com.fallen.presentation.components.Rule
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.features.learning.LearningUiState
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
 
 /** Keep upcoming cards keyed as they move from the back of the deck to the front. */
 @Composable
-internal fun FlashcardDeck(state: LearningUiState, model: LearningViewModel, modifier: Modifier = Modifier) {
+internal fun FlashcardDeck(state: StudyUiState, model: StudySessionViewModel, modifier: Modifier = Modifier) {
     val session = state.session ?: return
     val reduceMotion = LocalStudyPreferences.current.reduceMotion
     val shape = MaterialTheme.shapes.extraLarge

@@ -1,0 +1,124 @@
+package com.fallen.data.content
+
+import android.util.Log
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.LearningGraph
+import com.fallen.core.errors.LearningException
+import com.fallen.data.UnreachableBackend
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.learner.TopicStore
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
+import com.fallen.domain.model.AdaptiveFeedbackSnapshot
+import com.fallen.domain.model.CefrLevel
+import com.fallen.domain.model.LearnerProfile
+import com.fallen.domain.model.SourceContent
+import com.fallen.domain.model.StudySource
+import com.fallen.presentation.features.dictionary.DictionaryLookup
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/**
+ * What a learner can do while the phone has Wi-Fi but the backend is down. Every case runs for a
+ * guest and an account, against a backend that fails at once and one that never answers.
+ */
+@RunWith(Parameterized::class)
+class LocalFirstContentTest(private val signedIn: Boolean, private val hangs: Boolean) {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val owner = (if (signedIn) "account-" else "guest-") + UUID.randomUUID()
+    private val backend = UnreachableBackend(hangs)
+    private val local = SQLiteLocalLearningStore(context, owner)
+
+    @After fun removeOwner() = runBlocking { LocalLearningDatabase(context).removeOwner(owner) }
+
+    @Test fun topicsOpen() {
+        val topics = answers("topics") { topicStore().topics() }
+        assertEquals(14, topics.size)
+        noBackendCalls()
+    }
+
+    @Test fun topicLessonHasWords() {
+        val lesson = answers("lesson") { topicStore().lesson("travel", "A2") }
+        assertEquals(10, lesson.words.size)
+        noBackendCalls()
+    }
+
+    @Test fun recommendedSessionHasWords() {
+        val session = answers("recommendation") {
+            graph.localRecommendations.fetchSession(owner, LearnerProfile(listOf("travel"), CefrLevel.A2), AdaptiveFeedbackSnapshot())
+        }
+        assertTrue(session.items.isNotEmpty())
+        noBackendCalls()
+    }
+
+    @Test fun misspeltWordSuggestsCorrections() {
+        val found = answers("typo") { lookup().search("recieve") }
+        assertTrue(found.words.map { it.spelling }.toString(), found.words.any { it.spelling == "receive" })
+        noBackendCalls()
+    }
+
+    @Test fun unknownWordIsEmptyNotAnError() {
+        val found = answers("unknown") { lookup().search("zzqxv") }
+        assertTrue(found.words.isEmpty())
+        noBackendCalls()
+    }
+
+    @Test fun vietnameseLookupFindsEnglishWords() {
+        val found = answers("vietnamese") { lookup().search("hạnh phúc") }
+        assertTrue(found.words.map { it.spelling }.toString(), found.words.any { it.spelling == "happy" })
+        noBackendCalls()
+    }
+
+    @Test fun studyingADeckNeedsNoBackend() {
+        val store = DeviceLearningStore(context, FirebaseDeckDownloads(backend, PublicImages(backend, null)), local)
+        val source = StudySource("deck", "r1")
+        runBlocking { local.cacheDeck(SourceContent(source, listOf(checkNotNull(graph.dictionary.entry("happy"))))) }
+        answers("decks") { store.decks() }
+        answers("deck session") { store.start(source, "CONTINUE", null, UUID.randomUUID().toString()) }
+        noBackendCalls()
+    }
+
+    private fun topicStore() = TopicStore(owner, local, graph.topicContent)
+
+    private fun lookup() = DictionaryLookup(graph.dictionary, local, graph.history, owner)
+
+    /** Runs [action] as a screen would: anything slower than [PATIENCE_MILLIS] counts as broken. */
+    private fun <T : Any> answers(label: String, action: suspend () -> T): T {
+        val started = System.nanoTime()
+        val result = runBlocking {
+            withTimeoutOrNull(PATIENCE_MILLIS) {
+                try {
+                    Result.success(action())
+                } catch (error: LearningException) {
+                    Result.failure(error)
+                }
+            }
+        }
+        Log.i("LocalFirst", "$label account=$signedIn hangs=$hangs ${(System.nanoTime() - started) / 1_000_000} ms ok=${result?.isSuccess} calls=${backend.calls}")
+        return checkNotNull(result) { "$label: still waiting for ${backend.calls} after $PATIENCE_MILLIS ms" }.getOrThrow()
+    }
+
+    private fun noBackendCalls() = assertEquals(emptyList<String>(), backend.calls.toList())
+
+    companion object {
+        private const val PATIENCE_MILLIS = 3_000L
+        private val graph by lazy {
+            LearningGraph.get(InstrumentationRegistry.getInstrumentation().targetContext).also {
+                runBlocking { it.dictionary.word("happy") } // Copies the content in on a fresh install; not part of any timing.
+            }
+        }
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "account={0},hangs={1}")
+        fun cases() = listOf(false, true).flatMap { signedIn -> listOf(false, true).map { arrayOf<Any>(signedIn, it) } }
+    }
+}

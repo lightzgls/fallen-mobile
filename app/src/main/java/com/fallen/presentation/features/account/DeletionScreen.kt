@@ -29,39 +29,41 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.fallen.R
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.DeletionReceipt
-import com.fallen.data.local.DeletionReceiptStore
-import com.fallen.data.remote.callable.uncertainCallableWrites
-import com.fallen.data.store.AccountDeletionStore
-import com.fallen.data.store.AccountStore
+import com.fallen.core.errors.uncertainCallableWrites
+import com.fallen.domain.model.DeletionReceipt
+import com.fallen.domain.port.AccountDeletionRepository
+import com.fallen.domain.port.AccountRepository
+import com.fallen.domain.port.DeletionReceiptStore
+import com.fallen.platform.auth.GoogleCredentials
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.CenterLoading
-import com.fallen.presentation.components.Danger
 import com.fallen.presentation.components.DestructiveButton
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusPill
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.Danger
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun DeleteAccountScreen(
-    account: AccountStore,
-    deletion: AccountDeletionStore,
+    account: AccountRepository,
+    deletion: AccountDeletionRepository,
     receipts: DeletionReceiptStore,
     onBack: () -> Unit,
     onTracking: (DeletionReceipt) -> Unit,
@@ -131,7 +133,7 @@ internal fun DeleteAccountContent(
         } else {
             StatusBanner(
                 title = "Hành động không thể hoàn tác",
-                message = "Hồ sơ, ảnh, kho từ, tiến độ học, kết quả trò chơi, tổng kết AI và báo lỗi sẽ bị xóa.",
+                message = "Hồ sơ, ảnh, kho từ, tiến độ học, kết quả trò chơi và báo lỗi sẽ bị xóa.",
                 tone = StatusTone.ERROR,
             )
             FallenCard(color = White) {
@@ -169,7 +171,7 @@ internal fun DeleteAccountContent(
                         enabled = !busy,
                     )
                     Text(
-                        "Tôi xác nhận muốn xóa tài khoản.",
+                        stringResource(R.string.toi_xac_nhan_muon_xoa_tai),
                         color = Ink,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
@@ -185,8 +187,8 @@ internal fun DeleteAccountContent(
 
 @Composable
 internal fun DeletionStatusScreen(
-    account: AccountStore,
-    deletion: AccountDeletionStore,
+    account: AccountRepository,
+    deletion: AccountDeletionRepository,
     receipt: DeletionReceipt,
     onTracking: (DeletionReceipt) -> Unit,
     onComplete: suspend () -> Unit,
@@ -330,7 +332,7 @@ internal fun DeletionStatusContent(
 
 @Composable
 private fun DeletionConfirmButton(
-    account: AccountStore,
+    account: AccountRepository,
     onBusy: (Boolean) -> Unit,
     onError: (String?) -> Unit,
     onConfirmed: suspend () -> Unit,
@@ -354,7 +356,7 @@ private fun DeletionConfirmButton(
             scope.launch {
                 try {
                     if (account.hasPassword) account.reauthenticate(password)
-                    else account.reauthenticateWithGoogle(context, googleClientId)
+                    else account.reauthenticateWithGoogle(GoogleCredentials.idToken(context, googleClientId))
                     password = ""
                     onConfirmed()
                 } catch (cancelled: CancellationException) {

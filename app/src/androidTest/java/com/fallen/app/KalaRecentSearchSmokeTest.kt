@@ -2,15 +2,16 @@ package com.fallen.app
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fallen.app.di.LearningGraph
-import com.fallen.data.store.FirebaseRecommendationRepository
-import com.fallen.data.store.TopicStore
+import com.fallen.data.learner.TopicStore
 import com.fallen.domain.model.AdaptiveFeedbackSnapshot
 import com.fallen.domain.model.CefrLevel
 import com.fallen.domain.model.LearnerProfile
 import com.fallen.domain.model.Word
-import com.fallen.domain.port.HistoryStore
 import com.fallen.domain.port.SpeechPlayer
-import com.fallen.presentation.features.learning.LearningViewModel
+import com.fallen.presentation.features.dictionary.DictionaryViewModel
+import com.fallen.presentation.features.study.StudySessionViewModel
+import com.fallen.testing.testSavedWords
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -20,10 +21,9 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.UUID
 
 class KalaRecentSearchSmokeTest {
-    @Test fun fullIndexRecommendationsUseLookupHistoryStudyTopicAndSeenMeanings() = runBlocking {
+    @Test fun recommendationsUseLookupHistoryStudyTopicAndSeenMeanings() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val graph = LearningGraph.get(context)
         val owner = "kala-full-${UUID.randomUUID()}"
@@ -34,22 +34,14 @@ class KalaRecentSearchSmokeTest {
             override fun stop() = Unit
             override fun close() = Unit
         }
+        val savedWords = withContext(Dispatchers.Main) { testSavedWords(graph.learningStore(owner), owner, local) }
         val model = withContext(Dispatchers.Main) {
-            LearningViewModel(
-                graph.firebase(), history, speech, owner, initialQuery = null, quick = false,
-                adaptiveFeedback = graph.adaptiveFeedback,
-            )
+            DictionaryViewModel(graph.dictionary, history, speech, owner, initialQuery = null, quick = false, savedWords = savedWords)
         }
-        val historyOwner = owner
-        val guestHistory = object : HistoryStore by history {
-            override suspend fun recentQueries(owner: String) = history.recentQueries(historyOwner)
+        val study = withContext(Dispatchers.Main) {
+            StudySessionViewModel(savedWords, speech, owner, adaptiveFeedback = graph.adaptiveFeedback)
         }
-        val repo = FirebaseRecommendationRepository(
-            callable = graph.callable(), lookupHistory = guestHistory,
-            learnedMeanings = { local.learnedTopicMeaningIds() },
-            encounteredMeanings = { graph.adaptiveFeedback.encountered(owner) },
-            activeStudyTopic = { local.lastStudyTopicId() },
-        )
+        val repo = graph.localRecommendations
         val profile = LearnerProfile(selectedTopicIds = listOf("food"), level = CefrLevel.A1)
         suspend fun lookUp(query: String) {
             withContext(Dispatchers.Main) { model.setQuery(query) }
@@ -64,17 +56,13 @@ class KalaRecentSearchSmokeTest {
             lookUp("train")
             assertTrue(history.list(owner).isEmpty())
 
-            val topic = TopicStore(context, graph.callable(), owner, local, history, graph.adaptiveFeedback)
-            val lesson = topic.lesson("travel", "A1", emptyList(), signedIn = false)
-            assertTrue(lesson.words.isNotEmpty())
-            val pack = requireNotNull(local.offlineTopic("travel")?.pack)
-            assertEquals(254_019, pack.indexedMeaningCount)
-            assertTrue(pack.candidates.size > 30)
-            assertTrue(pack.recentSearchOrder.isNotEmpty())
+            val topic = TopicStore(owner, local, graph.topicContent, history, graph.adaptiveFeedback)
+            val lesson = topic.lesson("travel", "A1")
+            assertTrue(lesson.words.any { it.spelling in history.recentQueries(owner) })
             local.startTopic("travel", lesson.releaseId, lesson.words)
             assertEquals("travel", local.lastStudyTopicId())
 
-            val first = repo.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            val first = repo.fetchSession(owner, profile, AdaptiveFeedbackSnapshot())
             assertEquals("travel", first.topicId)
             assertTrue(first.items.size in 1..10)
             assertTrue(first.items.all { it.level == CefrLevel.A1 })
@@ -82,10 +70,10 @@ class KalaRecentSearchSmokeTest {
             assertTrue(first.items.none { it.spelling.lowercase() in lookups })
 
             val seen = first.items.first().meaningId
-            withTimeout(15_000) { model.state.first { !it.busy } }
-            withContext(Dispatchers.Main) { model.startRecommendedSession(first) }
+            withTimeout(15_000) { study.state.first { !it.busy } }
+            withContext(Dispatchers.Main) { study.startRecommendedSession(first).join() }
             assertTrue(seen in graph.adaptiveFeedback.encountered(owner))
-            val next = repo.fetchSession("guest", profile, AdaptiveFeedbackSnapshot())
+            val next = repo.fetchSession(owner, profile, AdaptiveFeedbackSnapshot())
             assertTrue(next.items.isNotEmpty() && next.items.none { it.meaningId == seen })
         } finally {
             history.clear(owner)

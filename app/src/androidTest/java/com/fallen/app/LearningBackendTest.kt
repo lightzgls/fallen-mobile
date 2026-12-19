@@ -1,46 +1,51 @@
 package com.fallen.app
 
-import com.fallen.app.di.LearningGraph
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.app.di.LearningGraph
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.domain.model.ActivityKind
+import com.fallen.domain.model.StudySource
+import com.fallen.domain.model.Word
+import com.fallen.domain.model.studyDay
 import com.google.android.gms.tasks.Tasks
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
-import org.junit.Test
-import org.junit.runner.RunWith
-import com.fallen.domain.model.*
-import com.fallen.domain.store.*
-import com.fallen.domain.port.*
-import com.fallen.core.errors.LearningException
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
-/** Real Android SDK -> local callable integration. Requires the documented demo-fallen seed. */
-@RunWith(AndroidJUnit4::class)
+/** The app against a running Firebase Emulator with the seed of the fallEN repository. */
 class LearningBackendTest {
-    @Test fun dictionarySaveStudyAndReceiptReplay() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val graph = LearningGraph.get(context)
-        val store = graph.firebase()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val graph = LearningGraph.get(context)
+
+    @Test fun aReinstalledAppGetsTheAccountsRecordsBack() = runBlocking {
         Tasks.await(graph.auth().signInWithEmailAndPassword("learner@fallen.local", "Local-demo-2026!"))
-        val page = store.search("journey")
-        assertTrue(page.items.any { it.id == "journey" })
-        val word = store.word("journey", page.releaseId)
-        assertEquals("hành trình", word.meanings.first().text)
-        val id = UUID.randomUUID().toString()
-        val saved = store.save(word, id)
-        assertEquals(saved.membershipVersion, store.save(word, id).membershipVersion)
-        assertTrue(store.saved().items.any { it.wordId == word.id })
-        val deck = store.decks().first { it.id == "travel" }
-        val source = store.source(StudySource(deck.id, deck.revisionId))
-        assertTrue(source.words.isNotEmpty())
-        val session = store.start(source.source, "FROM_WORD", "journey", UUID.randomUUID().toString())
-        assertEquals("journey", session.words.first().id)
-        val rating = RatingRequest(session.id, word.id, RatingChoice.REMEMBERED, UUID.randomUUID().toString(), store.ratingContext(session.id, word.id))
-        val receipt = store.rate(rating)
-        assertEquals(receipt, store.rate(rating))
-        val result = store.end(session.id, UUID.randomUUID().toString())
-        assertEquals(1, result.rated)
-        assertEquals(1, result.remembered)
-        assertEquals(0, result.notRemembered)
+        val uid = checkNotNull(graph.auth().currentUser).uid
+        val word = Word("synced-${UUID.randomUUID()}", 1, "synced")
+        graph.learnerSync.sync(uid)
+        graph.localLearning(uid).save(word, UUID.randomUUID().toString())
+        graph.stats(uid).add(ActivityKind.MATCH, 2)
+        val total = graph.stats(uid).day(studyDay())?.total
+        graph.learnerSync.sync(uid)
+
+        LocalLearningDatabase(context).removeOwner(uid)
+        graph.learnerSync.forget(uid)
+        assertEquals(0, graph.localLearning(uid).savedCount())
+        graph.learnerSync.sync(uid)
+        val saved = checkNotNull(graph.localLearning(uid).savedWord(word.id))
+        assertEquals(word.spelling, saved.word?.spelling)
+        assertEquals(total, graph.stats(uid).day(studyDay())?.total)
+
+        graph.localLearning(uid).remove(saved, UUID.randomUUID().toString())
+        graph.learnerSync.sync(uid)
+    }
+
+    @Test fun aPublishedDeckIsDownloadedOnceAndStudiedHere() = runBlocking {
+        val store = graph.learningStore("decks-${UUID.randomUUID()}")
+        val deck = store.refreshDecks().first { it.id == "travel" }
+        val source = StudySource(deck.id, deck.revisionId)
+        assertTrue(store.source(source).words.isNotEmpty())
+        assertTrue(store.downloadedDecks().any { it.id == deck.id })
     }
 }

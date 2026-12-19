@@ -2,7 +2,6 @@ package com.fallen.presentation.features.account
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,23 +45,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.fallen.R
-import com.fallen.data.store.AccountStore
+import com.fallen.domain.port.AccountRepository
+import com.fallen.platform.auth.GoogleCredentials
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Green
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.SuccessSurface
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.Green
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SuccessSurface
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -77,7 +78,7 @@ internal enum class AuthBusyAction { NONE, PRIMARY, GOOGLE, RESEND, SKIP }
 
 @Composable
 internal fun SignInScreen(
-    store: AccountStore,
+    store: AccountRepository,
     initializing: Boolean,
     guestProgress: String? = null,
     complete: suspend (String) -> Unit,
@@ -133,7 +134,13 @@ internal fun SignInScreen(
     }
 
     suspend fun finish() {
-        store.ensureProfile(name.trim().takeIf { page in setOf(AuthPage.REGISTER, AuthPage.VERIFY) && it.isNotEmpty() })
+        try {
+            store.ensureProfile(name.trim().takeIf { page in setOf(AuthPage.REGISTER, AuthPage.VERIFY) && it.isNotEmpty() })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Signing in already worked; syncing creates the profile when the backend answers again.
+        }
         password = ""
         store.uid?.let { complete(it) }
     }
@@ -201,7 +208,7 @@ internal fun SignInScreen(
         onSubmitReset = ::submitReset,
         onSignInWithGoogle = {
             submit(AuthBusyAction.GOOGLE) {
-                store.signInWithGoogle(context, googleClientId)
+                store.signInWithGoogle(GoogleCredentials.idToken(context, googleClientId))
                 finish()
             }
         },
@@ -311,7 +318,7 @@ internal fun SignInContent(
                         onClick = onSkipVerify,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Xác nhận sau") }
+                    ) { Text(stringResource(R.string.xac_nhan_sau)) }
                 }
             }
             initializing -> {
@@ -357,7 +364,7 @@ internal fun SignInContent(
                         FallenIcon(AppIcon.Bookmark, Modifier.size(24.dp), tint = Primary)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(guestProgress, color = Ink, style = MaterialTheme.typography.titleMedium)
-                            Text("Đồng bộ tiến độ này với tài khoản của bạn.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.dong_bo_tien_do_nay_voi), color = Muted, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 } else {
@@ -424,7 +431,7 @@ internal fun SignInContent(
                                     onClick = { onNavigate(AuthPage.RESET) },
                                     enabled = !busy,
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("auth_forgot_password"),
-                                ) { Text("Quên mật khẩu?") }
+                                ) { Text(stringResource(R.string.quen_mat_khau_question)) }
                             }
                         }
                     }
@@ -513,7 +520,7 @@ internal fun SignInContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         HorizontalDivider(Modifier.weight(1f), color = Rule)
-                        Text("hoặc", color = Muted, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.hoac), color = Muted, style = MaterialTheme.typography.labelMedium)
                         HorizontalDivider(Modifier.weight(1f), color = Rule)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -537,7 +544,7 @@ internal fun SignInContent(
                                 CircularProgressIndicator(Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    "Đang kết nối Google…",
+                                    stringResource(R.string.dang_ket_noi_google),
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             } else {
@@ -548,14 +555,14 @@ internal fun SignInContent(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    "Tiếp tục với Google",
+                                    stringResource(R.string.tiep_tuc_voi_google),
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
                         }
                         if (!googleAvailable) {
                             Text(
-                                "Đăng nhập Google chưa được kích hoạt trên bản dựng này. Hãy sử dụng email và mật khẩu ở trên.",
+                                stringResource(R.string.dang_nhap_google_chua_duoc_kich),
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -566,7 +573,7 @@ internal fun SignInContent(
                             onClick = onClose,
                             enabled = !busy,
                             modifier = Modifier.heightIn(min = 48.dp).testTag("auth_continue_guest"),
-                        ) { Text("Tiếp tục học với tư cách khách") }
+                        ) { Text(stringResource(R.string.tiep_tuc_hoc_voi_tu_cach)) }
                     }
                 }
             }

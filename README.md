@@ -9,18 +9,16 @@ Android namespace là `com.fallen`; application ID vẫn là `vn.fallen.mobile`
 Emulator. Firebase Emulator dùng một Firebase app có tên riêng. Không cần
 `google-services.json` để chạy hai môi trường debug này.
 
-Người chưa đăng nhập dùng được tra cứu, lưu từ, bộ từ, flashcard, SRS, nối nghĩa
-và nghe điền từ. Bản debug có gói ngoại tuyến cho khách chơi cả Hành trình lẫn Vô tận
-của Sinh tồn từ vựng trên máy ([tools/OFFLINE.md](tools/OFFLINE.md)). Dữ liệu học được giữ trong SQLite trên thiết bị; Home có lời mời
-đăng nhập, còn hội thoại AI yêu cầu tài khoản. Khi đăng nhập, app chuyển kho từ,
-lịch ôn và vị trí học local sang tài khoản. Từ thuộc từ điển đã xuất bản và vị trí
-bộ từ được đưa vào hàng đợi đồng bộ; mất mạng sẽ thử lại với cùng mã lệnh.
-Mục KALA chưa xuất bản và kết quả trò chơi của khách vẫn chỉ có trên thiết bị.
+Không cần đăng nhập để học: tra cứu, lưu từ, chủ đề, flashcard, ôn tập, nối nghĩa, nghe
+điền từ, Sinh tồn và thống kê đều chạy trên thiết bị, kể cả khi backend tắt. Nội dung học
+đi kèm bản debug ([docs/offline.md](docs/offline.md)); dữ liệu học nằm trong SQLite, Room và
+DataStore theo từng người dùng.
 
-Backend cần các callable `getPublicDeckSource`, `getPublicImageAsset` và
-`importGuestProgress` trong repo `fallEN`. Kiểm tra trên emulator bằng
-`node tools/check-guest-mode.mjs` và các Android test `GuestLearningTest`,
-`GuestUiJourneyTest`. Script tạo tài khoản kiểm thử riêng rồi tự dọn dữ liệu đó.
+Khi đăng nhập, app chuyển toàn bộ dữ liệu của khách sang tài khoản: từ đã lưu, lịch ôn, chủ đề
+đang học, lịch sử tra cứu, thống kê, kết quả Sinh tồn. Chủ đề và trình độ của khách chỉ được
+dùng khi tài khoản chưa chọn. Sau đó app đồng bộ nền qua callable `syncLearnerData` trong repo
+`fallEN`; không màn hình nào chờ bước này. Cách hoạt động ở
+[docs/architecture.md](docs/architecture.md#sync).
 
 Xem [luồng học và điểm ghép](docs/learning-flows.md). Để thử API thật, chạy
 backend và seed theo README repo `fallEN`, mở app,
@@ -50,80 +48,18 @@ hoặc để Android Studio tạo `local.properties`, rồi chạy:
 ```
 
 Trên macOS/Linux dùng `./gradlew`. Debug APK nằm ở
-`app/build/outputs/apk/debug/app-debug.apk`. Có kiểm thử thiết bị cho
-tra cứu/lưu, ôn SRS và Room.
-Chạy `:app:connectedDebugAndroidTest` với emulator Android đang bật. Test Room
-không cần Firebase; `LearningBackendTest` yêu cầu backend emulator và seed.
+`app/build/outputs/apk/debug/app-debug.apk`. Chạy
+`:app:connectedDebugAndroidTest` với emulator Android đang bật để kiểm tra dữ liệu và giao diện.
+Chỉ `LearningBackendTest` và `SampleDataSmokeTest` cần backend emulator và seed.
 
-## Tra cứu KALA trong bản debug nội bộ
+## Từ điển KALA trên máy
 
-### Xem thử dữ liệu đã chuyển đổi trong app
-
-Toàn bộ database KALA (cả Anh–Việt và Việt–Anh), không giới hạn từ:
-
-```powershell
-python tools/format-kala-database.py --input ../kala-dictionary/dictionary-full.sqlite --output .local/kala-full/kala-structured-v2.sqlite
-.\gradlew.bat :app:assembleDebug -PdictionaryPreviewDatabase=.local/kala-full/kala-structured-v2.sqlite
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n vn.fallen.mobile.dictionarypreview/com.fallen.app.MainActivity
-```
-
-Công cụ dùng parser chung tại `../fallEN/tools/dictionary/kala/lexical.py`
-(có thể đổi bằng `--parser`). Database đích lưu nghĩa, tất cả ví dụ và bản dịch,
-quan hệ từ, nghĩa Anh–Anh, biến thể từ, ghi chú cách dùng và bản gốc để đối chiếu. Alias được
-giải về mục từ chính; redirect lỗi vẫn được giữ, không bỏ dòng. Hai chiều tra
-cứu tách riêng và có chỉ mục, app đọc từng mục theo nhu cầu. Báo cáo
-`kala-structured-v2.report.json` ghi số lượng nguồn/đích và checksum nguồn.
-Chọn đường dẫn đích mới khi chuyển lại; công cụ không ghi đè database có sẵn.
-
-Định dạng v2 đặt chú giải tiếng Anh cạnh nghĩa tương ứng, tách nghĩa Anh–Anh
-thành từng nghĩa và ví dụ, tách biến thể thành các dòng loại/từ/phiên âm.
-Không nối nội dung vào khối “Thông tin bổ sung”. Có thể nâng database v1 hiện
-có bằng `python tools/structure-kala-database.py --input <v1.sqlite> --output <v2.sqlite>`.
-
-App toàn bộ database có tên **fallEN KALA** (cập nhật app preview đã cài),
-không cần đăng nhập. Thử `electricity`, `photosynthesis`, `computer`, `chạy`
-hoặc bất kỳ mục từ nào trong KALA; lưu từ và học flashcard trên thiết bị.
-
-Để xem manifest đã chuyển sang định dạng fallEN, truyền đường dẫn JSON khi build:
-
-```powershell
-python tools/prepare-dictionary-preview.py --manifest .local/dictionary-format-review/manifest.review.json --input ../kala-dictionary/dictionary-full.sqlite --output .local/dictionary-format-review/manifest.preview.json
-.\gradlew.bat :app:assembleDebug -PdictionaryPreviewManifest=.local/dictionary-format-review/manifest.preview.json
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n vn.fallen.mobile.dictionarypreview/com.fallen.app.MainActivity
-```
-
-Bản này có tên **fallEN Dictionary Preview**, cài riêng với app debug bình thường
-và mở dữ liệu local ngay, không cần đăng nhập. Tìm `apple`, `bank`, `book`,
-`complete`, `run` để kiểm tra nghĩa và ví dụ đã chuyển đổi; các từ mẫu khác vẫn
-có sẵn để thử bộ học. Có thể lưu từ vào Kho từ rồi chọn học bằng flashcard.
-Thay JSON và build lại để xem lần chuyển đổi tiếp theo. Bản release không chứa
-manifest xem thử. Đây là bản xem kết quả chuyển đổi hiện tại, chưa phải dữ liệu
-đã được biên tập hoặc nhóm lại theo mức độ phổ biến.
-
-`prepare-dictionary-preview.py` bổ sung trường `related` từ các phần quan hệ
-trong SQLite nguồn: đồng nghĩa, trái nghĩa, họ từ và cụm từ được ghi rõ.
-Thành ngữ/cụm từ đã có trong nghĩa cũng được giữ trong tab Cụm từ; không suy
-diễn quan hệ từ ví dụ hoặc từ lớp HTML `collocate` vốn còn chứa bảng chia từ.
-Nếu nguồn không có quan hệ tương ứng, tab hiển thị thông báo thiếu dữ liệu.
-Manifest gốc và SQLite được giữ nguyên; file `.preview.json` dùng để xem thử
-trong app, không phải manifest để xuất bản qua backend.
-
-Chạy từ thư mục `fallen-mobile`:
-
-```powershell
-$assets = 'app/src/localDictionary/assets/dictionary'
-New-Item -ItemType Directory -Force $assets | Out-Null
-Copy-Item ../kala-dictionary/dictionary-full.sqlite "$assets/kala-9.5.2.sqlite"
-.\gradlew.bat :app:assembleDebug -PwithKalaDictionary=true
-```
-
-Tra cứu chính và tra nhanh ưu tiên dữ liệu trên máy, gồm bản phát hành đã tải
-và KALA Anh–Việt hoặc Việt–Anh. Chế độ Firebase chỉ tra trên backend khi cả hai
-nguồn trên máy không có kết quả. Lần tra KALA đầu tiên chép SQLite vào bộ nhớ riêng
-của app (khoảng 222 MiB). Tệp SQLite được Git bỏ qua. KALA chỉ có trong bản
-debug được bật cờ này và dùng để đánh giá nội bộ vì quyền phân phối chưa xác minh.
+Bản debug đóng sẵn một kho nội dung: khoảng 112 nghìn từ KALA với đồng nghĩa, trái nghĩa
+và họ từ, cùng 14 chủ đề. Chạy `.\tools\build-offline.ps1` để tạo tệp này và luật Sinh tồn;
+`tools/setup-local.ps1` tự gọi lệnh đó. Chi tiết ở [docs/offline.md](docs/offline.md).
+Lần mở đầu, app chép tệp vào bộ nhớ riêng (khoảng 168 MB) và kiểm tra SHA-256.
+Tra cứu tiếng Anh, tiếng Việt và gợi ý khi gõ sai đều chạy trên máy, không gọi backend.
+Nội dung đi theo bản cài app. Bản release không mang tệp này.
 
 ## Chạy app với Firebase Emulator
 
@@ -162,11 +98,9 @@ rồi truyền `-Serial emulator-5554` trên Windows hoặc `--serial emulator-5
 Lần đầu, setup tải mô hình E5 và gói KALA v3 chứa nhãn chủ đề cùng chỉ mục FAISS, kiểm tra SHA-256 rồi nhập từ điển vào
 Firebase Emulator (`demo-fallen`). Giữ terminal mở. Chờ dòng
 `KALA local topics ready (14 topics, full meaning index).` và thông báo server sẵn sàng.
-Trong app, tab **Chủ đề** sẽ hiện **14 chủ đề**. Nếu tab đang mở từ trước, chuyển
-sang tab khác rồi mở lại **Chủ đề** để tải danh mục mới.
+App không cần phiên này để học: 14 chủ đề và từ điển đi kèm bản debug. Backend dùng cho đăng nhập,
+đồng bộ, bộ từ đã xuất bản, báo lỗi nội dung và web admin.
 
-Một phiên Firebase mới chạy `start:local` và seed mặc định có 4 chủ đề mẫu.
-Chạy `setup:all` khi cần nạp lại danh mục KALA vào một phiên Firebase mới.
 Nhấn Ctrl+C trong terminal chạy setup để dừng phiên local.
 
 ### Dùng script Firebase Emulator riêng
@@ -216,35 +150,18 @@ Release cần Android Firebase resources cho project đã đăng ký và khai b�
 hoặc project ID dạng `demo-*` sẽ dừng trước khi khởi tạo Firebase. App Check
 Play Integrity được bật cho release.
 
-## Thử Vocabulary Survival V4 trên staging
+## Sinh tồn từ vựng
 
-Bản debug kết nối Firebase Emulator đã có lối vào **Hôm nay → Nối nghĩa → Sinh tồn từ vựng V4**.
-Để chạy bộ kiểm thử Android với Firebase Emulator từ checkout backend `fallEN`, mở Android Emulator rồi chạy `npm run test:survival-v4 -- --android ../fallen-mobile emulator-5554`. Thay đường dẫn và serial theo hai checkout và emulator đang dùng.
-Để đo FPS của đòn phản công, dùng `npm run test:survival-v4 -- --counter ../fallen-mobile SERIAL` từ cùng checkout backend và chọn máy đã mở khóa.
-Lệnh cài gói riêng **fallEN Survival Benchmark** (`vn.fallen.mobile.survivalbench`) bên cạnh bản fallEN đang có.
-
-Để tạo bản staging, cấu hình Firebase và App Check cho project staging,
-đặt `SURVIVAL_V4_ENABLED=true` trong cấu hình Functions của project đó
-và build APK Android cùng project.
+Hành trình và Vô tận chạy trên máy bằng luật `endless.js` đóng gói từ backend; xem
+[docs/offline.md](docs/offline.md). Để đo FPS của đòn phản công trên máy thật:
 
 ```powershell
-.\gradlew.bat :app:assembleRelease -PenableSurvivalV4=true -PfirebaseProjectId=staging-project-id
+.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.fallen.presentation.features.survival.SurvivalCounterBenchmark" "-Pandroid.testInstrumentationRunnerArguments.survivalBenchmark=true"
 ```
 
-Cờ Android thêm lối vào V4 và bộ hình chiến đấu vào APK. Cờ Functions mở
-các Callable V4 sau bước xác thực và App Check. Cả hai cờ mặc định tắt
-ngoài Firebase Emulator.
-
-Để kiểm tra nội dung APK release sau khi đóng gói, chạy hai lệnh sau.
-
-```powershell
-.\gradlew.bat :app:verifySurvivalV4ReleaseAssets -PenableSurvivalV4=false
-.\gradlew.bat :app:verifySurvivalV4ReleaseAssets -PenableSurvivalV4=true
-```
-
-Bảng ghi nguồn và giấy phép ảnh của V4 nằm trong
-[CREDITS.txt](app/src/survivalV4/assets/licenses/survival-v4/CREDITS.txt)
-và được đóng gói trong APK có bật V4.
+Bảng ghi nguồn và giấy phép ảnh nằm trong
+[CREDITS.txt](app/src/main/assets/licenses/survival/CREDITS.txt)
+và được đóng gói trong APK.
 
 ## Nền tảng
 
@@ -264,8 +181,8 @@ plugin và không thêm `org.jetbrains.kotlin.android` lần nữa.
 - Repo `fallEN`: Firebase Functions/Auth/Firestore/Storage/Rules, nghiệp vụ
   phía server, pipeline dữ liệu từ điển và admin web React.
 - Mobile tích hợp qua Firebase SDK/Callable; không import source TypeScript
-  hoặc chép Functions vào Android. Nội dung từ điển được server công bố
-  qua release.
+  hoặc chép Functions vào Android. Nội dung từ điển xuất từ release
+  của server lúc build.
 
 Xem [cấu trúc app](docs/architecture.md) và
 [hợp đồng tích hợp backend](docs/backend-integration.md).
@@ -273,14 +190,9 @@ Xem [cấu trúc app](docs/architecture.md) và
 ## Từ điển mẫu
 
 Android có sẵn 50 mục từ Anh–Việt tự soạn. Chế độ **Dữ liệu mẫu** dùng trực tiếp
-bộ từ này. Khi dùng Firebase, app dùng bản đã tải xuống và có sẵn bộ từ mẫu
-để tra và lưu ngay cả khi chưa kết nối lần đầu.
+bộ từ này. Bản cài không có kho nội dung KALA cũng tra trong bộ từ mẫu.
 
 Nguồn mẫu nằm tại `fallEN/tools/dictionary/sample-dictionary.json`. Firebase
 Emulator nạp cùng nguồn khi chạy seed. Sau khi sửa nguồn mẫu, chạy
 `node tools/dictionary/generate-android-sample.mjs` từ thư mục `fallEN` để
 tạo lại dữ liệu Android. Thêm `--check` để kiểm tra hai bản khớp nhau.
-
-**Kho từ** mở, lưu, xóa và ôn được khi mất mạng. Khi đăng nhập và có kết nối,
-app gửi thay đổi của kho lên tài khoản và cập nhật phần từ điển đã xuất bản.
-Tiến độ ôn trong kho được lưu trên máy.

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,27 +35,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.R
 import com.fallen.domain.model.*
 import com.fallen.presentation.components.*
-import com.fallen.presentation.features.learning.*
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.theme.Ink
 import com.fallen.presentation.theme.LocalFallenBrandColors
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 
 @Composable
 internal fun ColumnScope.DecksScreen(
-    uiState: LearningUiState,
-    viewModel: LearningViewModel,
+    uiState: DecksUiState,
+    viewModel: DecksViewModel,
+    onOpenDeck: (Deck) -> Unit,
 ) {
     DecksContent(
         uiState = uiState,
         onRetryDecks = viewModel::loadDecks,
-        onOpenDeck = viewModel::openDeck,
+        onOpenDeck = onOpenDeck,
     )
 }
 
 @Composable
 internal fun ColumnScope.DecksContent(
-    uiState: LearningUiState,
+    uiState: DecksUiState,
     onRetryDecks: () -> Unit,
     onOpenDeck: (Deck) -> Unit,
 ) {
@@ -78,7 +88,7 @@ internal fun ColumnScope.DecksContent(
         if (uiState.decksLoading && uiState.decks.isNotEmpty()) {
             item {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    modifier = Modifier.lateLoading().fillMaxWidth().height(3.dp).clip(CircleShape),
                     color = Primary,
                     trackColor = Rule,
                 )
@@ -210,7 +220,7 @@ private fun DeckShelfCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Tiếp tục học",
+                        stringResource(R.string.tiep_tuc_hoc),
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         textAlign = TextAlign.Center,
                     )
@@ -301,13 +311,19 @@ private fun DeckProgressBar(progress: DeckProgress?, fallbackTotal: Int, started
 }
 
 @Composable
-internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: LearningViewModel) {
+internal fun ColumnScope.DeckScreen(
+    uiState: DecksUiState,
+    viewModel: DecksViewModel,
+    onBack: () -> Unit,
+    onStartDeck: (String, String?) -> Unit,
+    onOpenWord: (Word) -> Unit,
+) {
     DeckContent(
         uiState = uiState,
-        onBack = viewModel::back,
+        onBack = onBack,
         onRetryDeck = viewModel::openDeck,
-        onStartDeck = viewModel::startDeck,
-        onOpenWord = { word -> viewModel.openWord(word, LearningPage.DECK) },
+        onStartDeck = onStartDeck,
+        onOpenWord = onOpenWord,
         onPlayWord = { word -> viewModel.speak(word, uiState.britishAccent) },
         onDismissError = viewModel::clearError,
     )
@@ -315,7 +331,7 @@ internal fun ColumnScope.DeckScreen(uiState: LearningUiState, viewModel: Learnin
 
 @Composable
 internal fun ColumnScope.DeckContent(
-    uiState: LearningUiState,
+    uiState: DecksUiState,
     onBack: () -> Unit,
     onRetryDeck: (Deck) -> Unit,
     onStartDeck: (String, String?) -> Unit,
@@ -429,10 +445,10 @@ internal fun ColumnScope.DeckContent(
     if (confirmRestart) {
         AlertDialog(
             onDismissRequest = { confirmRestart = false },
-            title = { Text("Học lại từ đầu?", color = Ink) },
+            title = { Text(stringResource(R.string.hoc_lai_tu_dau_question), color = Ink) },
             text = {
                 Text(
-                    "Bạn sẽ mất vị trí đang học trong bộ từ này.",
+                    stringResource(R.string.ban_se_mat_vi_tri_dang),
                     color = Muted,
                 )
             },
@@ -443,13 +459,13 @@ internal fun ColumnScope.DeckContent(
                         onStartDeck("START_OVER", null)
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Học lại", color = Primary) }
+                ) { Text(stringResource(R.string.hoc_lai), color = Primary) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { confirmRestart = false },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Để sau", color = Ink) }
+                ) { Text(stringResource(R.string.de_sau), color = Ink) }
             },
         )
     }

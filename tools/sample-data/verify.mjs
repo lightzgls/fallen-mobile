@@ -3,8 +3,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { backendRoot } from "../backend-root.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const require = createRequire(resolve(root, "../fallEN/package.json"));
+const require = createRequire(resolve(backendRoot(), "package.json"));
 process.env.GCLOUD_PROJECT = "demo-fallen";
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 const { initializeApp } = require("firebase-admin/app");
@@ -68,18 +69,6 @@ for (const profile of fixture.profiles) {
   }
   const publicDecks = await call("getPublishedDecks");
   assert.equal(publicDecks.items.length, 10);
-  const topics = await call("getTopics");
-  assert.equal(topics.items.length, 6);
-  assert(topics.items.every((t) => t.imageUrl));
-  const history = await call("getChatHistory");
-  assert.equal(history.items.length, Math.min(20, profile.history));
-  if (profile.history > 20) {
-    assert(history.cursor);
-    assert.equal(
-      (await call("getChatHistory", { cursor: history.cursor })).items.length,
-      profile.history - 20,
-    );
-  }
   const reports = await call("getMyReports");
   assert.equal(
     reports.items.length,
@@ -124,7 +113,7 @@ for (const profile of fixture.profiles) {
     status: "PASS",
   });
   console.log(
-    `PASS ${profile.key}: dashboard, vocabulary, topics, histories, activity totals`,
+    `PASS ${profile.key}: dashboard, vocabulary, reports, activity totals`,
   );
 }
 assert.equal(fixture.words.length, 200);

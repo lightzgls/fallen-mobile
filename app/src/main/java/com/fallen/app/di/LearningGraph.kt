@@ -1,7 +1,50 @@
 package com.fallen.app.di
 
-import com.fallen.BuildConfig
 import android.content.Context
+import com.fallen.BuildConfig
+import com.fallen.app.AppMode
+import com.fallen.app.FallenApplication
+import com.fallen.data.content.ContentDatabase
+import com.fallen.data.content.LocalDictionary
+import com.fallen.data.content.TopicContent
+import com.fallen.data.database.AppDatabase
+import com.fallen.data.database.LocalLearningDatabase
+import com.fallen.data.game.SurvivalSaves
+import com.fallen.data.learner.DeviceLearningStore
+import com.fallen.data.learner.LearnerProgress
+import com.fallen.data.learner.LocalRecommendationRepository
+import com.fallen.data.learner.OwnerTransfer
+import com.fallen.data.learner.RoomHistoryStore
+import com.fallen.data.learner.SQLiteLocalLearningStore
+import com.fallen.data.preferences.KeystoreDeletionReceiptStore
+import com.fallen.data.preferences.LocalAdaptiveFeedbackStore
+import com.fallen.data.preferences.LocalLearnerProfileStore
+import com.fallen.data.preferences.LocalRecommendedSessionCache
+import com.fallen.data.preferences.OnboardingDraftStore
+import com.fallen.data.preferences.PreferencesFile
+import com.fallen.data.preferences.StudyPreferencesStore
+import com.fallen.data.remote.FirebaseAccountDeletionRepository
+import com.fallen.data.remote.FirebaseAccountRepository
+import com.fallen.data.remote.FirebaseAvatarRepository
+import com.fallen.data.remote.FirebaseDeckDownloads
+import com.fallen.data.remote.PublicImages
+import com.fallen.data.remote.callable.FirebaseLearningCallable
+import com.fallen.data.remote.callable.LearningCallable
+import com.fallen.data.sample.DemoLearningStore
+import com.fallen.data.sample.SampleRecommendationRepository
+import com.fallen.data.stats.LocalStatsRepository
+import com.fallen.data.stats.LocalTodayRepository
+import com.fallen.data.sync.AccountImport
+import com.fallen.data.sync.HistoryRecords
+import com.fallen.data.sync.LearnerDataSync
+import com.fallen.data.sync.LearningRecords
+import com.fallen.data.sync.PreferenceRecords
+import com.fallen.debug.DebugHooks
+import com.fallen.domain.model.isAccountOwner
+import com.fallen.domain.model.studyDay
+import com.fallen.domain.port.DictionaryReader
+import com.fallen.domain.port.RecommendationRepository
+import com.fallen.domain.port.TodayRepository
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
@@ -9,81 +52,70 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
-import com.fallen.domain.store.LearningStore
-import com.fallen.data.store.DemoLearningStore
-import com.fallen.data.store.FirebaseLearningStore
-import com.fallen.data.store.SQLiteLocalLearningStore
-import com.fallen.data.store.OfflineLearningSync
-import com.fallen.data.store.GuestLearningStore
-import com.fallen.data.store.GuestProgressTransfer
-import com.fallen.presentation.features.games.LocalGameRepository
-import com.fallen.data.local.dictionary.KalaDictionary
-import com.fallen.data.local.dictionary.DictionaryPreview
-import com.fallen.data.local.dictionary.FormattedKalaDictionary
-import com.fallen.data.local.dictionary.PublishedDictionaryDatabase
-import com.fallen.domain.port.LocalDictionaryReader
-import com.fallen.data.local.room.RoomHistoryStore
-import com.fallen.data.remote.callable.FirebaseLearningCallable
-import com.fallen.data.remote.callable.LearningCallable
-import com.fallen.data.store.AccountStore
-import com.fallen.data.store.AccountDeletionStore
-import com.fallen.data.store.AvatarStore
-import com.fallen.data.local.DeletionReceiptStore
-import com.fallen.data.local.LocalAdaptiveFeedbackStore
-import com.fallen.data.local.LocalLearnerProfileStore
-import com.fallen.data.local.LocalLearningTopicsCache
-import com.fallen.data.local.LocalRecommendedSessionCache
-import com.fallen.data.local.LocalTopicStudyOutbox
-import com.fallen.data.local.OnboardingDraftStore
-import com.fallen.data.local.learning.LocalLearningDatabase
-import com.fallen.data.local.StudyPreferencesStore
-import com.fallen.data.store.FirebasePlacementRepository
-import com.fallen.data.store.FirebaseRecommendationRepository
-import com.fallen.data.store.SamplePlacementRepository
-import com.fallen.data.store.SampleRecommendationRepository
-import com.fallen.data.store.TopicStudySync
-import com.fallen.domain.port.AdaptiveFeedbackStore
-import com.fallen.domain.port.LearningTopicsRepository
-import com.fallen.domain.port.PlacementRepository
-import com.fallen.domain.port.RecommendationRepository
-import com.fallen.domain.port.TopicStudyOutbox
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
-    val history by lazy { RoomHistoryStore(context.applicationContext) }
-    val demoStore: LearningStore by lazy {
-        if (BuildConfig.FORMATTED_DICTIONARY_PREVIEW) {
-            localLearning("dictionary-preview")
-        } else if (BuildConfig.DICTIONARY_PREVIEW) {
-            val preview = DictionaryPreview.load(context.applicationContext)
-            DemoLearningStore(preview.words, preview.aliases, preview.releaseId)
-        } else DemoLearningStore()
+    // Declared before init, which reads them on other threads while this object is still being built.
+    private val content = ContentDatabase(context.applicationContext)
+    internal val database by lazy { AppDatabase.get(context) }
+
+    init {
+        // Read the settings the first screen needs off the main thread; a read before this finishes waits for it.
+        listOf(StudyPreferencesStore.FILE, LocalLearnerProfileStore.FILE, OnboardingDraftStore.FILE, KeystoreDeletionReceiptStore.FILE)
+            .forEach { PreferencesFile.get(context, it).preload() }
+        // A new build copies its content in once; open it and the records before the first screen asks for them.
+        CoroutineScope(Dispatchers.IO).launch { content.prepare() }
+        CoroutineScope(Dispatchers.IO).launch { database.openHelper.writableDatabase }
     }
-    val bundledDictionary: LocalDictionaryReader? by lazy {
-        when {
-            BuildConfig.FORMATTED_DICTIONARY_PREVIEW -> FormattedKalaDictionary(context.applicationContext)
-            BuildConfig.USE_KALA_DICTIONARY -> KalaDictionary(context.applicationContext)
-            else -> null
-        }
-    }
+
+    val history by lazy { RoomHistoryStore(database) }
+    val demoStore by lazy { DemoLearningStore() }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()
     @Synchronized fun localLearning(owner: String): SQLiteLocalLearningStore =
         localStores.getOrPut(owner) { SQLiteLocalLearningStore(context.applicationContext, owner) }
-    private val publishedDictionary by lazy { PublishedDictionaryDatabase(context.applicationContext, includeSample = true) }
-    internal val guestStore by lazy { GuestLearningStore(context.applicationContext, firebase(), localLearning("guest")) }
-    internal val guestGames by lazy { LocalGameRepository(context.applicationContext, guestStore) }
-    internal val guestTransfer by lazy { GuestProgressTransfer(context.applicationContext, localLearning("guest"), ::localLearning, callable()) }
-    private val syncByOwner = mutableMapOf<String, OfflineLearningSync>()
-    @Synchronized fun offlineSync(owner: String): OfflineLearningSync = syncByOwner.getOrPut(owner) {
-        OfflineLearningSync(owner, firebase(), localLearning(owner), publishedDictionary) { auth().currentUser?.uid == owner }
+    internal fun stats(owner: String) = LocalStatsRepository(LocalLearningDatabase(context), owner, ::studyDay)
+    internal fun today(owner: String, stats: LocalStatsRepository): TodayRepository =
+        LocalTodayRepository(localLearning(owner), stats, ::studyDay)
+    val dictionary: DictionaryReader by lazy { LocalDictionary(content) }
+    internal val topicContent by lazy { TopicContent(content) }
+    private val learningStores = mutableMapOf<String, DeviceLearningStore>()
+    @Synchronized internal fun learningStore(owner: String): DeviceLearningStore = learningStores.getOrPut(owner) {
+        DeviceLearningStore(context.applicationContext, FirebaseDeckDownloads(callable(), images), localLearning(owner))
     }
-    private var firebaseStore: FirebaseLearningStore? = null
-    private var firebaseAuth: FirebaseAuth? = null
-    private var firebaseCallable: LearningCallable? = null
+    private val ownerTransfer by lazy {
+        OwnerTransfer(::localLearning, history, learnerProfiles, onboardingDrafts, adaptiveFeedback, recommendedSessionCache, SurvivalSaves(context))
+    }
+    internal val learnerSync by lazy {
+        val import = AccountImport(callable(), images, ::localLearning, topicContent, account::profile, learnerProfiles, onboardingDrafts)
+        LearnerDataSync(
+            callable = callable(),
+            dao = database.sync(),
+            records = listOf(LearningRecords(LocalLearningDatabase(context), topicContent), HistoryRecords(history), PreferenceRecords(context)),
+            signedIn = { auth().currentUser?.uid == it },
+            openAccount = { account.ensureProfile(null) },
+            importOlderAccount = import::run,
+        )
+    }
 
+    /** Readies [owner]'s records before a screen reads them; an account first takes over what a guest left here. */
+    internal suspend fun prepare(owner: String) {
+        if (isAccountOwner(owner)) ownerTransfer.adopt(owner)
+        val store = localLearning(owner)
+        for ((id, entry) in store.legacySavedEntries()) dictionary.resolveLegacy(entry)?.let { store.migrateLegacy(id, it) }
+    }
+
+    private class Firebase(val auth: FirebaseAuth, val callable: LearningCallable)
+
+    private var firebase: Firebase? = null
+    private val images by lazy { PublicImages(callable(), BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }) }
+
+    /** Connects on first use; fails when this build has no valid Firebase configuration. */
     @Synchronized
-    fun firebase(): FirebaseLearningStore {
-        firebaseStore?.let { return it }
+    private fun firebase(): Firebase {
+        firebase?.let { return it }
         val app = firebaseApp()
         if (!BuildConfig.USE_FIREBASE_EMULATORS) {
             FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
@@ -96,19 +128,10 @@ class LearningGraph(private val context: Context) {
             auth.useEmulator(BuildConfig.EMULATOR_HOST, 9099)
             functions.useEmulator(BuildConfig.EMULATOR_HOST, 5001)
         }
-        firebaseAuth = auth
         val transport: LearningCallable = FirebaseLearningCallable(functions)
-        val callable = if (BuildConfig.DEBUG && BuildConfig.USE_FIREBASE_EMULATORS) {
-            // Optional debug-source adapter; release builds never load scenario code or fixtures.
-            runCatching {
-                Class.forName("com.fallen.debug.SampleScenarioCallable")
-                    .getConstructor(Context::class.java, LearningCallable::class.java)
-                    .newInstance(context.applicationContext, transport) as LearningCallable
-            }.getOrDefault(transport)
-        } else transport
-        firebaseCallable = callable
-        val emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS }
-        return FirebaseLearningStore(callable, emulatorHost).also { firebaseStore = it }
+        // Debug builds can replay sample scenarios; the release DebugHooks returns the transport unchanged.
+        val callable = if (BuildConfig.USE_FIREBASE_EMULATORS) DebugHooks.wrapCallable(context.applicationContext, transport) else transport
+        return Firebase(auth, callable).also { firebase = it }
     }
 
     private fun firebaseApp(): FirebaseApp {
@@ -146,74 +169,33 @@ class LearningGraph(private val context: Context) {
         .setStorageBucket("${BuildConfig.FIREBASE_PROJECT_ID}.firebasestorage.app")
         .build()
 
-    fun auth(): FirebaseAuth {
-        firebase()
-        return checkNotNull(firebaseAuth)
-    }
+    fun auth(): FirebaseAuth = firebase().auth
 
-    internal fun callable(): LearningCallable {
-        firebase()
-        return checkNotNull(firebaseCallable)
-    }
+    internal fun callable(): LearningCallable = firebase().callable
 
-    internal val account by lazy { AccountStore(auth(), callable()) }
+    internal val account by lazy { FirebaseAccountRepository(auth(), callable()) }
     internal val preferences by lazy { StudyPreferencesStore(context) }
     internal val onboardingDrafts by lazy { OnboardingDraftStore(context.applicationContext) }
     internal val learnerProfiles by lazy { LocalLearnerProfileStore(context.applicationContext) }
-    internal val learningTopicsCache by lazy { LocalLearningTopicsCache(context.applicationContext) }
-    internal val samplePlacementRepository: PlacementRepository by lazy { SamplePlacementRepository() }
-    internal val placementRepository: PlacementRepository get() = samplePlacementRepository
-    internal fun placementRepository(mode: String): PlacementRepository =
-        if (mode == "demo") {
-            samplePlacementRepository
-        } else {
-            FirebasePlacementRepository(callable(), fallback = samplePlacementRepository)
-        }
     internal val recommendedSessionCache by lazy { LocalRecommendedSessionCache(context.applicationContext) }
-    internal val adaptiveFeedback: AdaptiveFeedbackStore by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
-    internal val topicStudyOutbox: TopicStudyOutbox by lazy { LocalTopicStudyOutbox(context.applicationContext) }
+    internal val adaptiveFeedback by lazy { LocalAdaptiveFeedbackStore(context.applicationContext) }
     internal val sampleRecommendationRepository by lazy { SampleRecommendationRepository() }
-    internal val recommendationRepository: RecommendationRepository get() = sampleRecommendationRepository
-    internal val firebaseTopicsRepository: LearningTopicsRepository by lazy {
-        FirebaseRecommendationRepository(
-            callable = callable(),
-            topicsCache = learningTopicsCache,
-            emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-        )
+    private val learnerProgress = object : LearnerProgress {
+        override suspend fun learnedMeanings(owner: String) = localLearning(owner).learnedTopicMeaningIds()
+        override suspend fun encounteredMeanings(owner: String) = adaptiveFeedback.encountered(owner)
+        override suspend fun recalls(owner: String, topicId: String) = localLearning(owner).offlineTopic(topicId)?.recalls.orEmpty()
+        override suspend fun lastTopic(owner: String) = localLearning(owner).lastStudyTopicId()
     }
-    internal fun recommendationRepository(mode: String): RecommendationRepository =
-        if (mode == "demo") {
-            sampleRecommendationRepository
-        } else {
-            FirebaseRecommendationRepository(
-                callable = callable(),
-                topicsCache = learningTopicsCache,
-                emulatorHost = BuildConfig.EMULATOR_HOST.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-                lookupHistory = history.takeIf { BuildConfig.USE_FIREBASE_EMULATORS },
-                learnedMeanings = {
-                    if (BuildConfig.USE_FIREBASE_EMULATORS) localLearning(it).learnedTopicMeaningIds() else emptySet()
-                },
-                encounteredMeanings = {
-                    if (BuildConfig.USE_FIREBASE_EMULATORS) adaptiveFeedback.encountered(it) else emptySet()
-                },
-                activeStudyTopic = {
-                    if (BuildConfig.USE_FIREBASE_EMULATORS) localLearning(it).lastStudyTopicId() else null
-                },
-            )
-        }
-    internal fun topicStudySync(owner: String): TopicStudySync = TopicStudySync(
-        owner = owner,
-        outbox = topicStudyOutbox,
-        callable = callable(),
-        isSignedIn = { auth().currentUser?.uid == owner },
-    )
-    internal val deletion by lazy { AccountDeletionStore(callable()) }
-    internal val deletionReceipts by lazy { DeletionReceiptStore(context) }
+    internal val localRecommendations by lazy { LocalRecommendationRepository(topicContent, history, learnerProgress) }
+    internal fun recommendationRepository(mode: AppMode): RecommendationRepository =
+        if (mode == AppMode.DEMO) sampleRecommendationRepository else localRecommendations
+    internal val deletion by lazy { FirebaseAccountDeletionRepository(callable()) }
+    internal val deletionReceipts by lazy { KeystoreDeletionReceiptStore(context) }
     internal val avatars by lazy {
         val transport = callable()
         val storage = FirebaseStorage.getInstance(firebaseApp())
         if (BuildConfig.USE_FIREBASE_EMULATORS) storage.useEmulator(BuildConfig.EMULATOR_HOST, 9199)
-        AvatarStore(storage, transport)
+        FirebaseAvatarRepository(storage, transport)
     }
 
     internal suspend fun clearDeletedAccount(uid: String) {
@@ -222,15 +204,14 @@ class LearningGraph(private val context: Context) {
         learnerProfiles.clear(uid)
         recommendedSessionCache.clear(uid)
         adaptiveFeedback.clear(uid)
-        topicStudyOutbox.clear(uid)
+        SurvivalSaves(context).clear(uid)
+        database.sync().clearRows(uid)
+        database.sync().clearCursor(uid)
         LocalLearningDatabase(context).removeOwner(uid)
     }
 
     companion object {
         private const val DEBUG_APP_NAME = "fallen_emulator"
-        @Volatile private var instance: LearningGraph? = null
-        fun get(context: Context): LearningGraph = instance ?: synchronized(this) {
-            instance ?: LearningGraph(context.applicationContext).also { instance = it }
-        }
+        fun get(context: Context): LearningGraph = (context.applicationContext as FallenApplication).graph
     }
 }

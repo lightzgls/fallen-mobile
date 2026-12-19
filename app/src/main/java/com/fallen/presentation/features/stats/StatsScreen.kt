@@ -39,33 +39,38 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fallen.data.local.LocalStudyPreferences
+import com.fallen.R
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.port.StatsRepository
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.EmptyState
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.Header
 import com.fallen.presentation.components.ReviewCards
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
-import com.fallen.presentation.components.Paper
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.SectionHeading
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.White
+import com.fallen.presentation.components.lateLoading
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.LocalStudyPreferences
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Paper
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun StatsScreen(
-    store: StatsStore,
+    store: StatsRepository,
     day: LocalDate,
     showDayFirst: Boolean = false,
     onBack: () -> Unit,
@@ -89,7 +94,7 @@ internal fun StatsScreen(
                     FallenCard {
                         SectionHeading("Từ đã học · 7 ngày")
                         StatsSection(model.chart, "biểu đồ", model::loadChart) { chart ->
-                            if (chart.isEmpty()) Text("Chưa có dữ liệu") else LearnedChart(chart, model.selectedDay, model::selectDay)
+                            if (chart.isEmpty()) Text(stringResource(R.string.chua_co_du_lieu)) else LearnedChart(chart, model.selectedDay, model::selectDay)
                         }
                     }
                 }
@@ -105,12 +110,12 @@ private fun StatsOverview(model: StatsViewModel, today: LocalDate) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 ReviewCards()
                 Text(data.learned.toString(), color = Ink, style = MaterialTheme.typography.headlineLarge)
-                Text("Từ đã học", color = Muted)
+                Text(stringResource(R.string.tu_da_hoc), color = Muted)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 StreakIcon()
                 Text("${data.streak} ngày", color = Ink, style = MaterialTheme.typography.headlineLarge)
-                Text("Chuỗi học", color = Muted)
+                Text(stringResource(R.string.chuoi_hoc), color = Muted)
             }
         }
     }
@@ -218,7 +223,7 @@ private fun DayDetails(day: LocalDate, model: StatsViewModel) {
         Text(day.format(fullDay), color = Ink, style = MaterialTheme.typography.titleLarge)
         StatsSection(model.dayActivity, "chi tiết ngày", { model.selectDay(day) }) { activity ->
             if (activity == null || activity.total == 0) {
-                Text("Không có hoạt động trong ngày này.", color = Muted)
+                Text(stringResource(R.string.khong_co_hoat_dong_trong_ngay), color = Muted)
             } else {
                 val games = activity.matches + activity.listens + activity.survival
                 val max = maxOf(activity.flashcards, activity.reviews, games, 1)
@@ -256,7 +261,7 @@ private fun ActivityBar(label: String, count: Int, max: Int) {
 private fun <T> StatsSection(state: StatsLoad<T>, label: String, retry: () -> Unit, content: @Composable (T) -> Unit) {
     when (state) {
         StatsLoad.Loading -> LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth().clip(CircleShape),
+            modifier = Modifier.lateLoading().fillMaxWidth().clip(CircleShape),
             color = Primary,
             trackColor = Rule,
         )

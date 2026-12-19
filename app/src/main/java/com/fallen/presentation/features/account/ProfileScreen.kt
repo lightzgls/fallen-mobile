@@ -37,36 +37,39 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fallen.R
 import com.fallen.core.errors.LearningException
-import com.fallen.data.local.DeletionReceipt
-import com.fallen.data.local.DeletionReceiptStore
-import com.fallen.data.store.AccountDeletionStore
-import com.fallen.data.store.AccountProfile
-import com.fallen.data.store.AccountStore
-import com.fallen.data.store.AvatarStore
+import com.fallen.domain.model.AccountProfile
+import com.fallen.domain.model.DeletionReceipt
+import com.fallen.domain.port.AccountDeletionRepository
+import com.fallen.domain.port.AccountRepository
+import com.fallen.domain.port.AvatarRepository
+import com.fallen.domain.port.DeletionReceiptStore
+import com.fallen.platform.auth.GoogleCredentials
 import com.fallen.presentation.components.ActionButton
 import com.fallen.presentation.components.AppIcon
 import com.fallen.presentation.components.CenterLoading
-import com.fallen.presentation.components.Danger
 import com.fallen.presentation.components.ErrorText
 import com.fallen.presentation.components.FallenCard
 import com.fallen.presentation.components.FallenIcon
-import com.fallen.presentation.components.Ink
-import com.fallen.presentation.components.Muted
 import com.fallen.presentation.components.OutlineButton
-import com.fallen.presentation.components.Primary
-import com.fallen.presentation.components.Radius
-import com.fallen.presentation.components.Rule
 import com.fallen.presentation.components.SectionHeading
 import com.fallen.presentation.components.StatusBanner
 import com.fallen.presentation.components.StatusTone
-import com.fallen.presentation.components.SurfaceLow
-import com.fallen.presentation.components.Tint
-import com.fallen.presentation.components.White
+import com.fallen.presentation.theme.Danger
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.Primary
+import com.fallen.presentation.theme.Radius
+import com.fallen.presentation.theme.Rule
+import com.fallen.presentation.theme.SurfaceLow
+import com.fallen.presentation.theme.Tint
+import com.fallen.presentation.theme.White
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -74,9 +77,9 @@ private enum class ProfilePage { PROFILE, PASSWORD, DELETE }
 
 @Composable
 internal fun ProfileScreen(
-    store: AccountStore,
-    avatars: AvatarStore,
-    deletion: AccountDeletionStore,
+    store: AccountRepository,
+    avatars: AvatarRepository,
+    deletion: AccountDeletionRepository,
     receipts: DeletionReceiptStore,
     onTracking: (DeletionReceipt) -> Unit,
     onBack: () -> Unit,
@@ -156,22 +159,25 @@ internal fun ProfileScreen(
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Đăng xuất?") },
-            text = { Text("Bạn muốn đăng xuất khỏi fallEN trên thiết bị này?") },
+            title = { Text(stringResource(R.string.dang_xuat_question)) },
+            text = { Text(stringResource(R.string.ban_muon_dang_xuat_khoi_fallen_question)) },
             dismissButton = {
                 TextButton(
                     onClick = { confirmSignOut = false },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Hủy") }
+                ) { Text(stringResource(R.string.huy)) }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmSignOut = false
-                        scope.launch { store.signOut(context) }
+                        scope.launch {
+                            store.signOut()
+                            GoogleCredentials.clear(context)
+                        }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Đăng xuất", color = Danger) }
+                ) { Text(stringResource(R.string.dang_xuat), color = Danger) }
             },
         )
     }
@@ -203,7 +209,7 @@ internal fun ProfileContent(
             ) {
                 ProfileAvatar(email.substringBefore('@'), null, Modifier.size(56.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Đã đăng nhập", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.da_dang_nhap), color = Muted, style = MaterialTheme.typography.labelMedium)
                     Text(email, color = Ink, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -266,7 +272,7 @@ internal fun ProfileContent(
                 ) {
                     FallenIcon(AppIcon.Edit, Modifier.size(16.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Sửa hồ sơ")
+                    Text(stringResource(R.string.sua_ho_so))
                 }
             }
         }
@@ -318,7 +324,7 @@ internal fun ProfileContent(
                     val color = if (editing) Ink.copy(alpha = 0.38f) else Danger
                     FallenIcon(AppIcon.Trash, Modifier.size(18.dp), tint = color)
                     Spacer(Modifier.size(8.dp))
-                    Text("Xóa tài khoản", color = color)
+                    Text(stringResource(R.string.xoa_tai_khoan), color = color)
                 }
             }
         }
@@ -329,9 +335,9 @@ internal fun ProfileContent(
 private fun AccountRow(
     icon: AppIcon,
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     val action = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -357,7 +363,7 @@ private fun AccountRow(
 }
 
 @Composable
-private fun ChangePasswordScreen(store: AccountStore, onBack: () -> Unit, onChanged: () -> Unit) {
+private fun ChangePasswordScreen(store: AccountRepository, onBack: () -> Unit, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf("") }
     var replacement by remember { mutableStateOf("") }
@@ -434,7 +440,7 @@ internal fun ChangePasswordContent(
 
     AccountPage("Đổi mật khẩu", onBack) {
         Text(
-            "Nhập mật khẩu hiện tại để xác thực tài khoản.",
+            stringResource(R.string.nhap_mat_khau_hien_tai_de),
             color = Muted,
             style = MaterialTheme.typography.bodyLarge,
         )

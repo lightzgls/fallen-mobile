@@ -5,8 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fallen.core.errors.LearningException
+import com.fallen.domain.model.ChartDay
+import com.fallen.domain.model.DayActivity
+import com.fallen.domain.model.HeatmapDay
+import com.fallen.domain.model.Overview
+import com.fallen.domain.port.StatsRepository
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -16,7 +21,7 @@ internal sealed interface StatsLoad<out T> {
     data class Ready<T>(val value: T) : StatsLoad<T>
 }
 
-internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
+internal class StatsViewModel(private val store: StatsRepository) : ViewModel() {
     var overview by mutableStateOf<StatsLoad<Overview>>(StatsLoad.Loading)
         private set
     private var overviewJob: Job? = null
@@ -72,7 +77,9 @@ internal class StatsViewModel(private val store: StatsStore) : ViewModel() {
 
     private suspend fun <T> load(action: suspend () -> T): StatsLoad<T> = try {
         StatsLoad.Ready(action())
-    } catch (_: LearningException) {
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
         StatsLoad.Failed
     }
 }

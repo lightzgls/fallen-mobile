@@ -14,13 +14,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fallen.R
+import com.fallen.domain.model.HeatmapDay
 import com.fallen.presentation.components.*
+import com.fallen.presentation.theme.Ink
+import com.fallen.presentation.theme.Muted
+import com.fallen.presentation.theme.White
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -96,7 +102,7 @@ internal fun ActivityCalendar(
             ) {
                 Text("Ít", color = Muted)
                 repeat(5) { Spacer(Modifier.size(18.dp).background(heatmapColor(it), MaterialTheme.shapes.extraSmall)) }
-                Text("Nhiều", color = Muted)
+                Text(stringResource(R.string.nhieu), color = Muted)
             }
         }
     }

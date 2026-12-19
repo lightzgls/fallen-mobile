@@ -1,6 +1,7 @@
 package com.fallen.data.sync
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fallen.core.errors.LearningException
 import com.fallen.data.database.LocalLearningDatabase
 import com.fallen.data.learner.SQLiteLocalLearningStore
 import com.fallen.data.learner.TopicStore
@@ -98,5 +99,18 @@ class AccountImportTest {
         calls.clear()
         assertFalse(import.run(owner))
         assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aTopicTheBackendDoesNotKnowIsLeftOut() = runBlocking {
+        val older = LearningCallable { name, payload ->
+            if (name == "getTopicCollection") throw LearningException("VALIDATION_FAILED") else backend.call(name, payload)
+        }
+        val import = AccountImport(
+            older, PublicImages(older, null), { learning }, senses,
+            { AccountProfile("Learner", 1, "INITIALS", null, null) }, profiles, interests,
+        )
+        assertTrue(import.run(owner))
+        assertEquals(setOf("book", "removed-here"), learning.savedWordIds())
+        assertTrue(learning.learnedTopicMeaningIds().isEmpty())
     }
 }

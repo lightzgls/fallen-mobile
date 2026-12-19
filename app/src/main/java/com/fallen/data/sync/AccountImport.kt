@@ -45,7 +45,7 @@ internal class AccountImport(
     suspend fun run(owner: String): Boolean {
         if (learning(owner).hasAccountRecords()) return false
         val records = coroutineScope {
-            val topics = content.topics().map { topic -> async { topic.id to topic(topic.id) } }
+            val topics = content.topics().map { topic -> async { topic.id to topicOrNothing(topic.id) } }
             val days = async { days() }
             AccountRecords(saved(owner), topics.awaitAll().toMap(), days.await())
         }
@@ -61,6 +61,13 @@ internal class AccountImport(
             (page["items"] as? List<*> ?: throw LearningException("INVALID_RESPONSE")).mapTo(this) { it.asMap().savedWord() }
             cursor = (page["cursor"] as? String)?.ifBlank { null }
         } while (cursor != null)
+    }
+
+    /** This build may teach topics the backend never had; there is nothing to bring over for those. */
+    private suspend fun topicOrNothing(id: String): AccountTopic = try {
+        topic(id)
+    } catch (failure: LearningException) {
+        if (failure.code == "VALIDATION_FAILED") AccountTopic() else throw failure
     }
 
     private suspend fun topic(id: String): AccountTopic {

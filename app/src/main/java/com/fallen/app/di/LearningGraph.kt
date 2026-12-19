@@ -58,7 +58,9 @@ import kotlinx.coroutines.launch
 
 /** Feature entry point; Auth, widget and reporting can replace these ports independently. */
 class LearningGraph(private val context: Context) {
+    // Declared before init, which reads them on other threads while this object is still being built.
     private val content = ContentDatabase(context.applicationContext)
+    internal val database by lazy { AppDatabase.get(context) }
 
     init {
         // Read the settings the first screen needs off the main thread; a read before this finishes waits for it.
@@ -69,7 +71,6 @@ class LearningGraph(private val context: Context) {
         CoroutineScope(Dispatchers.IO).launch { database.openHelper.writableDatabase }
     }
 
-    internal val database by lazy { AppDatabase.get(context) }
     val history by lazy { RoomHistoryStore(database) }
     val demoStore by lazy { DemoLearningStore() }
     private val localStores = mutableMapOf<String, SQLiteLocalLearningStore>()

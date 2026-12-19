@@ -43,6 +43,22 @@ class TopicStoreTest {
         assertEquals(listOf("bread", "fruit", "meal"), next.words.map(Word::topicMeaningId))
     }
 
+    @Test fun wordsTheContentNoLongerFilesUnderTheTopicMakeRoomForNewOnesButLearnedWordsStay() = runBlocking {
+        val owner = "renewed-food-" + UUID.randomUUID()
+        val local = SQLiteLocalLearningStore(context, owner)
+        val old = TopicStore(owner, local, TestTopicSenses(listOf("able", "act", "add", "bread"))).collection("food", "A1")
+        val studied = old.words.first { it.id == "act" }
+        val session = local.startTopic("food", TestTopicSenses.RELEASE, listOf(studied))
+        local.rate(RatingRequest(session.id, studied.id, RatingChoice.REMEMBERED,
+            UUID.randomUUID().toString(), local.ratingContext(session.id, studied.id)))
+        local.end(session.id, UUID.randomUUID().toString())
+
+        val content = TestTopicSenses(listOf("bread", "rice", "milk"), offTopic = setOf("able", "act", "add"))
+        val store = TopicStore(owner, local, content)
+        assertEquals(listOf("rice", "milk", "act", "bread"), store.collection("food", "A1").words.map(Word::topicMeaningId))
+        assertEquals(store.collection("food", "A1").words, TopicStore(owner, local, content).collection("food", "A1").words)
+    }
+
     @Test fun delayedTopicRecallIntroducesA2ThenB1WithoutResettingTheCollection() = runBlocking {
         val owner = "difficulty-food-" + UUID.randomUUID()
         val zone = ZoneId.of("Asia/Ho_Chi_Minh")

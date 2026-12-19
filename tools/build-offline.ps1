@@ -5,7 +5,7 @@ param(
 
 # Builds everything the debug APK carries for offline use, from the backend checkout next to this repo:
 # the published KALA dictionary (only when missing, it takes a few minutes), the content database made
-# from it, and the Survival rules. Re-run after the KALA data or the Survival rules change.
+# from it with its topic words ranked (needs numpy), and the Survival rules. Re-run after the KALA data or the Survival rules change.
 $ErrorActionPreference = 'Stop'
 $mobileRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'resolve-fallen-backend.ps1')
@@ -38,6 +38,7 @@ if (-not (Test-Path -LiteralPath $dictionary)) {
 Push-Location -LiteralPath $mobileRoot
 try {
   Invoke-Step 'Content database' { & $Python -I -X utf8 tools/offline/pack-content.py $dictionary $backendRoot }
+  Invoke-Step 'Topic words' { & $Python -I -X utf8 tools/offline/rank-topics.py $backendRoot }
   Invoke-Step 'Survival rules' { node tools/offline/build-endless.cjs $backendRoot }
   Invoke-Step 'Survival rules test' { node tools/offline/test-survival-local.cjs }
   Invoke-Step 'Endless rules test' { node tools/offline/test-endless.cjs }

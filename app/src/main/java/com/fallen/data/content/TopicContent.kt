@@ -9,6 +9,18 @@ import com.fallen.domain.model.Word
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * One ranking out of the [neighbours] of several words, the latest word first. A neighbour scores by its place in each
+ * list, so one that is close to two words passes the others, and an older word counts a little less.
+ */
+internal fun blendNeighbours(neighbours: List<List<Long>>): List<Long> {
+    val scores = linkedMapOf<Long, Double>()
+    neighbours.forEachIndexed { age, list ->
+        list.forEachIndexed { place, number -> scores[number] = (scores[number] ?: 0.0) + 1.0 / (5 + place + age) }
+    }
+    return scores.entries.sortedByDescending { it.value }.map { it.key }
+}
+
 /** The topics and topic senses a lesson is picked from. */
 internal interface TopicSenses {
     suspend fun topics(): List<LearningTopic>
@@ -18,15 +30,21 @@ internal interface TopicSenses {
 
     /**
      * Candidates for a lesson on [topic], best first: the learner's recent [queries], then each level's
-     * most certain senses. Null when this build ships no content.
+     * words closest to the topic. Null when this build ships no content.
      */
     suspend fun pack(topic: String, queries: List<String>, excluded: Set<String>): OfflineTopicPack?
+
+    /** The sense [ids] this content does not count as words of [topic]; none when this build ships no content. */
+    suspend fun offTopic(topic: String, ids: Collection<String>): Set<String> = emptySet()
 
     /** The words of these sense ids, each with that meaning alone; ids this content does not have are left out. */
     suspend fun senses(ids: Collection<String>): Map<String, Word>
 }
 
-/** The topics of the bundled content and the word senses filed under them. */
+/**
+ * The topics of the bundled content and the word senses filed under them. tools/offline/rank-topics.py stores the
+ * senses that fit a topic best first with review 0; the automatic labels it could not confirm have review 1.
+ */
 internal class TopicContent(private val content: ContentDatabase) : TopicSenses {
     /** The catalog never changes while the app runs. */
     @Volatile
@@ -43,7 +61,7 @@ internal class TopicContent(private val content: ContentDatabase) : TopicSenses 
         fun collect(filter: String, args: List<String>, count: Int) {
             val target = candidates.size + count
             scan(
-                "SELECT id, level, word FROM sense WHERE topic = ? AND $filter ORDER BY review, example DESC, rowid",
+                "SELECT id, level, word FROM sense WHERE topic = ? AND review = 0 AND $filter ORDER BY rowid",
                 topic, *args.toTypedArray(),
             ) { row ->
                 val id = row.getString(0)
@@ -69,9 +87,32 @@ internal class TopicContent(private val content: ContentDatabase) : TopicSenses 
         if (keys.isEmpty()) return@read emptyList()
         rows(
             "SELECT topic FROM sense WHERE word IN (SELECT word FROM lookup WHERE kind = 0 AND key IN (${keys.joinToString { "?" }})) " +
-                "GROUP BY topic ORDER BY COUNT(DISTINCT word) DESC, COUNT(*) DESC",
+                "GROUP BY topic ORDER BY SUM(review = 0) DESC, COUNT(DISTINCT word) DESC, COUNT(*) DESC",
             *keys.toTypedArray(),
         ) { it.getString(0) }
+    }.orEmpty()
+
+    override suspend fun offTopic(topic: String, ids: Collection<String>): Set<String> = content.read {
+        ids.filterTo(mutableSetOf()) { id ->
+            first("SELECT 1 FROM sense WHERE id = ? AND topic = ? AND review = 0", id, topic) { true } == null
+        }
+    }.orEmpty()
+
+    /**
+     * Topic words closest in meaning to the words spelled [spellings], most relevant first. The closeness is that of
+     * the E5 vectors, worked out when the content was built. Each word leads with the meaning its topic teaches.
+     */
+    suspend fun similar(spellings: List<String>, count: Int, accept: (Word) -> Boolean): List<Word> = content.read {
+        val keys = spellings.map(ContentDatabase::normalize).distinct()
+        val neighbours = keys.map { key ->
+            first("SELECT others FROM near WHERE word = (SELECT MIN(word) FROM lookup WHERE kind = 0 AND key = ?)", key) { it.getString(0) }
+                ?.split(',')?.map(String::toLong).orEmpty()
+        }
+        blendNeighbours(neighbours).asSequence().mapNotNull { number ->
+            val word = word(number)?.takeIf { ContentDatabase.normalize(it.spelling) !in keys && accept(it) } ?: return@mapNotNull null
+            val taught = first("SELECT id FROM sense WHERE word = ? AND review = 0 ORDER BY rowid LIMIT 1", number.toString()) { it.getString(0) }
+            word.copy(meanings = word.meanings.sortedByDescending { it.id == taught })
+        }.take(count).toList()
     }.orEmpty()
 
     override suspend fun senses(ids: Collection<String>): Map<String, Word> =

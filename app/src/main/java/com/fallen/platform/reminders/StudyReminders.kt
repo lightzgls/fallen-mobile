@@ -20,6 +20,8 @@ import java.time.ZonedDateTime
 internal class StudyReminders(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val alarm = context.getSystemService(AlarmManager::class.java)
+    // The reminder this device is waiting for. It stays out of the learner's synced preferences.
+    private val pending = context.getSharedPreferences("study_reminder_alarm", Context.MODE_PRIVATE)
     private val action = PendingIntent.getBroadcast(
         context, 0, Intent(context, StudyReminderReceiver::class.java).setAction(fire),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -32,23 +34,34 @@ internal class StudyReminders(private val context: Context) {
             manager.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    fun update(owner: String?) {
+    /** Whether Android lets the app ring on the minute; otherwise it may hold a reminder back for up to an hour. */
+    fun exact(): Boolean = Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms()
+
+    /**
+     * Sets the next reminder. One that is already due but not shown yet is shown first, because moving
+     * the alarm to tomorrow would drop it. [fired] means the alarm itself called.
+     */
+    fun update(owner: String?, fired: Boolean = false) {
         val prefs = LearningGraph.get(context).preferences.state.value
         if (owner == null || prefs.reminderOwner != owner || !allowed()) {
             alarm.cancel(action)
             manager.cancel(notificationId)
+            pending.edit().clear().apply()
             return
         }
         val now = ZonedDateTime.now()
-        var next = now.withHour(prefs.reminderMinutes / 60).withMinute(prefs.reminderMinutes % 60)
-            .withSecond(0).withNano(0)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), action)
+        val due = pending.getLong(DUE_AT, 0).takeIf { pending.getInt(DUE_MINUTES, -1) == prefs.reminderMinutes }
+        if (reminderIsDue(due, now.toInstant().toEpochMilli(), fired)) show()
+        val next = nextReminder(now, prefs.reminderMinutes).toInstant().toEpochMilli()
+        pending.edit().putLong(DUE_AT, next).putInt(DUE_MINUTES, prefs.reminderMinutes).apply()
+        if (exact()) {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, action)
+        } else {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, action)
+        }
     }
 
-    fun deliver(owner: String?) {
-        val prefs = LearningGraph.get(context).preferences.state.value
-        if (owner == null || prefs.reminderOwner != owner || !allowed()) return
+    private fun show() {
         manager.createNotificationChannel(NotificationChannel(channel, "Nhắc học & ôn tập", NotificationManager.IMPORTANCE_DEFAULT))
         val target = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.REVIEW, true)
@@ -67,15 +80,26 @@ internal class StudyReminders(private val context: Context) {
         const val channel = "study_reminders"
         const val fire = "com.fallen.action.STUDY_REMINDER"
         private const val notificationId = 91
+        private const val DUE_AT = "due_at"
+        private const val DUE_MINUTES = "due_minutes"
     }
+}
+
+/** A reminder found this long after its time, such as after the phone was off, waits for the next day. */
+private const val LATEST_CATCH_UP_MILLIS = 2 * 60 * 60 * 1000L
+
+internal fun reminderIsDue(due: Long?, now: Long, fired: Boolean): Boolean =
+    due != null && due <= now && (fired || now - due <= LATEST_CATCH_UP_MILLIS)
+
+internal fun nextReminder(now: ZonedDateTime, minutes: Int): ZonedDateTime {
+    val today = now.withHour(minutes / 60).withMinute(minutes % 60).withSecond(0).withNano(0)
+    return if (today.isAfter(now)) today else today.plusDays(1)
 }
 
 class StudyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val graph = LearningGraph.get(context)
         val owner = runCatching { graph.auth().currentUser?.uid ?: GUEST_OWNER }.getOrNull()
-        val reminders = StudyReminders(context)
-        if (intent.action == StudyReminders.fire) reminders.deliver(owner)
-        reminders.update(owner)
+        StudyReminders(context).update(owner, fired = intent.action == StudyReminders.fire)
     }
 }

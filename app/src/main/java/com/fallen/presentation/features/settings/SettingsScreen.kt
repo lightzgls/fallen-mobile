@@ -2,6 +2,7 @@ package com.fallen.presentation.features.settings
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -244,6 +245,7 @@ private fun ReminderSetting(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scheduler = remember(context) { StudyReminders(context) }
     var allowed by remember { mutableStateOf(scheduler.allowed()) }
+    var exact by remember { mutableStateOf(scheduler.exact()) }
     var denied by rememberSaveable(owner) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
@@ -261,6 +263,7 @@ private fun ReminderSetting(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 allowed = scheduler.allowed()
+                exact = scheduler.exact()
                 scheduler.update(owner)
             }
         }
@@ -319,6 +322,18 @@ private fun ReminderSetting(
                 onAction = {
                     context.startActivity(
                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                },
+            )
+        } else if (enabled && !exact && Build.VERSION.SDK_INT >= 31) {
+            StatusBanner(
+                message = "Android có thể báo trễ tới một tiếng. Cho phép Báo thức và lời nhắc để nhận đúng giờ.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                tone = StatusTone.INFO,
+                actionLabel = "Cho phép nhắc đúng giờ",
+                onAction = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null)),
                     )
                 },
             )
